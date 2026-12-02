@@ -1,0 +1,672 @@
+package pipeline
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/mide-clp/tare/internal/benchmark"
+	"github.com/mide-clp/tare/internal/cg"
+	"github.com/mide-clp/tare/internal/solana/decode"
+	"github.com/mide-clp/tare/internal/swaps"
+)
+
+// Windows of pool trades are fetched in whole UTC hours, so the same window
+// is never fetched twice and a recording replays call for call.
+const tradeBlock = time.Hour
+
+// Candles are fetched in blocks of 1,000 minutes aligned on the epoch.
+const candleBlock = 1000 * time.Minute
+
+// Around a swap: trades from 30 minutes before to 5 minutes after.
+const (
+	lookBack  = 30 * time.Minute
+	lookAhead = 30 * time.Minute
+)
+
+// TokenPoolsTTL is how long a token's pool list is kept.
+const TokenPoolsTTL = 24 * time.Hour
+
+type pendingSwap struct {
+	ID        int64
+	Sig       string
+	Mint      string
+	Side      string
+	TokenRaw  string
+	TokenDec  int
+	QuoteMint string
+	QuoteRaw  string
+	QuoteDec  int
+	Slot      int64
+	At        time.Time
+	Fees      int64 // base + priority + tip + front end, lamports
+	Multi     bool
+	Raw       []byte
+}
+
+// PriceWallet prices every pending swap of a wallet.
+func (e *Engine) PriceWallet(ctx context.Context, id int64) error {
+	rows, err := e.DB.Query(ctx, `select s.id, s.signature, s.mint, s.side, s.token_raw::text, s.token_decimals, s.quote_mint,
+		s.quote_raw::text, s.quote_decimals, s.slot, s.block_time, s.fee_base + s.fee_priority + s.tip + s.front_end_fee, s.multi_pool, t.raw
+		from swaps s join txs t on t.wallet_id = s.wallet_id and t.signature = s.signature
+		where s.wallet_id = $1 and s.status = 'pending' order by s.block_time`, id)
+	if err != nil {
+		return err
+	}
+	var ps []pendingSwap
+	for rows.Next() {
+		var p pendingSwap
+		if err := rows.Scan(&p.ID, &p.Sig, &p.Mint, &p.Side, &p.TokenRaw, &p.TokenDec, &p.QuoteMint, &p.QuoteRaw, &p.QuoteDec,
+			&p.Slot, &p.At, &p.Fees, &p.Multi, &p.Raw); err != nil {
+			rows.Close()
+			return err
+		}
+		ps = append(ps, p)
+	}
+	rows.Close()
+	for _, p := range ps {
+		if err := e.priceOne(ctx, id, p); err != nil {
+			if errors.Is(err, cg.ErrNoAnalyst) {
+				// fall through to candles: price what can be priced
+				e.Logf("no Analyst access: pricing from candles")
+			} else {
+				return fmt.Errorf("price %s: %w", short(p.Sig), err)
+			}
+		}
+	}
+	// Left-out swaps (token-to-token) still get their size and their cost-basis row.
+	if err := e.sizeLeftOut(ctx, id); err != nil {
+		return err
+	}
+	_, err = e.DB.Exec(ctx, `update wallets set status = case when exists (select 1 from swaps where wallet_id = $1 and status = 'pending')
+		then 'pricing' else 'ready' end, swaps_found = (select count(*) from swaps where wallet_id = $1), updated_at = now() where id = $1`, id)
+	return err
+}
+
+func short(s string) string {
+	if len(s) < 10 {
+		return s
+	}
+	return s[:4] + "…" + s[len(s)-4:]
+}
+
+func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) error {
+	solUSD, _ := e.SOLUSD(ctx, p.At)
+	quoteUSD := 0.0
+	switch p.QuoteMint {
+	case swaps.WSOL, decode.Token2022NativeMint:
+		quoteUSD = solUSD
+	case swaps.USDC, swaps.USDT:
+		quoteUSD = 1
+	}
+	leg := swaps.Leg{TokenRaw: p.TokenRaw, TokenDecimals: p.TokenDec, QuoteRaw: p.QuoteRaw, QuoteDecimals: p.QuoteDec, QuoteMint: p.QuoteMint}
+	sizeUSD := leg.QuoteAmount() * quoteUSD
+
+	// F3 Pool match
+	refs, err := e.TokenPools(ctx, p.Mint)
+	if err != nil && !errors.Is(err, cg.ErrNotFound) {
+		return err
+	}
+	tx, derr := decode.ParseNotification(p.Raw)
+	if derr != nil {
+		return derr
+	}
+	m := swaps.MatchPool(tx.Accounts, refs, p.QuoteMint)
+	if m.Pool == nil {
+		return e.leaveOut(ctx, walletID, p, "pool_not_found", sizeUSD, solUSD, "Left out: the pool this swap used is not on CoinGecko.")
+	}
+	pool := m.Pool.Address
+	multi := p.Multi || m.Multi
+
+	// F1: the pool's trades around the swap
+	from, to := p.At.Add(-lookBack), p.At.Add(lookAhead)
+	if err := e.EnsureTrades(ctx, pool, from, to); err != nil && !errors.Is(err, cg.ErrNoAnalyst) {
+		return err
+	}
+	cgts, err := e.loadTrades(ctx, pool, from, to)
+	if err != nil {
+		return err
+	}
+	bts := toBench(cgts, p.Mint, p.QuoteMint)
+
+	// the candle the swap fell in, only when no trade is close enough
+	var candle *benchmark.Candle
+	needCandle := true
+	var prev *benchmark.Trade
+	for i := range bts {
+		if bts[i].Block < p.Slot && bts[i].TxHash != p.Sig {
+			prev = &bts[i]
+		}
+	}
+	if prev != nil && p.At.Sub(prev.At) <= 60*time.Second {
+		needCandle = false
+	}
+	if needCandle {
+		native := m.Pool.BaseMint == p.QuoteMint || m.Pool.QuoteMint == p.QuoteMint
+		candle, err = e.Candle(ctx, pool, p.Mint, p.At, native)
+		if err != nil && !errors.Is(err, cg.ErrNoAnalyst) {
+			e.Logf("candle %s: %v", short(pool), err)
+		}
+	}
+
+	sw := benchmark.Swap{Signature: p.Sig, Slot: p.Slot, At: p.At, Side: benchmark.Side(p.Side), TokenAmt: leg.TokenAmount(),
+		QuoteAmt: leg.QuoteAmount(), QuoteIsSOL: leg.QuoteIsSOL(), SizeUSD: sizeUSD, FeesLamports: p.Fees, SolUSD: solUSD,
+		QuoteUSD: quoteUSD, MultiPool: multi}
+	res := benchmark.Price(sw, bts, candle, benchmark.DefaultParams)
+
+	// F10 Other pools
+	var others []otherPool
+	if res.Grade != benchmark.GradeNone && res.ArrivalPx > 0 {
+		others = e.otherPools(ctx, p, refs, pool, res, sw)
+	}
+	return e.saveBenchmark(ctx, walletID, p, pool, m.Source, multi, sizeUSD, solUSD, res, cgts, others)
+}
+
+type otherPool struct {
+	Address string
+	CostBps float64
+	N       int
+}
+
+// otherPools prices the same size in the token's other pools at the same
+// minute: the median price that trades on the same side got there, against
+// this swap's fair price, plus this swap's own fees. A pool with no such
+// trade in that minute is not listed.
+func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.PoolRef, used string, res benchmark.Result, sw benchmark.Swap) []otherPool {
+	var out []otherPool
+	minute := p.At.Truncate(time.Minute)
+	n := 0
+	for _, r := range refs {
+		if r.Address == used || n >= 3 {
+			continue
+		}
+		if err := e.EnsureTrades(ctx, r.Address, minute, minute.Add(time.Minute)); err != nil {
+			continue
+		}
+		cgts, err := e.loadTrades(ctx, r.Address, minute, minute.Add(time.Minute))
+		if err != nil {
+			continue
+		}
+		var px []float64
+		for _, t := range toBench(cgts, p.Mint, p.QuoteMint) {
+			if string(t.Side) != p.Side {
+				continue
+			}
+			v := t.PriceQ
+			if res.InUSD || v <= 0 {
+				v = t.PriceUSD
+				if !res.InUSD && sw.QuoteUSD > 0 {
+					v = t.PriceUSD / sw.QuoteUSD
+				}
+			}
+			if v > 0 {
+				px = append(px, v)
+			}
+		}
+		if len(px) == 0 {
+			continue
+		}
+		c := benchmark.CostBps(sw.Side, res.ArrivalPx, benchmark.Median(px)) + res.FeesBps
+		out = append(out, otherPool{Address: r.Address, CostBps: c, N: len(px)})
+		n++
+	}
+	return out
+}
+
+func toBench(ts []storedTrade, mint, quote string) []benchmark.Trade {
+	var out []benchmark.Trade
+	for _, t := range ts {
+		var b benchmark.Trade
+		b.ID, b.TxHash, b.Block, b.At, b.VolumeUSD, b.Anomalous = t.ID, t.TxHash, t.Block, t.At, t.VolumeUSD, t.Anomalous
+		var counter string
+		var counterAmt float64
+		switch mint {
+		case t.To:
+			b.Side, b.TokenAmt, counter, counterAmt = benchmark.Buy, t.ToAmt, t.From, t.FromAmt
+			b.PriceUSD = t.PriceToUSD
+		case t.From:
+			b.Side, b.TokenAmt, counter, counterAmt = benchmark.Sell, t.FromAmt, t.To, t.ToAmt
+			b.PriceUSD = t.PriceFromUSD
+		default:
+			continue
+		}
+		if b.TokenAmt <= 0 {
+			continue
+		}
+		if counter == quote || (isSOL(counter) && isSOL(quote)) {
+			b.PriceQ = counterAmt / b.TokenAmt
+		}
+		out = append(out, b)
+	}
+	return out
+}
+
+func isSOL(m string) bool { return m == swaps.WSOL || m == decode.Token2022NativeMint }
+
+type storedTrade struct {
+	ID, TxHash, From, To                string
+	Block                               int64
+	At                                  time.Time
+	FromAmt, ToAmt                      float64
+	PriceFromUSD, PriceToUSD, VolumeUSD float64
+	Anomalous                           bool
+	Snapshot                            string
+}
+
+func (e *Engine) loadTrades(ctx context.Context, pool string, from, to time.Time) ([]storedTrade, error) {
+	rows, err := e.DB.Query(ctx, `select trade_id, tx_hash, from_token, to_token, block_number, block_time, from_amount, to_amount,
+		coalesce(price_from_usd, 0), coalesce(price_to_usd, 0), coalesce(volume_usd, 0), anomalous, coalesce(snapshot_hash, '')
+		from cg_trades where pool_address = $1 and block_time >= $2 and block_time < $3 order by block_number, block_time, trade_id`, pool, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []storedTrade
+	for rows.Next() {
+		var t storedTrade
+		if err := rows.Scan(&t.ID, &t.TxHash, &t.From, &t.To, &t.Block, &t.At, &t.FromAmt, &t.ToAmt, &t.PriceFromUSD, &t.PriceToUSD,
+			&t.VolumeUSD, &t.Anomalous, &t.Snapshot); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// EnsureTrades fetches every whole hour of the pool's trades that covers
+// [from, to) and is not stored yet.
+func (e *Engine) EnsureTrades(ctx context.Context, pool string, from, to time.Time) error {
+	for h := from.Truncate(tradeBlock); h.Before(to); h = h.Add(tradeBlock) {
+		end := h.Add(tradeBlock)
+		var done bool
+		err := e.DB.QueryRow(ctx, `select complete from cg_windows where pool_address = $1 and from_ts = $2 and to_ts = $3`, pool, h, end).Scan(&done)
+		if err == nil && done {
+			continue
+		}
+		if err != nil && err != pgx.ErrNoRows {
+			return err
+		}
+		ts, pages, err := e.CG.TradesWindow(ctx, pool, h, end)
+		if err != nil {
+			return err
+		}
+		if err := e.saveTrades(ctx, pool, h, end, ts, pages); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (e *Engine) saveTrades(ctx context.Context, pool string, from, to time.Time, ts []cg.Trade, pages int) error {
+	tx, err := e.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	b := &pgx.Batch{}
+	seen := map[string]bool{}
+	for _, t := range ts {
+		b.Queue(`insert into cg_trades (trade_id, pool_address, tx_hash, block_number, block_time, kind, from_token, to_token,
+			from_amount, to_amount, price_from_usd, price_to_usd, volume_usd, sender_hash, anomalous, snapshot_hash)
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) on conflict (trade_id) do nothing`,
+			t.ID, pool, t.TxHash, t.BlockNumber, t.BlockTime, t.Kind, t.FromToken, t.ToToken, t.FromAmount, t.ToAmount,
+			t.PriceFromUSD, t.PriceToUSD, t.VolumeUSD, e.Hash.Hash(t.TxFromAddress), t.Anomalous, t.SnapshotHash)
+		if t.SnapshotHash != "" && !seen[t.SnapshotHash] {
+			seen[t.SnapshotHash] = true
+			b.Queue(`insert into snapshots (hash, url, endpoint, fetched_at, source) values ($1, $2, $3, $4, $5)
+				on conflict (hash) do nothing`, t.SnapshotHash, poolTradesURL(pool), cg.EpTradesRange, t.FetchedAt, e.source())
+		}
+	}
+	if err := tx.SendBatch(ctx, b).Close(); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `insert into cg_windows (pool_address, from_ts, to_ts, complete, pages, trades) values ($1, $2, $3, true, $4, $5)
+		on conflict (pool_address, from_ts, to_ts) do update set complete = true, pages = excluded.pages, trades = excluded.trades, fetched_at = now()`,
+		pool, from, to, pages, len(ts)); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func poolTradesURL(pool string) string {
+	return "/onchain/networks/solana/pools/" + pool + "/trades/range"
+}
+
+func (e *Engine) source() string {
+	if e.CG.Replaying() {
+		return "replay"
+	}
+	return "live"
+}
+
+// TokenPools is the token's CoinGecko pools, read again after 24 hours.
+func (e *Engine) TokenPools(ctx context.Context, mint string) ([]swaps.PoolRef, error) {
+	var at time.Time
+	err := e.DB.QueryRow(ctx, `select fetched_at from token_pools_read where mint = $1`, mint).Scan(&at)
+	fresh := err == nil && e.Cfg.Now().Sub(at) < TokenPoolsTTL
+	if err == nil && e.CG.Replaying() {
+		fresh = true
+	}
+	if !fresh {
+		ps, err := e.CG.TokenPools(ctx, mint)
+		if err != nil && !errors.Is(err, cg.ErrNotFound) {
+			return nil, err
+		}
+		if err := e.savePools(ctx, mint, ps); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := e.DB.Query(ctx, `select p.address, coalesce(p.base_mint, ''), coalesce(p.quote_mint, ''), tp.rank
+		from token_pools tp join pools p on p.address = tp.pool_address where tp.mint = $1 order by tp.rank`, mint)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []swaps.PoolRef
+	for rows.Next() {
+		var r swaps.PoolRef
+		if err := rows.Scan(&r.Address, &r.BaseMint, &r.QuoteMint, &r.Rank); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (e *Engine) savePools(ctx context.Context, mint string, ps []cg.Pool) error {
+	tx, err := e.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `delete from token_pools where mint = $1`, mint); err != nil {
+		return err
+	}
+	for i, p := range ps {
+		if err := upsertPool(ctx, tx, p); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `insert into token_pools (mint, pool_address, rank, fetched_at) values ($1, $2, $3, $4)
+			on conflict do nothing`, mint, p.Address, i, p.FetchedAt); err != nil {
+			return err
+		}
+		// a symbol from the pool's name, "MOSS / SOL" -> MOSS
+		if p.BaseMint == mint {
+			sym := strings.TrimSpace(strings.SplitN(p.Name, "/", 2)[0])
+			if f := strings.Fields(sym); len(f) > 0 {
+				sym = f[0]
+			}
+			if _, err := tx.Exec(ctx, `insert into tokens (mint, symbol, name, fetched_at) values ($1, $2, $2, now())
+				on conflict (mint) do update set symbol = coalesce(tokens.symbol, excluded.symbol)`, mint, sym); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := tx.Exec(ctx, `insert into token_pools_read (mint, fetched_at, pools) values ($1, $2, $3)
+		on conflict (mint) do update set fetched_at = excluded.fetched_at, pools = excluded.pools`, mint, e.Cfg.Now(), len(ps)); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func upsertPool(ctx context.Context, tx pgx.Tx, p cg.Pool) error {
+	_, err := tx.Exec(ctx, `insert into pools (address, dex, name, base_mint, quote_mint, reserve_usd, volume_24h_usd, created_at, fetched_at, snapshot_hash)
+		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (address) do update set dex = excluded.dex, name = excluded.name,
+		base_mint = excluded.base_mint, quote_mint = excluded.quote_mint, reserve_usd = excluded.reserve_usd,
+		volume_24h_usd = excluded.volume_24h_usd, created_at = excluded.created_at, fetched_at = excluded.fetched_at, snapshot_hash = excluded.snapshot_hash`,
+		p.Address, p.Dex, p.Name, p.BaseMint, p.QuoteMint, p.ReserveUSD, p.Volume24USD, nullTime(p.CreatedAt), p.FetchedAt, p.Hash)
+	return err
+}
+
+func nullTime(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
+}
+
+func blockEnd(t time.Time) time.Time {
+	b := int64(candleBlock / time.Second)
+	u := t.Unix()
+	return time.Unix((u/b+1)*b, 0).UTC()
+}
+
+// SOLUSD is SOL's dollar price at the minute of t, from the SOL/USDC pool's
+// candles (the close of the minute before, or the nearest within 30 min).
+func (e *Engine) SOLUSD(ctx context.Context, t time.Time) (float64, error) {
+	if e.Cfg.SOLUSDPool == "" {
+		return 0, fmt.Errorf("no SOL/USDC pool set")
+	}
+	m := t.Truncate(time.Minute)
+	if v, ok := e.nearestSOL(ctx, m); ok {
+		return v, nil
+	}
+	if err := e.ensureCandles(ctx, e.Cfg.SOLUSDPool, "usd", "", blockEnd(m)); err != nil {
+		return 0, err
+	}
+	// copy into sol_usd
+	if _, err := e.DB.Exec(ctx, `insert into sol_usd (minute, price) select ts, close from cg_candles
+		where pool_address = $1 and timeframe = 'minute' and currency = 'usd' and close > 0 on conflict do nothing`, e.Cfg.SOLUSDPool); err != nil {
+		return 0, err
+	}
+	if v, ok := e.nearestSOL(ctx, m); ok {
+		return v, nil
+	}
+	return 0, fmt.Errorf("no SOL price near %s", m.Format(time.RFC3339))
+}
+
+func (e *Engine) nearestSOL(ctx context.Context, m time.Time) (float64, bool) {
+	var v float64
+	err := e.DB.QueryRow(ctx, `select price from sol_usd where minute between $1 and $2
+		order by abs(extract(epoch from minute - $3)) limit 1`, m.Add(-30*time.Minute), m.Add(30*time.Minute), m).Scan(&v)
+	return v, err == nil && v > 0
+}
+
+func (e *Engine) ensureCandles(ctx context.Context, pool, currency, token string, before time.Time) error {
+	var n int
+	err := e.DB.QueryRow(ctx, `select bars from candle_windows where pool_address = $1 and timeframe = 'minute' and currency = $2 and before_ts = $3`,
+		pool, currency, before).Scan(&n)
+	if err == nil {
+		return nil
+	}
+	o, err := e.CG.Candles(ctx, pool, "minute", before, 1000, currency, token)
+	if err != nil {
+		return err
+	}
+	tx, err := e.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	b := &pgx.Batch{}
+	for _, c := range o.Candles {
+		b.Queue(`insert into cg_candles (pool_address, timeframe, currency, ts, open, high, low, close, volume, snapshot_hash)
+			values ($1, 'minute', $2, $3, $4, $5, $6, $7, $8, $9) on conflict do nothing`, pool, currency, c.At, c.Open, c.High, c.Low, c.Close, c.Volume, o.Hash)
+	}
+	if err := tx.SendBatch(ctx, b).Close(); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `insert into candle_windows (pool_address, timeframe, currency, before_ts, bars) values ($1, 'minute', $2, $3, $4)
+		on conflict do nothing`, pool, currency, before, len(o.Candles)); err != nil {
+		return err
+	}
+	if o.Hash != "" {
+		if _, err := tx.Exec(ctx, `insert into snapshots (hash, url, endpoint, fetched_at, source) values ($1, $2, $3, now(), $4) on conflict do nothing`,
+			o.Hash, "/onchain/networks/solana/pools/"+pool+"/ohlcv/minute", cg.EpOHLCV, e.source()); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}
+
+// Candle is the 1-minute candle the moment t fell in, in the swap's quote
+// (native) or in dollars; nil when the pool had no trade that minute.
+func (e *Engine) Candle(ctx context.Context, pool, mint string, t time.Time, native bool) (*benchmark.Candle, error) {
+	cur := "usd"
+	if native {
+		cur = "token"
+	}
+	m := t.Truncate(time.Minute)
+	if err := e.ensureCandles(ctx, pool, cur, mint, blockEnd(m)); err != nil {
+		return nil, err
+	}
+	var c benchmark.Candle
+	err := e.DB.QueryRow(ctx, `select ts, open, high, low, close from cg_candles where pool_address = $1 and timeframe = 'minute'
+		and currency = $2 and ts = $3`, pool, cur, m).Scan(&c.At, &c.Open, &c.High, &c.Low, &c.Close)
+	if err == pgx.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	c.InUSD = !native
+	return &c, nil
+}
+
+func (e *Engine) leaveOut(ctx context.Context, walletID int64, p pendingSwap, reason string, sizeUSD, solUSD float64, words string) error {
+	tx, err := e.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `update swaps set status = 'left_out', left_out_reason = $2, size_usd = $3 where id = $1`, p.ID, reason, nullF(sizeUSD)); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `insert into benchmarks (swap_id, engine_version, grade, grade_reason, sol_usd) values ($1, $2, 'none', $3, $4)
+		on conflict (swap_id) do update set grade = 'none', grade_reason = excluded.grade_reason, computed_at = now()`,
+		p.ID, benchmark.EngineVersion, words, nullF(solUSD)); err != nil {
+		return err
+	}
+	if err := appendLog(ctx, tx, walletID, p, sizeUSD); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func appendLog(ctx context.Context, tx pgx.Tx, walletID int64, p pendingSwap, usd float64) error {
+	var u *float64
+	if usd > 0 {
+		u = &usd
+	}
+	_, err := tx.Exec(ctx, `insert into position_log (wallet_id, mint, signature, side, qty_raw, decimals, usd, at)
+		values ($1, $2, $3, $4, $5::numeric, $6, $7, $8) on conflict do nothing`, walletID, p.Mint, p.Sig, p.Side, p.TokenRaw, p.TokenDec, u, p.At)
+	return err
+}
+
+func (e *Engine) saveBenchmark(ctx context.Context, walletID int64, p pendingSwap, pool, source string, multi bool, sizeUSD, solUSD float64,
+	r benchmark.Result, ts []storedTrade, others []otherPool) error {
+	tx, err := e.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	status := "priced"
+	var reason *string
+	if r.Grade == benchmark.GradeNone {
+		status = "left_out"
+		s := r.LeftOut
+		reason = &s
+	}
+	if _, err := tx.Exec(ctx, `update swaps set status = $2, left_out_reason = $3, size_usd = $4, pool_address = $5, pool_source = $6, multi_pool = $7
+		where id = $1`, p.ID, status, reason, nullF(sizeUSD), pool, source, multi); err != nil {
+		return err
+	}
+	hashes := map[string]bool{}
+	for _, t := range ts {
+		if t.Snapshot != "" {
+			hashes[t.Snapshot] = true
+		}
+	}
+	hs := []string{}
+	for h := range hashes {
+		hs = append(hs, h)
+	}
+	sort.Strings(hs)
+	var arrID *string
+	if r.Arrival != nil {
+		a := r.Arrival.ID
+		arrID = &a
+	}
+	nz := func(f float64) *float64 {
+		if r.Grade == benchmark.GradeNone || math.IsNaN(f) || math.IsInf(f, 0) {
+			return nil
+		}
+		return &f
+	}
+	var med, mad *float64
+	if len(r.Comparables) > 0 {
+		med, mad = &r.MedianBps, &r.MADBps
+	}
+	var gap *float64
+	if r.Arrival != nil {
+		gap = &r.GapS
+	}
+	if _, err := tx.Exec(ctx, `insert into benchmarks (swap_id, engine_version, method, grade, grade_reason, in_usd, arrival_trade_id, arrival_price,
+		arrival_gap_s, shortfall_bps, shortfall_bps_lo, shortfall_bps_hi, comparable_n, comparable_median_bps, comparable_mad_bps,
+		impact_bps, timing_bps, fees_bps, total_bps, total_bps_lo, total_bps_hi, joined, impact_usd, timing_usd, explicit_usd, total_usd,
+		notional_usd, sol_usd, same_slot_flag, snapshot_hashes, computed_at)
+		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30, now())
+		on conflict (swap_id) do update set engine_version = excluded.engine_version, method = excluded.method, grade = excluded.grade,
+		grade_reason = excluded.grade_reason, in_usd = excluded.in_usd, arrival_trade_id = excluded.arrival_trade_id,
+		arrival_price = excluded.arrival_price, arrival_gap_s = excluded.arrival_gap_s, shortfall_bps = excluded.shortfall_bps,
+		shortfall_bps_lo = excluded.shortfall_bps_lo, shortfall_bps_hi = excluded.shortfall_bps_hi, comparable_n = excluded.comparable_n,
+		comparable_median_bps = excluded.comparable_median_bps, comparable_mad_bps = excluded.comparable_mad_bps,
+		impact_bps = excluded.impact_bps, timing_bps = excluded.timing_bps, fees_bps = excluded.fees_bps, total_bps = excluded.total_bps,
+		total_bps_lo = excluded.total_bps_lo, total_bps_hi = excluded.total_bps_hi, joined = excluded.joined,
+		impact_usd = excluded.impact_usd, timing_usd = excluded.timing_usd, explicit_usd = excluded.explicit_usd, total_usd = excluded.total_usd,
+		notional_usd = excluded.notional_usd, sol_usd = excluded.sol_usd, same_slot_flag = excluded.same_slot_flag,
+		snapshot_hashes = excluded.snapshot_hashes, computed_at = now()`,
+		p.ID, benchmark.EngineVersion, nullStr(r.Method), string(r.Grade), r.GradeReason, r.InUSD, arrID, nz(r.ArrivalPx), gap,
+		nz(r.ShortfallBps), nz(r.ShortfallLo), nz(r.ShortfallHi), len(r.Comparables), med, mad,
+		nz(r.ImpactBps), nz(r.TimingBps), nz(r.FeesBps), nz(r.TotalBps), nz(r.TotalLo), nz(r.TotalHi), r.Joined,
+		nz(r.ImpactUSD), nz(r.TimingUSD), nz(r.FeesUSD), nz(r.TotalUSD), nz(r.NotionalUSD), nullF(solUSD), len(r.Ties) > 0, hs); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `delete from benchmark_trades where swap_id = $1`, p.ID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `delete from other_pools where swap_id = $1`, p.ID); err != nil {
+		return err
+	}
+	if r.Arrival != nil {
+		if _, err := tx.Exec(ctx, `insert into benchmark_trades (swap_id, trade_id, role) values ($1, $2, 'arrival')`, p.ID, r.Arrival.ID); err != nil {
+			return err
+		}
+	}
+	for _, c := range r.Comparables {
+		if _, err := tx.Exec(ctx, `insert into benchmark_trades (swap_id, trade_id, role, shortfall_bps) values ($1, $2, 'comparable', $3)
+			on conflict do nothing`, p.ID, c.Trade.ID, c.CostBps); err != nil {
+			return err
+		}
+	}
+	for _, t := range r.Ties {
+		if _, err := tx.Exec(ctx, `insert into benchmark_trades (swap_id, trade_id, role) values ($1, $2, 'tie') on conflict do nothing`, p.ID, t.ID); err != nil {
+			return err
+		}
+	}
+	for _, o := range others {
+		if _, err := tx.Exec(ctx, `insert into other_pools (swap_id, pool_address, cost_bps, trades_in_minute) values ($1, $2, $3, $4)`,
+			p.ID, o.Address, o.CostBps, o.N); err != nil {
+			return err
+		}
+	}
+	if err := appendLog(ctx, tx, walletID, p, sizeUSD); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// sizeLeftOut gives token-to-token swaps their cost-basis row (no size in
+// dollars: they are not audited).
+func (e *Engine) sizeLeftOut(ctx context.Context, id int64) error {
+	_, err := e.DB.Exec(ctx, `insert into position_log (wallet_id, mint, signature, side, qty_raw, decimals, usd, at)
+		select wallet_id, mint, signature, side, token_raw, token_decimals, null, block_time from swaps
+		where wallet_id = $1 and status = 'left_out' and left_out_reason = 'token_to_token' on conflict do nothing`, id)
+	return err
+}

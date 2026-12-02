@@ -103,6 +103,8 @@ type World struct {
 	own map[string][]Trade
 	// trades at the same slot as a wallet swap (front-runs), by pool
 	ties map[string][]Trade
+	// extraRPC answers node methods added by later features (accounts, holders)
+	extraRPC map[string]func(params []json.RawMessage) (any, error)
 }
 
 // Trade is one trade in a pool, as CoinGecko would report it.
@@ -135,7 +137,8 @@ const minutes = 30 * 24 * 60
 
 // New builds the world. It is the same every time.
 func New() *World {
-	w := &World{Wallet: Key("wallet:demo"), walk: map[string][]float64{}, own: map[string][]Trade{}, ties: map[string][]Trade{}}
+	w := &World{Wallet: Key("wallet:demo"), walk: map[string][]float64{}, own: map[string][]Trade{}, ties: map[string][]Trade{},
+		extraRPC: map[string]func([]json.RawMessage) (any, error){}}
 	tok := func(sym, name string, p0, vol float64) *Token {
 		t := &Token{Symbol: sym, Name: name, Mint: Key("mint:" + sym), Decimals: 6, P0: p0, Vol: vol, Supply: 1e9}
 		w.Tokens = append(w.Tokens, t)

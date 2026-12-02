@@ -53,8 +53,12 @@ type Client struct {
 	get    Getter
 	key    string
 	replay bool
+	base   string // Root unless set (tests and the synthetic recording)
 	// OnCall, when set, is told about every call (Sources counts them).
 	OnCall func(Call)
+	// Record, when set, receives every successful body with its replay
+	// file name (as if called on Root), third-party addresses hashed.
+	Record func(name string, body []byte)
 
 	mu         sync.Mutex
 	noAnalyst  bool // a trades/range call was refused for the plan
@@ -83,6 +87,9 @@ func NewWith(g Getter, key string, replay bool) *Client {
 	return &Client{get: g, key: key, replay: replay}
 }
 
+// SetBase points the client at another host (a fake server).
+func (c *Client) SetBase(u string) { c.base = u }
+
 // Replaying reports whether calls are answered from fixtures.
 func (c *Client) Replaying() bool { return c.replay }
 
@@ -101,7 +108,11 @@ func (c *Client) headers() map[string]string {
 }
 
 func (c *Client) do(ctx context.Context, endpoint, path string, q url.Values, out any) (*clients.Resp, error) {
-	u := Root + "/api/v3" + path
+	root := Root
+	if c.base != "" {
+		root = c.base
+	}
+	u := root + "/api/v3" + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}
@@ -119,6 +130,10 @@ func (c *Client) do(ctx context.Context, endpoint, path string, q url.Values, ou
 	}
 	if c.OnCall != nil {
 		c.OnCall(call)
+	}
+	if c.Record != nil && err == nil && r != nil && !c.replay {
+		name := FixtureName(Root + strings.TrimPrefix(u, root))
+		c.Record(name, Scrub(r.Body))
 	}
 	return r, err
 }
