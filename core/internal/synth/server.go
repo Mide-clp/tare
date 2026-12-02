@@ -77,8 +77,8 @@ func (w *World) cg(rw http.ResponseWriter, r *http.Request) {
 			http.NotFound(rw, r)
 			return
 		}
-		from, _ := strconv.ParseInt(q.Get("from_timestamp"), 10, 64)
-		to, _ := strconv.ParseInt(q.Get("to_timestamp"), 10, 64)
+		from, _ := strconv.ParseInt(q.Get("from"), 10, 64)
+		to, _ := strconv.ParseInt(q.Get("to"), 10, 64)
 		ts := w.Trades(p, time.Unix(from, 0).UTC(), time.Unix(to, 0).UTC().Add(time.Second))
 		off, _ := strconv.Atoi(q.Get("cursor"))
 		end := off + PageSize

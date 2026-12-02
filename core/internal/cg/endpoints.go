@@ -25,12 +25,16 @@ const (
 	EpWalletPnL   = "/onchain/wallets/{address}/pnl"
 )
 
-// Query parameter names of the trades/range call. They come from
-// CoinGecko's documentation, not from a live call yet. [VERIFY: spikes S2, S3]
+// Query parameter names of the trades/range call, as the platform's
+// OnchainPoolTradesRange (v0.2) sends them: from and to (UNIX seconds are
+// accepted, both inclusive), cursor, and per_page up to 300. Not yet
+// confirmed by a live call. [VERIFY: spikes S2, S3]
 const (
-	qFrom   = "from_timestamp"
-	qTo     = "to_timestamp"
-	qCursor = "cursor"
+	qFrom    = "from"
+	qTo      = "to"
+	qCursor  = "cursor"
+	qPerPage = "per_page"
+	perPage  = 300
 )
 
 // MaxRange is the longest range one trades/range call may ask for.
@@ -121,6 +125,7 @@ func (c *Client) TradesRange(ctx context.Context, pool string, from, to time.Tim
 	q := url.Values{}
 	q.Set(qFrom, strconv.FormatInt(from.Unix(), 10))
 	q.Set(qTo, strconv.FormatInt(to.Unix(), 10))
+	q.Set(qPerPage, strconv.Itoa(perPage))
 	if cursor != "" {
 		q.Set(qCursor, cursor)
 	}

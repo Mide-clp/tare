@@ -1,21 +1,29 @@
-// Package testdb gives a test a clean, migrated database from TARE_TEST_DSN
-// (the test container on port 5541). It refuses a database whose name does
-// not contain "test", through the platform's guard.
+// Package testdb gives each test its own clean, migrated database on the
+// test server named by TARE_TEST_DSN (the test container on port 5541), so
+// test packages running at once never share tables. It refuses a database
+// whose name does not contain "test", through the platform's guard.
 package testdb
 
 import (
 	"context"
+	"fmt"
+	"net/url"
 	"os"
+	"regexp"
+	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mide-clp/longtail-platform/go/dbtest"
 
-	"github.com/mide-clp/tare/internal/app"
 	"github.com/mide-clp/tare/internal/store"
 )
 
-// Open drops the app's schema and migrates again. Skips without TARE_TEST_DSN.
+var unsafe = regexp.MustCompile(`[^a-z0-9_]+`)
+
+// Open makes (or empties) a database for this test, migrates it and drops
+// it when the test ends. Skips without TARE_TEST_DSN.
 func Open(t testing.TB) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("TARE_TEST_DSN")
@@ -25,17 +33,42 @@ func Open(t testing.TB) *pgxpool.Pool {
 	if err := dbtest.Check(dsn); err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
-	pool, err := store.Open(ctx, dsn)
+	u, err := url.Parse(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `drop schema if exists `+app.Slug+` cascade; drop table if exists public.platform_schema_migrations, public.settings, public.loop_runs, public.api_calls, public.console_sessions`); err != nil {
+	base := strings.TrimPrefix(u.Path, "/")
+	name := base + "_" + unsafe.ReplaceAllString(strings.ToLower(t.Name()), "_")
+	if len(name) > 60 {
+		name = name[:60]
+	}
+	ctx := context.Background()
+	admin, err := pgx.Connect(ctx, dsn)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Migrate(ctx, pool, t.Logf); err != nil {
+	defer admin.Close(ctx)
+	id := pgx.Identifier{name}.Sanitize()
+	if _, err := admin.Exec(ctx, `drop database if exists `+id+` with (force)`); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(pool.Close)
+	if _, err := admin.Exec(ctx, `create database `+id); err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	pool, err := store.Open(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Migrate(ctx, pool, func(string, ...any) {}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		pool.Close()
+		if c, err := pgx.Connect(context.Background(), dsn); err == nil {
+			_, _ = c.Exec(context.Background(), fmt.Sprintf(`drop database if exists %s with (force)`, id))
+			c.Close(context.Background())
+		}
+	})
 	return pool
 }
