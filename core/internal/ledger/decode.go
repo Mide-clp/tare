@@ -360,7 +360,11 @@ func (d *Decoder) Decode(raw json.RawMessage, wallet string, source LedgerSource
 		if spent < 0 {
 			spent = 0
 		}
-		if tip+feFee > spent {
+		// Tare change: on a sell the wallet's SOL goes up, so "spent" is
+		// zero even when it paid a tip. When the wallet is the only signer
+		// nobody else can have paid the labelled accounts, so the guard is
+		// applied only to transactions with other signers.
+		if tip+feFee > spent && v.nsig > 1 {
 			tip, feFee = 0, 0 // the labelled accounts were paid by someone else
 		}
 	}
