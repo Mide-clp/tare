@@ -1,0 +1,14 @@
+{
+  "app": "tare",
+  "label": "Synthetic data",
+  "synthetic": true,
+  "recorded_on": "",
+  "now": "2026-11-30T23:30:00Z",
+  "wallet": "ARBjLmEbiepz1q3Xnv7mThWJEvhi1PB7PLLcQPTxqg9m",
+  "wallet_label": "Synthetic wallet",
+  "window_from": "2026-11-01T00:00:00Z",
+  "window_to": "2026-12-01T00:00:00Z",
+  "sol_usd_pool": "78ykumJuadx1j74eX7kvuyfW9N9tTxmJEjDiW813wBjM",
+  "files": 586,
+  "engine": "fp-bench-1"
+}

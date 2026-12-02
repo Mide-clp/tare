@@ -51,7 +51,7 @@ type Call struct {
 // Client is the CoinGecko onchain client.
 type Client struct {
 	get    Getter
-	key    string
+	key    func() string
 	replay bool
 	base   string // Root unless set (tests and the synthetic recording)
 	// OnCall, when set, is told about every call (Sources counts them).
@@ -72,8 +72,9 @@ var ErrNoAnalyst = errors.New("coingecko: this key has no Analyst access")
 // ErrNotFound is returned for a 404 from a live call.
 var ErrNotFound = errors.New("coingecko: not found")
 
-// NewLive is the client for a real key.
-func NewLive(hc *clients.Client, key string) *Client {
+// NewLive is the client for a real key. key is asked before every call, so
+// a key file changed while running is picked up.
+func NewLive(hc *clients.Client, key func() string) *Client {
 	return &Client{get: hc, key: key}
 }
 
@@ -83,7 +84,7 @@ func NewReplay(dir string) *Client {
 }
 
 // NewWith builds a client on any getter (tests).
-func NewWith(g Getter, key string, replay bool) *Client {
+func NewWith(g Getter, key func() string, replay bool) *Client {
 	return &Client{get: g, key: key, replay: replay}
 }
 
@@ -101,10 +102,14 @@ func (c *Client) NoAnalyst() bool {
 }
 
 func (c *Client) headers() map[string]string {
-	if c.key == "" {
+	if c.key == nil {
 		return nil
 	}
-	return map[string]string{"x-cg-pro-api-key": c.key}
+	k := c.key()
+	if k == "" {
+		return nil
+	}
+	return map[string]string{"x-cg-pro-api-key": k}
 }
 
 func (c *Client) do(ctx context.Context, endpoint, path string, q url.Values, out any) (*clients.Resp, error) {

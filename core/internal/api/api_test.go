@@ -16,6 +16,7 @@ import (
 	"github.com/mide-clp/tare/internal/cg"
 	"github.com/mide-clp/tare/internal/chain"
 	"github.com/mide-clp/tare/internal/pipeline"
+	"github.com/mide-clp/tare/internal/secret"
 	"github.com/mide-clp/tare/internal/sources"
 	"github.com/mide-clp/tare/internal/store"
 	"github.com/mide-clp/tare/internal/synth"
@@ -30,7 +31,7 @@ func setup(t *testing.T) (*httptest.Server, int64) {
 	t.Cleanup(fake.Close)
 	hc := clients.New("")
 	hc.SetRate(fake.Listener.Addr().String(), time.Millisecond)
-	c := cg.NewLive(hc, "test-key-not-real")
+	c := cg.NewLive(hc, secret.Static("test-key-not-real"))
 	c.SetBase(fake.URL)
 	r := chain.NewLive(fake.URL + "/rpc")
 	sources.Counter{DB: db}.Hook(c, r)

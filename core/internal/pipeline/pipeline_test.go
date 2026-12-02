@@ -11,6 +11,7 @@ import (
 
 	"github.com/mide-clp/tare/internal/cg"
 	"github.com/mide-clp/tare/internal/chain"
+	"github.com/mide-clp/tare/internal/secret"
 	"github.com/mide-clp/tare/internal/store"
 	"github.com/mide-clp/tare/internal/synth"
 	"github.com/mide-clp/tare/internal/testdb"
@@ -25,7 +26,7 @@ func newSynthetic(t *testing.T) (*Engine, *synth.World) {
 	t.Cleanup(srv.Close)
 	hc := clients.New("")
 	hc.SetRate(srv.Listener.Addr().String(), time.Millisecond)
-	c := cg.NewLive(hc, "test-key-not-real")
+	c := cg.NewLive(hc, secret.Static("test-key-not-real"))
 	c.SetBase(srv.URL)
 	r := chain.NewLive(srv.URL + "/rpc")
 	e := New(db, c, r, store.Hasher{Salt: "test"}, Config{SOLUSDPool: w.SOLPool.Address, Now: func() time.Time { return synth.Now }})
