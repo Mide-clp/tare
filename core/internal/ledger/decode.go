@@ -17,7 +17,7 @@ import (
 	"sort"
 	"time"
 
-	"fillproof/core/internal/solana/decode"
+	"github.com/mide-clp/tare/internal/solana/decode"
 )
 
 // Quote mints. SOL itself is the lamport balance; WSOL is the same asset
@@ -58,8 +58,8 @@ type SOLPrice func(at time.Time) (usd float64, ok bool)
 
 // Decoder turns getTransaction replies into ledger rows.
 type Decoder struct {
-	Labels Labels // nil: no tip or front end fee is recognised
-	Price  SOLPrice       // nil: stable quoted rows stay unpriced
+	Labels Labels   // nil: no tip or front end fee is recognised
+	Price  SOLPrice // nil: stable quoted rows stay unpriced
 }
 
 // ErrNotTx is returned for a reply that is not a transaction.

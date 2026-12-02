@@ -5,12 +5,14 @@ package app
 
 const (
 	// DisplayName is the product name as shown to people.
-	DisplayName = "Fillproof"
-	// Slug is the lower-case name: database schema, user agent, file names.
-	Slug = "fillproof"
+	DisplayName = "Tare"
+	// Slug is the lower-case name: database schema, binary, file names.
+	Slug = "tare"
+	// EnvPrefix starts the app's own environment variables (TARE_PUBLIC_MODE…).
+	EnvPrefix = "TARE_"
 	// Version is the build version.
 	Version = "0.1.0"
 )
 
 // UserAgent is sent to outside services. It names only the product.
-func UserAgent() string { return Slug + "/" + Version }
+const UserAgent = "tare/0.1"

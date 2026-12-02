@@ -1,0 +1,451 @@
+package cg
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mide-clp/longtail-platform/go/clients"
+)
+
+// Endpoint templates, as Sources lists them.
+const (
+	EpTradesRange = "/onchain/networks/solana/pools/{pool_address}/trades/range"
+	EpOHLCV       = "/onchain/networks/solana/pools/{pool_address}/ohlcv/{timeframe}"
+	EpTokenPools  = "/onchain/networks/solana/tokens/{token_address}/pools"
+	EpPoolsMulti  = "/onchain/networks/solana/pools/multi/{addresses}"
+	EpTokenPrice  = "/onchain/simple/networks/solana/token_price/{addresses}"
+	EpKey         = "/key"
+	EpWalletTrade = "/onchain/networks/solana/wallets/{address}/trades"
+	EpWalletPnL   = "/onchain/wallets/{address}/pnl"
+)
+
+// Query parameter names of the trades/range call. They come from
+// CoinGecko's documentation, not from a live call yet. [VERIFY: spikes S2, S3]
+const (
+	qFrom   = "from_timestamp"
+	qTo     = "to_timestamp"
+	qCursor = "cursor"
+)
+
+// MaxRange is the longest range one trades/range call may ask for.
+const MaxRange = 30 * 24 * time.Hour
+
+// Trade is one CoinGecko trade as returned (pick 1.3 field names), plus the
+// trade's own id.
+type Trade struct {
+	ID            string
+	PoolAddress   string
+	BlockNumber   int64
+	BlockTime     time.Time
+	TxHash        string
+	TxFromAddress string // a third party's address: hashed before it is stored
+	Kind          string // buy or sell, of the pool's base token
+	FromToken     string
+	ToToken       string
+	FromAmount    float64
+	ToAmount      float64
+	PriceFromUSD  float64
+	PriceToUSD    float64
+	VolumeUSD     float64
+	Anomalous     bool
+	SnapshotHash  string
+	FetchedAt     time.Time
+}
+
+type num float64
+
+func (n *num) UnmarshalJSON(b []byte) error {
+	s := strings.Trim(string(b), `"`)
+	if s == "" || s == "null" {
+		*n = 0
+		return nil
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return nil
+	}
+	*n = num(f)
+	return nil
+}
+
+type tradeAttrs struct {
+	BlockNumber    int64  `json:"block_number"`
+	BlockTimestamp string `json:"block_timestamp"`
+	TxHash         string `json:"tx_hash"`
+	TxFromAddress  string `json:"tx_from_address"`
+	Kind           string `json:"kind"`
+	FromToken      string `json:"from_token_address"`
+	ToToken        string `json:"to_token_address"`
+	FromAmount     num    `json:"from_token_amount"`
+	ToAmount       num    `json:"to_token_amount"`
+	PriceFromUSD   num    `json:"price_from_in_usd"`
+	PriceToUSD     num    `json:"price_to_in_usd"`
+	VolumeUSD      num    `json:"volume_in_usd"`
+	Anomalous      bool   `json:"is_anomalous"`
+}
+
+type tradesReply struct {
+	Data []struct {
+		ID         string     `json:"id"`
+		Attributes tradeAttrs `json:"attributes"`
+	} `json:"data"`
+	Meta struct {
+		NextCursor string `json:"next_cursor"`
+	} `json:"meta"`
+	Links struct {
+		Next string `json:"next"`
+	} `json:"links"`
+}
+
+// TradesPage is one page of a trades/range call.
+type TradesPage struct {
+	Trades []Trade
+	Next   string
+	Hash   string
+}
+
+// TradesRange reads one page of a pool's trades between from and to.
+func (c *Client) TradesRange(ctx context.Context, pool string, from, to time.Time, cursor string) (TradesPage, error) {
+	if c.NoAnalyst() {
+		return TradesPage{}, ErrNoAnalyst
+	}
+	if to.Sub(from) > MaxRange {
+		return TradesPage{}, fmt.Errorf("range longer than 30 days")
+	}
+	q := url.Values{}
+	q.Set(qFrom, strconv.FormatInt(from.Unix(), 10))
+	q.Set(qTo, strconv.FormatInt(to.Unix(), 10))
+	if cursor != "" {
+		q.Set(qCursor, cursor)
+	}
+	var out tradesReply
+	r, err := c.do(ctx, EpTradesRange, "/onchain/networks/"+Network+"/pools/"+url.PathEscape(pool)+"/trades/range", q, &out)
+	if err != nil {
+		if errors.Is(err, ErrNoAnalyst) {
+			c.mu.Lock()
+			c.noAnalyst = true
+			c.mu.Unlock()
+		}
+		return TradesPage{}, err
+	}
+	pg := TradesPage{Next: out.Meta.NextCursor, Hash: r.Hash}
+	for _, d := range out.Data {
+		a := d.Attributes
+		at, _ := time.Parse(time.RFC3339, a.BlockTimestamp)
+		pg.Trades = append(pg.Trades, Trade{ID: d.ID, PoolAddress: pool, BlockNumber: a.BlockNumber, BlockTime: at.UTC(),
+			TxHash: a.TxHash, TxFromAddress: a.TxFromAddress, Kind: a.Kind, FromToken: a.FromToken, ToToken: a.ToToken,
+			FromAmount: float64(a.FromAmount), ToAmount: float64(a.ToAmount), PriceFromUSD: float64(a.PriceFromUSD),
+			PriceToUSD: float64(a.PriceToUSD), VolumeUSD: float64(a.VolumeUSD), Anomalous: a.Anomalous,
+			SnapshotHash: r.Hash, FetchedAt: r.FetchedAt})
+	}
+	return pg, nil
+}
+
+// MaxPages bounds the paging of one range.
+const MaxPages = 200
+
+// TradesWindow reads every trade of a pool between from and to, split into
+// calls of at most 30 days and paged with the cursor.
+func (c *Client) TradesWindow(ctx context.Context, pool string, from, to time.Time) ([]Trade, int, error) {
+	var all []Trade
+	pages := 0
+	for start := from; start.Before(to); start = start.Add(MaxRange) {
+		end := start.Add(MaxRange)
+		if end.After(to) {
+			end = to
+		}
+		cursor := ""
+		for {
+			pg, err := c.TradesRange(ctx, pool, start, end, cursor)
+			if err != nil {
+				return all, pages, err
+			}
+			pages++
+			all = append(all, pg.Trades...)
+			if pg.Next == "" || pages >= MaxPages {
+				break
+			}
+			cursor = pg.Next
+		}
+	}
+	return all, pages, nil
+}
+
+// Candle is one OHLCV bar.
+type Candle struct {
+	At                     time.Time
+	Open, High, Low, Close float64
+	Volume                 float64
+}
+
+// OHLCV is one candles reply.
+type OHLCV struct {
+	Candles   []Candle
+	BaseMint  string
+	QuoteMint string
+	Hash      string
+}
+
+// Candles reads a pool's candles: timeframe "minute" or "second" (aggregate
+// 1), up to limit bars ending before before, priced in currency "token" (the
+// other side of the pool) or "usd", for the pool's base or quote token.
+func (c *Client) Candles(ctx context.Context, pool, timeframe string, before time.Time, limit int, currency, token string) (OHLCV, error) {
+	q := url.Values{}
+	q.Set("aggregate", "1")
+	q.Set("before_timestamp", strconv.FormatInt(before.Unix(), 10))
+	q.Set("limit", strconv.Itoa(limit))
+	q.Set("currency", currency)
+	if token != "" {
+		q.Set("token", token)
+	}
+	var out struct {
+		Data struct {
+			Attributes struct {
+				List [][]json.Number `json:"ohlcv_list"`
+			} `json:"attributes"`
+		} `json:"data"`
+		Meta struct {
+			Base struct {
+				Address string `json:"address"`
+			} `json:"base"`
+			Quote struct {
+				Address string `json:"address"`
+			} `json:"quote"`
+		} `json:"meta"`
+	}
+	r, err := c.do(ctx, EpOHLCV, "/onchain/networks/"+Network+"/pools/"+url.PathEscape(pool)+"/ohlcv/"+timeframe, q, &out)
+	if err != nil {
+		return OHLCV{}, err
+	}
+	o := OHLCV{BaseMint: out.Meta.Base.Address, QuoteMint: out.Meta.Quote.Address, Hash: r.Hash}
+	for _, row := range out.Data.Attributes.List {
+		if len(row) < 6 {
+			continue
+		}
+		f := func(i int) float64 { v, _ := row[i].Float64(); return v }
+		ts, _ := row[0].Int64()
+		o.Candles = append(o.Candles, Candle{At: time.Unix(ts, 0).UTC(), Open: f(1), High: f(2), Low: f(3), Close: f(4), Volume: f(5)})
+	}
+	return o, nil
+}
+
+// Pool is one pool's facts.
+type Pool struct {
+	Address       string
+	Name          string
+	Dex           string
+	BaseMint      string
+	QuoteMint     string
+	ReserveUSD    float64
+	Volume24USD   float64
+	CreatedAt     time.Time
+	BasePriceUSD  float64
+	QuotePriceUSD float64
+	Hash          string
+	FetchedAt     time.Time
+}
+
+type poolData struct {
+	ID         string `json:"id"`
+	Attributes struct {
+		Address       string `json:"address"`
+		Name          string `json:"name"`
+		ReserveUSD    num    `json:"reserve_in_usd"`
+		CreatedAt     string `json:"pool_created_at"`
+		BasePriceUSD  num    `json:"base_token_price_usd"`
+		QuotePriceUSD num    `json:"quote_token_price_usd"`
+		VolumeUSD     struct {
+			H24 num `json:"h24"`
+		} `json:"volume_usd"`
+	} `json:"attributes"`
+	Relationships struct {
+		BaseToken struct {
+			Data struct {
+				ID string `json:"id"`
+			} `json:"data"`
+		} `json:"base_token"`
+		QuoteToken struct {
+			Data struct {
+				ID string `json:"id"`
+			} `json:"data"`
+		} `json:"quote_token"`
+		Dex struct {
+			Data struct {
+				ID string `json:"id"`
+			} `json:"data"`
+		} `json:"dex"`
+	} `json:"relationships"`
+}
+
+func (p poolData) pool(hash string, at time.Time) Pool {
+	a := p.Attributes
+	created, _ := time.Parse(time.RFC3339, a.CreatedAt)
+	addr := a.Address
+	if addr == "" {
+		addr = stripPrefix(p.ID)
+	}
+	return Pool{Address: addr, Name: a.Name, Dex: p.Relationships.Dex.Data.ID,
+		BaseMint: stripPrefix(p.Relationships.BaseToken.Data.ID), QuoteMint: stripPrefix(p.Relationships.QuoteToken.Data.ID),
+		ReserveUSD: float64(a.ReserveUSD), Volume24USD: float64(a.VolumeUSD.H24), CreatedAt: created.UTC(),
+		BasePriceUSD: float64(a.BasePriceUSD), QuotePriceUSD: float64(a.QuotePriceUSD), Hash: hash, FetchedAt: at}
+}
+
+// TokenPools lists the pools that trade a token, in CoinGecko's order.
+func (c *Client) TokenPools(ctx context.Context, mint string) ([]Pool, error) {
+	q := url.Values{}
+	q.Set("page", "1")
+	var out struct {
+		Data []poolData `json:"data"`
+	}
+	r, err := c.do(ctx, EpTokenPools, "/onchain/networks/"+Network+"/tokens/"+url.PathEscape(mint)+"/pools", q, &out)
+	if err != nil {
+		return nil, err
+	}
+	var ps []Pool
+	for _, d := range out.Data {
+		ps = append(ps, d.pool(r.Hash, r.FetchedAt))
+	}
+	return ps, nil
+}
+
+// PoolsMulti reads up to 30 pools at once.
+func (c *Client) PoolsMulti(ctx context.Context, addrs []string) ([]Pool, error) {
+	if len(addrs) == 0 {
+		return nil, nil
+	}
+	if len(addrs) > 30 {
+		addrs = addrs[:30]
+	}
+	var out struct {
+		Data []poolData `json:"data"`
+	}
+	r, err := c.do(ctx, EpPoolsMulti, "/onchain/networks/"+Network+"/pools/multi/"+strings.Join(addrs, ","), nil, &out)
+	if err != nil {
+		return nil, err
+	}
+	var ps []Pool
+	for _, d := range out.Data {
+		ps = append(ps, d.pool(r.Hash, r.FetchedAt))
+	}
+	return ps, nil
+}
+
+// TokenPrices reads the USD price now of up to 30 tokens. A token with no
+// price is absent from the map.
+func (c *Client) TokenPrices(ctx context.Context, mints []string) (map[string]float64, error) {
+	if len(mints) == 0 {
+		return map[string]float64{}, nil
+	}
+	if len(mints) > 30 {
+		mints = mints[:30]
+	}
+	var out struct {
+		Data struct {
+			Attributes struct {
+				TokenPrices map[string]num `json:"token_prices"`
+			} `json:"attributes"`
+		} `json:"data"`
+	}
+	_, err := c.do(ctx, EpTokenPrice, "/onchain/simple/networks/"+Network+"/token_price/"+strings.Join(mints, ","), nil, &out)
+	if err != nil {
+		return nil, err
+	}
+	m := map[string]float64{}
+	for k, v := range out.Data.Attributes.TokenPrices {
+		if v > 0 {
+			m[k] = float64(v)
+		}
+	}
+	return m, nil
+}
+
+// Usage is the key's plan and monthly credits.
+type Usage struct {
+	Plan         string
+	MonthlyLimit int64
+	Used         int64
+	Remaining    int64
+	RatePerMin   int64
+}
+
+// KeyUsage reads /key.
+func (c *Client) KeyUsage(ctx context.Context) (Usage, error) {
+	var k clients.KeyUsage
+	_, err := c.do(ctx, EpKey, "/key", nil, &k)
+	if err != nil {
+		return Usage{}, err
+	}
+	return Usage{Plan: k.Plan, MonthlyLimit: k.MonthlyCallCredit, Used: k.CurrentTotalMonthlyCalls,
+		Remaining: k.CurrentRemainingMonthlyCalls, RatePerMin: k.RateLimitRequestPerMinute}, nil
+}
+
+// WalletTrade is one row of CoinGecko's wallet trades (F13). Its shape is
+// not confirmed on Solana. [VERIFY: spike S1]
+type WalletTrade struct {
+	TxHash string
+	Kind   string
+	Token  string
+	At     time.Time
+}
+
+// WalletTrades reads CoinGecko's own list of a wallet's trades.
+func (c *Client) WalletTrades(ctx context.Context, wallet string) ([]WalletTrade, error) {
+	var out struct {
+		Data []struct {
+			Attributes tradeAttrs `json:"attributes"`
+		} `json:"data"`
+	}
+	_, err := c.do(ctx, EpWalletTrade, "/onchain/networks/"+Network+"/wallets/"+url.PathEscape(wallet)+"/trades", nil, &out)
+	if err != nil {
+		return nil, err
+	}
+	var ts []WalletTrade
+	for _, d := range out.Data {
+		a := d.Attributes
+		at, _ := time.Parse(time.RFC3339, a.BlockTimestamp)
+		tok := a.ToToken
+		if a.Kind == "sell" {
+			tok = a.FromToken
+		}
+		ts = append(ts, WalletTrade{TxHash: a.TxHash, Kind: a.Kind, Token: tok, At: at})
+	}
+	return ts, nil
+}
+
+// WalletPnL is CoinGecko's realised P&L for a wallet (F17). [VERIFY: spike S1]
+type WalletPnL struct {
+	RealisedUSD float64
+	Tokens      map[string]float64
+}
+
+// WalletPnL reads CoinGecko's P&L for a wallet on Solana.
+func (c *Client) WalletPnL(ctx context.Context, wallet string) (WalletPnL, error) {
+	q := url.Values{}
+	q.Set("networks", Network)
+	var out struct {
+		Data struct {
+			Attributes struct {
+				RealisedUSD num `json:"realized_pnl_usd"`
+				Tokens      []struct {
+					Address     string `json:"address"`
+					RealisedUSD num    `json:"realized_pnl_usd"`
+				} `json:"tokens"`
+			} `json:"attributes"`
+		} `json:"data"`
+	}
+	_, err := c.do(ctx, EpWalletPnL, "/onchain/wallets/"+url.PathEscape(wallet)+"/pnl", q, &out)
+	if err != nil {
+		return WalletPnL{}, err
+	}
+	p := WalletPnL{RealisedUSD: float64(out.Data.Attributes.RealisedUSD), Tokens: map[string]float64{}}
+	for _, t := range out.Data.Attributes.Tokens {
+		p.Tokens[t.Address] = float64(t.RealisedUSD)
+	}
+	return p, nil
+}

@@ -7,8 +7,8 @@
 package venues
 
 import (
-	"fillproof/core/internal/ledger"
-	"fillproof/core/internal/solana/decode"
+	"github.com/mide-clp/tare/internal/ledger"
+	"github.com/mide-clp/tare/internal/solana/decode"
 )
 
 // Venue names a program family a swap ran on.
@@ -38,11 +38,11 @@ type Program struct {
 	Swap  bool
 }
 
-// Programs are the public program ids Fillproof names.
+// Programs are the public program ids the app names.
 var Programs = map[string]Program{
-	JupiterV6:                                      {Name: "Jupiter", Venue: VenueJupiter, Swap: true},
-	decode.CurveProgramID:                          {Name: "pump.fun", Venue: VenuePump, Swap: true},
-	decode.PumpSwapProgramID:                       {Name: "PumpSwap", Venue: VenuePumpSwap, Swap: true},
+	JupiterV6:                {Name: "Jupiter", Venue: VenueJupiter, Swap: true},
+	decode.CurveProgramID:    {Name: "pump.fun", Venue: VenuePump, Swap: true},
+	decode.PumpSwapProgramID: {Name: "PumpSwap", Venue: VenuePumpSwap, Swap: true},
 	"675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8": {Name: "Raydium", Venue: VenueRaydium, Swap: true},
 	"CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK": {Name: "Raydium CLMM", Venue: VenueRaydium, Swap: true},
 	"CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C": {Name: "Raydium CPMM", Venue: VenueRaydium, Swap: true},
