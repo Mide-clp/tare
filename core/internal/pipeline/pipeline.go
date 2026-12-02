@@ -7,6 +7,7 @@ package pipeline
 
 import (
 	"context"
+	"github.com/mide-clp/tare/internal/callctx"
 	"log"
 	"sync"
 	"time"
@@ -32,6 +33,9 @@ type Config struct {
 	Now func() time.Time
 	// InFlight bounds concurrent transaction reads.
 	InFlight int
+	// ReadBatch and PriceBatch bound one step's work on one wallet, so the
+	// pipeline goes round the wallets and none waits on a long one.
+	ReadBatch, PriceBatch int
 }
 
 // Engine holds the clients and the database.
@@ -59,6 +63,12 @@ func New(db *pgxpool.Pool, c *cg.Client, r *chain.Reader, h store.Hasher, cfg Co
 	if cfg.InFlight <= 0 {
 		cfg.InFlight = 8
 	}
+	if cfg.ReadBatch <= 0 {
+		cfg.ReadBatch = 100
+	}
+	if cfg.PriceBatch <= 0 {
+		cfg.PriceBatch = 25
+	}
 	return &Engine{DB: db, CG: c, Chain: r, Hash: h, Labels: swaps.DefaultLabels(), Cfg: cfg, Logf: log.Printf, busy: map[int64]bool{}}
 }
 
@@ -79,11 +89,12 @@ func (e *Engine) release(id int64) {
 	e.mu.Unlock()
 }
 
-// Step does one round of work: reads queued wallets, then prices pending
-// swaps. It returns whether anything was done.
+// Step does one round: one bounded step for each wallet with work, oldest
+// request first, so every wallet moves forward each round. It returns
+// whether anything was done.
 func (e *Engine) Step(ctx context.Context) (bool, error) {
 	did := false
-	rows, err := e.DB.Query(ctx, `select id, status from wallets where status in ('queued','reading','pricing') order by id`)
+	rows, err := e.DB.Query(ctx, `select id, status from wallets where status in ('queued','reading','pricing') order by updated_at, id`)
 	if err != nil {
 		return false, err
 	}
@@ -102,6 +113,9 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 	}
 	rows.Close()
 	for _, x := range ws {
+		if ctx.Err() != nil {
+			return did, ctx.Err()
+		}
 		if !e.claim(x.id) {
 			continue
 		}
@@ -113,18 +127,19 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 					e.fail(ctx, x.id, "The Solana node did not answer. Reading stopped; try again.", err)
 					return
 				}
-				did = true
-				fallthrough
 			case "pricing":
-				if err := e.PriceWallet(ctx, x.id); err != nil {
+				ready, err := e.PriceWallet(ctx, x.id)
+				if err != nil {
 					e.fail(ctx, x.id, "Pricing stopped: CoinGecko did not answer. Swaps read so far are kept.", err)
 					return
 				}
-				if err := e.Rebuild(ctx, x.id); err != nil {
-					e.Logf("rebuild positions: %v", err)
+				if ready {
+					if err := e.Rebuild(callctx.WithWallet(ctx, x.id), x.id); err != nil {
+						e.Logf("rebuild positions: %v", err)
+					}
 				}
-				did = true
 			}
+			did = true
 		}()
 	}
 	return did, nil
@@ -137,7 +152,7 @@ func (e *Engine) fail(ctx context.Context, id int64, words string, err error) {
 
 // RunUntilIdle steps until nothing is left to do (replay start, tests).
 func (e *Engine) RunUntilIdle(ctx context.Context) error {
-	for i := 0; i < 1000; i++ {
+	for i := 0; i < 100000; i++ {
 		did, err := e.Step(ctx)
 		if err != nil {
 			return err

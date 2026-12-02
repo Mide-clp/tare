@@ -28,10 +28,16 @@ type Counter struct {
 // Hook wires the counter into both clients.
 func (c Counter) Hook(g *cg.Client, r *chain.Reader) {
 	if g != nil {
-		g.OnCall = func(call cg.Call) { c.Add(CoinGecko, call.Endpoint, call.At, call.Err) }
+		g.OnCall = func(call cg.Call) {
+			c.Add(CoinGecko, call.Endpoint, call.At, call.Err)
+			c.ForWallet(call.Wallet, CoinGecko, call.At)
+		}
 	}
 	if r != nil {
-		r.OnCall = func(call chain.Call) { c.Add(Solana, call.Method, call.At, call.Err) }
+		r.OnCall = func(call chain.Call) {
+			c.Add(Solana, call.Method, call.At, call.Err)
+			c.ForWallet(call.Wallet, Solana, call.At)
+		}
 	}
 }
 
@@ -82,4 +88,15 @@ func SaveUsage(ctx context.Context, db *pgxpool.Pool, u *cg.Usage, at time.Time)
 	_, err := db.Exec(ctx, `insert into cg_usage (read_at, plan, monthly_limit, used, remaining) values ($1, $2, $3, $4, $5)
 		on conflict (read_at) do nothing`, at.UTC(), u.Plan, u.MonthlyLimit, u.Used, u.Remaining)
 	return err
+}
+
+// ForWallet counts one call against the report it was made for.
+func (c Counter) ForWallet(id int64, source string, at time.Time) {
+	if c.DB == nil || id == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, _ = c.DB.Exec(ctx, `insert into wallet_calls (wallet_id, day, source, calls) values ($1, $2, $3, 1)
+		on conflict (wallet_id, day, source) do update set calls = wallet_calls.calls + 1`, id, at.UTC().Format("2006-01-02"), source)
 }

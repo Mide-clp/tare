@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/jackc/pgx/v5"
+	"github.com/mide-clp/tare/internal/callctx"
 	"sync"
 	"time"
 
@@ -13,17 +15,108 @@ import (
 	"github.com/mide-clp/tare/internal/swaps"
 )
 
-// Read reads a wallet's transactions it does not have yet: on the first
-// read, back to the start of its window; after that, everything newer than
-// the newest signature read.
+// Read does one bounded step of a wallet's read. A queued wallet first
+// lists its signatures it does not have yet (on the first read, back to the
+// start of its window, at most the wallet's max_txs; after that, everything
+// newer than the newest read) into sig_queue. Each step then fetches at
+// most ReadBatch transactions from the queue, so one long wallet never
+// holds up the others. When the queue is empty the wallet moves to pricing.
 func (e *Engine) Read(ctx context.Context, id int64) error {
-	var addr string
+	ctx = callctx.WithWallet(ctx, id)
+	var addr, status string
 	var cursor *string
 	var from *time.Time
-	if err := e.DB.QueryRow(ctx, `select address, cursor_sig, window_from from wallets where id = $1`, id).Scan(&addr, &cursor, &from); err != nil {
+	var maxTxs int
+	if err := e.DB.QueryRow(ctx, `select address, status, cursor_sig, window_from, max_txs from wallets where id = $1`, id).
+		Scan(&addr, &status, &cursor, &from, &maxTxs); err != nil {
 		return err
 	}
+	if e.Cfg.MaxTxs > 0 && (maxTxs <= 0 || maxTxs > e.Cfg.MaxTxs) {
+		maxTxs = e.Cfg.MaxTxs
+	}
 	now := e.Cfg.Now()
+	if status == "queued" {
+		if err := e.listSignatures(ctx, id, addr, cursor, from, maxTxs, now); err != nil {
+			return err
+		}
+	}
+
+	type queued struct {
+		sig  string
+		slot int64
+		at   *time.Time
+	}
+	rows, err := e.DB.Query(ctx, `select signature, slot, block_time from sig_queue where wallet_id = $1 order by slot desc, signature limit $2`, id, e.Cfg.ReadBatch)
+	if err != nil {
+		return err
+	}
+	var todo []queued
+	for rows.Next() {
+		var q queued
+		if err := rows.Scan(&q.sig, &q.slot, &q.at); err != nil {
+			rows.Close()
+			return err
+		}
+		todo = append(todo, q)
+	}
+	rows.Close()
+
+	sem := make(chan struct{}, e.Cfg.InFlight)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var firstErr error
+	for _, q := range todo {
+		q := q
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			raw, err := e.Chain.Transaction(ctx, q.sig)
+			if err == nil && raw == nil {
+				err = fmt.Errorf("transaction not found")
+			}
+			if err == nil {
+				s := chain.Sig{Signature: q.sig, Slot: q.slot}
+				if q.at != nil {
+					bt := q.at.Unix()
+					s.BlockTime = &bt
+				}
+				err = e.storeTx(ctx, id, addr, s, raw)
+			}
+			if err == nil {
+				_, err = e.DB.Exec(ctx, `delete from sig_queue where wallet_id = $1 and signature = $2`, id, q.sig)
+			}
+			if err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+				}
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return firstErr
+	}
+	var left int
+	if err := e.DB.QueryRow(ctx, `select count(*) from sig_queue where wallet_id = $1`, id).Scan(&left); err != nil {
+		return err
+	}
+	next := "reading"
+	if left == 0 {
+		next = "pricing"
+	}
+	_, err = e.DB.Exec(ctx, `update wallets set status = $2,
+		txs_read = (select count(*) from txs where wallet_id = $1),
+		txs_total = (select count(*) from txs where wallet_id = $1) + $3,
+		swaps_found = (select count(*) from swaps where wallet_id = $1), updated_at = now() where id = $1`, id, next, left)
+	return err
+}
+
+// listSignatures pages the wallet's signatures into sig_queue.
+func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, cursor *string, from *time.Time, maxTxs int, now time.Time) error {
 	if from == nil {
 		f := now.Add(-e.Cfg.Window)
 		from = &f
@@ -39,14 +132,8 @@ func (e *Engine) Read(ctx context.Context, id int64) error {
 	if err := e.DB.QueryRow(ctx, `insert into reader_runs (wallet_id, kind) values ($1, $2) returning id`, id, kind).Scan(&runID); err != nil {
 		return err
 	}
-	if _, err := e.DB.Exec(ctx, `update wallets set status = 'reading', status_note = null, updated_at = now() where id = $1`, id); err != nil {
-		return err
-	}
-
-	// Page the signatures.
 	var sigs []chain.Sig
-	before := ""
-	until := ""
+	before, until := "", ""
 	if cursor != nil {
 		until = *cursor
 	}
@@ -64,89 +151,35 @@ func (e *Engine) Read(ctx context.Context, id int64) error {
 			}
 			sigs = append(sigs, s)
 		}
-		if stop || len(ps) == 0 {
+		if stop || len(ps) == 0 || (maxTxs > 0 && len(sigs) >= maxTxs) {
 			break
 		}
 		before = ps[len(ps)-1].Signature
-		if e.Cfg.MaxTxs > 0 && len(sigs) >= e.Cfg.MaxTxs {
-			break
-		}
 	}
-	if e.Cfg.MaxTxs > 0 && len(sigs) > e.Cfg.MaxTxs {
-		sigs = sigs[:e.Cfg.MaxTxs]
+	if maxTxs > 0 && len(sigs) > maxTxs {
+		sigs = sigs[:maxTxs]
 	}
-	// Which are new.
-	have := map[string]bool{}
-	rows, err := e.DB.Query(ctx, `select signature from txs where wallet_id = $1`, id)
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var s string
-		_ = rows.Scan(&s)
-		have[s] = true
-	}
-	rows.Close()
-	var todo []chain.Sig
+	b := &pgx.Batch{}
 	for _, s := range sigs {
-		if !have[s.Signature] {
-			todo = append(todo, s)
+		var at *time.Time
+		if t := s.At(); !t.IsZero() {
+			at = &t
 		}
+		b.Queue(`insert into sig_queue (wallet_id, signature, slot, block_time, err)
+			select $1, $2, $3, $4, $5 where not exists (select 1 from txs where wallet_id = $1 and signature = $2)
+			on conflict do nothing`, id, s.Signature, s.Slot, at, s.Failed())
 	}
-	if _, err := e.DB.Exec(ctx, `update wallets set txs_total = txs_read + $2, updated_at = now() where id = $1`, id, len(todo)); err != nil {
+	if err := e.DB.SendBatch(ctx, b).Close(); err != nil {
 		return err
-	}
-
-	// Fetch and store, at most InFlight at once.
-	sem := make(chan struct{}, e.Cfg.InFlight)
-	var wg sync.WaitGroup
-	var mu sync.Mutex
-	var firstErr error
-	read := 0
-	for _, s := range todo {
-		s := s
-		wg.Add(1)
-		sem <- struct{}{}
-		go func() {
-			defer wg.Done()
-			defer func() { <-sem }()
-			raw, err := e.Chain.Transaction(ctx, s.Signature)
-			if err == nil && raw == nil {
-				err = fmt.Errorf("transaction not found")
-			}
-			if err == nil {
-				err = e.storeTx(ctx, id, addr, s, raw)
-			}
-			mu.Lock()
-			defer mu.Unlock()
-			if err != nil {
-				if firstErr == nil {
-					firstErr = err
-				}
-				return
-			}
-			read++
-			if read%10 == 0 {
-				_, _ = e.DB.Exec(ctx, `update wallets set txs_read = (select count(*) from txs where wallet_id = $1), updated_at = now() where id = $1`, id)
-			}
-		}()
-	}
-	wg.Wait()
-	if firstErr != nil {
-		e.endRun(ctx, runID, read, firstErr)
-		return firstErr
 	}
 	newest, oldest := "", ""
 	if len(sigs) > 0 {
 		newest, oldest = sigs[0].Signature, sigs[len(sigs)-1].Signature
 	}
-	_, err = e.DB.Exec(ctx, `update wallets set status = 'pricing',
-		txs_read = (select count(*) from txs where wallet_id = $1),
-		txs_total = (select count(*) from txs where wallet_id = $1),
-		swaps_found = (select count(*) from swaps where wallet_id = $1),
+	_, err := e.DB.Exec(ctx, `update wallets set status = 'reading', status_note = null,
 		cursor_sig = coalesce(nullif($2, ''), cursor_sig), oldest_sig = coalesce(oldest_sig, nullif($3, '')),
 		window_to = greatest(window_to, $4), updated_at = now() where id = $1`, id, newest, oldest, now)
-	e.endRun(ctx, runID, read, nil)
+	e.endRun(ctx, runID, len(sigs), err)
 	return err
 }
 

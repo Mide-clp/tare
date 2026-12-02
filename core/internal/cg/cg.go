@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mide-clp/tare/internal/callctx"
 	"io"
 	"net/http"
 	"net/url"
@@ -46,6 +47,7 @@ type Call struct {
 	At       time.Time
 	Err      error
 	Replay   bool
+	Wallet   int64 // the report the call was made for (callctx), 0 when none
 }
 
 // Client is the CoinGecko onchain client.
@@ -122,7 +124,7 @@ func (c *Client) do(ctx context.Context, endpoint, path string, q url.Values, ou
 		u += "?" + q.Encode()
 	}
 	r, err := c.get.GetJSON(clients.Fresh(ctx), u, c.headers(), out)
-	call := Call{Endpoint: endpoint, URL: clients.SafeURL(u), At: time.Now().UTC(), Err: err, Replay: c.replay}
+	call := Call{Endpoint: endpoint, URL: clients.SafeURL(u), At: time.Now().UTC(), Err: err, Replay: c.replay, Wallet: callctx.Wallet(ctx)}
 	if r != nil {
 		call.Hash = r.Hash
 		if r.Status == 401 || r.Status == 403 {

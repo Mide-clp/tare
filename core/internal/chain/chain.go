@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mide-clp/tare/internal/callctx"
 	"os"
 	"path/filepath"
 	"time"
@@ -33,6 +34,7 @@ type Call struct {
 	Method string
 	At     time.Time
 	Err    error
+	Wallet int64 // the report the call was made for (callctx), 0 when none
 }
 
 // Reader reads a wallet's history.
@@ -94,7 +96,7 @@ func (r *Reader) call(ctx context.Context, method string, params any, out any) e
 	var raw json.RawMessage
 	err := r.rpc.Call(ctx, method, params, &raw)
 	if r.OnCall != nil {
-		r.OnCall(Call{Method: method, At: time.Now().UTC(), Err: err})
+		r.OnCall(Call{Method: method, At: time.Now().UTC(), Err: err, Wallet: callctx.Wallet(ctx)})
 	}
 	if err != nil {
 		return err

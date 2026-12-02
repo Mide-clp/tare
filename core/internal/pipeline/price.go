@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/mide-clp/tare/internal/callctx"
 	"math"
 	"sort"
 	"strings"
@@ -50,14 +51,16 @@ type pendingSwap struct {
 	Raw       []byte
 }
 
-// PriceWallet prices every pending swap of a wallet.
-func (e *Engine) PriceWallet(ctx context.Context, id int64) error {
+// PriceWallet prices at most PriceBatch pending swaps of a wallet, oldest
+// first, and reports whether none is left (the wallet is ready).
+func (e *Engine) PriceWallet(ctx context.Context, id int64) (bool, error) {
+	ctx = callctx.WithWallet(ctx, id)
 	rows, err := e.DB.Query(ctx, `select s.id, s.signature, s.mint, s.side, s.token_raw::text, s.token_decimals, s.quote_mint,
 		s.quote_raw::text, s.quote_decimals, s.slot, s.block_time, s.fee_base + s.fee_priority + s.tip + s.front_end_fee, s.multi_pool, t.raw
 		from swaps s join txs t on t.wallet_id = s.wallet_id and t.signature = s.signature
-		where s.wallet_id = $1 and s.status = 'pending' order by s.block_time`, id)
+		where s.wallet_id = $1 and s.status = 'pending' order by s.block_time, s.id limit $2`, id, e.Cfg.PriceBatch)
 	if err != nil {
-		return err
+		return false, err
 	}
 	var ps []pendingSwap
 	for rows.Next() {
@@ -65,7 +68,7 @@ func (e *Engine) PriceWallet(ctx context.Context, id int64) error {
 		if err := rows.Scan(&p.ID, &p.Sig, &p.Mint, &p.Side, &p.TokenRaw, &p.TokenDec, &p.QuoteMint, &p.QuoteRaw, &p.QuoteDec,
 			&p.Slot, &p.At, &p.Fees, &p.Multi, &p.Raw); err != nil {
 			rows.Close()
-			return err
+			return false, err
 		}
 		ps = append(ps, p)
 	}
@@ -76,17 +79,19 @@ func (e *Engine) PriceWallet(ctx context.Context, id int64) error {
 				// fall through to candles: price what can be priced
 				e.Logf("no Analyst access: pricing from candles")
 			} else {
-				return fmt.Errorf("price %s: %w", short(p.Sig), err)
+				return false, fmt.Errorf("price %s: %w", short(p.Sig), err)
 			}
 		}
 	}
 	// Left-out swaps (token-to-token) still get their size and their cost-basis row.
 	if err := e.sizeLeftOut(ctx, id); err != nil {
-		return err
+		return false, err
 	}
-	_, err = e.DB.Exec(ctx, `update wallets set status = case when exists (select 1 from swaps where wallet_id = $1 and status = 'pending')
-		then 'pricing' else 'ready' end, swaps_found = (select count(*) from swaps where wallet_id = $1), updated_at = now() where id = $1`, id)
-	return err
+	var status string
+	err = e.DB.QueryRow(ctx, `update wallets set status = case when exists (select 1 from swaps where wallet_id = $1 and status = 'pending')
+		then 'pricing' else 'ready' end, swaps_found = (select count(*) from swaps where wallet_id = $1), updated_at = now() where id = $1
+		returning status`, id).Scan(&status)
+	return status == "ready", err
 }
 
 func short(s string) string {
