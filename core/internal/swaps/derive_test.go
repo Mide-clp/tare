@@ -50,7 +50,7 @@ func jupiterBuy(failed bool) synth.TxSpec {
 			{Program: synth.SystemProgram, Accounts: []string{wallet, synth.JitoTip}, Data: append([]byte{2, 0, 0, 0}, synth.U64(tip)...)},
 			{Program: synth.SystemProgram, Accounts: []string{wallet, frontEnd}, Data: append([]byte{2, 0, 0, 0}, synth.U64(feFee)...)},
 		},
-		Inner: map[int][]synth.Ix{1: {{Program: synth.RaydiumAMM, Accounts: []string{pool, vault, qvault, wallet, ata}, Data: []byte{9, 1}}}},
+		Inner:       map[int][]synth.Ix{1: {{Program: synth.RaydiumAMM, Accounts: []string{pool, vault, qvault, wallet, ata}, Data: []byte{9, 1}}}},
 		PreLamports: map[string]uint64{wallet: pre, ata: 0, qvault: 900_000_000_000, synth.JitoTip: 5_000_000_000, frontEnd: 1_000_000},
 		PreTok:      []synth.Balance{{Account: vault, Mint: mint, Owner: pool, Amount: 900_000_000_000, Decimals: 6}},
 	}

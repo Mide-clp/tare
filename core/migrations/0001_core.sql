@@ -31,6 +31,8 @@ create table txs (
     fee_lamports bigint not null default 0,
     fee_payer    boolean not null default false,
     route        text,
+    sol_delta    bigint not null default 0,
+    sol_after    bigint,
     raw          jsonb not null,
     raw_hash     text not null,
     fetched_at   timestamptz not null default now(),

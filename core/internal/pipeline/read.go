@@ -175,9 +175,13 @@ func (e *Engine) storeTx(ctx context.Context, id int64, addr string, s chain.Sig
 		return err
 	}
 	defer tx.Rollback(ctx)
-	ct, err := tx.Exec(ctx, `insert into txs (wallet_id, signature, slot, block_time, failed, fee_lamports, fee_payer, route, raw, raw_hash)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict do nothing`,
-		id, f.Signature, f.Slot, f.BlockTime, f.Failed, f.FeeLamports, f.FeePayer, nullStr(f.Route.Label()), raw, hex.EncodeToString(sum[:]))
+	var after *int64
+	if f.SOLAfter >= 0 {
+		after = &f.SOLAfter
+	}
+	ct, err := tx.Exec(ctx, `insert into txs (wallet_id, signature, slot, block_time, failed, fee_lamports, fee_payer, route, sol_delta, sol_after, raw, raw_hash)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) on conflict do nothing`,
+		id, f.Signature, f.Slot, f.BlockTime, f.Failed, f.FeeLamports, f.FeePayer, nullStr(f.Route.Label()), f.SOLDelta, after, raw, hex.EncodeToString(sum[:]))
 	if err != nil {
 		return err
 	}

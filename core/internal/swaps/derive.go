@@ -125,6 +125,7 @@ type Facts struct {
 	Legs        []Leg
 	Entries     []Entry
 	SOLDelta    int64 // the wallet's lamport change, fees included
+	SOLAfter    int64 // the wallet's lamports after the transaction; -1 when unknown
 }
 
 // Derive reads one getTransaction result for wallet.
@@ -161,8 +162,10 @@ func Derive(raw json.RawMessage, wallet string, labels ledger.Labels) (*Facts, e
 	if f.FeePayer {
 		f.FeeLamports = meta.Meta.Fee
 	}
+	f.SOLAfter = -1
 	if wi >= 0 && wi < len(tx.Meta.PostBalances) && wi < len(tx.Meta.PreBalances) {
 		f.SOLDelta = int64(tx.Meta.PostBalances[wi]) - int64(tx.Meta.PreBalances[wi])
+		f.SOLAfter = int64(tx.Meta.PostBalances[wi])
 	}
 	var outer, inner []string
 	for _, ix := range tx.Outer {

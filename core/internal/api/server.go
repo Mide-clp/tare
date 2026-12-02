@@ -1,0 +1,388 @@
+// Package api serves the JSON the web reads (the private API contract): the
+// shell's status and sources, wallets, the wallet summary (H1), the costs
+// and swaps (H2, F5, F6) and the CSV exports. Every word it sends is plain;
+// third-party addresses never leave the database except as hashes.
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mide-clp/longtail-platform/go/controls"
+
+	"github.com/mide-clp/tare/internal/app"
+	"github.com/mide-clp/tare/internal/pipeline"
+)
+
+// Info is what the server knows about how it was started.
+type Info struct {
+	Mode       string // "replay" or "live"
+	DataLabel  string // "Synthetic data", "Recorded on 28 November 2026"; "" in live
+	RecordedOn string // YYYY-MM-DD for a dated recording
+	Synthetic  bool
+	PublicMode bool   // the hosted copy: read only
+	RPCHost    string // host of the Solana node, or "replay"
+}
+
+// Server holds what the handlers need.
+type Server struct {
+	DB     *pgxpool.Pool
+	Engine *pipeline.Engine
+	Info   Info
+	// Wake is called after a write that queued work (add, refresh).
+	Wake func()
+	// Static serves the web build for every path outside /api; nil: 404.
+	Static http.Handler
+
+	addMu   sync.Mutex
+	addLast []time.Time
+}
+
+// Handler is the whole HTTP surface.
+func (s *Server) Handler() http.Handler {
+	m := http.NewServeMux()
+	m.HandleFunc("GET /healthz", s.healthz)
+	m.HandleFunc("GET /api/status", s.status)
+	m.HandleFunc("GET /api/sources", s.sources)
+	m.HandleFunc("GET /api/guide/live", s.guideLive)
+	m.HandleFunc("POST /api/stop", s.stop)
+	m.HandleFunc("POST /api/resume", s.resume)
+
+	m.HandleFunc("GET /api/wallets", s.listWallets)
+	m.HandleFunc("POST /api/wallets", s.addWallet)
+	m.HandleFunc("GET /api/wallets/{id}", s.getWallet)
+	m.HandleFunc("POST /api/wallets/{id}/refresh", s.refreshWallet)
+	m.HandleFunc("GET /api/wallets/{id}/summary", s.summary)
+	m.HandleFunc("GET /api/wallets/{id}/txs", s.txs)
+	m.HandleFunc("GET /api/wallets/{id}/export.csv", s.txsCSV)
+	m.HandleFunc("GET /api/wallets/{id}/costs", s.costs)
+	m.HandleFunc("GET /api/wallets/{id}/swaps", s.swaps)
+	m.HandleFunc("GET /api/wallets/{id}/costs.csv", s.costsCSV)
+	m.HandleFunc("GET /api/swaps/{sig}", s.swapDetail)
+	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		fail(w, http.StatusNotFound, "not_found", "There is nothing at this address.")
+	})
+	if s.Static != nil {
+		m.Handle("/", s.Static)
+	}
+	return s.guard(m)
+}
+
+// guard refuses writes from another site (the Origin must be this server)
+// and every write in public mode.
+func (s *Server) guard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if s.Info.PublicMode {
+			fail(w, http.StatusForbidden, "public_mode", "This copy is read only.")
+			return
+		}
+		if o := r.Header.Get("Origin"); o != "" {
+			u, err := url.Parse(o)
+			if err != nil || u.Host != r.Host {
+				fail(w, http.StatusForbidden, "origin", "Changes must come from this app's own page.")
+				return
+			}
+		}
+		if ct := r.Header.Get("Content-Type"); r.ContentLength > 0 && !strings.HasPrefix(ct, "application/json") {
+			fail(w, http.StatusUnsupportedMediaType, "json_only", "Send JSON.")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// --- helpers
+
+func send(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func ok(w http.ResponseWriter, v any) { send(w, http.StatusOK, v) }
+
+func fail(w http.ResponseWriter, code int, c, words string) {
+	send(w, code, map[string]any{"error": words, "code": c})
+}
+
+func (s *Server) dbFail(w http.ResponseWriter, err error) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		fail(w, http.StatusNotFound, "not_found", "There is no such wallet or swap.")
+		return
+	}
+	if s.Engine != nil && s.Engine.Logf != nil {
+		s.Engine.Logf("api: %v", err)
+	}
+	fail(w, http.StatusInternalServerError, "database", "The database did not answer. Try again.")
+}
+
+func walletID(r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return id, err == nil && id > 0
+}
+
+func intParam(r *http.Request, name string, def, lo, hi int) int {
+	v, err := strconv.Atoi(r.URL.Query().Get(name))
+	if err != nil {
+		return def
+	}
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+func parseTime(s string, end bool) (time.Time, bool) {
+	if s == "" {
+		return time.Time{}, false
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t.UTC(), true
+	}
+	if t, err := time.Parse("2006-01-02", s); err == nil {
+		if end {
+			t = t.Add(24*time.Hour - time.Nanosecond)
+		}
+		return t, true
+	}
+	return time.Time{}, false
+}
+
+// Range is the window a wallet read covers.
+type Range struct {
+	From time.Time `json:"from"`
+	To   time.Time `json:"to"`
+}
+
+// rangeOf takes the wallet's window, narrowed by from, to or day.
+func rangeOf(r *http.Request, w Wallet) Range {
+	var rg Range
+	if w.WindowFrom != nil {
+		rg.From = *w.WindowFrom
+	}
+	if w.WindowTo != nil {
+		rg.To = *w.WindowTo
+	} else {
+		rg.To = time.Now().UTC()
+	}
+	q := r.URL.Query()
+	if d, ok := parseTime(q.Get("day"), false); ok {
+		return Range{From: d, To: d.Add(24*time.Hour - time.Nanosecond)}
+	}
+	if t, ok := parseTime(q.Get("from"), false); ok {
+		rg.From = t
+	}
+	if t, ok := parseTime(q.Get("to"), true); ok {
+		rg.To = t
+	}
+	return rg
+}
+
+func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.DB.Ping(ctx); err != nil {
+		fail(w, http.StatusServiceUnavailable, "database", "The database did not answer.")
+		return
+	}
+	ok(w, map[string]any{"ok": true, "app": app.DisplayName, "version": app.Version})
+}
+
+// --- shell
+
+type cgStatus struct {
+	Plan         *string `json:"plan"`
+	CallsToday   int     `json:"calls_today"`
+	CreditsToday int     `json:"credits_today"`
+	MonthlyLimit *int64  `json:"monthly_limit"`
+	Used         *int64  `json:"used"`
+	Remaining    *int64  `json:"remaining"`
+	Analyst      bool    `json:"analyst"`
+}
+
+func (s *Server) statusObj(ctx context.Context) map[string]any {
+	var lastRead *time.Time
+	_ = s.DB.QueryRow(ctx, `select max(finished_at) from reader_runs where error is null`).Scan(&lastRead)
+	var c cgStatus
+	_ = s.DB.QueryRow(ctx, `select coalesce(sum(calls), 0) from source_calls where day = current_date and source = 'coingecko'`).Scan(&c.CallsToday)
+	c.CreditsToday = c.CallsToday // one credit a call on the Pro API
+	_ = s.DB.QueryRow(ctx, `select plan, monthly_limit, used, remaining from cg_usage order by read_at desc limit 1`).
+		Scan(&c.Plan, &c.MonthlyLimit, &c.Used, &c.Remaining)
+	c.Analyst = s.Engine == nil || s.Engine.CG == nil || !s.Engine.CG.NoAnalyst()
+	var rpcErrs, rpcCalls int
+	_ = s.DB.QueryRow(ctx, `select coalesce(sum(errors), 0), coalesce(sum(calls), 0) from source_calls
+		where source = 'rpc' and last_at > now() - interval '10 minutes'`).Scan(&rpcErrs, &rpcCalls)
+	var label, rec any
+	if s.Info.DataLabel != "" {
+		label = s.Info.DataLabel
+	}
+	if s.Info.RecordedOn != "" {
+		rec = s.Info.RecordedOn
+	}
+	return map[string]any{
+		"mode": s.Info.Mode, "data_label": label, "recorded_on": rec, "synthetic": s.Info.Synthetic,
+		"stopped": controls.Killed(ctx, s.DB), "practice": true, "public_mode": s.Info.PublicMode,
+		"can_add_wallet": s.Info.Mode == "live" && !s.Info.PublicMode,
+		"last_read":      lastRead, "cg": c, "rpc_ok": rpcCalls == 0 || rpcErrs < rpcCalls, "version": app.Version,
+	}
+}
+
+func (s *Server) status(w http.ResponseWriter, r *http.Request) { ok(w, s.statusObj(r.Context())) }
+
+func (s *Server) stop(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body)
+	if err := controls.SetKill(r.Context(), s.DB, true); err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	ok(w, s.statusObj(r.Context()))
+}
+
+func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Confirm bool `json:"confirm"`
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body)
+	if !body.Confirm {
+		fail(w, http.StatusBadRequest, "confirm", "Resuming needs a confirmation.")
+		return
+	}
+	if err := controls.SetKill(r.Context(), s.DB, false); err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	ok(w, s.statusObj(r.Context()))
+}
+
+type endpointUse struct {
+	Path   string     `json:"path"`
+	Calls  int        `json:"calls"`
+	Last   *time.Time `json:"last"`
+	Errors int        `json:"errors"`
+}
+
+type sourceUse struct {
+	Name         string        `json:"name"`
+	Kind         string        `json:"kind"`
+	Provides     string        `json:"provides"`
+	Host         string        `json:"host,omitempty"`
+	LastRead     *time.Time    `json:"last_read"`
+	CallsToday   int           `json:"calls_today"`
+	CreditsToday *int          `json:"credits_today,omitempty"`
+	ErrorsToday  int           `json:"errors_today"`
+	LastError    *string       `json:"last_error"`
+	OK           bool          `json:"ok"`
+	Endpoints    []endpointUse `json:"endpoints"`
+}
+
+func (s *Server) sourceUse(ctx context.Context, kind string) (sourceUse, error) {
+	u := sourceUse{Kind: kind, Endpoints: []endpointUse{}}
+	rows, err := s.DB.Query(ctx, `select endpoint, sum(calls)::int, max(last_at), sum(errors)::int,
+		sum(calls) filter (where day = current_date), sum(errors) filter (where day = current_date)
+		from source_calls where source = $1 group by endpoint order by endpoint`, kind)
+	if err != nil {
+		return u, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var e endpointUse
+		var today, errsToday *int64
+		if err := rows.Scan(&e.Path, &e.Calls, &e.Last, &e.Errors, &today, &errsToday); err != nil {
+			return u, err
+		}
+		if today != nil {
+			u.CallsToday += int(*today)
+		}
+		if errsToday != nil {
+			u.ErrorsToday += int(*errsToday)
+		}
+		if e.Last != nil && (u.LastRead == nil || e.Last.After(*u.LastRead)) {
+			u.LastRead = e.Last
+		}
+		u.Endpoints = append(u.Endpoints, e)
+	}
+	_ = s.DB.QueryRow(ctx, `select last_error from source_calls where source = $1 and last_error is not null order by last_at desc limit 1`, kind).Scan(&u.LastError)
+	u.OK = u.CallsToday == 0 || u.ErrorsToday < u.CallsToday
+	return u, rows.Err()
+}
+
+func (s *Server) sources(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	cgu, err := s.sourceUse(ctx, "coingecko")
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	cgu.Name = "CoinGecko API"
+	cgu.Provides = "Every trade in each pool you swapped in, the 1-minute candles, the pools of each token, token prices and the key's usage."
+	credits := cgu.CallsToday
+	cgu.CreditsToday = &credits
+	rpc, err := s.sourceUse(ctx, "rpc")
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	rpc.Name = "Solana node"
+	rpc.Provides = "Your wallet's transactions: what you swapped, through which route, and every fee and tip."
+	rpc.Host = s.Info.RPCHost
+	snaps := []map[string]any{}
+	rows, err := s.DB.Query(ctx, `select hash, url, fetched_at, source from snapshots order by fetched_at desc limit 50`)
+	if err == nil {
+		for rows.Next() {
+			var h, u, src string
+			var at time.Time
+			if rows.Scan(&h, &u, &at, &src) == nil {
+				snaps = append(snaps, map[string]any{"hash": h, "url": u, "fetched_at": at, "source": src})
+			}
+		}
+		rows.Close()
+	}
+	ok(w, map[string]any{
+		"sources":     []sourceUse{cgu, rpc},
+		"cross_check": map[string]any{"status": "not_available", "reason": "Not built yet."},
+		"pnl_check":   map[string]any{"status": "not_available", "reason": "Not built yet."},
+		"snapshots":   snaps,
+	})
+}
+
+func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var wallets, swaps, priced, left, gradeA, calls int
+	_ = s.DB.QueryRow(ctx, `select (select count(*) from wallets), (select count(*) from swaps),
+		(select count(*) from swaps where status = 'priced'), (select count(*) from swaps where status = 'left_out'),
+		(select count(*) from benchmarks where grade = 'A'),
+		(select coalesce(sum(calls), 0) from source_calls where day = current_date and source = 'coingecko')`).
+		Scan(&wallets, &swaps, &priced, &left, &gradeA, &calls)
+	var share any
+	if priced > 0 {
+		share = float64(gradeA) / float64(priced)
+	}
+	st := s.statusObj(ctx)
+	ok(w, map[string]any{
+		"wallets": wallets, "swaps": swaps, "swaps_priced": priced, "swaps_left_out": left, "share_grade_a": share,
+		"calls_today": calls, "credits_today": calls, "mode": st["mode"], "recorded_on": st["recorded_on"], "data_label": st["data_label"],
+		"practice_mode": true, "stopped": st["stopped"], "glossary_count": nil, "version": app.Version,
+	})
+}
