@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"math/big"
+	"sort"
 	"time"
 
 	"github.com/mide-clp/tare/internal/basis"
@@ -53,6 +54,7 @@ func (e *Engine) Rebuild(ctx context.Context, id int64) error {
 			held = append(held, m)
 		}
 	}
+	sort.Strings(held) // a fixed order: the call's URL is the replay file's name
 	marks := map[string]float64{}
 	var markedAt *time.Time
 	if len(held) > 0 {

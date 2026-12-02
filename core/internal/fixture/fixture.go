@@ -1,0 +1,185 @@
+// Package fixture records a replay set and starts the app on one (F7 Replay
+// mode). A set is a folder of CoinGecko replies (named as the platform's
+// replay transport names them), Solana node replies (named by chain's
+// FixtureName) and manifest.json, which says what the set is and when it was
+// made. The app shows "Synthetic data" or "Recorded on <date>" from it.
+package fixture
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/mide-clp/tare/internal/app"
+	"github.com/mide-clp/tare/internal/cg"
+	"github.com/mide-clp/tare/internal/chain"
+	"github.com/mide-clp/tare/internal/pipeline"
+	"github.com/mide-clp/tare/internal/store"
+)
+
+// ManifestName is the set's description file.
+const ManifestName = "manifest.json"
+
+// Manifest says what a replay set holds.
+type Manifest struct {
+	App         string    `json:"app"`
+	Label       string    `json:"label"`       // "Synthetic data" or "Recorded on 9 December 2026"
+	Synthetic   bool      `json:"synthetic"`   // made up by the synthetic world, never a real wallet
+	RecordedOn  string    `json:"recorded_on"` // YYYY-MM-DD, "" for synthetic
+	Now         time.Time `json:"now"`         // the clock the recording ran at
+	Wallet      string    `json:"wallet"`
+	WalletLabel string    `json:"wallet_label"`
+	WindowFrom  time.Time `json:"window_from"`
+	WindowTo    time.Time `json:"window_to"`
+	SOLUSDPool  string    `json:"sol_usd_pool"`
+	Files       int       `json:"files"`
+	Engine      string    `json:"engine"`
+}
+
+// Load reads a set's manifest.
+func Load(dir string) (Manifest, error) {
+	var m Manifest
+	b, err := os.ReadFile(filepath.Join(dir, ManifestName))
+	if err != nil {
+		return m, err
+	}
+	err = json.Unmarshal(b, &m)
+	return m, err
+}
+
+// Pick chooses the set to replay under root: a dated recording when one
+// exists (the newest), else the synthetic set.
+func Pick(root string) (string, error) {
+	rec := filepath.Join(root, "recorded")
+	ents, _ := os.ReadDir(rec)
+	var dated []string
+	for _, e := range ents {
+		if e.IsDir() {
+			if _, err := os.Stat(filepath.Join(rec, e.Name(), ManifestName)); err == nil {
+				dated = append(dated, e.Name())
+			}
+		}
+	}
+	if len(dated) > 0 {
+		sort.Strings(dated)
+		return filepath.Join(rec, dated[len(dated)-1]), nil
+	}
+	syn := filepath.Join(root, "synthetic")
+	if _, err := os.Stat(filepath.Join(syn, ManifestName)); err == nil {
+		return syn, nil
+	}
+	return "", fmt.Errorf("no replay set under %s", root)
+}
+
+// Writer saves replies into a set folder, once per name.
+type Writer struct {
+	Dir string
+	mu  sync.Mutex
+	n   int
+	err error
+}
+
+// Save writes one reply; a name already written is kept as it was.
+func (w *Writer) Save(name string, body []byte) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	p := filepath.Join(w.Dir, name)
+	if _, err := os.Stat(p); err == nil {
+		return
+	}
+	var v any
+	if json.Unmarshal(body, &v) == nil {
+		if b, err := json.Marshal(v); err == nil {
+			body = b // compact, stable
+		}
+	}
+	if err := os.WriteFile(p, body, 0o644); err != nil && w.err == nil {
+		w.err = err
+		return
+	}
+	w.n++
+}
+
+// Err is the first write error.
+func (w *Writer) Err() error { w.mu.Lock(); defer w.mu.Unlock(); return w.err }
+
+// Hook makes both clients save their replies into the set.
+func (w *Writer) Hook(c *cg.Client, r *chain.Reader) {
+	c.Record = w.Save
+	r.Recorder = w.Save
+}
+
+// Finish writes the manifest with the number of files in the folder.
+func Finish(dir string, m Manifest) error {
+	n := 0
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && d.Name() != ManifestName {
+			n++
+		}
+		return nil
+	})
+	m.Files = n
+	m.App = app.Slug
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, ManifestName), append(b, '\n'), 0o644)
+}
+
+// Hash is a short fingerprint of a manifest, kept in app_state so a changed
+// set clears the old replay's rows.
+func (m Manifest) Hash() string {
+	b, _ := json.Marshal(m)
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])[:16]
+}
+
+// dataTables are cleared when the replay set changes. Order follows the
+// foreign keys; truncate cascades anyway.
+var dataTables = []string{"wallets", "cg_trades", "cg_windows", "cg_candles", "candle_windows", "tokens", "pools",
+	"token_pools", "token_pools_read", "snapshots", "source_calls", "cg_usage", "sol_usd", "reader_runs"}
+
+// Clear empties the app's data tables (not app_state).
+func Clear(ctx context.Context, db *pgxpool.Pool) error {
+	for _, t := range dataTables {
+		if _, err := db.Exec(ctx, `truncate table `+t+` restart identity cascade`); err != nil {
+			return fmt.Errorf("clear %s: %w", t, err)
+		}
+	}
+	return nil
+}
+
+// Prepare makes the database ready for the set: when the set differs from
+// the one last loaded, the old rows go; then the set's wallet is added. It
+// returns the wallet's id.
+func Prepare(ctx context.Context, db *pgxpool.Pool, e *pipeline.Engine, m Manifest) (int64, error) {
+	var last string
+	if _, err := store.GetState(ctx, db, "replay_set", &last); err != nil {
+		return 0, err
+	}
+	if last != m.Hash() {
+		if err := Clear(ctx, db); err != nil {
+			return 0, err
+		}
+		if err := store.SetState(ctx, db, "replay_set", m.Hash()); err != nil {
+			return 0, err
+		}
+	}
+	if m.Wallet == "" {
+		return 0, errors.New("the replay set names no wallet")
+	}
+	from, to := m.WindowFrom, m.WindowTo
+	return e.AddWallet(ctx, m.Wallet, m.WalletLabel, true, &from, &to)
+}
