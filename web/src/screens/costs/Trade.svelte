@@ -55,9 +55,9 @@
     <p class="note">Waiting for prices for this pool.</p>
   {:else}
     <div class="gtn">
-      <div class="gtn-r"><span class="gtn-l">At the fair price</span>{#if w}<Fig value={w.gross} d={amountD(w.gross)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
+      <div class="gtn-r"><span class="gtn-l">You got</span>{#if w}<Fig value={w.net} d={amountD(w.net)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
       <div class="gtn-r gtn-t"><span class="gtn-l">Cost</span><Fig value={x.cost_sol} d={4} unit="SOL" /></div>
-      <div class="gtn-r gtn-n"><span class="gtn-l">You got</span>{#if w}<Fig value={w.net} d={amountD(w.net)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
+      <div class="gtn-r gtn-n"><span class="gtn-l">Of the trade</span><span class="fig">{pct(x.cost_bps)}</span></div>
     </div>
     <section class="blk split">
       <div class="bar"><CostBar impact={x.impact_bps} timing={x.timing_bps} fees={x.fees_bps} joined={x.impact_timing_joined} max={0} width="100%" /></div>

@@ -13,6 +13,7 @@
 <script lang="ts">
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
+  import { untrack } from 'svelte';
   import { fly, fade } from 'svelte/transition';
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
@@ -35,8 +36,8 @@
   import Summary from './costs/Summary.svelte';
   import Trade from './costs/Trade.svelte';
   import {
-    PART_WORDS, amountD, csvHref, dFor, getAllSwaps, getCosts, getSwap, hourOf, periodKicker, periodWords, rangeQuery, shareWords,
-    sideWord, symbolOf, venueOf, weigh, when, exchangeOf, type Costs, type Group, type Swap, type SwapDetail, type Tab,
+    PART_WORDS, csvHref, dFor, getAllSwaps, getCosts, getSwap, hourOf, periodKicker, periodWords, rangeQuery, shareWords,
+    sideWord, symbolOf, venueOf, when, exchangeOf, price, type Costs, type Group, type Swap, type SwapDetail, type Tab,
   } from './costs/data';
   import './costs/costs.css';
 
@@ -142,7 +143,7 @@
   const failed = $derived(!!loadErr && !costs);
   const pendingSet = $derived(isReading ? new Set(swaps.filter((x) => x.status === 'pending').map((x) => x.signature)) : null);
 
-  const keyOf = (x: Swap) => (tab === 'token' ? symbolOf(x) : tab === 'venue' ? venueOf(x) : hourOf(x));
+  const keyOf = (x: Swap) => (tab === 'token' ? (x.symbol || short(x.mint)) : tab === 'venue' ? venueOf(x) : hourOf(x));
   const rows = $derived(group && tab !== 'all' ? swaps.filter((x) => keyOf(x) === group) : swaps);
   const groupRow = $derived(group && groups ? groups.find((g) => g.key === group) ?? null : null);
   const pricedRows = $derived(swaps.filter(isPriced));
@@ -186,11 +187,10 @@
     }
     return null;
   });
-  const w8 = $derived(close && sel ? weigh(sel) : null);
   const panelKind = $derived(sel ? `${when(sel.at)} UTC · ${exchangeOf(sel)}` : costs && !empty && !isReading && t?.priced ? periodKicker(shell.period) : 'Trade details');
 
   // ---- words -------------------------------------------------------------------------------------------------------
-  const kicker = $derived([wallet ? wallet.label || short(wallet.address) : null, costs ? windowWords(costs.range.from, costs.range.to) : null]);
+  const kicker = $derived([wallet ? wallet.label || short(wallet.address) : null, costs ? windowWords(costs.range.from, costs.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
   const share = $derived(t && t.cost_bps ? (t.impact_bps ?? 0) / t.cost_bps : 0);
 
   // ---- behaviour ---------------------------------------------------------------------------------------------------
@@ -264,10 +264,11 @@
   // Trades in the command bar while this page is open.
   $effect(() => {
     if (!swaps.length) return;
-    return addCommands('Trades', swaps.slice(0, 500).map((x) => ({
+    const list = swaps.slice(0, 500);
+    return untrack(() => addCommands('Trades', list.map((x) => ({
       value: `trade:${x.signature}`, trail: ['Trades', `${sideWord(x)} ${symbolOf(x)}, ${when(x.at)}`], keywords: [symbolOf(x), x.venue ?? '', x.signature],
       run: () => router.go(`#/costs?swap=${encodeURIComponent(x.signature)}`),
-    })));
+    }))));
   });
 
   // ---- the stage ---------------------------------------------------------------------------------------------------
@@ -286,16 +287,16 @@
   const bandAt = (s: number) => costs?.by_size.find((b) => s >= b.lo && s < (b.hi ?? Infinity) && b.n) ?? null;
   const stepLabel = $derived(tab !== 'all' ? (group ?? 'All groups') : sel ? `${num(rows.indexOf(sel) + 1)} of ${num(rows.length)}` : 'Trades');
   const stageHeight = $derived(tab !== 'all' && groups ? `${Math.max(340, groups.length * 34 + 90)}px` : undefined);
-  const hint = $derived(!selSig && tab === 'all' && !first && !failed && !empty && points.length ? 'Click a dot to see that trade' : undefined);
+  const hint = $derived(!selSig && !riderOn && tab === 'all' && !first && !failed && !empty && points.length ? 'Click a dot to see that trade' : undefined);
   const turn = (node: Element) => (reducedMotion() ? fade(node, { duration: 120 }) : fly(node, { y: 0, x: 24, duration: 320, opacity: 0 }));
 </script>
 
 <svelte:window onkeydown={onkey} />
 
 {#snippet weighFoot()}
-  {#if w8}
-    <span>At the fair price you would have got<Fig value={w8.gross} d={amountD(w8.gross)} unit={w8.unit} /></span>
-    <span>You got<Fig value={w8.net} d={amountD(w8.net)} unit={w8.unit} /></span>
+  {#if close && sel}
+    <span>Fair price<span class="fig">{price(sel.fair_price)} {sel.price_unit}</span></span>
+    <span>Your price<span class="fig">{price(sel.swap_price)} {sel.price_unit}</span></span>
   {/if}
 {/snippet}
 
@@ -330,7 +331,7 @@
       </SplitCard>
     {:else if card}
       <SplitCard value={card.value} d={card.d} sub={card.sub} parts={card.parts} subject={card.subject}
-        label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={card.kind === 'swap' && w8 ? weighFoot : undefined}>
+        label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={card.kind === 'swap' && sel?.fair_price != null ? weighFoot : undefined}>
         {#snippet action()}
           {#if card.kind === 'swap' && sel}
             <Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(symbolOf(sel))}&size={sel.size_sol == null ? '' : +sel.size_sol.toPrecision(3)}">Plan this size cheaper</Button>
@@ -346,18 +347,12 @@
     step={first || failed || empty ? undefined : { label: stepLabel, prev: () => step(-1), next: () => step(1) }}>
     {#snippet children({ tab: view })}
       {#if view === 'all'}
-        {#if failed || (noPrices && !close)}
+        {#if noPrices && !close && t}
           <div class="well-msg">
             <div class="err" role="alert">
-              {#if failed}
-                <p class="err-t"><Icon name="triangle-alert" size={16} />The costs did not load</p>
-                <p>{loadErr}</p>
-                <Button glyph="rotate-cw" onclick={retry}>Try again</Button>
-              {:else if t}
-                <p class="err-t"><Icon name="triangle-alert" size={16} />Prices did not arrive</p>
-                <p>{plural(t.pending, 'trade')} {t.pending === 1 ? 'is' : 'are'} waiting for prices from CoinGecko. Nothing is guessed in their place. The {num(t.priced)} already checked are in the total.</p>
-                <Button glyph="rotate-cw" onclick={retry}>Try now</Button>
-              {/if}
+              <p class="err-t"><Icon name="triangle-alert" size={16} />Prices did not arrive</p>
+              <p>{plural(t.pending, 'trade')} {t.pending === 1 ? 'is' : 'are'} waiting for prices from CoinGecko. Nothing is guessed in their place. The {num(t.priced)} already checked are in the total.</p>
+              <Button glyph="rotate-cw" onclick={retry}>Try now</Button>
             </div>
           </div>
         {:else if close && sel}

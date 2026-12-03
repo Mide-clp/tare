@@ -31,7 +31,7 @@
 
   const bpsAll = $derived(points.map((p) => p.bps));
   const step = $derived(bpsStep(Math.max(400, ...bpsAll) - Math.min(0, ...bpsAll)));
-  const yHi = $derived(Math.max(step * 2, Math.ceil(Math.max(0, ...bpsAll) / step) * step));
+  const yHi = $derived(Math.max(points.length ? step * 2 : 400, Math.ceil(Math.max(0, ...bpsAll) / step) * step));
   const yLo = $derived(Math.min(...bpsAll, 0) < -step * 0.25 ? Math.floor(Math.min(...bpsAll) / step) * step : 0);
   const y = $derived(lin(yLo, yHi, box.y + box.h, box.y));
   const yTicks = $derived(Array.from({ length: Math.round((yHi - yLo) / step) + 1 }, (_, i) => yLo + i * step));
@@ -106,8 +106,9 @@
           <g class="flag"><rect x={rx - flagW(sl) / 2} y={box.y + box.h + 6} width={flagW(sl)} height="20" rx="4" /><text x={rx} y={box.y + box.h + 20} text-anchor="middle">{sl}</text></g>
           {#if b?.median_bps != null}
             {@const pl = pct(b.median_bps)}
-            <line class="ln-ref" x1={rx} x2={box.x + box.w} y1={px(y(b.median_bps))} y2={px(y(b.median_bps))} />
-            <g class="flag"><rect x={box.x + box.w + 3} y={y(b.median_bps) - 10} width={flagW(pl)} height="20" rx="4" /><text x={box.x + box.w + 3 + flagW(pl) / 2} y={y(b.median_bps) + 4} text-anchor="middle">{pl}</text></g>
+            {@const fx = Math.max(2, box.x - 6 - flagW(pl))}
+            <line class="ln-ref" x1={box.x} x2={rx} y1={px(y(b.median_bps))} y2={px(y(b.median_bps))} />
+            <g class="flag"><rect x={fx} y={y(b.median_bps) - 10} width={flagW(pl)} height="20" rx="4" /><text x={fx + flagW(pl) / 2} y={y(b.median_bps) + 4} text-anchor="middle">{pl}</text></g>
           {/if}
           <rect class="grab" x={rx - 10} y={box.y} width="20" height={box.h + 24} onpointerdown={drag} role="presentation" />
         </g>
@@ -120,7 +121,8 @@
         {@const xl = `${num(sel.size, 2)} SOL`}
         <line class="xh-line" x1={px(sx)} x2={px(sx)} y1={box.y} y2={box.y + box.h} />
         <line class="xh-line" x1={box.x} x2={box.x + box.w} y1={px(sy)} y2={px(sy)} />
-        <g class="flag"><rect x={box.x - 10 - flagW(yl)} y={sy - 10} width={flagW(yl)} height="20" rx="4" /><text x={box.x - 10 - flagW(yl) / 2} y={sy + 4} text-anchor="middle">{yl}</text></g>
+        {@const fx = Math.max(2, box.x - 6 - flagW(yl))}
+        <g class="flag"><rect x={fx} y={sy - 10} width={flagW(yl)} height="20" rx="4" /><text x={fx + flagW(yl) / 2} y={sy + 4} text-anchor="middle">{yl}</text></g>
         {#if rider == null}<g class="flag"><rect x={sx - flagW(xl) / 2} y={box.y + box.h + 6} width={flagW(xl)} height="20" rx="4" /><text x={sx} y={box.y + box.h + 20} text-anchor="middle">{xl}</text></g>{/if}
         <circle class="dot-ring" cx={sx} cy={sy} r="9" />
         <circle class="dot is-cost" cx={sx} cy={sy} r="5" />

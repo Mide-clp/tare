@@ -10,6 +10,7 @@
   Shows 100 rows, then "Show more".
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { CoinGeckoAttribution } from '@platform/ui/components';
   import CostBar from '../../lib/components/CostBar.svelte';
   import { num, pct, plural } from '../../lib/format';
@@ -39,7 +40,7 @@
     if (!body) return;
     const tr = selected ? body.querySelector<HTMLElement>(`tr[data-key="${CSS.escape(selected)}"]`) : null;
     if (!tr) { band = null; return; }
-    glide = band !== null && !jump;
+    glide = untrack(() => band) !== null && !jump;
     band = { y: tr.offsetTop, h: tr.offsetHeight };
     const r = tr.getBoundingClientRect();
     if (r.top < 0 || r.bottom > window.innerHeight) tr.scrollIntoView({ block: 'nearest' });
@@ -119,7 +120,8 @@
     .head { padding: 0 16px; }
     th:first-child, td:first-child { padding-left: 16px; }
     th:last-child, td:last-child { padding-right: 16px; }
-    .c-when { width: 104px; } .c-trade { width: auto; } .c-cost { width: 88px; } .c-pct { width: 82px; }
+    .c-when { width: 104px; font-size: var(--text-small); } .c-trade { width: auto; } .c-cost { width: 84px; } .c-pct { width: 80px; }
+    th.c-when { font-size: var(--text-small); }
     th, td { padding: 0 8px; }
     .foot { padding: 10px 16px; flex-wrap: wrap; }
     .more { padding: 12px 16px; }
