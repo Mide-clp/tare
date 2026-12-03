@@ -1,6 +1,8 @@
 # docker compose up: Postgres (never published to the host) and Tare on
-# 127.0.0.1:8801. Keys are read-only files from TARE_KEYS_DIR; with none,
-# Tare replays the recorded or synthetic set.
+# 127.0.0.1:8801. Everything that matters lives in DATA_DIR (default
+# ./data): the database, the keys folder and the files Tare writes. No
+# Docker volume holds data, so down -v and rebuilds keep it, and two clones
+# never share it. Without keys Tare replays its demo set, labelled.
 name: ${TARE_COMPOSE_PROJECT:-tare}
 
 services:
@@ -10,13 +12,14 @@ services:
       POSTGRES_USER: tare
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: tare
+      PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U tare -d tare"]
       interval: 3s
       timeout: 3s
-      retries: 20
+      retries: 30
     restart: unless-stopped
 
   app:
@@ -25,20 +28,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgres://tare:${POSTGRES_PASSWORD}@postgres:5432/tare?sslmode=disable
-      TARE_MODE: ${TARE_MODE:-auto}
-      TARE_PUBLIC_MODE: ${TARE_PUBLIC_MODE:-false}
-      TARE_SECURE_COOKIES: ${TARE_SECURE_COOKIES:-false}
-      TARE_TRUST_PROXY: ${TARE_TRUST_PROXY:-false}
-      COINGECKO_API_KEY_FILE: /run/keys/coingecko_api_key
-      SOLANA_RPC_URL_FILE: /run/keys/solana_rpc_url
-      TARE_ADMIN_TOKEN_FILE: /run/keys/tare_admin_token
+      TARE_DATA: /data
+      COINGECKO_API_KEY_FILE: /data/keys/coingecko_api_key
+      SOLANA_RPC_URL_FILE: /data/keys/solana_rpc_url
+      TARE_ADMIN_TOKEN_FILE: /data/keys/tare_admin_token
+      TARE_DEMO_WALLET_FILE: /data/keys/tare_demo_wallet
     volumes:
-      - ${TARE_KEYS_DIR:-./keys}:/run/keys:ro
+      - ${DATA_DIR:-./data}/app:/data
+      - ${KEYS_DIR:-./data/keys}:/data/keys:ro
     ports:
       - "127.0.0.1:${TARE_PORT:-8801}:8801"
     restart: unless-stopped
-
-volumes:
-  pgdata:

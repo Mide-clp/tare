@@ -34,6 +34,5 @@ __pycache__/
 .venv/
 .DS_Store
 
-# Local key folder for docker compose: never commit a key
-/keys/*
-!/keys/.gitkeep
+# Everything Tare keeps at run time: database, keys, recordings
+/data/

@@ -70,6 +70,8 @@ type config struct {
 	Mode        string // auto | replay | live
 	Public      bool
 	WebDir      string
+	Data        string // where the app writes (recordings); bind-mounted from DATA_DIR
+	Auto        bool   // the mode follows whether the CoinGecko key is present
 	SOLUSDPool  string
 	MaxTxs      int
 	// SecureCookies marks cookies Secure (set on the HTTPS hosted copy).
@@ -92,6 +94,7 @@ func loadConfig() (config, error) {
 		Fixtures:    env(app.EnvPrefix+"FIXTURES", "fixtures"),
 		Mode:        env(app.EnvPrefix+"MODE", "auto"),
 		WebDir:      env(app.EnvPrefix+"WEB_DIR", "web/build"),
+		Data:        env(app.EnvPrefix+"DATA", "data/app"),
 		SOLUSDPool:  env(app.EnvPrefix+"SOLUSD_POOL", DefaultSOLUSDPool),
 	}
 	c.Public, _ = strconv.ParseBool(env(app.EnvPrefix+"PUBLIC_MODE", "false"))
@@ -103,6 +106,7 @@ func loadConfig() (config, error) {
 	}
 	switch c.Mode {
 	case "auto":
+		c.Auto = true
 		c.Mode = "replay"
 		if cgKey.Present() {
 			c.Mode = "live"
@@ -166,74 +170,47 @@ func serve(ctx context.Context) error {
 	}
 
 	info := api.Info{Mode: cfg.Mode, PublicMode: cfg.Public}
-	var c *cg.Client
-	var r *chain.Reader
-	pcfg := pipeline.Config{SOLUSDPool: cfg.SOLUSDPool, MaxTxs: cfg.MaxTxs}
-	var manifest *fixture.Manifest
-	if cfg.Mode == "replay" {
-		dir, err := fixture.Pick(cfg.Fixtures)
-		if err != nil {
-			return err
-		}
-		m, err := fixture.Load(dir)
-		if err != nil {
-			return err
-		}
-		manifest = &m
-		c, r = cg.NewReplay(dir), chain.NewReplay(dir)
-		pcfg.SOLUSDPool = m.SOLUSDPool
-		now := m.Now
-		pcfg.Now = func() time.Time { return now }
-		pcfg.MaxTxs = 0
-		info.DataLabel, info.RecordedOn, info.Synthetic, info.RPCHost = m.Label, m.RecordedOn, m.Synthetic, "replay"
-		log.Printf("replay: %s (%s, %d files)", m.Label, dir, m.Files)
+	recordings := filepath.Join(cfg.Data, "recordings")
+	counter := sources.Counter{DB: db}
+
+	// The demo report is always served from the newest replay set, in its
+	// own engine, whatever the mode.
+	var demo *pipeline.Engine
+	if dir, err := fixture.Pick(cfg.Fixtures, recordings); err != nil {
+		log.Printf("no replay set: %v", err)
+	} else if m, err := fixture.Load(dir); err != nil {
+		log.Printf("replay set %s: %v", dir, err)
 	} else {
-		c = cg.NewLive(clients.New(""), cgKey.Get)
+		rc, rr := cg.NewReplay(dir), chain.NewReplay(dir)
+		counter.Hook(rc, rr)
+		now := m.Now
+		demo = pipeline.New(db, rc, rr, store.Hasher{Salt: salt}, pipeline.Config{SOLUSDPool: m.SOLUSDPool,
+			Now: func() time.Time { return now }, Source: "replay"})
+		if _, err := fixture.Prepare(ctx, db, demo, m); err != nil {
+			log.Printf("demo: %v", err)
+		}
+		info.DemoLabel, info.RecordedOn, info.Synthetic = m.Label, m.RecordedOn, m.Synthetic
+		if cfg.Mode == "replay" {
+			info.DataLabel, info.RPCHost = m.Label, "replay"
+			if u, err := rc.KeyUsage(ctx); err == nil {
+				_ = sources.SaveUsage(ctx, db, &u, m.Now)
+			}
+		}
+		log.Printf("demo: %s (%d files)", m.Label, m.Files)
+	}
+
+	e := demo
+	if cfg.Mode == "live" {
+		c := cg.NewLive(clients.New(""), cgKey.Get)
 		every := 120 * time.Millisecond
 		if !rpcURL.Present() {
-			every = 400 * time.Millisecond // the public node
+			every = rpcPace() // the public node, or a free plan
 		}
-		r = chain.NewLiveURL(rpcNow, every)
+		r := chain.NewLiveURL(rpcNow, every)
+		counter.Hook(c, r)
 		info.RPCHost = clients.HostOnly(rpcNow())
-		log.Printf("live: CoinGecko Pro and %s", info.RPCHost)
-	}
-	sources.Counter{DB: db}.Hook(c, r)
-	e := pipeline.New(db, c, r, store.Hasher{Salt: salt}, pcfg)
-
-	if manifest != nil {
-		if _, err := fixture.Prepare(ctx, db, e, *manifest); err != nil {
-			return fmt.Errorf("replay set: %w", err)
-		}
-		if u, err := c.KeyUsage(ctx); err == nil {
-			_ = sources.SaveUsage(ctx, db, &u, manifest.Now)
-		}
-	}
-
-	wake := make(chan struct{}, 1)
-	poke := func() {
-		select {
-		case wake <- struct{}{}:
-		default:
-		}
-	}
-	loops.Go(ctx, "pipeline", func(ctx context.Context) {
-		t := time.NewTicker(30 * time.Second)
-		defer t.Stop()
-		for {
-			if !controls.Killed(ctx, db) {
-				if err := e.RunUntilIdle(ctx); err != nil {
-					log.Printf("pipeline: %v", err)
-				}
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-wake:
-			case <-t.C:
-			}
-		}
-	})
-	if cfg.Mode == "live" {
+		e = pipeline.New(db, c, r, store.Hasher{Salt: salt}, pipeline.Config{SOLUSDPool: cfg.SOLUSDPool, MaxTxs: cfg.MaxTxs})
+		log.Printf("live: CoinGecko and the node at %s", info.RPCHost)
 		loops.Go(ctx, "cg-usage", func(ctx context.Context) {
 			for {
 				if u, err := c.KeyUsage(ctx); err == nil {
@@ -246,6 +223,48 @@ func serve(ctx context.Context) error {
 				}
 			}
 		})
+		if demoWallet.Present() {
+			loops.Go(ctx, "demo-recording", func(ctx context.Context) { recordLoop(ctx, cfg, recordings) })
+		}
+	}
+	if e == nil {
+		return errors.New("no CoinGecko key and no replay set: nothing to show")
+	}
+
+	wake := make(chan struct{}, 1)
+	poke := func() {
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
+	}
+	runLoop := func(name string, eng *pipeline.Engine, wake chan struct{}) {
+		loops.Go(ctx, name, func(ctx context.Context) {
+			t := time.NewTicker(30 * time.Second)
+			defer t.Stop()
+			for {
+				if !controls.Killed(ctx, db) {
+					if err := eng.RunUntilIdle(ctx); err != nil {
+						log.Printf("%s: %v", name, err)
+					}
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-wake:
+				case <-t.C:
+				}
+			}
+		})
+	}
+	if demo != nil {
+		runLoop("demo", demo, make(chan struct{}))
+	}
+	if cfg.Mode == "live" {
+		runLoop("pipeline", e, wake)
+	}
+	if cfg.Auto {
+		loops.Go(ctx, "key-watch", func(ctx context.Context) { keyWatch(ctx, cfg.Mode == "live") })
 	}
 
 	acc := &accounts.Service{DB: db, Salt: salt, Secure: cfg.SecureCookies, TrustProxy: cfg.TrustProxy}
@@ -310,4 +329,73 @@ func static(dir string) http.Handler {
 		}
 		fs.ServeHTTP(w, r)
 	})
+}
+
+// keyWatch restarts the app when the CoinGecko key appears or goes, so it
+// switches between live and replay without a rebuild (compose restarts the
+// container).
+func keyWatch(ctx context.Context, live bool) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(20 * time.Second):
+		}
+		if cgKey.Present() != live {
+			if live {
+				log.Printf("the CoinGecko key is gone: restarting on recorded data")
+			} else {
+				log.Printf("a CoinGecko key is present: restarting in live mode")
+			}
+			os.Exit(0)
+		}
+	}
+}
+
+// RecordEvery is how often the app records its demo set again.
+const RecordEvery = 7 * 24 * time.Hour
+
+// recordLoop records the configured demo wallet into the data folder when
+// there is no recording or the newest is older than RecordEvery, then
+// restarts the app so the demo moves to it.
+func recordLoop(ctx context.Context, cfg config, dir string) {
+	select {
+	case <-ctx.Done():
+		return
+	case <-time.After(time.Minute):
+	}
+	for {
+		newest := ""
+		ents, _ := os.ReadDir(dir)
+		for _, e := range ents {
+			if _, err := os.Stat(filepath.Join(dir, e.Name(), fixture.ManifestName)); err == nil && e.Name() > newest {
+				newest = e.Name()
+			}
+		}
+		due := newest == ""
+		if t, err := time.Parse("2006-01-02", newest); err == nil && time.Since(t) > RecordEvery {
+			due = true
+		}
+		if due {
+			day := time.Now().UTC().Format("2006-01-02")
+			out := filepath.Join(dir, day)
+			tmp := out + ".partial"
+			_ = os.RemoveAll(tmp)
+			log.Printf("demo recording: started")
+			if _, err := recordDemo(ctx, cfg.DatabaseURL, tmp, 30, true); err != nil {
+				log.Printf("demo recording: %v", err)
+				_ = os.RemoveAll(tmp)
+			} else if err := os.Rename(tmp, out); err != nil {
+				log.Printf("demo recording: %v", err)
+			} else {
+				log.Printf("demo recording: done; restarting to serve it")
+				os.Exit(0)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(6 * time.Hour):
+		}
+	}
 }

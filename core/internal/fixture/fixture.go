@@ -15,7 +15,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -58,22 +58,28 @@ func Load(dir string) (Manifest, error) {
 	return m, err
 }
 
-// Pick chooses the set to replay under root: a dated recording when one
-// exists (the newest), else the synthetic set.
-func Pick(root string) (string, error) {
-	rec := filepath.Join(root, "recorded")
-	ents, _ := os.ReadDir(rec)
-	var dated []string
-	for _, e := range ents {
-		if e.IsDir() {
-			if _, err := os.Stat(filepath.Join(rec, e.Name(), ManifestName)); err == nil {
-				dated = append(dated, e.Name())
+// Pick chooses the set to replay: the newest dated recording under any of
+// the recorded folders (the app's own recordings, then the ones shipped in
+// the repo), else the synthetic set under root.
+func Pick(root string, recorded ...string) (string, error) {
+	recorded = append(recorded, filepath.Join(root, "recorded"))
+	best, bestName := "", ""
+	for _, dir := range recorded {
+		ents, _ := os.ReadDir(dir)
+		for _, e := range ents {
+			if !e.IsDir() || strings.HasSuffix(e.Name(), ".partial") {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(dir, e.Name(), ManifestName)); err != nil {
+				continue
+			}
+			if e.Name() > bestName {
+				best, bestName = filepath.Join(dir, e.Name()), e.Name()
 			}
 		}
 	}
-	if len(dated) > 0 {
-		sort.Strings(dated)
-		return filepath.Join(rec, dated[len(dated)-1]), nil
+	if best != "" {
+		return best, nil
 	}
 	syn := filepath.Join(root, "synthetic")
 	if _, err := os.Stat(filepath.Join(syn, ManifestName)); err == nil {
@@ -162,15 +168,16 @@ func Clear(ctx context.Context, db *pgxpool.Pool) error {
 }
 
 // Prepare makes the database ready for the set: when the set differs from
-// the one last loaded, the old rows go; then the set's wallet is added. It
-// returns the wallet's id.
+// the one last loaded, the old demo report goes (users' reports stay); then
+// the set's wallet is added as the public demo, worked from the replay set.
+// It returns the wallet's id.
 func Prepare(ctx context.Context, db *pgxpool.Pool, e *pipeline.Engine, m Manifest) (int64, error) {
 	var last string
 	if _, err := store.GetState(ctx, db, "replay_set", &last); err != nil {
 		return 0, err
 	}
 	if last != m.Hash() {
-		if err := Clear(ctx, db); err != nil {
+		if _, err := db.Exec(ctx, `delete from wallets where source = 'replay'`); err != nil {
 			return 0, err
 		}
 		if err := store.SetState(ctx, db, "replay_set", m.Hash()); err != nil {
@@ -180,13 +187,25 @@ func Prepare(ctx context.Context, db *pgxpool.Pool, e *pipeline.Engine, m Manife
 	if m.Wallet == "" {
 		return 0, errors.New("the replay set names no wallet")
 	}
+	var id int64
+	err := db.QueryRow(ctx, `select id from wallets where address = $1`, m.Wallet).Scan(&id)
+	if err == nil {
+		// a user's live report of the same address keeps its row; the demo
+		// is served from it only when it is the replay one
+		var src string
+		_ = db.QueryRow(ctx, `select source from wallets where id = $1`, id).Scan(&src)
+		if src != "replay" {
+			return 0, errors.New("the demo wallet is also a user's live report; the demo is not loaded")
+		}
+		return id, nil
+	}
 	from, to := m.WindowFrom, m.WindowTo
-	id, err := e.AddWallet(ctx, m.Wallet, m.WalletLabel, true, &from, &to)
+	id, err = e.AddWallet(ctx, m.Wallet, m.WalletLabel, true, &from, &to)
 	if err != nil {
 		return 0, err
 	}
 	// The demo report is public on purpose, at a fixed address.
-	_, err = db.Exec(ctx, `update wallets set token = $2, public = true, max_txs = greatest(max_txs, 100000) where id = $1`, id, DemoToken)
+	_, err = db.Exec(ctx, `update wallets set token = $2, public = true, source = 'replay', max_txs = 100000 where id = $1`, id, DemoToken)
 	return id, err
 }
 

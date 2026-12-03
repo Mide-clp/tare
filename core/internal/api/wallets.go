@@ -23,6 +23,7 @@ type Wallet struct {
 	Address       string     `json:"address"`
 	Label         *string    `json:"label"`
 	Demo          bool       `json:"demo"`
+	DataLabel     *string    `json:"data_label"` // "Recorded on …" / "Synthetic data" for a report served from recorded data; null when live
 	Public        bool       `json:"public"`
 	Private       bool       `json:"private"`
 	Yours         bool       `json:"yours"`            // the caller follows it
@@ -41,6 +42,7 @@ type Wallet struct {
 	UpdatedAt     time.Time  `json:"updated_at"`
 
 	privateOwner *int64
+	source       string
 }
 
 // walletSQL selects reports with the caller's view: $1 user id (0 when
@@ -56,7 +58,7 @@ const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	  (select count(*) from wallets o where o.status in ('queued','reading','pricing') and (o.updated_at, o.id) < (w.updated_at, w.id))::int end,
 	w.txs_read, w.txs_total, w.swaps_found,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'priced')::int, w.max_txs,
-	w.window_from, w.window_to, w.created_at, w.updated_at
+	w.window_from, w.window_to, w.created_at, w.updated_at, w.source
 	from wallets w `
 
 type scanner interface{ Scan(...any) error }
@@ -65,12 +67,21 @@ func scanWallet(r scanner) (Wallet, error) {
 	var w Wallet
 	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Demo, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.CanPrivate,
 		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.MaxTxs,
-		&w.WindowFrom, &w.WindowTo, &w.CreatedAt, &w.UpdatedAt)
+		&w.WindowFrom, &w.WindowTo, &w.CreatedAt, &w.UpdatedAt, &w.source)
 	return w, err
 }
 
 func (s *Server) walletByID(ctx context.Context, who accounts.Who, id int64) (Wallet, error) {
-	return scanWallet(s.DB.QueryRow(ctx, walletSQL+`where w.id = $3`, who.UserID, who.VisitorHash, id))
+	return s.labelled(scanWallet(s.DB.QueryRow(ctx, walletSQL+`where w.id = $3`, who.UserID, who.VisitorHash, id)))
+}
+
+// labelled says when a report is served from recorded data.
+func (s *Server) labelled(w Wallet, err error) (Wallet, error) {
+	if err == nil && w.source == "replay" && s.Info.DemoLabel != "" {
+		l := s.Info.DemoLabel
+		w.DataLabel = &l
+	}
+	return w, err
 }
 
 // canRead: a public report, a report nobody made private, its private
@@ -98,7 +109,7 @@ func (s *Server) walletFor(w http.ResponseWriter, r *http.Request) (Wallet, bool
 	ctx := r.Context()
 	who := whoOf(r)
 	token := r.PathValue("id")
-	wl, err := scanWallet(s.DB.QueryRow(ctx, walletSQL+`where w.token = $3`, who.UserID, who.VisitorHash, token))
+	wl, err := s.labelled(scanWallet(s.DB.QueryRow(ctx, walletSQL+`where w.token = $3`, who.UserID, who.VisitorHash, token)))
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !s.canRead(ctx, who, wl, r.URL.Query().Get("share"))) {
 		fail(w, http.StatusNotFound, "not_found", "There is no such report, or it is private.")
 		return Wallet{}, false
@@ -135,7 +146,7 @@ func (s *Server) listWallets(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	out := []Wallet{}
 	for rows.Next() {
-		wl, err := scanWallet(rows)
+		wl, err := s.labelled(scanWallet(rows))
 		if err != nil {
 			s.dbFail(w, err)
 			return

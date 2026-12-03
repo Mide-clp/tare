@@ -92,3 +92,19 @@ create table sig_queue (
     err        boolean not null default false,
     primary key (wallet_id, signature)
 );
+
+-- The demo report is served from a replay set in any mode.
+alter table wallets add column source text not null default 'live' check (source in ('live', 'replay'));
+
+-- Recordings of the demo replay set (F7), made by the app on its own.
+create table recordings (
+    id          bigserial primary key,
+    started_at  timestamptz not null default now(),
+    finished_at timestamptz,
+    status      text not null default 'running' check (status in ('running', 'done', 'failed')),
+    note        text,
+    folder      text,
+    swaps       int,
+    priced      int,
+    cg_calls    int
+);

@@ -36,6 +36,9 @@ type Config struct {
 	// ReadBatch and PriceBatch bound one step's work on one wallet, so the
 	// pipeline goes round the wallets and none waits on a long one.
 	ReadBatch, PriceBatch int
+	// Source is the kind of wallet this engine works: "live" (users'
+	// reports) or "replay" (the demo, answered from a replay set).
+	Source string
 }
 
 // Engine holds the clients and the database.
@@ -62,6 +65,9 @@ func New(db *pgxpool.Pool, c *cg.Client, r *chain.Reader, h store.Hasher, cfg Co
 	}
 	if cfg.InFlight <= 0 {
 		cfg.InFlight = 8
+	}
+	if cfg.Source == "" {
+		cfg.Source = "live"
 	}
 	if cfg.ReadBatch <= 0 {
 		cfg.ReadBatch = 100
@@ -94,7 +100,7 @@ func (e *Engine) release(id int64) {
 // whether anything was done.
 func (e *Engine) Step(ctx context.Context) (bool, error) {
 	did := false
-	rows, err := e.DB.Query(ctx, `select id, status from wallets where status in ('queued','reading','pricing') order by updated_at, id`)
+	rows, err := e.DB.Query(ctx, `select id, status from wallets where status in ('queued','reading','pricing') and source = $1 order by updated_at, id`, e.Cfg.Source)
 	if err != nil {
 		return false, err
 	}

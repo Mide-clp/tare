@@ -28,6 +28,7 @@ import (
 type Info struct {
 	Mode       string // "replay" or "live"
 	DataLabel  string // "Synthetic data", "Recorded on 28 November 2026"; "" in live
+	DemoLabel  string // the demo report's label, in either mode
 	RecordedOn string // YYYY-MM-DD for a dated recording
 	Synthetic  bool
 	PublicMode bool   // the hosted copy: read only
@@ -260,7 +261,7 @@ func (s *Server) statusObj(ctx context.Context, who accounts.Who) map[string]any
 		rec = s.Info.RecordedOn
 	}
 	return map[string]any{
-		"mode": s.Info.Mode, "data_label": label, "recorded_on": rec, "synthetic": s.Info.Synthetic,
+		"mode": s.Info.Mode, "data_label": label, "demo_label": nilIfEmpty(s.Info.DemoLabel), "recorded_on": rec, "synthetic": s.Info.Synthetic,
 		"stopped": controls.Killed(ctx, s.DB), "you_stopped": who.Stopped, "signed_in": who.SignedIn(),
 		"practice": true, "public_mode": s.Info.PublicMode,
 		"can_add_wallet": s.Info.Mode == "live" && !s.Info.PublicMode,
@@ -381,4 +382,11 @@ func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
 		"calls_today": calls, "credits_today": calls, "mode": st["mode"], "recorded_on": st["recorded_on"], "data_label": st["data_label"],
 		"practice_mode": true, "stopped": st["stopped"], "glossary_count": nil, "version": app.Version,
 	})
+}
+
+func nilIfEmpty(v string) any {
+	if v == "" {
+		return nil
+	}
+	return v
 }
