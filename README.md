@@ -104,7 +104,7 @@ address as `?wallet=` and `?period=` (`router.carry` in `src/lib/router.svelte.t
 link keep them. Each page remembers its last address, so a page link returns to the tab and item you left. The
 period switch is the shell's (`shell.period`); on the phone it sits in `lib/shell/Period.svelte`. Practice mode is
 per user (`PUT /api/me/practice`) and has one control, `lib/components/PracticeSwitch.svelte`, used on Plan a trade
-and Account.
+and, once built, Your limits; Account lists its state.
 
 The theme comes from `?theme=night` or `?theme=paper`, then from localStorage (`tare.theme`). `index.html` sets it
 before first paint.
