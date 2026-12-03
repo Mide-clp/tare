@@ -1,6 +1,334 @@
-<!-- Your wallet (#/wallet): placeholder until its screen is built. See web/README.md, "Adding a screen". -->
+<!--
+  Your wallet (#/wallet; tab=token, flow, fees, who; day=YYYY-MM-DD). HANDOFF section 5 and the prototype's
+  js/screens/wallet.js: one verdict (what the wallet traded and made, and what costs on closed trades took), the card
+  that counts closed trades (made after costs against costs on closed trades), the stage (by token, day by day, fees
+  and tips, who it traded with), the table of tokens and the detail panel.
+  Reads GET /api/wallets/{id}/summary (money, totals, by_day, balance, pnl_by_token, fees, by_counterparty, largest,
+  missing) and GET /api/wallets/{id}/costs?group=token (trades per token, the traded volume, the share of costs from
+  size). While the report is still being read it polls GET /api/wallets/{id} for its progress.
+-->
 <script lang="ts">
-  import Placeholder from './Placeholder.svelte';
+  import { untrack } from 'svelte';
+  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { ui } from '@platform/ui/context';
+  import Page from '../lib/components/Page.svelte';
+  import Lede from '../lib/components/Lede.svelte';
+  import Fig from '../lib/components/Fig.svelte';
+  import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
+  import Stage, { type StageTool } from '../lib/components/Stage.svelte';
+  import Table from '../lib/components/Table.svelte';
+  import DetailPanel from '../lib/components/DetailPanel.svelte';
+  import Icon from '../lib/components/Icon.svelte';
+  import RowsChart, { type ChartRow } from './wallet/RowsChart.svelte';
+  import DayChart from './wallet/DayChart.svelte';
+  import WalletPanel from './wallet/WalletPanel.svelte';
+  import Result from './wallet/Result.svelte';
+  import { ApiError, getWallet, seg, type Wallet } from '../lib/api';
+  import { session } from '../lib/session.svelte';
+  import { shell } from '../lib/shell/shell.svelte';
+  import { router } from '../lib/router.svelte';
+  import { addCommands } from '../lib/commands.svelte';
+  import { MINUS, dayMonth, num, plural, signed, windowWords } from '../lib/format';
+  import {
+    dOf, feeWord, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
+    whenWords, type Costs, type Summary, type TokenRow,
+  } from './wallet/data';
+
+  // ---- data ------------------------------------------------------------------------------------------------------
+  let sum = $state<Summary | null>(null);
+  let costs = $state<Costs | null>(null);
+  let err = $state<string | null>(null);
+  let busy = $state(true);
+  let reload = $state(0);
+  /** the report's own progress while it is read (GET /api/wallets/{id}) */
+  let live = $state<Wallet | null>(null);
+
+  const wallet = $derived(live ?? session.wallet);
+  const reading = $derived(stillReading(wallet));
+
+  $effect(() => {
+    const w = session.wallet, q = periodQuery(w, shell.period);
+    void reload;
+    if (!w) { busy = !session.loaded; return; }
+    const ac = new AbortController();
+    busy = true; err = null;
+    Promise.all([getSummary(w.id, q, ac.signal), getCosts(w.id, q, 'group=token', ac.signal)])
+      .then(([s, c]) => { sum = s; costs = c; busy = false; })
+      .catch((e) => { if ((e as Error).name === 'AbortError') return; err = e instanceof ApiError ? e.message : 'Tare could not add up this wallet. Try again.'; busy = false; });
+    return () => ac.abort();
+  });
+  // While Tare is still reading the report, ask how far it got every 3 s; when it is done, add up again.
+  $effect(() => {
+    const w = session.wallet;
+    if (!w || !stillReading(untrack(() => live) ?? w)) return;
+    const t = setInterval(async () => {
+      try {
+        const now = await getWallet(w.id);
+        live = now;
+        if (!stillReading(now)) { clearInterval(t); live = null; void session.refresh(); reload += 1; }
+      } catch { /* the next tick asks again */ }
+    }, 3000);
+    return () => clearInterval(t);
+  });
+
+  /** what the page shows: the answer, or one of its states */
+  const view = $derived<'ready' | 'loading' | 'empty' | 'error' | 'none'>(
+    session.loaded && !session.wallet ? 'none'
+      : reading || (busy && !sum) ? 'loading'
+      : err && !sum ? 'error'
+      : sum && sum.totals.swaps === 0 ? 'empty'
+      : sum ? 'ready' : 'loading');
+  /** the report stopped part way (wallet status error): what was read is shown, and the sentence says so */
+  const partial = $derived(view === 'ready' && wallet?.status === 'error');
+
+  const when = $derived(whenWords(sum?.range ?? (wallet?.window_from && wallet?.window_to ? { from: wallet.window_from, to: wallet.window_to } : null)));
+  const kicker = $derived([wallet?.label ?? (wallet?.demo ? 'Sample wallet' : null), wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
+  const exportHref = $derived(wallet ? `/api/wallets/${seg(wallet.id)}/export.csv` : '#/wallet');
+
+  // ---- tokens: one row each, the way the API counts them --------------------------------------------------------
+  const tokens = $derived.by<TokenRow[]>(() => {
+    if (!sum) return [];
+    const n = new Map((costs?.groups ?? []).map((g) => [g.key, g.n]));
+    const all = sum.pnl_by_token;
+    return all
+      .filter((t) => t.in_money !== false || t.bought_sol > 0 || t.sold_sol > 0)
+      .map((t) => ({
+        ...t, key: t.mint ?? 'other', label: symOf(t), mono: symIsMint(t), trades: n.get(groupKey(t)) ?? null,
+        href: t.mint ? tokenHref(t, all) : '#/costs', counted: t.in_money !== false,
+      }))
+      .sort((a, b) => (a.counted === b.counted ? b.result_sol - a.result_sol : a.counted ? -1 : 1));
+  });
+  $effect(() => {
+    const items = tokens.filter((t) => t.mint).map((t) => ({
+      value: 'token:' + t.mint, trail: ['Tokens', t.label], keywords: [t.name ?? '', t.mint ?? ''], run: () => router.go(t.href),
+    }));
+    return untrack(() => addCommands('Tokens', items));
+  });
+
+  // ---- the verdict ---------------------------------------------------------------------------------------------
+  const made = $derived(sum?.money.all.net_sol ?? 0);
+  const closed = $derived(sum?.money.closed ?? null);
+  const traded = $derived(costs?.totals.volume_sol ?? null);
+  const tookWords = $derived.by(() => {
+    if (!closed) return '.';
+    if (made < 0) return ' of that.';
+    const before = closed.before_costs_sol;
+    return before > 0 && closed.cost_sol <= before ? `, ${Math.round((closed.cost_sol / before) * 100)}% of what those trades made.` : ', more than those trades made.';
+  });
+
+  // ---- the card: closed trades, made after costs against costs on closed trades ---------------------------------
+  const cardParts = $derived.by<CostPart[]>(() => {
+    if (!closed || view !== 'ready' || !closed.trades) return [];
+    const c: CostPart = { key: 'impact', label: 'Costs on closed trades', value: closed.cost_sol };
+    if (closed.net_sol >= 0) return [{ key: 'ink', label: 'Kept', value: closed.net_sol }, c];
+    if (closed.before_costs_sol > 0) return [{ key: 'ink', label: 'Made before costs', value: closed.before_costs_sol }, c];
+    return [{ key: 'ink', label: 'Lost before costs', value: -closed.before_costs_sol }, c];
+  });
+  const cardSub = $derived(
+    view === 'ready' && closed ? [closed.trades ? `${closed.net_sol < 0 ? 'lost' : 'made'} after costs, from ${plural(closed.trades, 'closed trade')}` : 'No token sold out yet, so no closed trades']
+      : view === 'empty' ? [`Nothing traded ${when}`]
+      : view === 'loading' ? ['Still reading the month']
+      : view === 'none' ? ['No wallet picked yet']
+      : ['Not added up yet']);
+
+  // ---- the stage -----------------------------------------------------------------------------------------------
+  const TABS = [{ key: 'token', label: 'By token' }, { key: 'flow', label: 'Day by day' }, { key: 'fees', label: 'Fees and tips' }, { key: 'who', label: 'Who it traded with' }];
+  const q0 = router.route.query;
+  let tab = $state(TABS.some((t) => t.key === q0.get('tab')) ? q0.get('tab')! : q0.get('day') ? 'flow' : 'token');
+  let pick = $state<string | null>(null);
+  let dayKey = $state<string | null>(q0.get('day'));
+  let showBal = $state(true);
+  let sheet = $state(false);
+
+  const days = $derived(sum?.by_day ?? []);
+  const day = $derived(dayKey ? days.findIndex((d) => d.day === dayKey) : -1);
+  const fees = $derived([...(sum?.fees ?? [])].filter((f) => f.count > 0 || f.sol > 0).sort((a, b) => b.sol - a.sol));
+  const who = $derived(sum?.by_counterparty ?? []);
+  const keysOf = $derived(tab === 'token' ? tokens.map((t) => t.key) : tab === 'fees' ? fees.map((f) => f.kind) : tab === 'who' ? who.map((c) => c.counterparty) : []);
+
+  $effect(() => { const q = { tab: tab === 'token' ? null : tab, day: tab === 'flow' ? dayKey : null }; untrack(() => router.setQuery(q)); });
+
+  function setTab(k: string) { if (k !== tab) { tab = k; pick = null; } }
+  function setPick(k: string | null, via: 'pointer' | 'key' = 'pointer') { pick = k; if (k && via === 'pointer') sheet = true; }
+  function setDay(i: number, via: 'pointer' | 'key' = 'pointer') {
+    if (!days.length) return;
+    dayKey = days[Math.max(0, Math.min(days.length - 1, i))].day;
+    if (via === 'pointer') sheet = true;
+  }
+  function step(d: number) {
+    if (view !== 'ready') return;
+    if (tab === 'flow') return setDay(day < 0 ? (d > 0 ? 0 : days.length - 1) : day + d, 'key');
+    const l = keysOf, i = pick ? l.indexOf(pick) : d > 0 ? -1 : l.length;
+    if (l.length) setPick(l[Math.max(0, Math.min(l.length - 1, i + d))], 'key');
+  }
+  const stepLabel = $derived(
+    view === 'loading' ? 'Reading' : view !== 'ready' ? 'None'
+      : tab === 'flow' ? (day >= 0 ? dayMonth(days[day].day + 'T00:00:00Z') : 'Days')
+      : pick ? (tab === 'token' ? (tokens.find((t) => t.key === pick)?.label ?? 'Tokens') : tab === 'fees' ? feeWord(pick).short : 'Wallet')
+      : tab === 'token' ? 'Tokens' : 'Rows');
+
+  const tools = $derived<StageTool[]>(tab === 'flow' && view === 'ready'
+    ? [{ key: 'bal', label: 'Show or hide the balance line', icon: 'chart-line', keys: 'b', pressed: showBal, onclick: () => (showBal = !showBal) }]
+    : []);
+
+  // the token rows on one scale (each token's result, in SOL)
+  const tokenRows = $derived<ChartRow[]>(tokens.map((t) => ({
+    key: t.key, label: t.label, mono: t.mono,
+    bars: t.counted ? [{ a: 0, b: t.result_sol, cls: t.result_sol < 0 ? 'wl-lost' : 'wl-made' }] : [],
+    text: t.counted ? signed(t.result_sol, 2) : undefined, at: t.counted ? t.result_sol : undefined,
+    note: t.counted ? undefined : 'Came by transfer, so not counted', noteShort: 'not counted',
+    colA: t.trades != null ? num(t.trades) : '', colB: num(t.cost_sol ?? null, 2), colBClass: 'cost',
+    title: `${t.label}: ${t.counted ? `${t.result_sol < 0 ? 'lost' : 'made'} ${num(Math.abs(t.result_sol), 2)} SOL` : 'came by transfer, not counted'}, all costs ${num(t.cost_sol ?? 0, 2)} SOL`,
+  })));
+  const tokenSpan = $derived.by(() => { const v = tokens.filter((t) => t.counted).map((t) => t.result_sol); return [Math.min(0, ...v), Math.max(0, ...v)]; });
+  const feeRows = $derived<ChartRow[]>(fees.map((f) => ({
+    key: f.kind, label: feeWord(f.kind).name, bars: [{ a: 0, b: f.sol, cls: 'tp-fees' }], colA: num(f.count), colB: num(f.sol, dOf(f.sol)), colBClass: 'cost',
+    title: `${feeWord(f.kind).name}: ${num(f.sol, dOf(f.sol))} SOL, ${plural(f.count, 'time')}`,
+  })));
+  const whoRows = $derived<ChartRow[]>(who.map((c) => ({
+    key: c.counterparty, label: c.counterparty, mono: true,
+    bars: [...(c.sol_in ? [{ a: 0, b: c.sol_in, cls: 'wl-made' }] : []), ...(c.sol_out ? [{ a: 0, b: -c.sol_out, cls: 'wl-lost' }] : [])],
+    text: c.sol_in || c.sol_out ? num(c.sol_in || c.sol_out, dOf(c.sol_in || c.sol_out)) : undefined, at: c.sol_in ? c.sol_in : c.sol_out ? -c.sol_out : undefined,
+    note: !c.sol_in && !c.sol_out ? 'Tokens only, no SOL' : undefined, noteShort: 'no SOL',
+    colA: num(c.count), colB: c.label ?? 'Not known', colBClass: c.label ? '' : 'muted',
+    title: `${c.counterparty}: ${plural(c.count, 'time')}, got ${num(c.sol_in, 2)} SOL, sent ${num(c.sol_out, 2)} SOL`,
+  })));
+  const whoSpan = $derived(Math.max(0.01, ...who.map((c) => Math.max(c.sol_in, c.sol_out))));
+  const feeMax = $derived(Math.max(1e-9, ...fees.map((f) => f.sol)));
+  const rowH = (n: number) => (n > 12 ? 26 : n > 8 ? 30 : 38);
+  const wellH = $derived(tab === 'token' && view === 'ready' ? `${Math.max(340, 46 + rowH(tokenRows.length) * tokenRows.length)}px`
+    : tab === 'who' && view === 'ready' ? `${Math.max(340, 46 + rowH(whoRows.length) * whoRows.length)}px` : undefined);
+  const tick = (v: number) => (v > 0 ? '+' : v < 0 ? MINUS : '') + num(Math.abs(v), Math.abs(v) < 1 && v !== 0 ? 1 : 0);
+
+  // ---- the panel -----------------------------------------------------------------------------------------------
+  const pickedToken = $derived(tokens.find((t) => t.key === pick) ?? null);
+  const panelKind = $derived(
+    view === 'loading' ? 'Reading' : view !== 'ready' ? 'Your wallet'
+      : tab === 'flow' ? (day >= 0 ? `Day ${day + 1} of ${days.length}` : 'This period')
+      : tab === 'fees' ? 'Fees and tips' : tab === 'who' ? 'Who it traded with'
+      : pickedToken ? `${stateWord(pickedToken.state)}${pickedToken.trades != null ? `, ${plural(pickedToken.trades, 'trade')}` : ''}` : 'Closed trades');
+
+  // ---- the table -----------------------------------------------------------------------------------------------
+  const COLS = [
+    { key: 'label', label: 'Token', width: '96px' },
+    { key: 'now', label: 'Now' },
+    { key: 'trades', label: 'Trades', align: 'right' as const, figure: true, width: '72px' },
+    { key: 'paid', label: 'Paid', align: 'right' as const, figure: true, width: '84px' },
+    { key: 'sold', label: 'Sold for', align: 'right' as const, figure: true, width: '84px' },
+    { key: 'result', label: 'Result of sales', align: 'right' as const, figure: true, width: '176px' },
+    { key: 'cost', label: 'Costs took', align: 'right' as const, figure: true, width: '96px' },
+  ];
+
+  // ---- keys (listed in the tooltips; the keys sheet is shared, see the report) ----------------------------------
+  function onkey(e: KeyboardEvent) {
+    if (!screenKey(e, ui.blocking) || view !== 'ready') return;
+    const k = e.key;
+    if (k === 'ArrowRight') { step(1); e.preventDefault(); }
+    else if (k === 'ArrowLeft') { step(-1); e.preventDefault(); }
+    else if (k >= '1' && k <= '4') { setTab(TABS[+k - 1].key); }
+    else if ((k === 'b' || k === 'B') && tab === 'flow') { showBal = !showBal; }
+    else if (k === 'Enter' && !(e.target as HTMLElement)?.closest('a, button, [role="button"], summary')) {
+      if (pickedToken) router.go(pickedToken.href); else router.go('#/costs');
+    } else if (k === 'Escape') {
+      if (pick) pick = null; else if (dayKey) dayKey = null;
+      sheet = false;
+    }
+  }
 </script>
 
-<Placeholder name="Your wallet" />
+<svelte:window onkeydown={onkey} />
+
+<Page>
+  {#snippet lede()}
+    <Lede {kicker} meta={view === 'ready' ? 'A closed trade is a buy you have since sold.' : undefined}>
+      {#if view === 'none'}No wallet is picked yet. Check a wallet to see what it made.
+      {:else if view === 'loading'}
+        {#if reading && wallet}Reading this wallet. <span class="plain"><Fig value={wallet.txs_read} d={0} /></span>{#if wallet.txs_total} of <span class="plain"><Fig value={wallet.txs_total} d={0} /></span>{/if} transactions so far, <span class="plain"><Fig value={wallet.swaps_found} d={0} /></span> trades found.
+        {:else}Adding up this wallet’s trades.{/if}
+      {:else if view === 'error'}{err}
+      {:else if view === 'empty'}This wallet made no trades {when}, so there is nothing to show yet.
+      {:else if sum && closed}
+        {#if partial}Tare stopped reading after <span class="plain"><Fig value={wallet?.txs_read ?? null} d={0} /></span> of <span class="plain"><Fig value={wallet?.txs_total ?? null} d={0} /></span> transactions. What was read is below.
+        {:else}This wallet traded {traded != null ? `${num(traded, 0)} SOL` : 'SOL'} {when} and {made < 0 ? 'lost' : 'made'} <span class="plain"><Fig>{num(Math.abs(made), 2)} SOL</Fig></span>. Costs on its closed trades took <Fig>{num(closed.cost_sol, 2)} SOL</Fig>{tookWords}{/if}
+      {/if}
+    </Lede>
+  {/snippet}
+
+  {#snippet top()}
+    <CostCard label="What this wallet made, and what costs took" value={view === 'ready' && closed ? closed.net_sol : view === 'empty' ? 0 : null}
+      sub={cardSub} parts={cardParts} subject={wallet?.id}>
+      {#snippet action()}
+        {#if view === 'ready'}<Button variant="primary" glyph="arrow-right" href="#/costs">See where the costs came from</Button>
+        {:else if view === 'empty' || view === 'none'}<Button variant="primary" href="#/start">{view === 'none' ? 'Check a wallet' : 'Check another wallet'}</Button>
+        {:else if view === 'error'}<Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button>{/if}
+      {/snippet}
+    </CostCard>
+  {/snippet}
+
+  <Stage label="This wallet {when}" tabs={TABS} bind:tab={() => tab, setTab} {tools} height={wellH}
+    hint={tab === 'flow' && view === 'ready' && day < 0 ? 'Click a day to see it' : undefined}
+    step={{ label: stepLabel, prev: () => step(-1), next: () => step(1) }}>
+    {#snippet children({ tab: t })}
+      {#if view === 'error'}
+        <div class="pad"><div class="err"><p class="err-t"><Icon name="circle-alert" size={16} />This view could not be added up</p><p>{err}</p><Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button></div></div>
+      {:else if view === 'loading'}
+        <p class="wait">{t === 'flow' ? 'Days fill in as their transactions are read.' : 'Each token shows here once its prices are checked.'}<span class="ring" role="img" aria-label="Still reading"></span></p>
+      {:else if view !== 'ready'}
+        <p class="wait">{t === 'flow' ? 'When this wallet trades, each day shows here.' : 'When this wallet trades, each token shows here with what it made or lost.'}</p>
+      {:else if t === 'flow'}
+        <DayChart {days} balance={sum?.balance ?? []} {showBal} picked={day} onpick={(i) => setDay(i)} inkKey="wallet-flow" />
+      {:else if t === 'token'}
+        <RowsChart rows={tokenRows} lo={tokenSpan[0]} hi={tokenSpan[1]} fmtTick={tick} head="Token" colA="Trades" colB="All costs, SOL" colBShort="Cost"
+          picked={pick} onpick={(k) => setPick(k)} label="What each token made or lost" inkKey="wallet-token" rh={rowH(tokenRows.length)} empty="No token was bought or sold." />
+      {:else if t === 'fees'}
+        <RowsChart rows={feeRows} lo={0} hi={feeMax} fmtTick={(v) => num(v, feeMax < 0.01 ? 4 : 2)} head="Kind" colA="Times" colB="Paid, SOL" colBShort="SOL" zero={false}
+          picked={pick} onpick={(k) => setPick(k)} label="Fees and tips by kind" inkKey="wallet-fees" rh={rowH(feeRows.length)} empty="No fees or tips were paid." />
+      {:else}
+        <RowsChart rows={whoRows} lo={-whoSpan} hi={whoSpan} fmtTick={(v) => num(Math.abs(v), whoSpan < 5 ? 1 : 0)} head="Wallet" colA="Times" colB="What it is"
+          picked={pick} onpick={(k) => setPick(k)} label="Who this wallet traded with" inkKey="wallet-who" rh={rowH(whoRows.length)} empty="No SOL moved to or from another wallet outside of trades." />
+      {/if}
+    {/snippet}
+    {#snippet caption()}
+      {#if view === 'loading'}Days fill in as their transactions are read.
+      {:else if view === 'empty' || view === 'none'}When this wallet trades, each token shows here with what it made or lost.
+      {:else if view === 'error'}Nothing is guessed in place of what is missing.
+      {:else if tab === 'flow'}<span class="lg"><i class="sw" style:background="var(--border-strong)"></i>SOL in</span><span class="lg"><i class="sw" style:background="var(--border)"></i>SOL out</span>{#if showBal}<span class="lg"><i class="sw" style:background="var(--fg)"></i>Balance at the end of each day</span>{/if}
+      {:else if tab === 'token'}What each token’s sales made or lost after costs, in SOL. They add up to the figure above. Trades and costs count every trade of the token, sold or not. <CoinGeckoAttribution variant="compact" />
+      {:else if tab === 'fees'}Every fee and tip this wallet paid, in SOL, by kind. Together <Fig value={fees.reduce((a, f) => a + f.sol, 0)} d={dOf(fees.reduce((a, f) => a + f.sol, 0))} unit="SOL" />.
+      {:else}SOL this wallet sent to the left, SOL it got to the right, outside of trades. Tare keeps a scrambled code for each, never the address.{/if}
+    {/snippet}
+  </Stage>
+
+  <Table title="Your tokens" meta={view === 'ready' ? 'In SOL' : view === 'empty' ? 'None' : undefined} label="Your tokens" columns={COLS}
+    rows={view === 'ready' ? tokens : []} rowKey={(r) => r.key} hideOnPhone={['now', 'trades', 'paid', 'sold']} attribution={view === 'ready'}
+    empty={view === 'loading' ? 'Tokens show here once their prices are checked.' : view === 'error' ? 'Not added up yet.' : `No token was bought or sold ${when}.`}
+    onselect={(r) => { if (tab !== 'token') tab = 'token'; setPick(r.key); }} onopen={(r) => router.go(r.href)}>
+    {#snippet cell(c, r)}
+      {#if c.key === 'label'}<b class="tok" class:mono={r.mono}>{r.label}</b>
+      {:else if c.key === 'now'}<span class="muted">{stateWord(r.state)}</span>
+      {:else if c.key === 'trades'}{r.trades == null ? '' : num(r.trades)}
+      {:else if c.key === 'paid'}{#if r.counted}{num(r.bought_sol, 2)}{:else}<span class="muted">not known</span>{/if}
+      {:else if c.key === 'sold'}{num(r.sold_sol, 2)}
+      {:else if c.key === 'result'}<span title={r.counted ? undefined : (r.why_not_counted ?? undefined)}><Result value={r.counted ? r.result_sol : null} none="not counted" /></span>
+      {:else if c.key === 'cost'}<span class="is-tare">{num(r.cost_sol ?? null, 2)}</span>{/if}
+    {/snippet}
+    {#snippet foot()}{view === 'ready' ? 'Click a row to see a token. Double-click to open it.' : ''}{/snippet}
+  </Table>
+
+  {#snippet aside()}
+    <DetailPanel kind={panelKind} bind:open={sheet} onclose={() => (sheet = false)}>
+      <WalletPanel {view} {sum} {costs} {wallet} {tab} {day} token={tab === 'token' ? pickedToken : null}
+        fee={tab === 'fees' ? (fees.find((f) => f.kind === pick) ?? null) : null} who={tab === 'who' ? (who.find((c) => c.counterparty === pick) ?? null) : null}
+        {tokens} {when} {exportHref} error={err} onretry={() => (reload += 1)} />
+    </DetailPanel>
+  {/snippet}
+</Page>
+
+<style>
+  .plain :global(.fig) { color: var(--fg); }
+  .wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 24px; text-align: center; font-size: var(--text-small); color: var(--fg-muted); }
+  .pad { padding: 24px; }
+  .lg { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; white-space: nowrap; }
+  .tok { font-weight: 500; }
+  .tok.mono { font-weight: 400; }
+</style>
