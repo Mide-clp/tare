@@ -25,14 +25,17 @@ const tradeBlock = time.Hour
 // Candles are fetched in blocks of 1,000 minutes aligned on the epoch.
 const candleBlock = 1000 * time.Minute
 
+// MinSizeSOL is the smallest trade Tare prices.
+const MinSizeSOL = 0.01
+
 // Around a swap: trades from 30 minutes before to 5 minutes after.
 const (
 	// narrow is the first look around a swap, in blocks of narrowBlock;
 	// busyTrades in it are enough to skip the hours (grade A needs 5 of
 	// about the swap's size within 5 minutes and a trade within 10 s)
-	narrow      = 5 * time.Minute
-	narrowBlock = 10 * time.Minute
-	busyTrades  = 40
+	narrow      = 3 * time.Minute
+	narrowBlock = 5 * time.Minute
+	busyTrades  = 30
 	lookBack    = 30 * time.Minute
 	lookAhead   = 30 * time.Minute
 )
@@ -159,6 +162,19 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 	leg := swaps.Leg{TokenRaw: p.TokenRaw, TokenDecimals: p.TokenDec, QuoteRaw: p.QuoteRaw, QuoteDecimals: p.QuoteDec, QuoteMint: p.QuoteMint}
 	sizeUSD := leg.QuoteAmount() * quoteUSD
 
+	// A trade under MinSizeSOL is too small to measure: listed, not priced,
+	// and it spends no CoinGecko call.
+	sizeSOL := 0.0
+	switch {
+	case leg.QuoteIsSOL():
+		sizeSOL = leg.QuoteAmount()
+	case solUSD > 0:
+		sizeSOL = sizeUSD / solUSD
+	}
+	if (leg.QuoteIsSOL() || solUSD > 0) && sizeSOL < MinSizeSOL {
+		return e.leaveOut(ctx, walletID, p, "too_small", sizeUSD, solUSD, "Too small to measure: under 0.01 SOL, the token's smallest unit and the pool's rounding outweigh the price.")
+	}
+
 	// F3 Pool match
 	refs, err := e.TokenPools(ctx, p.Mint)
 	if err != nil && !errors.Is(err, cg.ErrNotFound) {
@@ -177,7 +193,7 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 
 	// F1: the pool's trades around the swap. A busy pool trades thousands
 	// of times an hour, and its whole hours cost CoinGecko 20 or more pages a
-	// trade (the preview, 3 Dec 2026: 8 s a trade). So the 10 minutes
+	// trade (the preview, 3 Dec 2026: 8 s a trade). So the 6 minutes
 	// around the swap come first; when they hold enough trades to be very
 	// sure, the hours are not read. Recordings hold the hours only.
 	from, to := p.At.Add(-lookBack), p.At.Add(lookAhead)
@@ -370,9 +386,15 @@ func (e *Engine) ensureTrades(ctx context.Context, pool string, from, to time.Ti
 		}
 		var done bool
 		// any complete window that covers this block will do (an hour
-		// covers its 10-minute blocks)
-		err := e.DB.QueryRow(ctx, `select exists (select 1 from cg_windows where pool_address = $1 and from_ts <= $2 and to_ts >= $3 and complete)`,
-			pool, h, end).Scan(&done)
+		// covers its smaller blocks); so does a read of the running block
+		// made after the part needed here (busy pools: trades of one wallet
+		// minutes apart share one read instead of reading it again each)
+		need := end
+		if to.Before(need) {
+			need = to
+		}
+		err := e.DB.QueryRow(ctx, `select exists (select 1 from cg_windows where pool_address = $1 and from_ts <= $2 and to_ts >= $3
+			and (complete or fetched_at - interval '5 seconds' >= $4))`, pool, h, end, need).Scan(&done)
 		if err != nil {
 			return err
 		}

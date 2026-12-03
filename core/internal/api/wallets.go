@@ -18,28 +18,32 @@ import (
 // Wallet is the report object of the contract. Its "id" is the report's
 // unguessable token; the numeric id never leaves the server.
 type Wallet struct {
-	ID            int64      `json:"-"`
-	Token         string     `json:"id"`
-	Address       string     `json:"address"`
-	Label         *string    `json:"label"`
-	Demo          bool       `json:"demo"`
-	DataLabel     *string    `json:"data_label"` // "Recorded on …" / "Synthetic data" for a report served from recorded data; null when live
-	Public        bool       `json:"public"`
-	Private       bool       `json:"private"`
-	Yours         bool       `json:"yours"`            // the caller follows it
-	CanPrivate    bool       `json:"can_make_private"` // the caller proved it holds this address
-	Status        string     `json:"status"`
-	StatusNote    *string    `json:"status_note"`
-	QueuePosition *int       `json:"queue_position"` // reports ahead of this one, while waiting
-	TxsRead       int        `json:"txs_read"`
-	TxsTotal      int        `json:"txs_total"`
-	SwapsFound    int        `json:"swaps_found"`
-	SwapsPriced   int        `json:"swaps_priced"`
-	MaxTxs        int        `json:"max_txs"`
-	WindowFrom    *time.Time `json:"window_from"`
-	WindowTo      *time.Time `json:"window_to"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at"`
+	ID            int64   `json:"-"`
+	Token         string  `json:"id"`
+	Address       string  `json:"address"`
+	Label         *string `json:"label"`
+	Demo          bool    `json:"demo"`
+	DataLabel     *string `json:"data_label"` // "Recorded on …" / "Synthetic data" for a report served from recorded data; null when live
+	Public        bool    `json:"public"`
+	Private       bool    `json:"private"`
+	Yours         bool    `json:"yours"`            // the caller follows it
+	CanPrivate    bool    `json:"can_make_private"` // the caller proved it holds this address
+	Status        string  `json:"status"`
+	StatusNote    *string `json:"status_note"`
+	QueuePosition *int    `json:"queue_position"` // reports ahead of this one, while waiting
+	TxsRead       int     `json:"txs_read"`
+	TxsTotal      int     `json:"txs_total"`
+	SwapsFound    int     `json:"swaps_found"`
+	SwapsPriced   int     `json:"swaps_priced"`
+	// SwapsUnchecked were not priced because the report used its CoinGecko
+	// calls (a visitor's allowance); SwapsTooSmall were under 0.01 SOL.
+	SwapsUnchecked int        `json:"swaps_unchecked"`
+	SwapsTooSmall  int        `json:"swaps_too_small"`
+	MaxTxs         int        `json:"max_txs"`
+	WindowFrom     *time.Time `json:"window_from"`
+	WindowTo       *time.Time `json:"window_to"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
 
 	privateOwner *int64
 	source       string
@@ -57,7 +61,9 @@ const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	case when w.status in ('queued','reading','pricing') then
 	  (select count(*) from wallets o where o.status in ('queued','reading','pricing') and (o.updated_at, o.id) < (w.updated_at, w.id))::int end,
 	w.txs_read, w.txs_total, w.swaps_found,
-	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'priced')::int, w.max_txs,
+	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'priced')::int,
+	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'call_budget')::int,
+	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'too_small')::int, w.max_txs,
 	w.window_from, w.window_to, w.created_at, w.updated_at, w.source
 	from wallets w `
 
@@ -66,7 +72,7 @@ type scanner interface{ Scan(...any) error }
 func scanWallet(r scanner) (Wallet, error) {
 	var w Wallet
 	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Demo, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.CanPrivate,
-		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.MaxTxs,
+		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.SwapsUnchecked, &w.SwapsTooSmall, &w.MaxTxs,
 		&w.WindowFrom, &w.WindowTo, &w.CreatedAt, &w.UpdatedAt, &w.source)
 	return w, err
 }

@@ -22,6 +22,9 @@ import (
 // newer than the newest read) into sig_queue. Each step then fetches at
 // most ReadBatch transactions from the queue, so one long wallet never
 // holds up the others. When the queue is empty the wallet moves to pricing.
+// NoTradesAfter is how many transactions without a trade end a read early.
+const NoTradesAfter = 300
+
 func (e *Engine) Read(ctx context.Context, id int64) error {
 	ctx = callctx.WithWallet(ctx, id)
 	var addr, status string
@@ -107,9 +110,19 @@ func (e *Engine) Read(ctx context.Context, id int64) error {
 	if firstErr != nil {
 		return firstErr
 	}
-	var left int
-	if err := e.DB.QueryRow(ctx, `select count(*) from sig_queue where wallet_id = $1`, id).Scan(&left); err != nil {
+	var left, read, found int
+	if err := e.DB.QueryRow(ctx, `select (select count(*) from sig_queue where wallet_id = $1), (select count(*) from txs where wallet_id = $1),
+		(select count(*) from swaps where wallet_id = $1)`, id).Scan(&left, &read, &found); err != nil {
 		return err
+	}
+	// A wallet with no trade in its latest NoTradesAfter transactions (one
+	// that pays fees for others, say) stops there rather than reading on for
+	// minutes to say nothing.
+	if left > 0 && found == 0 && read >= NoTradesAfter {
+		if _, err := e.DB.Exec(ctx, `delete from sig_queue where wallet_id = $1`, id); err != nil {
+			return err
+		}
+		left = 0
 	}
 	next := "reading"
 	if left == 0 {
