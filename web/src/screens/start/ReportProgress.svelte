@@ -10,6 +10,7 @@
   import StateChip from '../../lib/components/StateChip.svelte';
   import { api, ApiError, getWallet, seg, type Wallet } from '../../lib/api';
   import { session } from '../../lib/session.svelte';
+  import { shell } from '../../lib/shell/shell.svelte';
   import { router } from '../../lib/router.svelte';
   import { toast } from '../../lib/toast.svelte';
   import { num, plural, short } from '../../lib/format';
@@ -57,25 +58,29 @@
     if (w.status === 'ready') return 1;
     return null;
   });
+  const noTrades = $derived(!!w && w.status === 'ready' && w.swaps_found === 0);
+  const partial = $derived(!!w && w.status === 'ready' && (w.swaps_unchecked ?? 0) > 0);
   const title = $derived(!w ? 'Checking this wallet'
-    : w.status === 'queued' ? 'In line'
-    : w.status === 'reading' ? 'Reading this wallet'
-    : w.status === 'pricing' ? 'Checking prices'
+    : w.status === 'queued' ? `${name} is in line`
+    : w.status === 'reading' || w.status === 'pricing' ? `Reading ${name}`
+    : noTrades ? `Tare found no trades in this wallet's latest ${plural(w.txs_total || w.txs_read, 'transaction')}.`
+    : partial ? `${num(w.swaps_priced)} of ${plural(w.swaps_found, 'trade')} checked`
     : w.status === 'ready' ? 'This wallet is ready'
     : w.status === 'error' ? 'This wallet could not be read just now'
     : 'Checking this wallet');
 
-  // About 0.3 s a transaction on the node Tare uses (1,000 took 5 minutes
-  // on 3 Dec), plus about a second a trade for prices once reading is done.
+  // Measured on the preview, 3 and 4 Dec 2026 (product review 3, A3): 212 transactions were ready in about 5 minutes,
+  // 1,000 in 5 to 9; the first priced trade came in under a minute. So: about 3 minutes plus 0.45 s a transaction for
+  // the whole report, and the first trades promised at about a minute.
+  const mins = (secs: number) => { const m = Math.max(1, Math.round(secs / 60)); return m === 1 ? 'a minute' : `${m} minutes`; };
   function etaWords(x: Wallet): string {
     const total = x.txs_total || x.max_txs || 1000;
-    const txLeft = x.status === 'queued' ? total : Math.max(0, total - x.txs_read);
+    if (x.status === 'queued' || (x.status === 'reading' && x.swaps_priced === 0)) {
+      return `Your first trades show in about a minute. The full report takes about ${mins(180 + 0.45 * total)}.`;
+    }
+    if (x.status === 'reading') return `About ${mins(60 + 0.45 * Math.max(0, total - x.txs_read))} left.`;
     const priceLeft = Math.max(0, (x.swaps_found || 0) - (x.swaps_priced || 0));
-    const secs = txLeft * 0.3 + (x.status === 'pricing' ? priceLeft : 0);
-    const mins = Math.max(1, Math.round(secs / 60));
-    if (x.status === 'pricing') return `Checking prices takes about ${mins === 1 ? 'a minute' : `${mins} minutes`} more.`;
-    if (x.status === 'reading' && x.txs_read > 0) return `About ${mins === 1 ? 'a minute' : `${mins} minutes`} left to read.`;
-    return `Reading ${num(total)} transactions takes about ${mins === 1 ? 'a minute' : `${mins} minutes`}.`;
+    return `About ${mins(30 + 2 * priceLeft)} left to check prices.`;
   }
 
   function open() {
@@ -105,10 +110,7 @@
     </div>
   {:else}
     <div class="pc-head">
-      <div>
-        <p class="pc-k"><span class:mono={!w?.label}>{name}</span></p>
-        <h2 class="card-t" aria-live="polite">{title}</h2>
-      </div>
+      <h2 class="card-t" aria-live="polite">{title}</h2>
       {#if look}<StateChip tone={look.tone} icon={look.icon}>{look.word}</StateChip>{/if}
     </div>
 
@@ -118,6 +120,7 @@
       <p class="note">{w.queue_position ? `${plural(w.queue_position, 'wallet')} ${w.queue_position === 1 ? 'is' : 'are'} being checked before yours.` : 'Yours is next.'} {etaWords(w)} You can leave this page.</p>
     {:else}
       {#if w.status !== 'ready'}<p class="note">{etaWords(w)} You can leave this page.</p>{/if}
+      {#if w.status === 'reading' && !w.txs_total}<p class="note"><span class="ring" role="img" aria-label="Loading"></span> Finding this wallet's transactions.</p>{/if}
       <div class="bar" class:busy={frac == null} role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={frac == null ? undefined : Math.round(frac * 100)}>
         <span style:width={frac == null ? undefined : `${frac * 100}%`}></span>
       </div>
@@ -134,9 +137,17 @@
           <Button variant="neutral" glyph="arrow-right" onclick={open}>Open the {plural(w.swaps_priced, 'trade')} checked so far</Button>
         </div>
       {/if}
-      {#if w.status === 'ready'}
+      {#if partial}
+        <p class="note">{session.me?.signed_in ? `The other ${plural(w.swaps_unchecked, 'trade')} are checked when this report is next read.` : `Visitors get prices for a wallet's latest trades only. Sign in to check the other ${plural(w.swaps_unchecked, 'trade')}.`}</p>
+      {/if}
+      {#if noTrades}
+        <div class="pc-act">
+          {#if onclose}<Button variant="primary" onclick={onclose}>Check another wallet</Button>{/if}
+        </div>
+      {:else if w.status === 'ready'}
         <div class="pc-act">
           <Button variant="primary" glyph="arrow-right" onclick={open}>Open the report</Button>
+          {#if partial && !session.me?.signed_in}<Button variant="neutral" glyph="circle-user" onclick={() => (shell.signIn = true)}>Sign in with a Solana wallet</Button>{/if}
           {#if onclose}<Button variant="ghost" onclick={onclose}>Check another wallet</Button>{/if}
         </div>
       {/if}
@@ -149,7 +160,6 @@
   .prog-card[data-status="error"] { padding: 0; border: 0; background: none; box-shadow: none; }
   .prog-card .err { max-width: none; }
   .pc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-  .pc-k { margin: 0 0 2px; font-size: var(--text-small); color: var(--fg-muted); }
   .note { margin: 0; display: flex; gap: 8px; align-items: center; }
   .bar { height: 8px; border-radius: 4px; background: var(--bg-sunk); margin: 14px 0 8px; overflow: hidden; position: relative; }
   .bar span { display: block; height: 100%; background: var(--primary); border-radius: 4px; }

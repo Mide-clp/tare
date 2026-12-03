@@ -21,7 +21,6 @@
   import { Button } from '@platform/ui/components';
   import Icon from '../../lib/components/Icon.svelte';
   import { checkAddress } from './reports';
-  import { short } from '../../lib/format';
 
   let { value = $bindable(''), mode = 'open', reading = null, words = '', reassure = '', error = $bindable(null), busy = false, action, onsubmit, field = $bindable(null) }: {
     value?: string; mode?: 'open' | 'sample' | 'closed' | 'capped'; reading?: string | null; words?: string; reassure?: string; error?: string | null; busy?: boolean;
@@ -73,7 +72,7 @@
     {/if}
   </form>
   <p class="field-msg" id="start-msg" role="status" class:is-danger={bad} class:is-ok={mode === 'open' && !error && shown && check.ok === true}>
-    {#if locked}Reading {short(reading ?? "")}
+    {#if locked}<!-- the card below says what is being read -->
     {:else if mode !== 'open'}{words}
     {:else if error}<Icon name="triangle-alert" size={12} />{error}
     {:else if shown && check.ok === false}<Icon name="triangle-alert" size={12} />{check.words}

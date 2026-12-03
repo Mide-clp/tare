@@ -148,6 +148,10 @@ export type Wallet = {
   txs_total: number;
   swaps_found: number;
   swaps_priced: number;
+  /** not priced: the report used its CoinGecko calls (a visitor's allowance) */
+  swaps_unchecked: number;
+  /** under 0.01 SOL, too small to measure */
+  swaps_too_small: number;
   max_txs: number;
   window_from: string | null;
   window_to: string | null;

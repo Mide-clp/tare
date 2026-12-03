@@ -65,7 +65,7 @@
   });
   const reassure = $derived(session.signedIn
     ? 'It is saved to your account. Tare reads public trades only. Tare never holds your key. Trades you choose to place are approved in your own wallet.'
-    : `No sign-in needed: Tare reads public trades only. Tare never holds your key. Trades you choose to place are approved in your own wallet.${allowanceWords(session.me) ? ` Visitors can check ${allowanceWords(session.me)}.` : ''}`);
+    : `No sign-in needed: Tare reads public trades only. Tare never holds your key. Trades you choose to place are approved in your own wallet.${allowanceWords(session.me) ? ` Visitors can check ${allowanceWords(session.me).replace(/^(\d+) /, '$1 wallets ')}, with prices for each wallet's latest trades. Sign in for more.` : ''}`);
 
   const action = $derived(mode === 'sample' || mode === 'closed'
     ? (sample ? { label: 'Open the sample wallet', run: openSample } : undefined)

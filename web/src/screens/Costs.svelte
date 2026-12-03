@@ -224,13 +224,13 @@
       const list = rows;
       const d = solD(groupRow.cost_sol);
       const s = partsOfSwaps(list);
-      return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d, sub: [groupLabel(groupRow.key), plural(groupRow.priced, 'trade'), `${pct(groupRow.cost_bps)} of what you traded`], yourWay: s.timing < 0 ? -s.timing : 0, parts: splitParts(s, d) };
+      return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d, sub: [groupLabel(groupRow.key), plural(groupRow.priced, 'trade'), ...(pctSane(groupRow.cost_bps) ? [`${pct(groupRow.cost_bps)} of what you traded`] : [])], yourWay: s.timing < 0 ? -s.timing : 0, parts: splitParts(s, d) };
     }
     if (t) {
       // Only priced trades are in the total: when some are not, the card says which it counts (from 61 of 151 trades).
       const d = solD(t.cost_sol);
       const from = t.priced < t.swaps ? [`from ${num(t.priced)} of ${plural(t.swaps, 'trade')}`] : [];
-      return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d, sub: [usd(t.cost_usd), `${pct(t.cost_bps)} of what you traded`, ...from], yourWay: t.timing_sol < 0 ? -t.timing_sol : 0,
+      return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d, sub: [usd(t.cost_usd), ...(pctSane(t.cost_bps) ? [`${pct(t.cost_bps)} of what you traded`] : []), ...from], yourWay: t.timing_sol < 0 ? -t.timing_sol : 0,
         parts: splitParts({ impact: t.impact_sol, joined: t.impact_timing_joined_sol, timing: t.timing_sol, fees: t.fees_sol }, d) };
     }
     return null;
@@ -247,6 +247,22 @@
   const panelKind = $derived(sel ? `${when(sel.at)} UTC · ${exchangeOf(sel)}` : costs && !empty && !isReading && t?.priced ? rangeWords(costs.range.from, costs.range.to) : 'Trade details');
   /** What Plan a trade reads as the token: the symbol when it has one, else the token's address. */
   const tokenParam = (x: Swap) => (x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
+  // Trades not priced for a reason the user can act on or should know (product review 3, A1 and A2)
+  const outOf = (reason: string) => costs?.left_out_by_reason.find((r) => r.reason === reason)?.count ?? 0;
+  const unchecked = $derived(outOf('call_budget'));
+  const tooSmall = $derived(outOf('too_small'));
+  const signedIn = $derived(!!session.me?.signed_in);
+  const leftWords = $derived.by(() => {
+    if (!t) return undefined;
+    const other = Math.max(0, t.left_out - unchecked - tooSmall);
+    const w: string[] = [];
+    if (unchecked) w.push(signedIn ? `The other ${plural(unchecked, 'trade')} are not checked yet.` : `Sign in to check the other ${plural(unchecked, 'trade')}.`);
+    if (tooSmall) w.push(`${plural(tooSmall, 'trade')} under 0.01 SOL ${tooSmall === 1 ? 'is' : 'are'} too small to measure.`);
+    if (other) w.push(`${plural(other, 'more trade')} could not be priced.`);
+    return w.length ? w.join(' ') : undefined;
+  });
+  // a cost over the whole trade cannot be read as a percent (A2)
+  const pctSane = (bps: number | null | undefined) => bps != null && Math.abs(bps) <= 10000;
   const share = $derived(t && t.cost_bps ? (t.impact_bps ?? 0) / t.cost_bps : 0);
   // The lede names the largest price part: size alone, the wait, or the two not told apart.
   const leadWords = $derived.by(() => {
@@ -420,19 +436,23 @@
 
 <Page aside={empty ? undefined : panel}>
   {#snippet lede()}
-    <Lede {kicker} meta={!failed && !first && !isReading && !empty && !close && t && t.left_out > 0 ? `${plural(t.left_out, 'more trade')} could not be priced.` : undefined}>
+    <Lede {kicker} meta={!failed && !first && !isReading && !empty && !close && t && t.left_out > 0 ? leftWords : undefined}>
       {#if failed}Tare could not add up this wallet's costs.
       {:else if wallet?.status === 'error' && t && !t.priced}{wallet.status_note || 'Tare could not get prices for this wallet just now.'}
       {:else if first || (isReading && !t?.priced)}{#if live && reading(live)}Reading this wallet. <Fig>{num(live.swaps_priced)}</Fig> of <Fig>{num(live.swaps_found)}</Fig> trades are checked so far.{:else}Adding up what this wallet's trades cost.{/if}
-      {:else if isReading && live && t}Still reading this wallet. The <Fig>{num(t.priced)}</Fig> {t.priced === 1 ? 'trade' : 'trades'} checked so far lost <Fig>{sol(t.cost_sol, solD(t.cost_sol))}</Fig> to costs.
+      {:else if isReading && live && t}Still reading this wallet. The <Fig>{num(t.priced)}</Fig> {t.priced === 1 ? 'trade' : 'trades'} checked so far lost <Fig>{sol(t.cost_sol)}</Fig> to costs.
       {:else if empty}No trades {periodWords(shell.period)}.
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
       {:else if noPrices && t}Prices did not arrive for <Fig>{num(t.pending)}</Fig> trades. The <Fig>{num(t.priced)}</Fig> already checked are below.
-      {:else if t}Your {plural(t.priced, 'trade')} lost <Fig>{sol(t.cost_sol, solD(t.cost_sol))}</Fig> to costs{#if leadWords}. {leadWords}{:else if t.cost_bps != null}, {pct(t.cost_bps, true)} of what you traded.{:else}.{/if}{/if}
+      {:else if t}{#if unchecked}Tare checked your {num(t.priced)} latest {t.priced === 1 ? 'trade' : 'trades'}: {t.priced === 1 ? 'it' : 'they'} lost{:else}Your {plural(t.priced, 'trade')} lost{/if} <Fig>{sol(t.cost_sol)}</Fig> to costs{#if !pctSane(t.cost_bps)}. They are too small for a percent to mean anything.{:else if leadWords}. {leadWords}{:else if t.cost_bps != null}, {pct(t.cost_bps, true)} of what you traded.{:else}.{/if}{/if}
     </Lede>
   {/snippet}
 
   {#snippet top()}
+    {#if unchecked && !signedIn && !isReading && !close}
+      <p class="unchecked"><span>Visitors get prices for a wallet's latest trades only. Signing in checks the other {plural(unchecked, 'trade')}.</span>
+        <Button variant="neutral" glyph="circle-user" onclick={() => (shell.signIn = true)}>Sign in with a Solana wallet</Button></p>
+    {/if}
     {#if failed}
       <section class="card card-pad">
         <div class="err" role="alert">
@@ -529,7 +549,7 @@
           {:else if c.key === 'ex'}<span class="ex" title={exchangeOf(r)}>{exchangeOf(r)}</span>
           {:else if c.key === 'bar'}
             {#if wait}<span class="muted">Being checked</span>
-            {:else if out}<span class="muted">Could not be priced</span>
+            {:else if out}<span class="muted">{r.left_out_reason === 'call_budget' ? 'Not checked yet' : r.left_out_reason === 'too_small' ? 'Too small to measure' : 'Could not be priced'}</span>
             {:else}<CostBar impact={r.impact_bps} timing={r.timing_bps} fees={r.fees_bps} joined={r.impact_timing_joined} max={maxBps} width="100%" />{/if}
           {:else if c.key === 'cost'}{#if wait}<span class="ring" role="img" aria-label="Being checked"></span>{:else if !out}<span class="is-tare">{num(r.cost_sol, solD(r.cost_sol))} SOL</span>{/if}
           {:else if c.key === 'pct'}{#if !out && !wait}{pct(r.cost_bps)}{/if}{/if}
@@ -574,4 +594,6 @@
     .trades :global(th), .trades :global(td) { padding: 0 8px; }
     .trades :global(td:first-child) { font-size: var(--text-small); }
   }
+  .unchecked { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 var(--space-gap, 16px); padding: 12px 16px; border-radius: 12px; background: var(--bg-sunk); }
+  @media (max-width: 720px) { .unchecked { flex-direction: column; align-items: flex-start; } }
 </style>
