@@ -8,13 +8,14 @@
   import { Dialog } from 'bits-ui';
   import Icon from '../components/Icon.svelte';
   import WalletSwitch from './WalletSwitch.svelte';
-  import { navPages, hrefOf } from '../pages';
+  import { navPages, tabPages, hrefOf } from '../pages';
   import { shell } from './shell.svelte';
   import { session } from '../session.svelte';
   import { theme } from '../theme.svelte';
   import { router } from '../router.svelte';
 
-  const listed = $derived(navPages().filter((p) => !p.tab && (p.place === 'main' || p.place === 'more' || (p.place === 'admin' && session.isAdmin))));
+  const tabbed = tabPages();
+  const listed = $derived(navPages().filter((p) => !tabbed.includes(p) && (p.place === 'main' || p.place === 'more' || (p.place === 'admin' && session.isAdmin))));
   const close = () => (shell.more = false);
 
   // The fade at the cut: on while there is more below the fold of the list.

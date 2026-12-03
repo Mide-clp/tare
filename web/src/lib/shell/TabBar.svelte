@@ -1,15 +1,15 @@
 <!--
-  Phone tab bar (under 1024 px; HANDOFF section 3): the pages with a tab word in the page config (Cost, Wallet, Plan,
-  and Add, which opens Check a wallet), then More, which opens the More sheet with every other page. The current
+  Phone tab bar (under 1024 px; HANDOFF section 3): the four tabs from the page config (Cost, Wallet, Plan, Token;
+  Add, opening Check a wallet, stands in for Token until Check a token is built; pages.ts tabPages), then More, which opens the More sheet with every other page. The current
   tab's glyph is berry. Each tab is the full height of the bar (64 px).
 -->
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
-  import { navPages, hrefOf } from '../pages';
+  import { tabPages, hrefOf } from '../pages';
   import { router } from '../router.svelte';
   import { shell } from './shell.svelte';
 
-  const tabs = navPages().filter((p) => p.tab);
+  const tabs = tabPages();
   const cur = $derived(router.route.id);
   const inMore = $derived(!tabs.some((t) => t.id === cur));
 </script>
