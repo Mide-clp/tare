@@ -34,7 +34,7 @@
   import { addCommands } from '../lib/commands.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import HelpMark from '../lib/components/HelpMark.svelte';
-  import { MINUS, dayMonth, num, plural, signed, windowWords } from '../lib/format';
+  import { MINUS, dayMonth, num, plural, signed, short, windowWords } from '../lib/format';
   import {
     closedWords, dOf, feeWord, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
     whenWords, type TokenRow,
@@ -79,7 +79,7 @@
 
   /** what the page shows: the answer, or one of its states */
   const view = $derived<'ready' | 'loading' | 'empty' | 'error' | 'none'>(
-    session.loaded && !session.wallet ? 'none'
+    session.loaded && !session.wallet && !session.asking ? 'none'
       : reading || (busy && !sum) ? 'loading'
       : err && !sum ? 'error'
       : sum && sum.totals.swaps === 0 ? 'empty'
@@ -91,7 +91,7 @@
    *  3 Dec"), never a calendar month the period only touches. */
   const when = $derived(shell.period !== 'month' ? periodWords(shell.period)
     : whenWords(sum?.range ?? (wallet?.window_from && wallet?.window_to ? { from: wallet.window_from, to: wallet.window_to } : null)) || periodWords('month'));
-  const kicker = $derived([wallet?.label ?? (wallet?.demo ? 'Sample wallet' : null), sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
+  const kicker = $derived([wallet?.label ?? (wallet?.demo ? 'Sample wallet' : wallet ? short(wallet.address) : null), sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
   const exportHref = $derived(wallet ? withShare(`/api/wallets/${seg(wallet.id)}/export.csv`) : '#/wallet');
 
   // ---- tokens: one row each, the way the API counts them --------------------------------------------------------

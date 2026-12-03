@@ -45,15 +45,41 @@ class Session {
     const id = this.walletId;
     const asked = id ? all.find((w) => w.id === id) : undefined;
     if (asked) return asked;
-    // A wallet just asked for may not be in the list yet: never show another wallet's figures in its place. The list
-    // is read again once; only a wallet still missing after that (removed, or a stale link) falls back.
-    if (id && !this.lookedFor.has(id)) {
-      queueMicrotask(() => { this.lookedFor.add(id); void this.refresh(); });
+    // A report named in the address that is not in this browser's list: ask the API for it by id.
+    // A report nobody made private answers to anyone holding its id, so it opens here too; a private one (or one that
+    // is gone) shows "not available in this browser". Never another wallet's figures in its place.
+    if (!router.share && router.carry.wallet === id) {
+      if (!this.lookups.has(id)) queueMicrotask(() => void this.lookUp(id));
       return null;
     }
+    // Only a stale pick kept on this browser falls back.
     return all.find((w) => w.yours) ?? all.find((w) => w.demo) ?? all[0];
   }
-  private lookedFor = new Set<string>();
+  /** Reports asked for by id: 'asking' while the API answers, 'gone' when it did not open (private or removed). */
+  private lookups = $state(new Map<string, 'asking' | 'gone'>());
+  /** Reports opened by id that are not in this browser's list (kept across refreshes). */
+  private opened: Wallet[] = [];
+  private async lookUp(id: string) {
+    if (this.lookups.has(id)) return;
+    this.lookups = new Map(this.lookups).set(id, 'asking');
+    try {
+      const w = named(await getWallet(id));
+      this.opened = [w, ...this.opened.filter((x) => x.id !== w.id)];
+      if (!this.wallets.some((x) => x.id === w.id)) this.wallets = [...this.wallets, w];
+      const next = new Map(this.lookups); next.delete(id); this.lookups = next;
+    } catch (e) {
+      // no answer at all: try again on the next look; a real "not found" stays
+      if (e instanceof ApiError && e.status === 0) { const next = new Map(this.lookups); next.delete(id); this.lookups = next; return; }
+      this.lookups = new Map(this.lookups).set(id, 'gone');
+    }
+  }
+  /** The report the address names is being asked for by id: wallet pages wait, they are not empty. */
+  readonly asking = $derived(!!router.carry.wallet && this.lookups.get(router.carry.wallet) === 'asking');
+  /** The report the address names did not open in this browser (private to someone else, or gone). */
+  readonly unavailable = $derived.by(() => {
+    const id = router.carry.wallet;
+    return !!id && !router.share && this.lookups.get(id) === 'gone' && !this.wallets.some((w) => w.id === id);
+  });
 
   /** Switches the report wallet pages show; kept on this browser (not when looking through a share link). */
   useWallet(id: string, known?: Wallet) {
@@ -67,7 +93,11 @@ class Session {
     const [st, me, ws, one] = await Promise.allSettled([getStatus(), getMe(), getWallets(), sh ? getWallet(sh.wallet) : Promise.resolve(null)]);
     if (st.status === 'fulfilled') this.status = st.value;
     if (me.status === 'fulfilled') this.me = me.value;
-    if (ws.status === 'fulfilled') this.wallets = ws.value.rows.map(named);
+    if (ws.status === 'fulfilled') {
+      const rows = ws.value.rows.map(named);
+      // reports opened by id stay in view; a fresh copy from the list wins
+      this.wallets = [...rows, ...this.opened.filter((o) => !rows.some((r) => r.id === o.id))];
+    }
     // The shared report is not in the visitor's list: add it, so the wallet pages and the switcher show it.
     if (sh) {
       if (one.status === 'fulfilled' && one.value) {

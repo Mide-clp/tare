@@ -18,7 +18,9 @@
 
   const page = $derived(pageById(router.route.id));
   const name = $derived(page?.name ?? 'Tare');
-  const sample = $derived(session.replay && showsSample(page));
+  // a wallet page whose report is not available here shows no report: no chip, no period
+  const gone = $derived(!!page?.wallet && session.unavailable);
+  const sample = $derived(session.replay && showsSample(page) && !gone);
 </script>
 
 <header class="topbar">
@@ -32,7 +34,7 @@
     {/if}
   </div>
   <div class="tb-grow"></div>
-  {#if page?.wallet}
+  {#if page?.wallet && !gone}
     <span class="no-hand"><Period /></span>
   {/if}
   <span class="no-hand">

@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import type { Component } from 'svelte';
-  import { UiProvider } from '@platform/ui/components';
+  import { Button, UiProvider } from '@platform/ui/components';
   import { setGlossary, setHelp, ui } from '@platform/ui/context';
   import { HELP_ENTRIES } from './lib/copy/help';
   import { TERMS } from './lib/copy/glossary';
@@ -106,12 +106,23 @@
   <div class="app">
     <Sidebar />
     <TopBar />
-    <div class="band-slot">{#if page?.wallet}<div class="hand-only period-hand"><Period wide /></div>{/if}<Notice /></div>
+    <div class="band-slot">{#if page?.wallet && !session.unavailable}<div class="hand-only period-hand"><Period wide /></div>{/if}<Notice /></div>
     <main class="main" id="main" tabindex="-1" bind:this={main}>
       {#if missing}
         <Page>
           {#snippet lede()}<Lede sentence="There is no page at this address." />{/snippet}
           <p><a class="lnk" href="#/start">Check a wallet</a></p>
+        </Page>
+      {:else if page?.wallet && session.unavailable}
+        <Page>
+          {#snippet lede()}<Lede sentence="This report is not available in this browser." />{/snippet}
+          <p class="gone-p">Paste the address to check it again, or sign in to keep your reports.</p>
+          <div class="gone-acts">
+            <Button variant="primary" onclick={() => router.go('#/start')}>Check a wallet</Button>
+            {#if session.wallets.some((w) => w.demo)}
+              <Button variant="neutral" onclick={() => { const d = session.wallets.find((w) => w.demo); if (d) session.useWallet(d.id); }}>Open the sample wallet</Button>
+            {/if}
+          </div>
         </Page>
       {:else if Screen}
         {#key shown}<Screen />{/key}
@@ -126,3 +137,8 @@
   <Terms />
   <Toast />
 </UiProvider>
+
+<style>
+  .gone-p { margin: 0 0 16px; max-width: 60ch; color: var(--fg-muted); }
+  .gone-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>
