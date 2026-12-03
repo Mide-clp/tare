@@ -203,10 +203,48 @@ func TestRoutesOnTheSyntheticWallet(t *testing.T) {
 		}
 	}
 
-	var src struct{ Sources []sourceUse }
-	a.get("/api/sources", &src)
-	if len(src.Sources[0].Endpoints) == 0 || len(src.Sources[1].Endpoints) == 0 {
-		t.Fatalf("calls not counted")
+	// a user sees where the data comes from, never the service's internals
+	var raw map[string]any
+	a.get("/api/sources", &raw)
+	for _, x := range raw["sources"].([]any) {
+		src := x.(map[string]any)
+		for _, k := range []string{"endpoints", "calls_today", "credits_today", "host"} {
+			if _, has := src[k]; has {
+				t.Errorf("a user's sources show %s", k)
+			}
+		}
+		if src["last_read"] == nil {
+			t.Errorf("%v: no last read", src["name"])
+		}
+	}
+	var st map[string]any
+	a.get("/api/status", &st)
+	for _, k := range []string{"cg", "rpc_ok", "version"} {
+		if _, has := st[k]; has {
+			t.Errorf("a user's status shows %s", k)
+		}
+	}
+	// the operator sees the calls, per source and endpoint
+	req, _ := http.NewRequest("GET", e.srv.URL+"/api/admin/service", nil)
+	req.Header.Set("Authorization", "Bearer "+adminToken)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var svc struct {
+		Sources []sourceUse
+		Version string
+	}
+	_ = json.NewDecoder(res.Body).Decode(&svc)
+	res.Body.Close()
+	if res.StatusCode != 200 || svc.Version == "" || len(svc.Sources) != 2 || len(svc.Sources[0].Endpoints) == 0 || len(svc.Sources[1].Endpoints) == 0 {
+		t.Fatalf("admin service %d: %+v", res.StatusCode, svc)
+	}
+	// the Guide's figures are the report's own
+	var gl map[string]any
+	a.get("/api/guide/live?wallet="+wl.Token, &gl)
+	if _, has := gl["wallets"]; has || gl["swaps"].(float64) == 0 {
+		t.Errorf("guide/live %v", gl)
 	}
 	var me map[string]any
 	a.get("/api/me", &me)

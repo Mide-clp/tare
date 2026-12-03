@@ -21,6 +21,7 @@ import (
 	"github.com/mide-clp/longtail-platform/go/controls"
 
 	"github.com/mide-clp/tare/internal/app"
+	"github.com/mide-clp/tare/internal/fixture"
 	"github.com/mide-clp/tare/internal/pipeline"
 )
 
@@ -67,6 +68,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/me/stop", s.userStop(true))
 	m.HandleFunc("POST /api/me/resume", s.userStop(false))
 	m.HandleFunc("GET /api/admin/usage", s.admin(s.adminUsage))
+	m.HandleFunc("GET /api/admin/service", s.admin(s.adminService))
 	m.HandleFunc("POST /api/admin/stop", s.admin(s.adminStop(true)))
 	m.HandleFunc("POST /api/admin/resume", s.admin(s.adminStop(false)))
 	m.HandleFunc("POST /api/admin/block", s.admin(s.adminBlock))
@@ -244,9 +246,24 @@ type cgStatus struct {
 	Analyst      bool    `json:"analyst"`
 }
 
+// statusObj is what any user may see about the service.
 func (s *Server) statusObj(ctx context.Context, who accounts.Who) map[string]any {
 	var lastRead *time.Time
 	_ = s.DB.QueryRow(ctx, `select max(finished_at) from reader_runs where error is null`).Scan(&lastRead)
+	return map[string]any{
+		"mode": s.Info.Mode, "data_label": nilIfEmpty(s.Info.DataLabel), "demo_label": nilIfEmpty(s.Info.DemoLabel),
+		"recorded_on": nilIfEmpty(s.Info.RecordedOn), "synthetic": s.Info.Synthetic,
+		"stopped": controls.Killed(ctx, s.DB), "you_stopped": who.Stopped, "signed_in": who.SignedIn(),
+		"practice": true, "public_mode": s.Info.PublicMode,
+		"can_add_wallet": s.Info.Mode == "live" && !s.Info.PublicMode,
+		"last_read":      lastRead,
+	}
+}
+
+// adminService is the service's own figures, for the operator only:
+// GET /api/admin/service.
+func (s *Server) adminService(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	var c cgStatus
 	_ = s.DB.QueryRow(ctx, `select coalesce(sum(calls), 0) from source_calls where day = current_date and source = 'coingecko'`).Scan(&c.CallsToday)
 	c.CreditsToday = c.CallsToday // one credit a call on the Pro API
@@ -256,20 +273,31 @@ func (s *Server) statusObj(ctx context.Context, who accounts.Who) map[string]any
 	var rpcErrs, rpcCalls int
 	_ = s.DB.QueryRow(ctx, `select coalesce(sum(errors), 0), coalesce(sum(calls), 0) from source_calls
 		where source = 'rpc' and last_at > now() - interval '10 minutes'`).Scan(&rpcErrs, &rpcCalls)
-	var label, rec any
-	if s.Info.DataLabel != "" {
-		label = s.Info.DataLabel
+	sources := []sourceUse{}
+	for _, k := range []string{"coingecko", "rpc"} {
+		u, err := s.sourceUse(ctx, k)
+		if err != nil {
+			s.dbFail(w, err)
+			return
+		}
+		if k == "rpc" {
+			u.Host = s.Info.RPCHost
+		}
+		sources = append(sources, u)
 	}
-	if s.Info.RecordedOn != "" {
-		rec = s.Info.RecordedOn
+	snaps := []map[string]any{}
+	if rows, err := s.DB.Query(ctx, `select hash, url, fetched_at, source from snapshots order by fetched_at desc limit 50`); err == nil {
+		for rows.Next() {
+			var h, u, src string
+			var at time.Time
+			if rows.Scan(&h, &u, &at, &src) == nil {
+				snaps = append(snaps, map[string]any{"hash": h, "url": u, "fetched_at": at, "source": src})
+			}
+		}
+		rows.Close()
 	}
-	return map[string]any{
-		"mode": s.Info.Mode, "data_label": label, "demo_label": nilIfEmpty(s.Info.DemoLabel), "recorded_on": rec, "synthetic": s.Info.Synthetic,
-		"stopped": controls.Killed(ctx, s.DB), "you_stopped": who.Stopped, "signed_in": who.SignedIn(),
-		"practice": true, "public_mode": s.Info.PublicMode,
-		"can_add_wallet": s.Info.Mode == "live" && !s.Info.PublicMode,
-		"last_read":      lastRead, "cg": c, "rpc_ok": rpcCalls == 0 || rpcErrs < rpcCalls, "version": app.Version,
-	}
+	ok(w, map[string]any{"mode": s.Info.Mode, "cg": c, "rpc_ok": rpcCalls == 0 || rpcErrs < rpcCalls, "rpc_host": s.Info.RPCHost,
+		"version": app.Version, "stopped": controls.Killed(ctx, s.DB), "sources": sources, "snapshots": snaps})
 }
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
@@ -328,6 +356,17 @@ func (s *Server) sourceUse(ctx context.Context, kind string) (sourceUse, error) 
 	return u, rows.Err()
 }
 
+// userSource is one data source as a user sees it.
+type userSource struct {
+	Name     string     `json:"name"`
+	Kind     string     `json:"kind"`
+	Provides string     `json:"provides"`
+	LastRead *time.Time `json:"last_read"`
+	OK       bool       `json:"ok"`
+}
+
+// sources is GET /api/sources: where the data comes from, in a user's terms.
+// Call counts, credits, endpoints and hosts are the operator's (admin/service).
 func (s *Server) sources(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	cgu, err := s.sourceUse(ctx, "coingecko")
@@ -335,55 +374,51 @@ func (s *Server) sources(w http.ResponseWriter, r *http.Request) {
 		s.dbFail(w, err)
 		return
 	}
-	cgu.Name = "CoinGecko API"
-	cgu.Provides = "Every trade in each pool you swapped in, the 1-minute candles, the pools of each token, token prices and the key's usage."
-	credits := cgu.CallsToday
-	cgu.CreditsToday = &credits
 	rpc, err := s.sourceUse(ctx, "rpc")
 	if err != nil {
 		s.dbFail(w, err)
 		return
 	}
-	rpc.Name = "Solana node"
-	rpc.Provides = "Your wallet's transactions: what you swapped, through which route, and every fee and tip."
-	rpc.Host = s.Info.RPCHost
-	snaps := []map[string]any{}
-	rows, err := s.DB.Query(ctx, `select hash, url, fetched_at, source from snapshots order by fetched_at desc limit 50`)
-	if err == nil {
-		for rows.Next() {
-			var h, u, src string
-			var at time.Time
-			if rows.Scan(&h, &u, &at, &src) == nil {
-				snaps = append(snaps, map[string]any{"hash": h, "url": u, "fetched_at": at, "source": src})
-			}
-		}
-		rows.Close()
-	}
 	ok(w, map[string]any{
-		"sources":     []sourceUse{cgu, rpc},
+		"sources": []userSource{
+			{Name: "CoinGecko API", Kind: "coingecko", LastRead: cgu.LastRead, OK: cgu.OK,
+				Provides: "Every trade in each pool you swapped in, the 1-minute candles, the pools of each token and token prices."},
+			{Name: "Solana", Kind: "rpc", LastRead: rpc.LastRead, OK: rpc.OK,
+				Provides: "Your wallet's own record: what you swapped, through which route, and every fee and tip."},
+		},
 		"cross_check": map[string]any{"status": "per_report", "reason": "Each report compares its swaps with CoinGecko's own list of the wallet's trades."},
-		"pnl_check":   map[string]any{"status": "per_report", "reason": "Each live report compares its realised P&L with CoinGecko's, token by token."},
-		"snapshots":   snaps,
+		"pnl_check":   map[string]any{"status": "per_report", "reason": "Each live report compares its realised profit with CoinGecko's, token by token."},
+		"data_label":  nilIfEmpty(s.Info.DataLabel),
 	})
 }
 
+// guideLive is GET /api/guide/live?wallet=<id>: the figures the Guide
+// shows, from one report the caller may read (the sample by default).
 func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	var wallets, swaps, priced, left, gradeA, calls int
-	_ = s.DB.QueryRow(ctx, `select (select count(*) from wallets), (select count(*) from swaps),
-		(select count(*) from swaps where status = 'priced'), (select count(*) from swaps where status = 'left_out'),
-		(select count(*) from benchmarks where grade = 'A'),
-		(select coalesce(sum(calls), 0) from source_calls where day = current_date and source = 'coingecko')`).
-		Scan(&wallets, &swaps, &priced, &left, &gradeA, &calls)
+	if r.URL.Query().Get("wallet") == "" {
+		q := r.URL.Query()
+		q.Set("wallet", fixture.DemoToken)
+		r.URL.RawQuery = q.Encode()
+	}
+	r.SetPathValue("id", r.URL.Query().Get("wallet"))
+	wl, good := s.walletFor(w, r)
+	if !good {
+		return
+	}
+	var swaps, priced, left, gradeA int
+	_ = s.DB.QueryRow(ctx, `select count(*), count(*) filter (where s.status = 'priced'), count(*) filter (where s.status = 'left_out'),
+		count(*) filter (where b.grade = 'A') from swaps s left join benchmarks b on b.swap_id = s.id where s.wallet_id = $1`, wl.ID).
+		Scan(&swaps, &priced, &left, &gradeA)
 	var share any
 	if priced > 0 {
 		share = float64(gradeA) / float64(priced)
 	}
 	st := s.statusObj(ctx, whoOf(r))
 	ok(w, map[string]any{
-		"wallets": wallets, "swaps": swaps, "swaps_priced": priced, "swaps_left_out": left, "share_grade_a": share,
-		"calls_today": calls, "credits_today": calls, "mode": st["mode"], "recorded_on": st["recorded_on"], "data_label": st["data_label"],
-		"practice_mode": true, "stopped": st["stopped"], "glossary_count": nil, "version": app.Version,
+		"wallet": wl.Token, "label": wl.Label, "swaps": swaps, "swaps_priced": priced, "swaps_left_out": left, "share_grade_a": share,
+		"txs_read": wl.TxsRead, "window_from": wl.WindowFrom, "window_to": wl.WindowTo,
+		"data_label": wl.DataLabel, "practice_mode": true, "stopped": st["stopped"], "you_stopped": st["you_stopped"],
 	})
 }
 
