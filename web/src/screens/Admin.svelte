@@ -93,6 +93,12 @@
   type CallRow = { id: string; source: string; path: string; calls: number; errors: number; last: string | null };
   const calls = $derived<CallRow[]>((svc?.sources ?? []).flatMap((s) => s.endpoints.map((e) => ({ id: `e:${s.kind}:${e.path}`, source: sourceName(s.kind), path: e.path, calls: e.calls, errors: e.errors, last: e.last })))
     .sort((a, b) => b.calls - a.calls));
+  // The stepper names what it steps: "User 2 of 5", "Endpoint 3 of 9"; with nothing picked, how many there are.
+  const barStep = $derived.by(() => {
+    const [one, many] = tab === 'usage' ? ['User', 'users'] : ['Endpoint', 'endpoints'];
+    const i = pick ? bars.findIndex((b) => b.key === pick) : -1;
+    return i >= 0 ? `${one} ${i + 1} of ${bars.length}` : `${bars.length} ${bars.length === 1 ? one.toLowerCase() : many}`;
+  });
   const bars = $derived<BarRow[]>(tab === 'usage'
     ? owners.map((o) => ({ key: o.id, label: o.who, sub: o.kind, mono: o.mono, value: o.calls, words: `${num(o.calls)} calls today` }))
     : calls.map((c) => ({ key: c.id, label: c.path.replace(/^\/onchain\/(networks\/solana\/)?/, ''), sub: c.source, value: c.calls, part: c.errors, words: `${num(c.calls)} calls, ${num(c.errors)} errors` })));
@@ -195,14 +201,14 @@
             <li><span class="muted">Solana node</span>{#if svc}{#if svc.rpc_ok}<StateChip tone="ok">Answering</StateChip>{:else}<StateChip tone="danger">Not answering</StateChip>{/if}{/if}</li>
             <li><span class="muted">New reads</span>{#if svc}{#if svc.stopped}<StateChip tone="warning" icon="pause">Paused</StateChip>{:else}<StateChip tone="ok">Open</StateChip>{/if}{/if}</li>
             <li><span class="muted">Reads in progress</span><b>{use ? num(use.working) : ''}</b></li>
-            {#if recorded}<li><StateChip tone="muted" icon="box">Recorded data</StateChip></li>{/if}
+            {#if recorded}<li><StateChip tone="muted" icon="box">Sample data</StateChip></li>{/if}
           </ul>
         </section>
       {/if}
     {/snippet}
 
     <Stage label="The service" tabs={[{ key: 'usage', label: 'Usage today', n: owners.length }, { key: 'calls', label: 'Calls by endpoint', n: calls.length }]} bind:tab
-      step={{ label: pick ? `${bars.findIndex((b) => b.key === pick) + 1} of ${bars.length}` : 'All', prev: () => { const i = bars.findIndex((b) => b.key === pick); if (bars.length) pick = bars[Math.max(0, i - 1)].key; }, next: () => { const i = bars.findIndex((b) => b.key === pick); if (bars.length) pick = bars[Math.min(bars.length - 1, i + 1)].key; } }}>
+      step={{ label: barStep, prev: () => { const i = bars.findIndex((b) => b.key === pick); if (bars.length) pick = bars[Math.max(0, i - 1)].key; }, next: () => { const i = bars.findIndex((b) => b.key === pick); if (bars.length) pick = bars[Math.min(bars.length - 1, i + 1)].key; } }}>
       {#snippet children({ tab: t })}
         <Bars rows={bars} picked={pick} onpick={choose} label={t === 'usage' ? 'Calls today by user' : 'Calls by endpoint'}
           empty={!svc ? 'Reading the service.' : t === 'usage' ? 'Nobody has used the service today.' : 'No calls yet.'} />
