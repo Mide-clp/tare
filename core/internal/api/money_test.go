@@ -24,6 +24,7 @@ func TestMoneyFiguresAgree(t *testing.T) {
 		} `json:"totals"`
 		PnL []struct {
 			State     string   `json:"state"`
+			InMoney   bool     `json:"in_money"`
 			ResultSOL float64  `json:"result_sol"`
 			CostSOL   *float64 `json:"cost_sol"`
 		} `json:"pnl_by_token"`
@@ -31,7 +32,12 @@ func TestMoneyFiguresAgree(t *testing.T) {
 	a.get("/api/wallets/"+wl.Token+"/summary", &out)
 	var sumResult, sumCost, sumClosed float64
 	for _, p := range out.PnL {
-		sumResult += p.ResultSOL
+		if p.State == "inherited" && p.InMoney {
+			t.Errorf("a token that arrived by transfer counts in the result")
+		}
+		if p.InMoney || p.State == "other" {
+			sumResult += p.ResultSOL
+		}
 		if p.CostSOL != nil {
 			sumCost += *p.CostSOL
 			if p.State == "closed" {

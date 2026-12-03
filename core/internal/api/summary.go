@@ -220,7 +220,12 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			costByMint[x.Mint] += *x.CostSOL
 		}
 	}
-	var costClosed float64
+	var costClosed, closedNet float64
+	var closedTrades, closedTokens int
+	tradesByMint := map[string]int{}
+	for _, x := range swapRows {
+		tradesByMint[x.Mint]++
+	}
 	counted := map[string]bool{}
 	pnl := []map[string]any{}
 	missing := []string{}
@@ -246,13 +251,21 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			}
 			result := sold - bought - fees
 			counted[mint] = true
-			money.NetSOL += result
-			money.BoughtSOL += bought
-			money.SoldSOL += sold
-			money.FeesSOL += fees
 			tc := costByMint[mint]
-			if state == "closed" {
-				costClosed += tc
+			// a token that arrived by transfer was never bought: its sales
+			// are not a result, so it stays out of the money figures
+			inMoney := state != "inherited"
+			if inMoney {
+				money.NetSOL += result
+				money.BoughtSOL += bought
+				money.SoldSOL += sold
+				money.FeesSOL += fees
+				if state == "closed" {
+					costClosed += tc
+					closedNet += result
+					closedTrades += tradesByMint[mint]
+					closedTokens++
+				}
 			}
 			var avg, unreal any
 			if cost != nil && q > 0 {
@@ -266,7 +279,8 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			}
 			pnl = append(pnl, map[string]any{"mint": mint, "symbol": sym, "name": name, "state": state, "bought_sol": bought, "sold_sol": sold,
 				"qty": qty, "decimals": dec, "avg_cost_usd": avg, "realised_usd": real, "unrealised_usd": unreal, "mark_usd": mark,
-				"marked_at": markedAt, "cost_sol": tc, "fees_sol": fees, "result_sol": result})
+				"marked_at": markedAt, "cost_sol": tc, "fees_sol": fees, "result_sol": result, "in_money": inMoney,
+				"why_not_counted": map[bool]any{true: nil, false: "It arrived by transfer, so its sales are not a result."}[inMoney]})
 		}
 		rows.Close()
 	}
@@ -388,8 +402,10 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			"cost_sol": t.CostSOL, "cost_sol_all": t.CostSOL, "cost_sol_closed": costClosed, "cost_usd": t.CostUSD, "cost_bps": t.CostBps, "priced": t.Priced, "left_out": t.LeftOut},
 		"money": map[string]any{"all": map[string]any{"net_sol": money.NetSOL, "bought_sol": money.BoughtSOL, "sold_sol": money.SoldSOL,
 			"fees_sol": money.FeesSOL, "cost_sol_all": t.CostSOL, "cost_sol_closed": costClosed},
-			"words": "Your result: SOL from sells less SOL into buys and those trades' fees. Tokens you still hold are not valued in it. " +
-				"cost_sol_all counts every priced trade; cost_sol_closed only tokens you have fully sold."},
+			"closed": map[string]any{"net_sol": closedNet, "cost_sol": costClosed, "before_costs_sol": closedNet + costClosed,
+				"trades": closedTrades, "tokens": closedTokens},
+			"words": "Your result: SOL from sells less SOL into buys and those trades' fees. Tokens you still hold are not valued in it, " +
+				"and tokens that arrived by transfer are left out. cost_sol_all counts every priced trade; cost_sol_closed only tokens you have fully sold."},
 		"by_day": byDay, "balance": balance, "pnl_by_token": pnl, "by_kind": byKind, "by_venue": byVenue,
 		"by_counterparty": byCp, "fees": fees, "largest": largest, "missing": missing,
 	})
