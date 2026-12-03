@@ -1005,9 +1005,9 @@
         "$description": "State word: wrong or stopped (Tare --danger)."
       },
       "soft": {
-        "$value": "oklch(0.310 0.070 27)",
+        "$value": "oklch(0.300 0.045 27)",
         "$type": "color",
-        "$description": "State chip ground (Tare --danger-soft)."
+        "$description": "State chip ground (Tare --danger-soft). Night: chroma 0.045, as quiet as the other soft grounds (review finding 20)."
       }
     },
     "layer": {
