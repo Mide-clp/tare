@@ -5,7 +5,8 @@
   Space picks a row (the card and the table follow it); a second pick clears it.
 -->
 <script lang="ts">
-  import { num, pct } from '../../lib/format';
+  import { num, pct as pctTick } from '../../lib/format';
+  import { pct, solD } from '../figures';
   import { lin, px } from './chart';
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { unescape, type Group } from './data';
@@ -29,7 +30,7 @@
 <div class="fill" bind:clientWidth={w} bind:clientHeight={h}>
   {#if w > 0}
     <svg class="chart" width={w} height={h} role="group" aria-label="Cost by group, most costly first">
-      {#each ticks as t (t)}<text x={x(t)} y={box.y - 14} text-anchor="middle">{pct(t, 0)}</text>{/each}
+      {#each ticks as t (t)}<text x={x(t)} y={box.y - 14} text-anchor="middle">{pctTick(t, 0)}</text>{/each}
       {#if !narrow}<text class="ax-unit" x={cN} y={box.y - 14} text-anchor="end">Trades</text>{/if}
       <text class="ax-unit" x={cS} y={box.y - 14} text-anchor="end">Cost, SOL</text>
       {#if !narrow}<text class="ax-unit" x={cB} y={box.y - 14} text-anchor="end">Cost, %</text>{/if}
@@ -38,7 +39,7 @@
         {@const cy = Math.round(box.y + rh * i + rh / 2) + 0.5}
         {@const on = picked === r.key}
         <g class="grow" class:on role="button" tabindex="0" aria-pressed={on}
-          aria-label="{label(r.key)}: {num(r.priced)} priced trades, cost {num(r.cost_sol, 2)} SOL, {pct(r.cost_bps)} of what was traded; typical trade {pct(r.median_bps)}"
+          aria-label="{label(r.key)}: {num(r.priced)} priced trades, cost {num(r.cost_sol, solD(r.cost_sol))} SOL, {pct(r.cost_bps)} of what you traded; {pct(r.median_bps)} for a trade in the middle"
           onclick={() => onpick(on ? null : r.key)} onkeydown={(e) => key(e, r.key)}>
           <rect class="hit" x="0" y={cy - rh / 2} width={w} height={rh} />
           {#if on}<rect class="cur" x="0" y={cy - rh / 2} width={w} height={rh} /><rect class="edge" x="0" y={cy - rh / 2} width="3" height={rh} />{/if}
@@ -56,7 +57,7 @@
       {#if typical != null}
         {@const mx = px(x(typical))}
         <line class="ln-ref" x1={mx} x2={mx} y1={box.y - 6} y2={box.y + rh * rows.length} />
-        <text class="lbl-m" x={mx + 5} y={box.y + rh * rows.length + 18}>Your typical trade, {pct(typical)}</text>
+        <text class="lbl-m" x={mx + 5} y={box.y + rh * rows.length + 18}>{pct(typical)} for a trade in the middle</text>
       {/if}
     </svg>
     <!-- the titles sit over right-aligned figure columns, so each mark goes before its title -->

@@ -11,7 +11,8 @@
   import StateChip from '../../lib/components/StateChip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
-  import { num, pct, short, MINUS } from '../../lib/format';
+  import { num, short, MINUS } from '../../lib/format';
+  import { pct, solD, partWords } from '../figures';
   import { FEE_WORDS, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
 
   let { swap, detail, error = null, onclose: onmoment }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void } = $props();

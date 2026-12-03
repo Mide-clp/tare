@@ -27,7 +27,8 @@
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
-  import { num, pct, plural, sure, windowWords } from '../lib/format';
+  import { num, plural, sure, windowWords } from '../lib/format';
+  import { pct } from './figures';
   import {
     clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, tokenHref, whenWords,
   } from './wallet/data';

@@ -33,7 +33,8 @@
   import { router } from '../lib/router.svelte';
   import { addCommands } from '../lib/commands.svelte';
   import { addKeys } from '../lib/keys.svelte';
-  import { dayMonth, num, pct, plural, short } from '../lib/format';
+  import { dayMonth, num, plural, short } from '../lib/format';
+  import { pct, pctRange } from './figures';
 
   const phone = new MediaQuery('(width < 1024px)', false);
 

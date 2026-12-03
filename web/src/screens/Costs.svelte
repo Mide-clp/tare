@@ -28,7 +28,8 @@
   import { addCommands } from '../lib/commands.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { reducedMotion } from '../lib/theme.svelte';
-  import { num, pct, plural, short, sol, usd, windowWords } from '../lib/format';
+  import { num, plural, short, sol, usd, windowWords } from '../lib/format';
+  import { pct, solD } from './figures';
   import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
   import FieldChart, { type FieldPoint } from './costs/FieldChart.svelte';
   import CloseChart from './costs/CloseChart.svelte';
@@ -110,7 +111,11 @@
     if (!id || t === 'all') return;
     const ac = new AbortController();
     getCosts(id, t, r, ac.signal)
-      .then((c) => { groupData = { ...groupData, [`${t}|${r}`]: (c.groups ?? []).slice().sort((a, b) => b.cost_sol - a.cost_sol) }; groupErr = null; })
+      .then((c) => {
+        // Hours read in clock order, in the reader's own time zone; the other groups most costly first.
+        const g = (c.groups ?? []).slice().sort(t === 'hour' ? (a, b) => localMin(a.key) - localMin(b.key) : (a, b) => b.cost_sol - a.cost_sol);
+        groupData = { ...groupData, [`${t}|${r}`]: g }; groupErr = null;
+      })
       .catch((e: unknown) => { if ((e as Error).name !== 'AbortError') groupErr = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.'; });
     return () => ac.abort();
   });
@@ -147,8 +152,14 @@
 
   const keyOf = (x: Swap) => (tab === 'token' ? (x.symbol || short(x.mint)) : tab === 'venue' ? venueOf(x) : hourOf(x));
   const rows = $derived(group && tab !== 'all' ? swaps.filter((x) => keyOf(x) === group) : swaps);
-  /** A group's name as shown: a token whose symbol is blank shows its short mint. */
+  // The API groups hours in UTC ("14:00"); the reader sees them in their own time zone.
+  const offMin = -new Date().getTimezoneOffset();
+  const localMin = (k: string) => ((((Number(k.slice(0, 2)) || 0) * 60 + offMin) % 1440) + 1440) % 1440;
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const zoneWords = offMin === 0 ? 'UTC' : `UTC${offMin > 0 ? '+' : '−'}${Math.floor(Math.abs(offMin) / 60)}${Math.abs(offMin) % 60 ? `:${String(Math.abs(offMin) % 60).padStart(2, '0')}` : ''}`;
+  /** A group's name as shown: a token whose symbol is blank shows its short mint; an hour shows in local time. */
   function groupLabel(k: string): string {
+    if (tab === 'hour') return /^\d\d:00$/.test(k) ? hhmm(localMin(k)) : k;
     if (tab === 'token' && !k.replace(/[\sㅤᅟᅠ​]/g, '')) { const x = swaps.find((s) => s.symbol === k); return x ? short(x.mint) : 'No name'; }
     return unescape(k);
   }
@@ -198,15 +209,20 @@
       const s = sp
         ? (sp.joined ? { impact: 0, joined: sp.impact_sol + sp.timing_sol, timing: 0, fees: sp.fees_sol } : { impact: sp.impact_sol, joined: 0, timing: sp.timing_sol, fees: sp.fees_sol })
         : partsOfSwaps([sel]);
-      return { kind: 'swap' as const, subject: sel.signature, value: sel.cost_sol, d: 4, sub: [usd(sel.cost_usd, 2), `${pct(sel.cost_bps)} of the trade`], parts: splitParts(s, 3).filter((p) => p.key !== 'impact' || !sel.impact_timing_joined).filter((p) => p.key !== 'timing' || !sel.impact_timing_joined) };
+      const d = solD(sel.cost_sol);
+      return { kind: 'swap' as const, subject: sel.signature, value: sel.cost_sol, d, sub: [usd(sel.cost_usd, 2), `${pct(sel.cost_bps)} of the trade`], parts: splitParts(s, d).filter((p) => p.key !== 'impact' || !sel.impact_timing_joined).filter((p) => p.key !== 'timing' || !sel.impact_timing_joined) };
     }
     if (groupRow) {
       const list = rows;
-      return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d: 2, sub: [groupLabel(groupRow.key), plural(groupRow.priced, 'trade'), `${pct(groupRow.cost_bps)} of what you traded`], parts: splitParts(partsOfSwaps(list), 2) };
+      const d = solD(groupRow.cost_sol);
+      return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d, sub: [groupLabel(groupRow.key), plural(groupRow.priced, 'trade'), `${pct(groupRow.cost_bps)} of what you traded`], parts: splitParts(partsOfSwaps(list), d) };
     }
     if (t) {
-      return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d: 2, sub: [usd(t.cost_usd), `${pct(t.cost_bps)} of what you traded`],
-        parts: splitParts({ impact: t.impact_sol, joined: t.impact_timing_joined_sol, timing: t.timing_sol, fees: t.fees_sol }, 2) };
+      // Only priced trades are in the total: when some are not, the card says which it counts (from 61 of 151 trades).
+      const d = solD(t.cost_sol);
+      const from = t.priced < t.swaps ? [`from ${num(t.priced)} of ${plural(t.swaps, 'trade')}`] : [];
+      return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d, sub: [usd(t.cost_usd), `${pct(t.cost_bps)} of what you traded`, ...from],
+        parts: splitParts({ impact: t.impact_sol, joined: t.impact_timing_joined_sol, timing: t.timing_sol, fees: t.fees_sol }, d) };
     }
     return null;
   });
@@ -325,7 +341,16 @@
       { key: 'moment', icon: 'eye', label: 'See the moment of the picked trade', keys: 'C', disabled: !isPriced(sel), onclick: () => setClose(true) },
     ]);
   const bandAt = (s: number) => costs?.by_size.find((b) => s >= b.lo && s < (b.hi ?? Infinity) && b.n) ?? null;
-  const stepLabel = $derived(tab !== 'all' ? (group ? groupLabel(group) : 'All groups') : sel ? `${num(rows.indexOf(sel) + 1)} of ${num(rows.length)}` : 'Trades');
+  // The stepper names what it steps: "Trade 3 of 56", "Token 2 of 8"; with nothing picked, how many there are.
+  const NOUN = { token: ['Token', 'tokens'], venue: ['Exchange', 'exchanges'], hour: ['Hour', 'hours'] } as const;
+  const stepLabel = $derived.by(() => {
+    if (tab !== 'all') {
+      const [one, many] = NOUN[tab], n = groups?.length ?? 0, i = group && groups ? groups.findIndex((g) => g.key === group) : -1;
+      return i >= 0 ? `${one} ${num(i + 1)} of ${num(n)}` : `${num(n)} ${n === 1 ? one.toLowerCase() : many}`;
+    }
+    const i = sel ? rows.indexOf(sel) : -1;
+    return i >= 0 ? `Trade ${num(i + 1)} of ${num(rows.length)}` : plural(rows.length, 'trade');
+  });
   const stageHeight = $derived(tab !== 'all' && groups ? `${Math.max(340, groups.length * 34 + 90)}px` : undefined);
   const hint = $derived(!selSig && !riderOn && tab === 'all' && !first && !failed && !empty && points.length ? 'Click a dot to see that trade' : undefined);
   const turn = (node: Element) => (reducedMotion() ? fade(node, { duration: 120 }) : fly(node, { y: 0, x: 24, duration: 320, opacity: 0 }));
@@ -347,9 +372,9 @@
       {:else if first || (isReading && !t?.priced)}{#if live && reading(live)}Reading this wallet. <Fig>{num(live.swaps_priced)}</Fig> of <Fig>{num(live.swaps_found)}</Fig> trades are checked so far.{:else}Adding up what this wallet's trades cost.{/if}
       {:else if isReading && live}Reading this wallet. <Fig>{num(live.swaps_priced)}</Fig> of <Fig>{num(live.swaps_found)}</Fig> trades are checked so far.
       {:else if empty}This wallet made no trades {periodWords(shell.period)}, so there is nothing to check.
-      {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, 4)}</Fig>, {pct(sel.cost_bps)} of the trade.
+      {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
       {:else if noPrices && t}Prices did not arrive for <Fig>{num(t.pending)}</Fig> trades. The <Fig>{num(t.priced)}</Fig> already checked are below.
-      {:else if t}Your {num(t.swaps)} trades lost <Fig>{sol(t.cost_sol)}</Fig> to costs. {shareWords(share)} was your trade size moving the price.{/if}
+      {:else if t}Your {plural(t.priced, 'trade')} lost <Fig>{sol(t.cost_sol, solD(t.cost_sol))}</Fig> to costs. {shareWords(share)} was your trade size moving the price.{/if}
     </Lede>
   {/snippet}
 
@@ -422,7 +447,8 @@
       {#if first}Dots appear as each trade is checked.
       {:else if failed}Nothing is shown until the costs load.
       {:else if empty}Each trade will show here as a dot: further right is bigger, higher cost more.
-      {:else if tab !== 'all'}Most costly first. The dot is the typical trade in each group; the dashed line is yours across all of them. Pick a row to see its trades. <CoinGeckoAttribution variant="compact" />
+      {:else if tab === 'hour'}Hours of the day in your time zone ({zoneWords}). The dot is the cost of a trade in the middle of each hour; the dashed line is the same across all your trades. Pick a row to see its trades. <CoinGeckoAttribution variant="compact" />
+      {:else if tab !== 'all'}Most costly first. The dot is the cost of a trade in the middle of each group; the dashed line is the same across all your trades. Pick a row to see its trades. <CoinGeckoAttribution variant="compact" />
       {:else if close && sel}Other people's trades in the same pool, 5 minutes either side. The dashed line is the fair price{#if detail?.arrival?.gap_s != null}, from a trade <Fig value={detail.arrival.gap_s} d={0} unit="s" /> before yours{/if}. <CoinGeckoAttribution variant="compact" />
       {:else if isReading}Dots appear as each trade is checked.
       {:else if riderOn}
@@ -451,7 +477,7 @@
             {#if wait}<span class="muted">Being checked</span>
             {:else if out}<span class="muted">Not counted</span>
             {:else}<CostBar impact={r.impact_bps} timing={r.timing_bps} fees={r.fees_bps} joined={r.impact_timing_joined} max={maxBps} width="100%" />{/if}
-          {:else if c.key === 'cost'}{#if wait}<span class="ring" role="img" aria-label="Being checked"></span>{:else if !out}<span class="is-tare">{num(r.cost_sol, 3)} SOL</span>{/if}
+          {:else if c.key === 'cost'}{#if wait}<span class="ring" role="img" aria-label="Being checked"></span>{:else if !out}<span class="is-tare">{num(r.cost_sol, solD(r.cost_sol))} SOL</span>{/if}
           {:else if c.key === 'pct'}{#if !out && !wait}{pct(r.cost_bps)}{/if}{/if}
         {/snippet}
         {#snippet foot()}{rows.length && !first ? 'Click a row to see that trade.' : ''}{/snippet}

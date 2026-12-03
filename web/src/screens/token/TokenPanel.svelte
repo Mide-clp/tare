@@ -9,7 +9,8 @@
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
-  import { num, pct, plural, short, sure, usd } from '../../lib/format';
+  import { num, plural, short, sure, usd } from '../../lib/format';
+  import { pct } from '../figures';
   import type { Swap, SwapDetail, TokenView } from '../../lib/api';
   import { dOf, stateWord } from '../wallet/data';
 
@@ -97,7 +98,7 @@
       {:else}
         <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price<HelpMark label="Your size moved the price" kind="figure" /></dt><dd><Fig>{sel.impact_bps == null ? '' : pct(sel.impact_bps)}</Fig></dd></div>
         <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting<HelpMark label="Price moved while waiting" kind="figure" /></dt><dd><Fig>{sel.timing_bps == null ? '' : pct(sel.timing_bps)}</Fig></dd></div>
-        <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></dt><dd><Fig>{sel.fees_bps == null ? '' : pct(sel.fees_bps, 3)}</Fig></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></dt><dd><Fig>{sel.fees_bps == null ? '' : pct(sel.fees_bps)}</Fig></dd></div>
       {/if}
     </dl>
     {#if sel.size_usd != null}<p class="note">The trade was worth about {usd(sel.size_usd)}.</p>{/if}
