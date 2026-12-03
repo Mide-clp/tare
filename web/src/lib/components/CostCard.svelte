@@ -3,20 +3,25 @@
   A card, padding 20. The hero figure 44/52 (36/44 phone) with its unit at 18 muted; the sub line (dollars · percent);
   the legend (10 px swatch r3, the part's words, its value with unit); the split bar 16 px high, r8, the parts in
   --tare, --tare-2, --tare-3 with 2 px card-coloured gaps, filling the card's width. One primary action at the top
-  right on desk; on the phone the order is always legend, bar, then the action full width (review finding 14). When `subject` changes the parts travel to their new widths
-  and settle (420 ms, the spring); at their place under reduced motion.
+  right on desk; on the phone the order is always legend, bar, then the action full width (review finding 14). When
+  `subject` changes the parts travel to their new widths and settle (420 ms, the spring); at their place under reduced
+  motion. The parts always show in one order: size, waiting, size or waiting, then fees (an ink part first).
+  Figures follow precision by size (lib/format): the hero by its size unless d is given; the parts at the hero's
+  decimals, rounded so they add up to it as printed, a part too small to show reading "under 0.01".
 
   Props
-    value, unit ('SOL'), d (decimals)      the hero figure; null while it loads (the spinning ring)
+    value, unit ('SOL'), d (decimals)      the hero figure; null while it loads (the spinning ring). d defaults to the
+                                           SOL rule (2 from 1 SOL, 3 under it); 2 for another unit
     signed                                 print the hero with its sign, + or minus (a result: +8.84, −29.64)
     none                                   words in place of the hero when the figure is not known and is not coming
                                            ("Not known"): still, muted, no ring; the bar is left out
     sub: string[]                          e.g. [usd(cost_usd), pct(cost_bps) + ' of what you traded']
     parts: { key, label, value, unit?, d? }[]
-                                           the split, labels in the user's words ("Your size moved the price"). key:
-                                           impact, timing, fees, joined ("Size and waiting, not told apart": size and
-                                           waiting the API could not tell apart, striped in both hues), or ink (a
-                                           figure that is not a cost). A part below zero (the price moved in the
+                                           the split, labels in the user's words ("Your trade size moved the price").
+                                           key: impact, timing, joined ("Size or waiting, can't tell which": size and
+                                           waiting the API could not tell apart, striped in both hues), fees, or ink
+                                           (a figure that is not a cost). A part's own d or unit prints it apart from
+                                           the total's rounding. A part below zero (the price moved in the
                                            trade's favour) prints with its minus and "in your favour" in the legend
                                            and takes no width in the bar. No parts: no legend and no bar.
     ink                                    a figure that is not a cost (Your wallet's result): the impact part in ink
@@ -38,19 +43,36 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { num, signed as signedNum, THIN } from '../format';
+  import { num, partsAt, partWords, signed as signedNum, solD, THIN } from '../format';
   import HelpMark from './HelpMark.svelte';
 
-  let { value, unit = 'SOL', d = 2, signed = false, none, sub = [], parts = [], ink = false, subject, action, note, foot, label = 'What it cost', help }: {
+  let { value, unit = 'SOL', d, signed = false, none, sub = [], parts = [], ink = false, subject, action, note, foot, label = 'What it cost', help }: {
     value: number | null; unit?: string; d?: number; signed?: boolean; none?: string; sub?: string[]; parts?: CostPart[]; ink?: boolean;
     subject?: string | number | null; action?: Snippet; note?: Snippet; foot?: Snippet; label?: string; help?: HelpKey;
   } = $props();
 
+  // One order everywhere (product review 1, finding 1): an ink part, then size, waiting, size or waiting, fees.
+  const RANK: Record<CostPart['key'], number> = { ink: 0, impact: 1, timing: 2, joined: 3, fees: 4 };
+  const list = $derived([...parts].sort((a, b) => RANK[a.key] - RANK[b.key]));
   const known = $derived(value != null && parts.every((p) => p.value != null));
-  const total = $derived(parts.reduce((a, p) => a + Math.max(0, p.value ?? 0), 0));
-  const widths = $derived(parts.map((p) => (total > 0 ? (Math.max(0, p.value ?? 0) / total) * 100 : 0)));
+  // The hero's decimals: given, else by size (lib/format).
+  const hd = $derived(d ?? (unit === 'SOL' ? solD(value) : 2));
+  // Each part's words. Parts in the hero's unit with no decimals of their own print at the hero's decimals; when they
+  // add up to the hero (a cost split), they are rounded so the printed parts sum to the printed hero.
+  const words = $derived.by(() => {
+    const shared = list.map((p, i) => [p, i] as const).filter(([p]) => p.d == null && (p.unit ?? unit) === unit);
+    const out = list.map((p) => partWords(p.value, p.d ?? hd));
+    if (!known || ink || !shared.length) return out;
+    const sum = shared.reduce((a, [p]) => a + (p.value ?? 0), 0);
+    if (Math.abs(sum - (value ?? 0)) >= 10 ** -hd) return out;
+    const r = partsAt(shared.map(([p]) => p.value), value, hd);
+    shared.forEach(([, i], k) => { out[i] = r.parts[k]; });
+    return out;
+  });
+  const total = $derived(list.reduce((a, p) => a + Math.max(0, p.value ?? 0), 0));
+  const widths = $derived(list.map((p) => (total > 0 ? (Math.max(0, p.value ?? 0) / total) * 100 : 0)));
   // The first and last parts that take width get the bar's rounded ends.
-  const ends = $derived.by(() => { const on = parts.filter((_, i) => widths[i] > 0); return { first: on[0], last: on[on.length - 1] }; });
+  const ends = $derived.by(() => { const on = list.filter((_, i) => widths[i] > 0); return { first: on[0], last: on[on.length - 1] }; });
   // The bar: drawn when there are parts; while the figure loads, an empty track holds its place.
   const showBar = $derived(parts.length > 0 || (value == null && !none));
   // The settle runs only when the subject changes, never on first paint.
@@ -62,7 +84,7 @@
     last = s;
   });
   const fav = (p: CostPart) => p.value != null && p.value < 0 && p.key !== 'ink';
-  const srSplit = $derived(parts.map((p) => `${p.label} ${num(p.value, p.d ?? d)} ${p.unit ?? unit}${fav(p) ? ', in your favour' : ''}`).join(', '));
+  const srSplit = $derived(list.map((p, i) => `${p.label} ${words[i]} ${p.unit ?? unit}${fav(p) ? ', in your favour' : ''}`).join(', '));
 </script>
 
 <section class="cost card" class:ink aria-label={label}>
@@ -70,18 +92,18 @@
     <span class="hero">
       {#if value == null && none}<span class="none">{none}</span>
       {:else if value == null}<span class="ring big" role="img" aria-label="Not known yet"></span>
-      {:else}<span class="fig-v">{signed ? signedNum(value, d) : num(value, d)}</span><span class="fig-u">{THIN}{unit}</span>{/if}{#if help && value != null}<span class="hero-help"><HelpMark key={help} label={label} /></span>{/if}
+      {:else}<span class="fig-v">{signed ? signedNum(value, hd) : num(value, hd)}</span><span class="fig-u">{THIN}{unit}</span>{/if}{#if help && value != null}<span class="hero-help"><HelpMark key={help} label={label} /></span>{/if}
     </span>
     {#if sub.length}<p class="sub">{#each sub as s, i (i)}<span>{s}</span>{/each}</p>{/if}
   </div>
   {#if action}<div class="act">{@render action()}</div>{:else if note}<div class="act note-r">{@render note()}</div>{/if}
   {#if parts.length && known}
     <ul class="legend">
-      {#each parts as p (p.key)}
+      {#each list as p, i (p.key)}
         <li class:fav={fav(p)}>
           <span class="sw sw-{ink && p.key === 'impact' ? 'ink' : p.key}"></span><span class="pl">{p.label}{#if p.help !== null}<HelpMark label={p.label} kind="legend" key={p.help} />{/if}</span>
           {#if fav(p)}<span class="fav-w">in your favour</span>{/if}
-          <span class="fig"><span class="fig-v">{num(p.value, p.d ?? d)}</span><span class="fig-u">{THIN}{p.unit ?? unit}</span></span>
+          <span class="fig"><span class="fig-v">{words[i]}</span><span class="fig-u">{THIN}{p.unit ?? unit}</span></span>
         </li>
       {/each}
     </ul>
@@ -89,7 +111,7 @@
   {#if showBar}
     <div class="bar" class:settling role="img" aria-label={known && parts.length ? `Split: ${srSplit}` : 'Split not known yet'}>
       {#if known}
-        {#each parts as p, i (p.key)}<span class="part tp-{p.key}" class:none={widths[i] <= 0} class:first={ends.first === p} class:last={ends.last === p} style:width="{widths[i]}%"></span>{/each}
+        {#each list as p, i (p.key)}<span class="part tp-{p.key}" class:none={widths[i] <= 0} class:first={ends.first === p} class:last={ends.last === p} style:width="{widths[i]}%"></span>{/each}
       {/if}
     </div>
   {/if}
@@ -122,7 +144,7 @@
   .part.none { display: none; }
   .part.first { border-radius: 8px 0 0 8px; } .part.last { border-radius: 0 8px 8px 0; } .part.first.last { border-radius: 8px; }
   .tp-impact { background: var(--tare); } .tp-timing { background: var(--tare-2); } .tp-fees { background: var(--tare-3); } .tp-ink { background: var(--fg); }
-  /* Size and waiting not told apart: both hues, striped (as the Start example draws it). */
+  /* Size or waiting, can't tell which: both hues, striped (as the Start example draws it). */
   .tp-joined { background: repeating-linear-gradient(135deg, var(--tare) 0 3px, var(--tare-2) 3px 6px); }
   .ink .tp-impact { background: var(--fg); }
   .foot { grid-area: foot; display: flex; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-subtle); font-size: var(--text-small); color: var(--fg-muted); }

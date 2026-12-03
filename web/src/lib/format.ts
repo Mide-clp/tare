@@ -1,6 +1,16 @@
 /**
  * The words and figures every screen shares (HANDOFF section 1): percent of the trade instead of bps, how sure as
  * words, a real minus sign, tabular figures. Keep every user-facing number going through these.
+ *
+ * Precision by size (PRODUCT-VOICE section 3, product review 1 finding 7): a small number never looks more exact
+ * than a large one beside it, and the same figure has the same decimals everywhere.
+ *   SOL      sol(x): no decimals from 1,000; 2 from 1; 3 under 1; "under 0.001 SOL" below that
+ *   dollars  usd(x): "$1.2 million" from a million; whole dollars from 100; cents under 100
+ *   percent  pct(bps): 1 decimal from 1%, 2 under 1%, "under 0.01%"; pct(bps, true) in a sentence, whole from 10%
+ *   parts    partsAt(values): parts of a total at the total's decimals, rounded so they add up as printed; a part
+ *            too small to show reads "under 0.01"
+ * Pass explicit decimals (sol(x, 4), pct(bps, 2)) only for chart ticks, or where a line-by-line breakdown the user
+ * opened shows an exact tiny figure.
  */
 export const MINUS = '−';
 export const THIN = ' ';
@@ -13,16 +23,84 @@ export function num(x: number | null | undefined, d = 0): string {
 }
 export const signed = (x: number | null | undefined, d = 0) => (x == null ? '' : (x < 0 ? MINUS : '+') + num(Math.abs(x), d));
 
-/** bps from the API to percent of the trade, 2 decimals, for anything a user reads. */
-export const pct = (bps: number | null | undefined, d = 2) => (bps == null ? '' : `${num(bps / 100, d)}%`);
+/**
+ * bps from the API to percent of the trade. With no second argument, precision by size: 1 decimal from 1%, 2 under
+ * 1%, "under 0.01%" for a trace, "0%" for none. pct(bps, true) is the form for a sentence (whole from 10%).
+ * pct(bps, d) prints d decimals (chart ticks).
+ */
+export function pct(bps: number | null | undefined, d?: number | boolean): string {
+  if (bps == null || Number.isNaN(bps)) return '';
+  const p = bps / 100;
+  if (typeof d === 'number') return `${num(p, d)}%`;
+  const a = Math.abs(p);
+  if (a === 0) return '0%';
+  if (a < 0.01) return 'under 0.01%';
+  const dd = a >= 10 ? (d ? 0 : 1) : a >= 1 ? 1 : 2;
+  return `${num(p, dd)}%`;
+}
+/** A likely range of a cost, never with a negative low end: "0% to 1.5%", or with upTo "up to 1.5%" from zero. */
+export function pctRange(loBps: number, hiBps: number, upTo = false): string {
+  const lo = Math.max(0, loBps), hi = Math.max(0, hiBps);
+  return upTo && lo === 0 ? `up to ${pct(hi)}` : `${pct(lo)} to ${pct(hi)}`;
+}
 
-/** SOL with its unit (thin space). */
-export const sol = (x: number | null | undefined, d = 2) => (x == null ? '' : `${num(x, d)}${THIN}SOL`);
-export const usd = (x: number | null | undefined, d = 0) => (x == null ? '' : `${x < 0 ? MINUS : ''}$${num(Math.abs(x), d)}`);
+/** Decimals for an amount of SOL by its size: none from 1,000, 2 from 1, 3 below. */
+export const solD = (x: number | null | undefined): number => {
+  const a = Math.abs(x ?? 0);
+  return a >= 1000 ? 0 : a >= 1 ? 2 : 3;
+};
+/** SOL with its unit (thin space), precision by size, "under 0.001 SOL" for a trace; sol(x, d) for exact decimals. */
+export function sol(x: number | null | undefined, d?: number): string {
+  if (x == null || Number.isNaN(x)) return '';
+  if (d == null && x === 0) return `0${THIN}SOL`;
+  if (d == null && Math.abs(x) < 0.001) return `under 0.001${THIN}SOL`;
+  return `${num(x, d ?? solD(x))}${THIN}SOL`;
+}
+/** A figure at given decimals; one too small to show at them reads "under 0.01" (for 2). */
+export function partWords(x: number | null | undefined, d: number): string {
+  if (x == null || Number.isNaN(x)) return '';
+  if (x !== 0 && Math.abs(x) < 10 ** -d / 2) return `under ${num(10 ** -d, d)}`;
+  return num(x, d);
+}
+/** Dollars by size: "$1.2 million" from a million, whole dollars from 100, cents under 100; usd(x, d) for exact. */
+export function usd(x: number | null | undefined, d?: number): string {
+  if (x == null || Number.isNaN(x)) return '';
+  const a = Math.abs(x), sign = x < 0 ? MINUS : '';
+  if (d == null && a >= 1e6) return `${sign}$${num(a / 1e6, 1)} million`;
+  return `${sign}$${num(a, d ?? (a >= 100 ? 0 : 2))}`;
+}
+
+/**
+ * Parts that add up to a total, as printed (PRODUCT-VOICE section 3): every part at the total's decimals (d, by
+ * default the SOL rule for the total), rounded by largest remainder so the printed parts sum to the printed total; a
+ * part too small to show reads "under 0.01" and takes no share of the rounding. total defaults to the parts' sum.
+ * Returns each part's words (no unit), the total's words and the decimals used.
+ *   partsAt([10.861, 4.153, 1.171, 0.00054]) gives d 2, total '16.19', parts '10.86', '4.15', '1.18', 'under 0.01'
+ */
+export function partsAt(values: (number | null | undefined)[], total?: number | null, d?: number): { d: number; total: string; parts: string[] } {
+  const vs = values.map((v) => (v == null || Number.isNaN(v) ? 0 : v));
+  const sum = total ?? vs.reduce((a, v) => a + v, 0);
+  const dd = d ?? solD(sum);
+  const unit = 10 ** dd;
+  const T = Math.round(sum * unit);
+  const tiny = vs.map((v) => v !== 0 && Math.abs(v) * unit < 0.5);
+  const raw = vs.map((v) => v * unit);
+  const r = raw.map((v, i) => (tiny[i] ? 0 : Math.trunc(v)));
+  let left = T - r.reduce((a, v) => a + v, 0);
+  const step = Math.sign(left);
+  // Hand the units still owed to the parts whose dropped remainder was largest in that direction.
+  const order = raw.map((v, i) => [i, (v - r[i]) * step] as const).filter(([i]) => !tiny[i] && vs[i] !== 0).sort((a, b) => b[1] - a[1]);
+  for (let k = 0; left !== 0 && order.length; k = (k + 1) % order.length) { r[order[k][0]] += step; left -= step; }
+  return {
+    d: dd,
+    total: num(T / unit, dd),
+    parts: r.map((v, i) => (tiny[i] ? `under ${num(1 / unit, dd)}` : num(v / unit, dd))),
+  };
+}
 
 /** The how-sure grade as words: A Very sure, B Fairly sure, C Rough. */
 export function sure(grade: string | null | undefined): string {
-  return grade === 'A' ? 'Very sure' : grade === 'B' ? 'Fairly sure' : grade === 'C' ? 'Rough' : 'Not counted';
+  return grade === 'A' ? 'Very sure' : grade === 'B' ? 'Fairly sure' : grade === 'C' ? 'Rough' : 'Could not be priced';
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
