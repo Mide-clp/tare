@@ -3,11 +3,15 @@ package pipeline
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/mide-clp/tare/internal/benchmark"
 	"github.com/mide-clp/tare/internal/planner"
+	"github.com/mide-clp/tare/internal/solana/decode"
+	"github.com/mide-clp/tare/internal/swaps"
 )
 
 // PlanPages bounds the CoinGecko pages one plan reads (300 trades each,
@@ -71,15 +75,30 @@ func (e *Engine) PlanTrades(ctx context.Context, mint string) (PlanData, error) 
 		}
 		return PlanData{}, err
 	}
-	pool := ""
+	var sol []string
 	for _, p := range pools {
 		if (p.BaseMint == mint && isSOL(p.QuoteMint)) || (p.QuoteMint == mint && isSOL(p.BaseMint)) {
-			pool = p.Address
-			break
+			sol = append(sol, p.Address)
 		}
 	}
-	if pool == "" {
+	if len(sol) == 0 {
 		return PlanData{}, ErrNoSOLPool
+	}
+	// live: CoinGecko's first SOL pool, its deepest
+	pool := sol[0]
+	if e.CG.Replaying() {
+		// recorded data holds a pool's trades only around the wallet's own
+		// swaps, so the first SOL pool may have a handful while another has
+		// hundreds: plan from the SOL pool with the most trades in its latest
+		// 24 hours
+		var best string
+		if err := e.DB.QueryRow(ctx, `select p from unnest($1::text[]) with ordinality as u(p, i)
+			cross join lateral (select count(*) n from cg_trades c, (select max(block_time) m from cg_trades where pool_address = u.p) l
+				where c.pool_address = u.p and c.block_time > l.m - $2::interval) k
+			order by k.n desc, u.i limit 1`, sol, fmt.Sprintf("%d seconds", int(PlanWindow.Seconds()))).Scan(&best); err != nil {
+			return PlanData{}, err
+		}
+		pool = best
 	}
 	now := e.Cfg.Now()
 	e.plans.mu.Lock()
@@ -147,3 +166,51 @@ func (e *Engine) PlanTrades(ctx context.Context, mint string) (PlanData, error) 
 	e.plans.mu.Unlock()
 	return d, nil
 }
+
+// PlanHint is what Tare knows about planning a token without calling
+// CoinGecko: the recent trades when they are at hand (recorded data, or a
+// plan read in the last PlanTTL), else whether a SOL pool is known and its
+// 24-hour volume as CoinGecko last gave it.
+type PlanHint struct {
+	Data         *PlanData
+	SOLPool      bool
+	Volume24hUSD float64
+}
+
+// PlanKnown answers PlanHint for mint from the database and the plan cache.
+func (e *Engine) PlanKnown(ctx context.Context, mint string) (PlanHint, error) {
+	if e.CG.Replaying() {
+		d, err := e.PlanTrades(ctx, mint)
+		switch {
+		case errors.Is(err, ErrNoSOLPool), errors.Is(err, ErrPlanNeedsLive):
+			return PlanHint{}, nil
+		case err != nil:
+			return PlanHint{}, err
+		}
+		return PlanHint{Data: &d, SOLPool: true}, nil
+	}
+	var pool string
+	var vol *float64
+	err := e.DB.QueryRow(ctx, `select p.address, p.volume_24h_usd from token_pools tp join pools p on p.address = tp.pool_address
+		where tp.mint = $1 and ((p.base_mint = $1 and p.quote_mint = any($2)) or (p.quote_mint = $1 and p.base_mint = any($2)))
+		order by tp.rank limit 1`, mint, solMints()).Scan(&pool, &vol)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PlanHint{}, nil
+	}
+	if err != nil {
+		return PlanHint{}, err
+	}
+	h := PlanHint{SOLPool: true}
+	if vol != nil {
+		h.Volume24hUSD = *vol
+	}
+	e.plans.mu.Lock()
+	if c, ok := e.plans.m[pool]; ok && e.Cfg.Now().Sub(c.at) < PlanTTL {
+		d := c.d
+		h.Data = &d
+	}
+	e.plans.mu.Unlock()
+	return h, nil
+}
+
+func solMints() []string { return []string{swaps.WSOL, decode.Token2022NativeMint} }

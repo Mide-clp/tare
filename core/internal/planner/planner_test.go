@@ -99,3 +99,60 @@ func TestBandsHalveTowardsLargeTrades(t *testing.T) {
 		}
 	}
 }
+
+// pool makes n trades on a constant-product pool: each trade moves the price
+// and the move stays, as on a real AMM, so the trades after a big one carry
+// its price.
+func pool(n int, seed int64) []Trade {
+	r := rand.New(rand.NewSource(seed))
+	t0 := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	sol, tok := 200.0, 200e6 // 200 SOL against 200m tokens
+	var ts []Trade
+	for i := 0; i < n; i++ {
+		size := math.Exp(r.Float64()*5 - 3) // about 0.05 to 7 SOL
+		at := t0.Add(time.Duration(i*4) * time.Second)
+		if r.Intn(2) == 0 {
+			got := tok - sol*tok/(sol+size)
+			sol, tok = sol+size, tok-got
+			ts = append(ts, Trade{At: at, Side: benchmark.Buy, SizeSOL: size, Price: size / got})
+		} else {
+			give := sol*tok/(sol-size) - tok
+			sol, tok = sol-size, tok+give
+			ts = append(ts, Trade{At: at, Side: benchmark.Sell, SizeSOL: size, Price: size / give})
+		}
+	}
+	return ts
+}
+
+// On a pool where trades move the price, the cost grows with size: a 4 SOL
+// buy of a 200 SOL pool pays about 2%, a 0.1 SOL buy almost nothing.
+func TestSizeMovesThePriceOnAPool(t *testing.T) {
+	m, err := Fit(Costs(pool(1500, 7), benchmark.Buy))
+	if err != nil {
+		t.Fatal(err)
+	}
+	small, big := m.At(0.1), m.At(4)
+	if !(big.CostBps > small.CostBps+100) || big.CostBps < 100 || big.CostBps > 400 {
+		t.Fatalf("0.1 SOL %.0f bps, 4 SOL %.0f bps", small.CostBps, big.CostBps)
+	}
+}
+
+func TestBeyondIsPastTheLargestTrade(t *testing.T) {
+	m, err := Fit(Costs(pool(1500, 8), benchmark.Buy))
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := m.Bands[len(m.Bands)-1].SizeSOL
+	if !(m.MaxSOL > last) {
+		t.Fatalf("largest trade %.2f, last band %.2f", m.MaxSOL, last)
+	}
+	if mid := (last + m.MaxSOL) / 2; m.At(mid).Beyond {
+		t.Errorf("%.2f SOL is smaller than a recent trade of %.2f SOL", mid, m.MaxSOL)
+	}
+	if !m.At(m.MaxSOL * 1.1).Beyond {
+		t.Error("past the largest trade is not marked")
+	}
+	if m.AllBeyond(m.MaxSOL*0.5, m.MaxSOL*2) || !m.AllBeyond(m.MaxSOL*2, m.MaxSOL*4) {
+		t.Error("AllBeyond wrong")
+	}
+}

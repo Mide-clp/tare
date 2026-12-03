@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -137,5 +138,103 @@ func TestDexName(t *testing.T) {
 		if got := dexName(id); got != want {
 			t.Errorf("%q: %q", id, got)
 		}
+	}
+}
+
+// plan-pick names the costliest trade Plan a trade can estimate, from data
+// already at hand; a plan read since then is judged by its fit, and the pick
+// then opens a plan whose own size is within the pool's recent trades.
+func TestPlanPickOpensAnEstimableTrade(t *testing.T) {
+	e := setup(t)
+	a := e.person(t)
+	wl := a.add(e.world.Wallet)
+	type pickOut struct {
+		Pick *struct {
+			Mint    string  `json:"mint"`
+			Side    string  `json:"side"`
+			SizeSOL float64 `json:"size_sol"`
+			CostSOL float64 `json:"cost_sol"`
+		} `json:"pick"`
+		Tokens []struct {
+			Mint    string `json:"mint"`
+			CanPlan bool   `json:"can_plan"`
+		} `json:"tokens"`
+	}
+	var pk pickOut
+	if c := a.do("GET", "/api/wallets/"+wl.Token+"/plan-pick", nil, &pk); c != http.StatusOK {
+		t.Fatalf("plan-pick: %d", c)
+	}
+	if pk.Pick == nil || len(pk.Tokens) == 0 {
+		t.Fatalf("no pick: %+v", pk)
+	}
+	// no costlier priced trade is of a token it says it can plan
+	var list struct {
+		Rows []SwapRow `json:"rows"`
+	}
+	a.get("/api/wallets/"+wl.Token+"/swaps?status=priced&limit=500", &list)
+	can := map[string]bool{}
+	for _, x := range pk.Tokens {
+		can[x.Mint] = x.CanPlan
+	}
+	if !can[pk.Pick.Mint] {
+		t.Fatalf("pick %s is not a token it can plan", pk.Pick.Mint)
+	}
+	// the plan it opens: within the pool's trades, and not all beyond
+	var plan struct {
+		Enough    bool    `json:"enough"`
+		MaxSOL    float64 `json:"max_sol"`
+		AllBeyond bool    `json:"all_beyond"`
+		Estimate  struct {
+			Beyond bool `json:"beyond_data"`
+		} `json:"estimate"`
+	}
+	if c := a.do("POST", "/api/plan/estimate", map[string]any{"mint": pk.Pick.Mint, "side": pk.Pick.Side, "size_sol": pk.Pick.SizeSOL}, &plan); c != http.StatusOK {
+		t.Fatalf("estimate: %d", c)
+	}
+	if !plan.Enough || plan.AllBeyond || plan.MaxSOL <= 0 {
+		t.Fatalf("plan of the pick %+v", plan)
+	}
+	// with that plan read, the same answer comes from its fit
+	var again pickOut
+	a.get("/api/wallets/"+wl.Token+"/plan-pick", &again)
+	if again.Pick == nil {
+		t.Fatal("no pick once a plan was read")
+	}
+	if plan.Estimate.Beyond && again.Pick.Mint == pk.Pick.Mint && again.Pick.Side == pk.Pick.Side && again.Pick.SizeSOL == pk.Pick.SizeSOL {
+		t.Fatalf("pick %+v is bigger than any recent trade", again.Pick)
+	}
+	// a period with no trades has no pick
+	var none pickOut
+	a.get("/api/wallets/"+wl.Token+"/plan-pick?from=2001-01-01&to=2001-01-02", &none)
+	if none.Pick != nil || len(none.Tokens) != 0 {
+		t.Fatalf("empty period %+v", none)
+	}
+}
+
+// A token with no SOL pool is named in one sentence, by its symbol as written.
+func TestPlanNoPoolWords(t *testing.T) {
+	e := setup(t)
+	p := e.person(t)
+	mint := "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin" // a token the synthetic world does not list
+	if _, err := e.api.DB.Exec(context.Background(), `insert into tokens (mint, symbol) values ($1, 'A&amp;B')`, mint); err != nil {
+		t.Fatal(err)
+	}
+	var out struct {
+		Error string `json:"error"`
+		Code  string `json:"code"`
+	}
+	req, _ := http.NewRequest("POST", e.srv.URL+"/api/plan/estimate", strings.NewReader(`{"mint":"`+mint+`","side":"buy","size_sol":1}`))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := p.c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	_ = json.NewDecoder(res.Body).Decode(&out)
+	if res.StatusCode != http.StatusNotFound || out.Code != "no_pool" {
+		t.Fatalf("%d %+v", res.StatusCode, out)
+	}
+	if want := "Tare cannot estimate A&B: it has no pool that trades it against SOL."; out.Error != want {
+		t.Fatalf("words %q", out.Error)
 	}
 }

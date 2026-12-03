@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mide-clp/tare/internal/benchmark"
 	"github.com/mide-clp/tare/internal/cg"
 	"github.com/mide-clp/tare/internal/chain"
 	"github.com/mide-clp/tare/internal/pipeline"
@@ -97,6 +98,30 @@ func TestNewestSetReplays(t *testing.T) {
 	t.Logf("planner: %d of %d traded tokens have enough recorded trades", enough, len(ms))
 	if enough == 0 {
 		t.Error("the planner can answer for no token in the recording")
+	}
+	// and for at least one of the wallet's own trades, at its own size: the
+	// sample's "Plan a cheaper trade" must open a real estimate
+	own, _ := db.Query(ctx, `select mint, side, quote_raw::float8 / power(10, quote_decimals)
+		from swaps where status = 'priced' and quote_mint = 'So11111111111111111111111111111111111111112'`)
+	within := 0
+	for own.Next() {
+		var mint, side string
+		var size float64
+		_ = own.Scan(&mint, &side, &size)
+		d, err := e.PlanTrades(ctx, mint)
+		if err != nil {
+			continue
+		}
+		if m, err := planner.Fit(planner.Costs(d.Trades, benchmark.Side(side))); err == nil && !m.AllBeyond(size) {
+			if a := m.At(size); a.CostBps > m.At(size/8).CostBps {
+				within++
+			}
+		}
+	}
+	own.Close()
+	t.Logf("planner: %d of the wallet's SOL trades can be planned at their own size, with cost rising with size", within)
+	if within == 0 && !m.Synthetic {
+		t.Error("no trade of the sample wallet can be planned at its own size")
 	}
 
 	// Check a token answers for every token the wallet traded, and says

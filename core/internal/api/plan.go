@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"math"
 	"net/http"
 	"strings"
@@ -88,6 +89,19 @@ func (s *Server) planCost(ctx context.Context, mint string, side benchmark.Side,
 	return sizeSOL * m.At(sizeSOL).CostBps / 1e4, sizeSOL * m.At(sizeSOL/3).CostBps / 1e4, nil
 }
 
+// AllBeyondWords is said once, instead of a table, when every size shown is
+// bigger than any recent trade in the pool.
+const AllBeyondWords = "This pool had too few recent trades to estimate any size."
+
+// tokenName is a token's symbol as CoinGecko gives it, or "this token".
+func (s *Server) tokenName(ctx context.Context, mint string) string {
+	var sym *string
+	if err := s.DB.QueryRow(ctx, `select symbol from tokens where mint = $1`, mint).Scan(&sym); err != nil || sym == nil || strings.TrimSpace(*sym) == "" {
+		return "this token"
+	}
+	return html.UnescapeString(strings.TrimSpace(*sym))
+}
+
 // MaxPlanSOL is the largest size the planner takes.
 const MaxPlanSOL = 100000
 
@@ -139,7 +153,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	d, err := s.Engine.PlanTrades(ctx, mint)
 	switch {
 	case errors.Is(err, pipeline.ErrNoSOLPool):
-		fail(w, http.StatusNotFound, "no_pool", "CoinGecko lists no pool pairing this token with SOL.")
+		fail(w, http.StatusNotFound, "no_pool", "Tare cannot estimate "+s.tokenName(ctx, mint)+": it has no pool that trades it against SOL.")
 		return
 	case errors.Is(err, pipeline.ErrPlanNeedsLive):
 		fail(w, http.StatusConflict, "replay", "Tare is showing sample data here, so it can plan only the tokens the sample wallet traded.")
@@ -200,6 +214,13 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	out["sizes"] = sizes
 	out["curve"] = m.Curve(body.SizeSOL, 20)
 	out["bands"] = m.Bands
+	out["max_sol"] = m.MaxSOL
+	// every size on the page past the largest recent trade: no estimate
+	// worth a table, only that the pool is too thin
+	if m.AllBeyond(body.SizeSOL*0.25, body.SizeSOL*0.5, body.SizeSOL, body.SizeSOL*2, body.SizeSOL*4) {
+		out["all_beyond"] = true
+		out["all_beyond_words"] = AllBeyondWords
+	}
 	if est.Beyond {
 		out["beyond_words"] = "Bigger than any recent trade in this pool, so the real cost is likely higher than this."
 	}

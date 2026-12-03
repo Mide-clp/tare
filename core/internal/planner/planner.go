@@ -3,8 +3,9 @@
 // size before it is sent. Nothing here sends anything.
 //
 // Each recent trade gets a cost: how far its price was from the median
-// price of the pool's other trades within Neighbour of it (buying above it
-// or selling below it is a cost). Trades are put into size bands with about
+// price of the few trades just before it, within Neighbour (buying above it
+// or selling below it is a cost), the same fair price the wallet's own
+// trades are measured against. Trades are put into size bands with about
 // the same number in each; a band's middle cost and its quartiles are made
 // never to fall as size grows (pool-adjacent violators), and a size is read
 // off between bands on a log scale.
@@ -42,26 +43,29 @@ type Point struct {
 	CostBps float64
 }
 
-// Costs gives each trade of side (all when side is "") with at least two
-// neighbours its cost in bps. Every trade, of either side, is a neighbour.
+// Before is how many of the trades just before one give its fair price.
+const Before = 5
+
+// Costs gives each trade of side (all when side is "") its cost in bps
+// against the fair price: the median price of the (up to Before) trades of
+// either side just before it, within Neighbour. A trade needs at least two.
+// Only earlier trades count: the trades after one already carry the price it
+// moved, so measuring against them hides the cost of size (a flat line).
+// ts may come in block order; trades at the same time keep that order.
 func Costs(ts []Trade, side benchmark.Side) []Point {
 	sorted := append([]Trade(nil), ts...)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].At.Before(sorted[j].At) })
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.Before(sorted[j].At) })
 	var out []Point
-	lo := 0
 	for i, t := range sorted {
-		for lo < i && t.At.Sub(sorted[lo].At) > Neighbour {
-			lo++
-		}
 		if t.SizeSOL <= 0 || t.Price <= 0 || (side != "" && t.Side != side) {
 			continue
 		}
 		var px []float64
-		for j := lo; j < len(sorted); j++ {
-			if sorted[j].At.Sub(t.At) > Neighbour {
+		for j := i - 1; j >= 0 && len(px) < Before; j-- {
+			if t.At.Sub(sorted[j].At) > Neighbour {
 				break
 			}
-			if j != i && sorted[j].Price > 0 {
+			if sorted[j].Price > 0 {
 				px = append(px, sorted[j].Price)
 			}
 		}
@@ -91,6 +95,10 @@ type Band struct {
 type Model struct {
 	Bands  []Band
 	Trades int
+	// MaxSOL is the largest trade the fit used: a size above it is bigger
+	// than any recent trade. Past the last band's median the figure is held
+	// at that band's, but only past MaxSOL is it beyond the data.
+	MaxSOL float64
 }
 
 // Fit bands the points and makes each band's figures never fall with size.
@@ -123,7 +131,7 @@ func Fit(ps []Point) (Model, error) {
 		bands[i].LowBps = math.Min(low[i], mid[i])
 		bands[i].HighBps = math.Max(high[i], mid[i])
 	}
-	return Model{Bands: bands, Trades: len(ps)}, nil
+	return Model{Bands: bands, Trades: len(ps), MaxSOL: ps[len(ps)-1].SizeSOL}, nil
 }
 
 // MinBand is the fewest trades in one band.
@@ -154,8 +162,8 @@ type Estimate struct {
 	CostBps float64 `json:"cost_bps"`
 	LowBps  float64 `json:"low_bps"`
 	HighBps float64 `json:"high_bps"`
-	// Beyond is true past the largest band: the figure is held at that band's,
-	// so it is a floor, not a forecast.
+	// Beyond is true past the largest trade the fit used: the figure is held
+	// at the last band's, so it is a floor, not a forecast.
 	Beyond bool `json:"beyond_data"`
 }
 
@@ -172,7 +180,6 @@ func (m Model) At(size float64) Estimate {
 		set(bs[0])
 	case size >= bs[len(bs)-1].SizeSOL:
 		set(bs[len(bs)-1])
-		e.Beyond = size > bs[len(bs)-1].SizeSOL*1.0001
 	default:
 		for i := 1; i < len(bs); i++ {
 			if size <= bs[i].SizeSOL {
@@ -188,7 +195,29 @@ func (m Model) At(size float64) Estimate {
 			}
 		}
 	}
+	e.Beyond = size > m.beyondAt()
 	return e
+}
+
+// beyondAt is the size past which an estimate is beyond the data: the
+// largest trade used, or the last band's median for a model built by hand.
+func (m Model) beyondAt() float64 {
+	last := m.Bands[len(m.Bands)-1].SizeSOL
+	return math.Max(m.MaxSOL, last) * 1.0001
+}
+
+// AllBeyond is true when every one of sizes is bigger than any recent trade:
+// there is then no estimate to show, only that the pool is too thin.
+func (m Model) AllBeyond(sizes ...float64) bool {
+	if len(m.Bands) == 0 {
+		return true
+	}
+	for _, s := range sizes {
+		if s <= m.beyondAt() {
+			return false
+		}
+	}
+	return true
 }
 
 // Curve is n points of the fit from the smallest band to max(size, largest band).

@@ -91,6 +91,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/wallets/{id}/txs", s.txs)
 	m.HandleFunc("GET /api/wallets/{id}/export.csv", s.txsCSV)
 	m.HandleFunc("GET /api/wallets/{id}/costs", s.costs)
+	m.HandleFunc("GET /api/wallets/{id}/plan-pick", s.planPick)
 	m.HandleFunc("GET /api/wallets/{id}/swaps", s.swaps)
 	m.HandleFunc("GET /api/wallets/{id}/costs.csv", s.costsCSV)
 	m.HandleFunc("GET /api/wallets/{id}/tokens/{mint}", s.tokenView)
