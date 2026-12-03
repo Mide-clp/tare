@@ -9,6 +9,7 @@ import (
 	"github.com/mide-clp/tare/internal/cg"
 	"github.com/mide-clp/tare/internal/chain"
 	"github.com/mide-clp/tare/internal/pipeline"
+	"github.com/mide-clp/tare/internal/planner"
 	"github.com/mide-clp/tare/internal/store"
 	"github.com/mide-clp/tare/internal/testdb"
 )
@@ -68,4 +69,31 @@ func TestNewestSetReplays(t *testing.T) {
 		t.Logf("  route %-28s pool dex %-14s %-9s %-4s %d", r, d, st, g, n)
 	}
 	rows.Close()
+
+	// the size planner answers from the recording for the tokens it traded
+	mints, _ := db.Query(ctx, `select distinct mint from swaps where status = 'priced'`)
+	var ms []string
+	for mints.Next() {
+		var m string
+		_ = mints.Scan(&m)
+		ms = append(ms, m)
+	}
+	mints.Close()
+	enough := 0
+	for _, mint := range ms {
+		d, err := e.PlanTrades(ctx, mint)
+		if err != nil {
+			continue
+		}
+		if !d.Recorded {
+			t.Fatal("a replay plan not marked recorded")
+		}
+		if len(planner.Costs(d.Trades, "")) >= planner.MinTrades {
+			enough++
+		}
+	}
+	t.Logf("planner: %d of %d traded tokens have enough recorded trades", enough, len(ms))
+	if enough == 0 {
+		t.Error("the planner can answer for no token in the recording")
+	}
 }

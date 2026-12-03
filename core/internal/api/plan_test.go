@@ -47,6 +47,17 @@ func TestSizePlanner(t *testing.T) {
 	if !(out.Estimate.LowBps <= out.Estimate.CostBps && out.Estimate.CostBps <= out.Estimate.HighBps) || out.Trades < 10 {
 		t.Fatalf("estimate %+v from %d trades", out.Estimate, out.Trades)
 	}
+	var split struct {
+		Split struct {
+			CostSOL float64 `json:"cost_sol"`
+			Saves   float64 `json:"saves_sol"`
+		} `json:"split"`
+		CostSOL float64 `json:"cost_sol"`
+	}
+	p.do("POST", "/api/plan/estimate", map[string]any{"mint": mint, "side": "buy", "size_sol": 5}, &split)
+	if split.CostSOL <= 0 || split.Split.CostSOL > split.CostSOL || split.Split.Saves < 0 {
+		t.Errorf("split %+v", split)
+	}
 	if len(out.Sizes) != 5 {
 		t.Fatalf("%d sizes", len(out.Sizes))
 	}

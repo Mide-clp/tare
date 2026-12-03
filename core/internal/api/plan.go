@@ -51,10 +51,6 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "bad_size", "Choose a size above 0 and up to 100,000 SOL.")
 		return
 	}
-	if s.Info.Mode != "live" {
-		fail(w, http.StatusConflict, "replay", "The size planner needs live prices. This copy shows recorded data only.")
-		return
-	}
 	limits := VisitorPlanLimits
 	if who.SignedIn() {
 		limits = UserPlanLimits
@@ -78,7 +74,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no_pool", "CoinGecko lists no pool pairing this token with SOL.")
 		return
 	case errors.Is(err, pipeline.ErrPlanNeedsLive):
-		fail(w, http.StatusConflict, "replay", "The size planner needs live prices. This copy shows recorded data only.")
+		fail(w, http.StatusConflict, "replay", "This copy shows recorded data, and the recording holds no trades for this token. Try a token the sample wallet traded.")
 		return
 	case errors.Is(err, cg.ErrNoAnalyst):
 		fail(w, http.StatusServiceUnavailable, "no_analyst", "The size planner needs a CoinGecko plan with pool trade history.")
@@ -101,6 +97,10 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 		"note":        "From this pool's CoinGecko trades: each trade's price against the trades around it. Nothing is sent.",
 		"data_source": "Data by CoinGecko API",
 	}
+	if d.Recorded {
+		out["data_label"] = s.Info.DataLabel
+		out["recorded_words"] = "From recorded data: the pool's trades in the 24 hours up to its latest recorded trade."
+	}
 	if d.Partial {
 		out["partial_words"] = "A busy pool: only its newest trades were read, not the full 24 hours."
 	}
@@ -117,6 +117,12 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	for _, f := range []float64{0.25, 0.5, 1, 2, 4} {
 		sizes = append(sizes, m.At(body.SizeSOL*f))
 	}
+	// the same size in 3 smaller trades: each moves the price less
+	each := m.At(body.SizeSOL / 3)
+	out["cost_sol"] = body.SizeSOL * est.CostBps / 1e4
+	out["split"] = map[string]any{"trades": 3, "size_sol_each": body.SizeSOL / 3, "cost_bps": each.CostBps,
+		"cost_sol": body.SizeSOL * each.CostBps / 1e4, "saves_sol": body.SizeSOL * (est.CostBps - each.CostBps) / 1e4,
+		"note": "Spread over a few minutes, so each trade meets a settled pool."}
 	out["enough"] = true
 	out["trades"] = m.Trades
 	out["estimate"] = est

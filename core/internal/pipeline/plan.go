@@ -34,6 +34,22 @@ type PlanData struct {
 	To      time.Time
 	Pages   int
 	Partial bool // the page bound was reached before PlanWindow was covered
+	// Recorded is true when the trades come from a replay set, as of its date
+	Recorded bool
+}
+
+// planTrade is one pool trade seen from mint, sized in SOL.
+func planTrade(mint, from, to string, fromAmt, toAmt float64, at time.Time) (planner.Trade, bool) {
+	pt := planner.Trade{At: at}
+	switch {
+	case to == mint && isSOL(from) && toAmt > 0:
+		pt.Side, pt.SizeSOL, pt.Price = benchmark.Buy, fromAmt, fromAmt/toAmt
+	case from == mint && isSOL(to) && fromAmt > 0:
+		pt.Side, pt.SizeSOL, pt.Price = benchmark.Sell, toAmt, toAmt/fromAmt
+	default:
+		return pt, false
+	}
+	return pt, true
 }
 
 type planCache struct {
@@ -48,11 +64,11 @@ type planEntry struct {
 
 // PlanTrades reads the recent trades of mint's first SOL pool.
 func (e *Engine) PlanTrades(ctx context.Context, mint string) (PlanData, error) {
-	if e.CG.Replaying() {
-		return PlanData{}, ErrPlanNeedsLive
-	}
 	pools, err := e.TokenPools(ctx, mint)
 	if err != nil {
+		if e.CG.Replaying() {
+			return PlanData{}, ErrPlanNeedsLive
+		}
 		return PlanData{}, err
 	}
 	pool := ""
@@ -74,6 +90,30 @@ func (e *Engine) PlanTrades(ctx context.Context, mint string) (PlanData, error) 
 	e.plans.mu.Unlock()
 
 	d := PlanData{Pool: pool, From: now.Add(-PlanWindow), To: now}
+	if e.CG.Replaying() {
+		// recorded data: the recording holds a pool's trades around the
+		// wallet's own swaps, so the latest 24 hours of them it has
+		var last *time.Time
+		if err := e.DB.QueryRow(ctx, `select max(block_time) from cg_trades where pool_address = $1`, pool).Scan(&last); err != nil {
+			return PlanData{}, err
+		}
+		if last == nil {
+			return PlanData{}, ErrPlanNeedsLive
+		}
+		d.To = last.Add(time.Second)
+		d.From = d.To.Add(-PlanWindow)
+		ts, err := e.loadTrades(ctx, pool, d.From, d.To)
+		if err != nil {
+			return PlanData{}, err
+		}
+		d.Recorded = true
+		for _, t := range ts {
+			if pt, ok := planTrade(mint, t.From, t.To, t.FromAmt, t.ToAmt, t.At); ok && !t.Anomalous {
+				d.Trades = append(d.Trades, pt)
+			}
+		}
+		return d, nil
+	}
 	cursor := ""
 	for d.Pages < PlanPages {
 		pg, err := e.CG.TradesRange(ctx, pool, d.From, d.To, cursor)
@@ -82,19 +122,9 @@ func (e *Engine) PlanTrades(ctx context.Context, mint string) (PlanData, error) 
 		}
 		d.Pages++
 		for _, t := range pg.Trades {
-			pt := planner.Trade{At: t.BlockTime}
-			switch {
-			case t.ToToken == mint && isSOL(t.FromToken) && t.ToAmount > 0:
-				pt.Side, pt.SizeSOL, pt.Price = benchmark.Buy, t.FromAmount, t.FromAmount/t.ToAmount
-			case t.FromToken == mint && isSOL(t.ToToken) && t.FromAmount > 0:
-				pt.Side, pt.SizeSOL, pt.Price = benchmark.Sell, t.ToAmount, t.ToAmount/t.FromAmount
-			default:
-				continue
+			if pt, ok := planTrade(mint, t.FromToken, t.ToToken, t.FromAmount, t.ToAmount, t.BlockTime); ok && !t.Anomalous {
+				d.Trades = append(d.Trades, pt)
 			}
-			if t.Anomalous {
-				continue
-			}
-			d.Trades = append(d.Trades, pt)
 		}
 		if pg.Next == "" {
 			break
