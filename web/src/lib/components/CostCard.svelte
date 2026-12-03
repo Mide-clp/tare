@@ -3,7 +3,7 @@
   A card, padding 20. The hero figure 44/52 (36/44 phone) with its unit at 18 muted; the sub line (dollars · percent);
   the legend (10 px swatch r3, the part's words, its value with unit); the split bar 16 px high, r8, the parts in
   --tare, --tare-2, --tare-3 with 2 px card-coloured gaps, filling the card's width. One primary action at the top
-  right on desk, full width under the bar on the phone. When `subject` changes the parts travel to their new widths
+  right on desk; on the phone the order is always legend, bar, then the action full width (review finding 14). When `subject` changes the parts travel to their new widths
   and settle (420 ms, the spring); at their place under reduced motion.
 
   Props
@@ -25,8 +25,6 @@
     note                                   snippet: a quiet line at the right instead of an action
     foot                                   snippet: a quiet line under the bar, over a hairline ("At the fair price you
                                            would have got 2.73 SOL"); wrap figures in <span class="fig">
-    phoneAction ('below' | 'above')        on the phone the action sits full width under the bar (HANDOFF, Your wallet);
-                                           'above' puts it between the legend and the bar (the Costs prototype)
     label                                  the region's accessible name (default "What it cost")
     help                                   a help key (lib/copy/help.ts) for a mark (?) after the hero figure, when
                                            the page has a sentence for it (Your wallet: 'wallet:Made')
@@ -43,9 +41,9 @@
   import { num, signed as signedNum, THIN } from '../format';
   import HelpMark from './HelpMark.svelte';
 
-  let { value, unit = 'SOL', d = 2, signed = false, none, sub = [], parts = [], ink = false, subject, action, note, foot, label = 'What it cost', phoneAction = 'below', help }: {
+  let { value, unit = 'SOL', d = 2, signed = false, none, sub = [], parts = [], ink = false, subject, action, note, foot, label = 'What it cost', help }: {
     value: number | null; unit?: string; d?: number; signed?: boolean; none?: string; sub?: string[]; parts?: CostPart[]; ink?: boolean;
-    subject?: string | number | null; action?: Snippet; note?: Snippet; foot?: Snippet; label?: string; phoneAction?: 'below' | 'above'; help?: HelpKey;
+    subject?: string | number | null; action?: Snippet; note?: Snippet; foot?: Snippet; label?: string; help?: HelpKey;
   } = $props();
 
   const known = $derived(value != null && parts.every((p) => p.value != null));
@@ -67,7 +65,7 @@
   const srSplit = $derived(parts.map((p) => `${p.label} ${num(p.value, p.d ?? d)} ${p.unit ?? unit}${fav(p) ? ', in your favour' : ''}`).join(', '));
 </script>
 
-<section class="cost card" class:ink class:act-above={phoneAction === 'above'} aria-label={label}>
+<section class="cost card" class:ink aria-label={label}>
   <div class="read">
     <span class="hero">
       {#if value == null && none}<span class="none">{none}</span>
@@ -132,7 +130,6 @@
   @media (prefers-reduced-motion: no-preference) { .settling .part { transition: width var(--motion-settle) var(--ease-spring); } }
   @media (width < 1024px) {
     .cost { grid-template-columns: minmax(0, 1fr); grid-template-areas: "read" "legend" "bar" "act" "foot"; }
-    .cost.act-above { grid-template-areas: "read" "legend" "act" "bar" "foot"; }
     .read { display: block; }
     .sub { margin-top: 10px; }
     .legend { flex-direction: column; gap: 8px; }

@@ -388,15 +388,15 @@
         </div>
       </section>
     {:else if first || (isReading && !t?.priced)}
-      <CostCard value={null} parts={[]} label="What it cost, still being read" phoneAction="above">
+      <CostCard value={null} parts={[]} label="What it cost, still being read">
         {#snippet note()}{live && reading(live) ? `${num(live.swaps_priced)} of ${num(live.swaps_found)} checked` : 'Adding up'}{/snippet}
       </CostCard>
     {:else if empty}
-      <CostCard value={0} sub={[`Nothing traded ${periodWords(shell.period)}`]} parts={[]} phoneAction="above">
+      <CostCard value={0} sub={[`Nothing traded ${periodWords(shell.period)}`]} parts={[]}>
         {#snippet action()}<Button variant="primary" href="#/start">Check another wallet</Button>{/snippet}
       </CostCard>
     {:else if card}
-      <CostCard value={card.value} d={card.d} sub={card.sub} parts={card.parts} subject={card.subject} phoneAction="above"
+      <CostCard value={card.value} d={card.d} sub={card.sub} parts={card.parts} subject={card.subject}
         label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={card.kind === 'swap' && sel?.fair_price != null ? weighFoot : undefined}>
         {#snippet action()}
           {#if card.kind === 'swap' && sel}
