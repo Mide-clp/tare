@@ -27,8 +27,9 @@ const (
 
 // Query parameter names of the trades/range call, as the platform's
 // OnchainPoolTradesRange (v0.2) sends them: from and to (UNIX seconds are
-// accepted, both inclusive), cursor, and per_page up to 300. Not yet
-// confirmed by a live call. [VERIFY: spikes S2, S3]
+// accepted, both inclusive), cursor, and per_page up to 300. Confirmed by
+// a live call on 3 Dec 2026: the reply is data + meta.next_cursor, newest
+// trade first.
 const (
 	qFrom    = "from"
 	qTo      = "to"
