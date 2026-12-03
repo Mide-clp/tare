@@ -17,7 +17,7 @@ import (
 )
 
 // EngineVersion is stored with every benchmark row.
-const EngineVersion = "fp-bench-1"
+const EngineVersion = "fp-bench-2"
 
 // Swap is one priced leg of a wallet's transaction.
 type Swap struct {
@@ -331,8 +331,11 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	r.TotalLo = r.ShortfallLo + r.FeesBps
 	r.TotalHi = r.ShortfallHi + r.FeesBps
 	// A size part below zero means the split failed for this trade (a trade
-	// cannot push the price its own way): its cost stays as one figure.
-	if len(cb) >= 2 && r.MedianBps >= 0 {
+	// cannot push the price its own way): its cost stays as one figure. So
+	// does a size part far above the whole cost: a price move your way larger
+	// than the spread of the trades compared (2 MADs, at least 1%) says those
+	// trades do not describe this one.
+	if len(cb) >= 2 && r.MedianBps >= 0 && r.ShortfallBps-r.MedianBps >= -math.Max(100, 2*r.MADBps) {
 		r.ImpactBps = r.MedianBps
 		r.TimingBps = r.ShortfallBps - r.ImpactBps
 	} else {

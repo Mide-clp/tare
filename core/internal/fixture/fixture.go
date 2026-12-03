@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/mide-clp/tare/internal/app"
+	"github.com/mide-clp/tare/internal/benchmark"
 	"github.com/mide-clp/tare/internal/cg"
 	"github.com/mide-clp/tare/internal/chain"
 	"github.com/mide-clp/tare/internal/pipeline"
@@ -185,11 +186,14 @@ func Prepare(ctx context.Context, db *pgxpool.Pool, e *pipeline.Engine, m Manife
 	if _, err := store.GetState(ctx, db, "replay_set", &last); err != nil {
 		return 0, err
 	}
-	if last != m.Hash() {
+	// the engine's version is part of the key: a new pricing rule re-prices
+	// the sample wallet on the next start
+	key := m.Hash() + "/" + benchmark.EngineVersion
+	if last != key {
 		if _, err := db.Exec(ctx, `delete from wallets where source = 'replay'`); err != nil {
 			return 0, err
 		}
-		if err := store.SetState(ctx, db, "replay_set", m.Hash()); err != nil {
+		if err := store.SetState(ctx, db, "replay_set", key); err != nil {
 			return 0, err
 		}
 	}
