@@ -1,7 +1,6 @@
 package api
 
 import (
-	"fmt"
 	"net/http"
 	"time"
 
@@ -55,22 +54,31 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 			ps = append(ps, *x.PoolAddress)
 		}
 	}
-	// the market price from the pools' stored trades: the earliest and the
-	// latest Tare holds between the first and the last trade (a swap left
-	// unpriced has none fetched around it, so the times are given)
-	first, last := rows[0].At, rows[len(rows)-1].At
+	// the market price at the user's own first and last trade of it: the
+	// pools' stored trade nearest each (within 15 minutes), so the move is the
+	// one the user lived through, not the hours around it
+	// (the first and last priced ones: Tare fetched the pool's trades around those)
+	var first, last time.Time
+	for _, x := range rows {
+		if x.priced() {
+			if first.IsZero() {
+				first = x.At
+			}
+			last = x.At
+		}
+	}
 	var move map[string]any
 	var at0, at1 time.Time
 	var p0, p1 *float64
 	price := `select block_time, case when from_token = $2 then price_from_usd else price_to_usd end from cg_trades
 		where pool_address = any($1) and (from_token = $2 or to_token = $2) and not anomalous
-		and block_time between $3 and $4 order by block_time %s limit 1`
-	from, to := first.Add(-time.Hour), last.Add(time.Hour)
-	e0 := s.DB.QueryRow(ctx, fmt.Sprintf(price, "asc"), ps, mint, from, to).Scan(&at0, &p0)
-	e1 := s.DB.QueryRow(ctx, fmt.Sprintf(price, "desc"), ps, mint, from, to).Scan(&at1, &p1)
-	if e0 == nil && e1 == nil && p0 != nil && p1 != nil && *p0 > 0 && at1.Sub(at0) >= time.Hour {
+		and block_time between $3::timestamptz - interval '15 minutes' and $3::timestamptz + interval '15 minutes'
+		order by abs(extract(epoch from block_time - $3::timestamptz)) limit 1`
+	e0 := s.DB.QueryRow(ctx, price, ps, mint, first).Scan(&at0, &p0)
+	e1 := s.DB.QueryRow(ctx, price, ps, mint, last).Scan(&at1, &p1)
+	if e0 == nil && e1 == nil && p0 != nil && p1 != nil && *p0 > 0 && last.Sub(first) >= 5*time.Minute && at1.After(at0) {
 		move = map[string]any{"from": at0, "to": at1, "price_from_usd": *p0, "price_to_usd": *p1,
-			"pct": 100 * (*p1 - *p0) / *p0, "words": "The market price over the span of your trades of it."}
+			"pct": 100 * (*p1 - *p0) / *p0, "words": "The market price at your first and at your last trade of it."}
 	}
 	ok(w, map[string]any{
 		"wallet": wl, "range": rg, "mint": mint, "symbol": sym, "name": name,
