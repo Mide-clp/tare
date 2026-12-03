@@ -52,8 +52,8 @@
       : `That is ${capped.limit} wallets ${hour ? 'this hour' : 'today'} without signing in. Sign in to check more, or come back ${hour ? 'within the hour' : 'tomorrow'}.`;
   });
   const reassure = $derived(session.signedIn
-    ? 'It is saved to your account. Tare only reads public trades and never asks for a key.'
-    : `No sign-in needed: Tare only reads public trades and never asks for a key.${allowanceWords(session.me) ? ` Visitors can check ${allowanceWords(session.me)}.` : ''}`);
+    ? 'It is saved to your account. Tare reads public trades only. Tare never holds your key. Trades you choose to place are approved in your own wallet.'
+    : `No sign-in needed: Tare reads public trades only. Tare never holds your key. Trades you choose to place are approved in your own wallet.${allowanceWords(session.me) ? ` Visitors can check ${allowanceWords(session.me)}.` : ''}`);
 
   const action = $derived(mode === 'closed'
     ? (sample ? { label: 'See the example', run: openSample } : undefined)

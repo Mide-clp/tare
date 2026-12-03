@@ -15,7 +15,6 @@
   import TabBar from './lib/shell/TabBar.svelte';
   import MoreSheet from './lib/shell/MoreSheet.svelte';
   import SignIn from './lib/shell/SignIn.svelte';
-  import SigningDialogs from './lib/shell/SigningDialogs.svelte';
   import Search from './lib/shell/Search.svelte';
   import Keys from './lib/shell/Keys.svelte';
   import Terms from './lib/shell/Terms.svelte';
@@ -121,7 +120,6 @@
   </div>
   <MoreSheet />
   <SignIn />
-  <SigningDialogs />
   <Search />
   <Keys />
   <Terms />

@@ -106,9 +106,8 @@ export type Status = {
   synthetic: boolean;
   /** Paused for everyone (the operator's switch). */
   stopped: boolean;
-  /** This user's own stop switch. */
-  you_stopped: boolean;
   signed_in: boolean;
+  /** Practice mode: Plan a trade builds and checks an order but never opens the wallet (always on for a visitor). */
   practice: boolean;
   public_mode: boolean;
   can_add_wallet: boolean;
@@ -122,7 +121,8 @@ export type Me = {
   signed_in: boolean;
   address: string | null;
   addresses: string[];
-  stopped: boolean;
+  /** Practice mode (see Status.practice). */
+  practice: boolean;
   reports: number;
   calls_today: number;
   allowances: Allowance[];
@@ -174,8 +174,8 @@ export const authVerify = (address: string, message: string, signature: string) 
   api.post<Me>('/api/auth/verify', { address, message, signature });
 export const signOut = () => api.del<{ signed_in: false }>('/api/auth');
 /** The user's own stop switch: Tare builds and signs nothing for them while it is on. */
-export const stopSigning = () => api.post<Me>('/api/me/stop');
-export const resumeSigning = () => api.post<Me>('/api/me/resume', { confirm: true });
+/** Turns practice mode on or off; off needs confirm (the person said yes in a dialog). */
+export const setPractice = (on: boolean, confirm = false) => api.put<Me>('/api/me/practice', { on, confirm });
 
 // ---- operator --------------------------------------------------------------------------------------------------
 // Admin routes answer only with the operator's token (Authorization: Bearer); anyone else gets 404. The token is kept

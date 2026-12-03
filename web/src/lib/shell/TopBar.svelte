@@ -1,7 +1,7 @@
 <!--
   Top bar (HANDOFF section 3): the page name, and the "Sample data" chip when the API's status says replay (desk
-  only, on pages that show the sample's data); the period switch on wallet pages; light or dark; then Sign in, Stop
-  signing, or Resume signing when stopped. On the phone: the mark, the page name, and Sign in or the account menu.
+  only, on pages that show the sample's data); the period switch on wallet pages; light or dark; then Sign in (or, signed in,
+  the account menu on the phone; the sidebar holds it on desk). On the phone: the mark, the page name, and Sign in or the account menu.
   No status line: service figures live on Admin only.
 -->
 <script lang="ts">
@@ -54,15 +54,6 @@
     </Tip>
   </span>
   {#if session.signedIn}
-    <span class="no-hand">
-      {#if session.stopped}
-        <Button variant="neutral" glyph="play" onclick={() => (shell.resume = true)}>Resume signing</Button>
-      {:else}
-        <Tip text="Stop Tare building orders for you. It acts on your account only.">
-          {#snippet trigger(p)}<Button {...p} variant="destructive" glyph="octagon-alert" onclick={() => (shell.stop = true)}>Stop signing</Button>{/snippet}
-        </Tip>
-      {/if}
-    </span>
     <span class="hand-only"><AccountButton compact /></span>
   {:else if session.loaded}
     <span class="no-hand"><Button variant="primary" onclick={() => (shell.signIn = true)}>Sign in</Button></span>

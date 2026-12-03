@@ -67,7 +67,7 @@
     {:else if shown && check.ok === false}<Icon name="triangle-alert" size={12} />{check.words}
     {:else if shown && check.ok}<Icon name="check" size={12} />{check.words}
     {:else if capped}You have saved {capped.limit} wallets {capped.kind === 'report_hour' ? 'this hour' : 'today'}. You can save more {capped.kind === 'report_hour' ? 'within the hour' : 'tomorrow'}.
-    {:else}<Icon name="shield-check" size={12} class="calm" />Tare only reads its public trades and never asks for a key.{#if day} You can save {left(day)} more today.{/if}{/if}
+    {:else}<Icon name="shield-check" size={12} class="calm" />Tare reads its public trades only. Tare never holds your key. Trades you choose to place are approved in your own wallet.{#if day} You can save {left(day)} more today.{/if}{/if}
   </p>
 </form>
 

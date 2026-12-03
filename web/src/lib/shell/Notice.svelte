@@ -1,7 +1,7 @@
 <!--
   Notice (HANDOFF section 3): the platform Banner as one card line above the page, never a bar. At most one of:
   Tare's server not answering (GET /api/status failed, with Try again), a share link whose report did not open
-  (turned off by its owner, with Check a wallet), the user's own stop ("Signing is stopped.", with Resume), the operator's pause for everyone, or today's allowance
+  (turned off by its owner, with Check a wallet), the operator's pause for everyone, or today's allowance
   of new wallets used up. Reads GET /api/status and GET /api/me.
 -->
 <script lang="ts">
@@ -22,9 +22,6 @@
 {:else if session.shareError}
   <Banner kind="info" inset heading="This share link does not open a report." text="{session.shareError} Its owner may have turned the link off."
     action={{ label: 'Check a wallet', onclick: () => router.go('#/start') }} />
-{:else if session.signedIn && session.stopped}
-  <Banner kind="stopped" inset heading="Signing is stopped." text="Tare will not build orders for you. Reading and pricing carry on."
-    action={{ label: 'Resume', onclick: () => (shell.resume = true) }} />
 {:else if session.status?.stopped}
   <Banner kind="paused" inset heading="Paused for everyone." text="New wallets cannot be read for now. Reports already made stay open." />
 {:else if capped}

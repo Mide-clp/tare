@@ -372,7 +372,7 @@ export const LAYERS: Layer[] = [
 ];
 
 /* ---------- the rest, short ---------- */
-export const NEVER = 'Tare only reads. It never holds your key or trades for you.';
+export const NEVER = 'Tare never holds your key. Trades you choose to place are approved in your own wallet.';
 /* the words that open in place when they show in the Guide's sentences */
 export const MARKED = ['fair price', 'pool', 'timing', 'fees and tips', 'left out', 'how sure', 'slippage', 'priority fee', 'sample wallet', 'share link'];
 /* the glossary lives in lib/copy/glossary.ts (shared with every page's help marks); the Guide reads it as before */

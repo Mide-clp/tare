@@ -34,7 +34,8 @@ class Session {
   readonly replay = $derived(this.status?.mode === 'replay');
   readonly signedIn = $derived(!!this.me?.signed_in);
   /** This user's own stop switch is on. */
-  readonly stopped = $derived(!!(this.me?.stopped ?? this.status?.you_stopped));
+  /** Practice mode: Plan a trade never opens the wallet. On for a visitor and by default. */
+  readonly practice = $derived(this.me?.practice ?? this.status?.practice ?? true);
   /** The report wallet pages show, once the list is in. */
   readonly wallet = $derived<Wallet | null>(this.pick());
 
@@ -86,7 +87,7 @@ class Session {
   }
 
   /** Writes a fresh /api/me the API answered with (verify, stop, resume all return it). */
-  setMe(me: Me) { this.me = me; if (this.status) this.status = { ...this.status, signed_in: me.signed_in, you_stopped: me.stopped }; }
+  setMe(me: Me) { this.me = me; if (this.status) this.status = { ...this.status, signed_in: me.signed_in, practice: me.practice }; }
 }
 
 export const session = new Session();
