@@ -38,7 +38,7 @@
 
   let w = $state(0);
   const hand = $derived(w > 0 && w < 600);
-  const m = $derived({ l: hand ? 76 : 120, r: hand ? 84 : 250, t: 34, b: 12 });
+  const m = $derived({ l: hand ? 76 : 120, r: hand ? 112 : 250, t: 34, b: 12 });
   const bx = $derived({ x: m.l, w: Math.max(40, w - m.l - m.r) });
   const H = $derived(m.t + rh * Math.max(1, rows.length) + m.b);
   const T = $derived(tickOf(lo, hi, hand ? 3 : 6));

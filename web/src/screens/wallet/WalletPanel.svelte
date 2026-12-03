@@ -147,7 +147,7 @@
   {:else if token}
     {@render tokenSlip(token)}
   {:else if closed}
-    {@render title(`${closed.net_sol < 0 ? 'Lost' : 'Made'} ${num(Math.abs(closed.net_sol), 2)} SOL`, `After ${num(closed.cost_sol, 2)} SOL of costs, on ${plural(closed.tokens, 'token')} sold out.`)}
+    {@render title(`${closed.net_sol < 0 ? 'Lost' : 'Made'} ${num(Math.abs(closed.net_sol), 2)} SOL`, `After ${num(closed.cost_sol, 2)} SOL of costs, on ${plural(closed.tokens, 'token')} sold in full.`)}
     <dl class="rows blk">
       <div class="rows-r"><dt>Before costs<HelpMark label="Before costs" kind="figure" /></dt><dd><Fig>{signed(closed.before_costs_sol, 2)}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
       <div class="rows-r"><dt><span class="sw sw-impact"></span>Costs on closed trades<HelpMark label="Costs on closed trades" kind="figure" /></dt><dd class="is-tare"><Fig>{signed(-closed.cost_sol, 2)}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
@@ -157,7 +157,7 @@
     <p class="note pick">Pick a token to see how it did.</p>
     <Disclosure summary="How this is worked out">
       <p class="note">For each token: the SOL its sales brought in, less the SOL into its buys and those trades’ fees. A token still held counts only what was sold. The tokens add up to the result in the sentence at the top.</p>
-      <p class="note">The card counts only tokens sold out: {plural(closed.trades, 'trade')} of {plural(closed.tokens, 'token')}, against the costs of those trades.</p>
+      <p class="note">The card counts only tokens sold in full: {plural(closed.trades, 'trade')} of {plural(closed.tokens, 'token')}, against the costs of those trades.</p>
       {#if left.length}<p class="note">{plural(left.length, 'token')} that arrived by transfer {left.length === 1 ? 'is' : 'are'} left out, because {left.length === 1 ? 'its' : 'their'} sales are not a result.</p>{/if}
       {#each sum.missing as line, i (i)}<p class="note">{line}</p>{/each}
       <p class="note">Today’s prices: <CoinGeckoAttribution variant="compact" /></p>

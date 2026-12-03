@@ -20,6 +20,9 @@
   import DetailPanel from '../lib/components/DetailPanel.svelte';
   import Icon from '../lib/components/Icon.svelte';
   import RowsChart, { type ChartRow } from './wallet/RowsChart.svelte';
+  import NoTrades from './start/NoTrades.svelte';
+  import { periodWords } from './costs/data';
+  import { solD, partWords } from './figures';
   import DayChart from './wallet/DayChart.svelte';
   import WalletPanel from './wallet/WalletPanel.svelte';
   import Result from './wallet/Result.svelte';
@@ -84,7 +87,7 @@
   const partial = $derived(view === 'ready' && wallet?.status === 'error');
 
   const when = $derived(whenWords(sum?.range ?? (wallet?.window_from && wallet?.window_to ? { from: wallet.window_from, to: wallet.window_to } : null)));
-  const kicker = $derived([wallet?.label ?? (wallet?.demo ? 'Sample wallet' : null), wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
+  const kicker = $derived([wallet?.label ?? (wallet?.demo ? 'Sample wallet' : null), sum?.range ? windowWords(sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
   const exportHref = $derived(wallet ? withShare(`/api/wallets/${seg(wallet.id)}/export.csv`) : '#/wallet');
 
   // ---- tokens: one row each, the way the API counts them --------------------------------------------------------
@@ -108,15 +111,16 @@
   });
 
   // ---- the verdict ---------------------------------------------------------------------------------------------
-  const made = $derived(sum?.money.all.net_sol ?? 0);
+  // One result on this page: the closed trades' (money.closed), in the sentence and on the card (product review 4).
   const closed = $derived(sum?.money.closed ?? null);
-  const traded = $derived(costs?.totals.volume_sol ?? null);
   const tookWords = $derived.by(() => {
     if (!closed) return '.';
-    if (made < 0) return ' of that.';
+    if (closed.net_sol < 0) return ' of that.';
     const before = closed.before_costs_sol;
-    return before > 0 && closed.cost_sol <= before ? `, ${Math.round((closed.cost_sol / before) * 100)}% of what those trades made.` : ', more than those trades made.';
+    return before > 0 && closed.cost_sol <= before ? `, ${Math.round((closed.cost_sol / before) * 100)}% of what they made before costs.` : '.';
   });
+  /** The empty sentence, one per period: "No trades in the last day." */
+  const noneWords = $derived(`No trades ${shell.period === 'month' ? (when || periodWords('month')) : periodWords(shell.period)}.`);
 
   // ---- the card: closed trades, made after costs against costs on closed trades ---------------------------------
   const cardParts = $derived.by<CostPart[]>(() => {
@@ -127,14 +131,14 @@
     return [{ key: 'ink', label: 'Lost before costs', value: -closed.before_costs_sol }, c];
   });
   const cardSub = $derived(
-    view === 'ready' && closed ? [closed.trades ? `${closed.net_sol < 0 ? 'lost' : 'made'} after costs, from ${plural(closed.trades, 'closed trade')}` : 'No token sold out yet, so no closed trades']
-      : view === 'empty' ? [`Nothing traded ${when}`]
+    view === 'ready' && closed ? [closed.trades ? `${closed.net_sol < 0 ? 'lost' : 'made'} after costs, from ${plural(closed.trades, 'closed trade')}` : 'No token sold in full yet, so no closed trades']
       : view === 'loading' ? ['Still reading the month']
       : view === 'none' ? ['No wallet picked yet']
       : ['Not added up yet']);
 
   // ---- the stage -----------------------------------------------------------------------------------------------
-  const TABS = [{ key: 'token', label: 'By token' }, { key: 'flow', label: 'Day by day' }, { key: 'fees', label: 'Fees and tips' }, { key: 'who', label: 'Who it traded with' }];
+  // Who it traded with is left out until Tare can name the other sides (product review 11).
+  const TABS = [{ key: 'token', label: 'By token' }, { key: 'flow', label: 'Day by day' }, { key: 'fees', label: 'Fees and tips' }];
   const q0 = router.route.query;
   let tab = $state(TABS.some((t) => t.key === q0.get('tab')) ? q0.get('tab')! : q0.get('day') ? 'flow' : 'token');
   let pick = $state<string | null>(null);
@@ -163,11 +167,14 @@
     const l = keysOf, i = pick ? l.indexOf(pick) : d > 0 ? -1 : l.length;
     if (l.length) setPick(l[Math.max(0, Math.min(l.length - 1, i + d))], 'key');
   }
-  const stepLabel = $derived(
-    view === 'loading' ? 'Reading' : view !== 'ready' ? 'None'
-      : tab === 'flow' ? (day >= 0 ? dayMonth(days[day].day + 'T00:00:00Z') : 'Days')
-      : pick ? (tab === 'token' ? (tokens.find((t) => t.key === pick)?.label ?? 'Tokens') : tab === 'fees' ? feeWord(pick).short : 'Wallet')
-      : tab === 'token' ? 'Tokens' : 'Rows');
+  // The stepper names what it steps ("Token 2 of 15", "Day 3 of 30"), or how many there are; hidden with nothing to step.
+  const stepNoun = $derived(tab === 'flow' ? ['Day', 'days'] : tab === 'fees' ? ['Kind', 'kinds'] : ['Token', 'tokens']);
+  const stepLabel = $derived.by(() => {
+    if (view !== 'ready') return null;
+    const n = tab === 'flow' ? days.length : keysOf.length, i = tab === 'flow' ? day : pick ? keysOf.indexOf(pick) : -1;
+    if (!n) return null;
+    return i >= 0 ? `${stepNoun[0]} ${num(i + 1)} of ${num(n)}` : `${num(n)} ${n === 1 ? stepNoun[0].toLowerCase() : stepNoun[1]}`;
+  });
 
   const tools = $derived<StageTool[]>(tab === 'flow' && view === 'ready'
     ? [{ key: 'bal', label: 'Show or hide the balance line', icon: 'chart-line', keys: 'b', pressed: showBal, onclick: () => (showBal = !showBal) }]
@@ -179,7 +186,7 @@
     bars: t.counted ? [{ a: 0, b: t.result_sol, cls: t.result_sol < 0 ? 'wl-lost' : 'wl-made' }] : [],
     text: t.counted ? signed(t.result_sol, 2) : undefined, at: t.counted ? t.result_sol : undefined,
     note: t.counted ? undefined : 'Came by transfer, so not counted', noteShort: 'not counted',
-    colA: t.trades != null ? num(t.trades) : '', colB: num(t.cost_sol ?? null, 2), colBClass: 'cost',
+    colA: t.trades != null ? num(t.trades) : '', colB: t.cost_sol == null ? '' : partWords(t.cost_sol, 2), colBClass: 'cost',
     title: `${t.label}: ${t.counted ? `${t.result_sol < 0 ? 'lost' : 'made'} ${num(Math.abs(t.result_sol), 2)} SOL` : 'came by transfer, not counted'}, all costs ${num(t.cost_sol ?? 0, 2)} SOL`,
   })));
   const tokenSpan = $derived.by(() => { const v = tokens.filter((t) => t.counted).map((t) => t.result_sol); return [Math.min(0, ...v), Math.max(0, ...v)]; });
@@ -218,7 +225,7 @@
     { key: 'paid', label: 'Paid', align: 'right' as const, figure: true, width: '84px' },
     { key: 'sold', label: 'Sold for', align: 'right' as const, figure: true, width: '84px' },
     { key: 'result', label: 'Result of sales', align: 'right' as const, figure: true, width: '176px' },
-    { key: 'cost', label: 'Costs took', align: 'right' as const, figure: true, width: '96px' },
+    { key: 'cost', label: 'Costs, SOL', align: 'right' as const, figure: true, width: '96px' },
   ];
 
   // ---- keys (in the tooltips, and in the keys sheet while this page is open) ----------------------------------
@@ -227,7 +234,6 @@
     { label: 'By token', keys: ['1'] },
     { label: 'Day by day', keys: ['2'] },
     { label: 'Fees and tips', keys: ['3'] },
-    { label: 'Who it traded with', keys: ['4'] },
     { label: 'Show or hide the balance line (day by day)', keys: ['b'] },
     { label: 'Open the picked token', keys: ['enter'] },
   ]));
@@ -236,7 +242,7 @@
     const k = e.key;
     if (k === 'ArrowRight') { step(1); e.preventDefault(); }
     else if (k === 'ArrowLeft') { step(-1); e.preventDefault(); }
-    else if (k >= '1' && k <= '4') { setTab(TABS[+k - 1].key); }
+    else if (k >= '1' && k <= String(TABS.length)) { setTab(TABS[+k - 1].key); }
     else if ((k === 'b' || k === 'B') && tab === 'flow') { showBal = !showBal; }
     else if (k === 'Enter' && !(e.target as HTMLElement)?.closest('a, button, [role="button"], summary')) {
       if (pickedToken) router.go(pickedToken.href); else router.go('#/costs');
@@ -249,7 +255,15 @@
 
 <svelte:window onkeydown={onkey} />
 
-<Page>
+{#snippet panel()}
+  <DetailPanel kind={panelKind} bind:open={sheet} onclose={() => (sheet = false)}>
+    <WalletPanel {view} {sum} {costs} {wallet} {tab} {day} token={tab === 'token' ? pickedToken : null}
+      fee={tab === 'fees' ? (fees.find((f) => f.kind === pick) ?? null) : null} who={null}
+      {tokens} {when} {exportHref} error={err} onretry={() => (reload += 1)} />
+  </DetailPanel>
+{/snippet}
+
+<Page aside={view === 'empty' ? undefined : panel}>
   {#snippet lede()}
     <Lede {kicker} meta={view === 'ready' ? 'A closed trade is a buy you have since sold.' : undefined}>
       {#if view === 'none'}No wallet is picked yet. Check a wallet to see what it made.
@@ -257,28 +271,32 @@
         {#if reading && wallet}Reading this wallet. <span class="plain"><Fig value={wallet.txs_read} d={0} /></span>{#if wallet.txs_total} of <span class="plain"><Fig value={wallet.txs_total} d={0} /></span>{/if} transactions so far, <span class="plain"><Fig value={wallet.swaps_found} d={0} /></span> trades found.
         {:else}Adding up this wallet’s trades.{/if}
       {:else if view === 'error'}{err}
-      {:else if view === 'empty'}This wallet made no trades {when}, so there is nothing to show yet.
+      {:else if view === 'empty'}{noneWords}
       {:else if sum && closed}
         {#if partial}Tare stopped reading after <span class="plain"><Fig value={wallet?.txs_read ?? null} d={0} /></span> of <span class="plain"><Fig value={wallet?.txs_total ?? null} d={0} /></span> transactions. What was read is below.
-        {:else}This wallet traded {traded != null ? `${num(traded, 0)} SOL` : 'SOL'} {when} and {made < 0 ? 'lost' : 'made'} <span class="plain"><Fig>{num(Math.abs(made), 2)} SOL</Fig></span>. Costs on its closed trades took <Fig>{num(closed.cost_sol, 2)} SOL</Fig>{tookWords}{/if}
+        {:else if !closed.trades}This wallet sold no token in full {when}, so it has no closed trades yet. Costs on all its trades were <Fig>{num(sum.money.all.cost_sol_all, solD(sum.money.all.cost_sol_all))} SOL</Fig>.
+        {:else}This wallet's {num(closed.trades)} closed trades {closed.net_sol < 0 ? 'lost' : 'made'} <span class="plain"><Fig>{num(Math.abs(closed.net_sol), solD(closed.net_sol))} SOL</Fig></span> {when}. Costs {closed.net_sol < 0 ? 'were' : 'took'} <Fig>{num(closed.cost_sol, solD(closed.cost_sol))} SOL</Fig>{tookWords}{/if}
       {/if}
     </Lede>
   {/snippet}
 
   {#snippet top()}
-    <CostCard label="What this wallet made, and what costs took" signed value={view === 'ready' && closed ? closed.net_sol : view === 'empty' ? 0 : null}
-      sub={cardSub} parts={cardParts} subject={wallet?.id} help="wallet:Made">
+    {#if view === 'empty'}<NoTrades sample={!!wallet?.demo} />{:else}
+    <CostCard label="What this wallet made, and what costs took" value={view === 'ready' && closed ? Math.abs(closed.net_sol) : null} d={solD(closed?.net_sol)}
+      sub={cardSub} parts={cardParts.map((p) => ({ ...p, d: solD(closed?.net_sol) }))} subject={wallet?.id} help="wallet:Made">
       {#snippet action()}
         {#if view === 'ready'}<Button variant="primary" glyph="arrow-right" href="#/costs">See where the costs came from</Button>
-        {:else if view === 'empty' || view === 'none'}<Button variant="primary" href="#/start">{view === 'none' ? 'Check a wallet' : 'Check another wallet'}</Button>
+        {:else if view === 'none'}<Button variant="primary" href="#/start">Check a wallet</Button>
         {:else if view === 'error'}<Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button>{/if}
       {/snippet}
     </CostCard>
+    {/if}
   {/snippet}
 
+  {#if view !== 'empty'}
   <Stage label="This wallet {when}" tabs={TABS} bind:tab={() => tab, setTab} {tools} height={wellH}
     hint={tab === 'flow' && view === 'ready' && day < 0 ? 'Click a day to see it' : undefined}
-    step={{ label: stepLabel, prev: () => step(-1), next: () => step(1) }}>
+    step={{ label: stepLabel, noun: stepNoun[0].toLowerCase(), prev: () => step(-1), next: () => step(1) }}>
     {#snippet children({ tab: t })}
       {#if view === 'error'}
         <div class="pad"><div class="err"><p class="err-t"><Icon name="circle-alert" size={16} />This view could not be added up</p><p>{err}</p><Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button></div></div>
@@ -289,7 +307,7 @@
       {:else if t === 'flow'}
         <DayChart {days} balance={sum?.balance ?? []} {showBal} picked={day} onpick={(i) => setDay(i)} inkKey="wallet-flow" />
       {:else if t === 'token'}
-        <RowsChart rows={tokenRows} lo={tokenSpan[0]} hi={tokenSpan[1]} fmtTick={tick} head="Token" colA="Trades" colB="All costs, SOL" colBShort="Cost"
+        <RowsChart rows={tokenRows} lo={tokenSpan[0]} hi={tokenSpan[1]} fmtTick={tick} head="Token" colA="Trades" colB="Costs, SOL" colBShort="Costs, SOL"
           picked={pick} onpick={(k) => setPick(k)} label="What each token made or lost" inkKey="wallet-token" rh={rowH(tokenRows.length)} empty="No token was bought or sold." />
       {:else if t === 'fees'}
         <RowsChart rows={feeRows} lo={0} hi={feeMax} fmtTick={(v) => num(v, feeMax < 0.01 ? 4 : 2)} head="Kind" colA="Times" colB="Paid, SOL" colBShort="SOL" zero={false}
@@ -301,16 +319,16 @@
     {/snippet}
     {#snippet caption()}
       {#if view === 'loading'}Days fill in as their transactions are read.
-      {:else if view === 'empty' || view === 'none'}When this wallet trades, each token shows here with what it made or lost.
+      {:else if view === 'none'}When this wallet trades, each token shows here with what it made or lost.
       {:else if view === 'error'}Nothing is guessed in place of what is missing.
       {:else if tab === 'flow'}<span class="lg"><i class="sw" style:background="var(--border-strong)"></i>SOL in<HelpMark label="SOL in" kind="legend" /></span><span class="lg"><i class="sw" style:background="var(--border)"></i>SOL out<HelpMark label="SOL out" kind="legend" /></span>{#if showBal}<span class="lg"><i class="sw" style:background="var(--fg)"></i>Balance at the end of each day<HelpMark label="Balance at the end of each day" kind="legend" /></span>{/if}
       {:else if tab === 'token'}What each token’s sales made or lost after costs, in SOL. They add up to the figure above. Trades and costs count every trade of the token, sold or not. <CoinGeckoAttribution variant="compact" />
-      {:else if tab === 'fees'}Every fee and tip this wallet paid, in SOL, by kind. Together <Fig value={fees.reduce((a, f) => a + f.sol, 0)} d={dOf(fees.reduce((a, f) => a + f.sol, 0))} unit="SOL" />.
+      {:else if tab === 'fees'}{@const all = fees.reduce((a, f) => a + f.sol, 0)}Every network fee and tip this wallet paid, by kind. Together <Fig>{partWords(all, solD(all) === 3 && all < 0.01 ? 2 : solD(all))} SOL</Fig>.
       {:else}SOL this wallet sent to the left, SOL it got to the right, outside of trades. Tare keeps a scrambled code for each, never the address.{/if}
     {/snippet}
   </Stage>
 
-  <Table title="Your tokens" meta={view === 'ready' ? 'In SOL' : view === 'empty' ? 'None' : undefined} label="Your tokens" columns={COLS}
+  <Table title="Your tokens" meta={view === 'ready' ? 'In SOL' : undefined} label="Your tokens" columns={COLS}
     rows={view === 'ready' ? tokens : []} rowKey={(r) => r.key} selected={tab === 'token' ? pick : null} hideOnPhone={['now', 'trades', 'paid', 'sold']} attribution={view === 'ready'}
     empty={view === 'loading' ? 'Tokens show here once their prices are checked.' : view === 'error' ? 'Not added up yet.' : `No token was bought or sold ${when}.`}
     onselect={(r, via) => { if (tab !== 'token') tab = 'token'; setPick(r.key, via); }} onopen={(r) => router.go(r.href)}>
@@ -321,18 +339,12 @@
       {:else if c.key === 'paid'}{#if r.counted}{num(r.bought_sol, 2)}{:else}<span class="muted">not known</span>{/if}
       {:else if c.key === 'sold'}{num(r.sold_sol, 2)}
       {:else if c.key === 'result'}<span title={r.counted ? undefined : (r.why_not_counted ?? undefined)}><Result value={r.counted ? r.result_sol : null} none="not counted" /></span>
-      {:else if c.key === 'cost'}<span class="is-tare">{num(r.cost_sol ?? null, 2)}</span>{/if}
+      {:else if c.key === 'cost'}<span class="is-tare">{r.cost_sol == null ? '' : partWords(r.cost_sol, 2)}</span>{/if}
     {/snippet}
-    {#snippet foot()}{view === 'ready' ? 'Click a row to see a token. Double-click to open it.' : ''}{/snippet}
+    {#snippet foot()}{view === 'ready' ? 'Click a row to see that token.' : ''}{/snippet}
   </Table>
+  {/if}
 
-  {#snippet aside()}
-    <DetailPanel kind={panelKind} bind:open={sheet} onclose={() => (sheet = false)}>
-      <WalletPanel {view} {sum} {costs} {wallet} {tab} {day} token={tab === 'token' ? pickedToken : null}
-        fee={tab === 'fees' ? (fees.find((f) => f.kind === pick) ?? null) : null} who={tab === 'who' ? (who.find((c) => c.counterparty === pick) ?? null) : null}
-        {tokens} {when} {exportHref} error={err} onretry={() => (reload += 1)} />
-    </DetailPanel>
-  {/snippet}
 </Page>
 
 <style>

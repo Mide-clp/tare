@@ -41,7 +41,7 @@ export const symIsMint = (t: { symbol?: string | null; mint?: string | null }) =
 export const groupKey = (t: { symbol?: string | null; mint?: string | null }) => (t.symbol ? t.symbol : t.mint ? `${t.mint.slice(0, 4)}…${t.mint.slice(-4)}` : 'other');
 
 export const STATE_WORDS: Record<string, string> = {
-  open: 'Still held', closed: 'Sold out', inherited: 'Came by transfer', complex: 'Not followed', other: 'Other',
+  open: 'Still held', closed: 'Sold all', inherited: 'Came by transfer', complex: 'Not followed', other: 'Other',
 };
 export const stateWord = (s: string) => STATE_WORDS[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 
