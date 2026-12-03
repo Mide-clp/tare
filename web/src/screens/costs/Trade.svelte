@@ -15,7 +15,7 @@
   import { num, plural, short, usd, THIN } from '../../lib/format';
   import { FEE_WORDS, PART_HELP, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
 
-  let { swap, detail, error = null, onclose: onmoment }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void } = $props();
+  let { swap, detail, error = null, onclose: onmoment, canPlan = true }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void; canPlan?: boolean } = $props();
   const x = $derived(detail?.swap ?? swap);
   const priced = $derived(x.status === 'priced' && x.cost_bps != null);
   const w = $derived(weigh(x));
@@ -90,7 +90,7 @@
     </section>
     <div class="btn-row">
       <Button glyph="scan-search" onclick={onmoment}>See the price around this trade</Button>
-      <Button glyph="arrow-right" href={planHref}>Plan a trade this size</Button>
+      {#if canPlan}<Button glyph="arrow-right" href={planHref}>Plan a trade this size</Button>{/if}
     </div>
     {#if detail}
       <Disclosure summary="How sure is this?">

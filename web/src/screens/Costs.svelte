@@ -44,6 +44,7 @@
     sideWord, symbolOf, venueOf, when, exchangeOf, price, unescape, type Costs, type Group, type Swap, type SwapDetail, type Tab,
   } from './costs/data';
   import './costs/costs.css';
+  import { getPlanPick, pickHref, type PlanPick } from './planner/pick';
 
   let costs = $state<Costs | null>(null);
   let swaps = $state<Swap[]>([]);
@@ -388,23 +389,21 @@
   });
   const stageHeight = $derived(tab !== 'all' && groups ? `${Math.max(340, groups.length * 34 + 90)}px` : undefined);
   /**
-   * Plan a cheaper trade opens on the trade that cost most: the size band with the largest cost (by_size), the token
-   * that cost most inside it, the side most of its trades took there, and their middle size.
+   * Plan a cheaper trade opens on the costliest trade Plan a trade can estimate (GET plan-pick), and is not shown when
+   * none can (product review 2, N2). The per-trade button shows only for a token that can be planned.
    */
-  const planHref = $derived.by(() => {
-    const band = (costs?.by_size ?? []).filter((b) => b.n > 0 && b.cost_sol > 0).sort((a, b) => b.cost_sol - a.cost_sol)[0];
-    if (!band) return '#/planner';
-    const inBand = pricedRows.filter((x) => x.size_sol != null && x.size_sol >= band.lo && x.size_sol < (band.hi ?? Infinity));
-    const byMint = new Map<string, Swap[]>();
-    for (const x of inBand) byMint.set(x.mint, [...(byMint.get(x.mint) ?? []), x]);
-    const costOf = (l: Swap[]) => l.reduce((a, x) => a + (x.cost_sol ?? 0), 0);
-    const top = [...byMint.values()].sort((a, b) => costOf(b) - costOf(a))[0];
-    if (!top) return '#/planner';
-    const sizes = top.map((x) => x.size_sol!).sort((a, b) => a - b);
-    const size = +sizes[Math.floor(sizes.length / 2)].toPrecision(2);
-    const side = top.filter((x) => x.side === 'sell').length > top.length / 2 ? 'sell' : 'buy';
-    return `#/planner?token=${encodeURIComponent(tokenParam(top[0]))}&size=${size}&side=${side}`;
+  let planPick = $state<PlanPick | null>(null);
+  $effect(() => {
+    const id = wallet?.id;
+    const q = range;
+    void costs;
+    if (!id) { planPick = null; return; }
+    const ctl = new AbortController();
+    getPlanPick(id, q, ctl.signal).then((p) => { planPick = p; }).catch(() => { planPick = null; });
+    return () => ctl.abort();
   });
+  const planHref = $derived(planPick?.pick ? pickHref(planPick.pick, planPick.pick.symbol?.trim() ? planPick.pick.symbol : planPick.pick.mint) : null);
+  const canPlan = (mint: string) => !!planPick?.tokens.find((x) => x.mint === mint)?.can_plan;
   const hint = $derived(!selSig && !riderOn && tab === 'all' && !first && !failed && !empty && points.length ? 'Click a dot to see that trade' : undefined);
   const turn = (node: Element) => (reducedMotion() ? fade(node, { duration: 120 }) : fly(node, { y: 0, x: 24, duration: 320, opacity: 0 }));
 </script>
@@ -453,8 +452,8 @@
         label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={(card.kind === 'swap' && sel?.fair_price != null) || card.yourWay > 0 ? weighFoot : undefined}>
         {#snippet action()}
           {#if card.kind === 'swap' && sel}
-            <Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(tokenParam(sel))}&size={sel.size_sol == null ? '' : +sel.size_sol.toPrecision(3)}&side={sel.side}">Plan a trade this size</Button>
-          {:else}
+            {#if canPlan(sel.mint)}<Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(tokenParam(sel))}&size={sel.size_sol == null ? '' : +sel.size_sol.toPrecision(3)}&side={sel.side}">Plan a trade this size</Button>{/if}
+          {:else if planHref}
             <Button variant="primary" glyph="arrow-right" href={planHref}>Plan a cheaper trade</Button>
           {/if}
         {/snippet}
@@ -546,7 +545,7 @@
     <DetailPanel kind={panelKind} bind:open={sheet} onclose={() => (sheet = false)}>
       <div class="cp">
         {#if sel}
-          {#key sel.signature}<Trade swap={sel} {detail} error={detailErr} onclose={() => setClose(true)} />{/key}
+          {#key sel.signature}<Trade swap={sel} {detail} error={detailErr} onclose={() => setClose(true)} canPlan={canPlan(sel.mint)} />{/key}
         {:else if costs && !empty && !isReading && t?.priced}
           <Summary {costs} csv={csvHref(costs.wallet.id, range)} />
         {:else}
