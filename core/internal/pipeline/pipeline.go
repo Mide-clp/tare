@@ -53,6 +53,8 @@ type Engine struct {
 
 	mu   sync.Mutex
 	busy map[int64]bool
+
+	plans planCache
 }
 
 // New makes an engine.

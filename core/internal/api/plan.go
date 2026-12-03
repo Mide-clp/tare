@@ -1,0 +1,130 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/mide-clp/tare/internal/accounts"
+	"github.com/mide-clp/tare/internal/benchmark"
+	"github.com/mide-clp/tare/internal/cg"
+	"github.com/mide-clp/tare/internal/pipeline"
+	"github.com/mide-clp/tare/internal/planner"
+)
+
+// Plans one owner may ask for (each can cost CoinGecko calls on the shared key).
+var (
+	VisitorPlanLimits = []accounts.Limit{{Kind: "plan_hour", N: 20, Window: time.Hour}}
+	UserPlanLimits    = []accounts.Limit{{Kind: "plan_hour", N: 60, Window: time.Hour}}
+	IPPlanLimits      = []accounts.Limit{{Kind: "plan_day", N: 200, Window: 24 * time.Hour}}
+)
+
+// MaxPlanSOL is the largest size the planner takes.
+const MaxPlanSOL = 100000
+
+// planEstimate is F11 Size planner: POST /api/plan/estimate
+// {"mint": "...", "side": "buy"|"sell", "size_sol": 5}. Nothing is sent.
+func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	who := whoOf(r)
+	var body struct {
+		Mint    string  `json:"mint"`
+		Side    string  `json:"side"`
+		SizeSOL float64 `json:"size_sol"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		fail(w, http.StatusBadRequest, "bad_body", "Send the token, side and size as JSON.")
+		return
+	}
+	mint, err := pipeline.CleanAddress(body.Mint)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "bad_mint", "That is not a token address.")
+		return
+	}
+	side := benchmark.Side(body.Side)
+	if side != benchmark.Buy && side != benchmark.Sell {
+		fail(w, http.StatusBadRequest, "bad_side", "Choose buy or sell.")
+		return
+	}
+	if !(body.SizeSOL > 0 && body.SizeSOL <= MaxPlanSOL) {
+		fail(w, http.StatusBadRequest, "bad_size", "Choose a size above 0 and up to 100,000 SOL.")
+		return
+	}
+	if s.Info.Mode != "live" {
+		fail(w, http.StatusConflict, "replay", "The size planner needs live prices. This copy shows recorded data only.")
+		return
+	}
+	limits := VisitorPlanLimits
+	if who.SignedIn() {
+		limits = UserPlanLimits
+	}
+	good, after, err := s.Accounts.Take(ctx, who.Owner(), limits...)
+	if err == nil && good {
+		good, after, err = s.Accounts.Take(ctx, "ip:"+who.IPHash, IPPlanLimits...)
+	}
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	if !good {
+		send(w, http.StatusTooManyRequests, map[string]any{"error": retryWords(after), "code": "rate_limited",
+			"retry_after_s": int(after.Seconds()) + 1, "signed_in": who.SignedIn()})
+		return
+	}
+	d, err := s.Engine.PlanTrades(ctx, mint)
+	switch {
+	case errors.Is(err, pipeline.ErrNoSOLPool):
+		fail(w, http.StatusNotFound, "no_pool", "CoinGecko lists no pool pairing this token with SOL.")
+		return
+	case errors.Is(err, pipeline.ErrPlanNeedsLive):
+		fail(w, http.StatusConflict, "replay", "The size planner needs live prices. This copy shows recorded data only.")
+		return
+	case errors.Is(err, cg.ErrNoAnalyst):
+		fail(w, http.StatusServiceUnavailable, "no_analyst", "The size planner needs a CoinGecko plan with pool trade history.")
+		return
+	case err != nil:
+		fail(w, http.StatusBadGateway, "source", "CoinGecko did not answer. Try again in a minute.")
+		return
+	}
+	sideTrades := 0
+	for _, t := range d.Trades {
+		if t.Side == side {
+			sideTrades++
+		}
+	}
+	pts := planner.Costs(d.Trades, side)
+	out := map[string]any{
+		"mint": mint, "side": side, "size_sol": body.SizeSOL, "pool": d.Pool,
+		"window_from": d.From, "window_to": d.To, "trades_read": len(d.Trades), "side_trades": sideTrades,
+		"partial": d.Partial, "pages": d.Pages,
+		"note":        "From this pool's CoinGecko trades: each trade's price against the trades around it. Nothing is sent.",
+		"data_source": "Data by CoinGecko API",
+	}
+	if d.Partial {
+		out["partial_words"] = "A busy pool: only its newest trades were read, not the full 24 hours."
+	}
+	m, err := planner.Fit(pts)
+	if errors.Is(err, planner.ErrTooFew) {
+		out["enough"] = false
+		out["words"] = "Too few trades to estimate."
+		out["trades"] = m.Trades
+		ok(w, out)
+		return
+	}
+	est := m.At(body.SizeSOL)
+	sizes := []planner.Estimate{}
+	for _, f := range []float64{0.25, 0.5, 1, 2, 4} {
+		sizes = append(sizes, m.At(body.SizeSOL*f))
+	}
+	out["enough"] = true
+	out["trades"] = m.Trades
+	out["estimate"] = est
+	out["sizes"] = sizes
+	out["curve"] = m.Curve(body.SizeSOL, 20)
+	out["bands"] = m.Bands
+	if est.Beyond {
+		out["beyond_words"] = "Larger than any recent trade in this pool: the figure is a floor, not a forecast."
+	}
+	ok(w, out)
+}

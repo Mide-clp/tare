@@ -34,6 +34,7 @@ type env struct {
 	srv    *httptest.Server
 	engine *pipeline.Engine
 	world  *synth.World
+	api    *Server
 }
 
 func setup(t *testing.T) env {
@@ -54,7 +55,7 @@ func setup(t *testing.T) env {
 		Accounts: &accounts.Service{DB: db, Salt: "test"}, AdminToken: secret.Static(adminToken)}
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(srv.Close)
-	return env{srv: srv, engine: e, world: world}
+	return env{srv: srv, engine: e, world: world, api: s}
 }
 
 // person is one browser with its own cookies.
