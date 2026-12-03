@@ -1,11 +1,13 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/mide-clp/tare/internal/accounts"
@@ -38,6 +40,52 @@ func planRetryWords(d time.Duration) string {
 		return "You have planned as many trades as this hour allows. Try again in " + unit(m, "minute") + "."
 	}
 	return "You have planned as many trades as today allows. Try again in " + unit(int(math.Ceil(float64(m)/60)), "hour") + "."
+}
+
+// dexNames are CoinGecko's exchange ids as the screens name them.
+var dexNames = map[string]string{
+	"pump-fun": "pump.fun", "pumpswap": "PumpSwap", "orca": "Orca",
+	"raydium": "Raydium", "raydium-clmm": "Raydium CLMM", "raydium-cp": "Raydium CPMM", "raydium-launchlab": "Raydium LaunchLab",
+	"meteora": "Meteora", "meteora-dlmm": "Meteora DLMM", "meteora-damm-v2": "Meteora DAMM v2", "meteora-dbc": "Meteora DBC",
+}
+
+// dexName names a CoinGecko exchange id: a known name, or the id in words.
+func dexName(id string) string {
+	if n, found := dexNames[id]; found {
+		return n
+	}
+	n := strings.ReplaceAll(strings.TrimSpace(id), "-", " ")
+	if n == "" {
+		return ""
+	}
+	return strings.ToUpper(n[:1]) + n[1:]
+}
+
+// poolVenue is the exchange of a pool already read from CoinGecko, or "".
+func (s *Server) poolVenue(ctx context.Context, pool string) string {
+	var dex *string
+	if err := s.DB.QueryRow(ctx, `select dex from pools where address = $1`, pool).Scan(&dex); err != nil || dex == nil {
+		return ""
+	}
+	return dexName(*dex)
+}
+
+// planCost is the planner's estimate for one trade from the pool's recent
+// trades: the cost in one go and spread over three. Nothing is counted
+// against an allowance here; the caller decides that.
+func (s *Server) planCost(ctx context.Context, mint string, side benchmark.Side, sizeSOL float64) (costSOL, splitSOL float64, err error) {
+	if s.Engine == nil {
+		return 0, 0, errors.New("no engine")
+	}
+	d, err := s.Engine.PlanTrades(ctx, mint)
+	if err != nil {
+		return 0, 0, err
+	}
+	m, err := planner.Fit(planner.Costs(d.Trades, side))
+	if err != nil {
+		return 0, 0, err
+	}
+	return sizeSOL * m.At(sizeSOL).CostBps / 1e4, sizeSOL * m.At(sizeSOL/3).CostBps / 1e4, nil
 }
 
 // MaxPlanSOL is the largest size the planner takes.
@@ -116,6 +164,9 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 		"partial": d.Partial, "pages": d.Pages,
 		"note":        "From this pool's CoinGecko trades: each trade's price against the trades around it. Nothing is sent.",
 		"data_source": "Data by CoinGecko API",
+	}
+	if v := s.poolVenue(ctx, d.Pool); v != "" {
+		out["venue"] = v
 	}
 	if d.Recorded {
 		out["data_label"] = s.Info.DataLabel

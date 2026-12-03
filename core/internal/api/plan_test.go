@@ -29,6 +29,7 @@ func TestSizePlanner(t *testing.T) {
 		Partial  bool   `json:"partial"`
 		Pool     string `json:"pool"`
 		Words    string `json:"words"`
+		Venue    string `json:"venue"`
 		Estimate struct {
 			CostBps float64 `json:"cost_bps"`
 			LowBps  float64 `json:"low_bps"`
@@ -44,6 +45,9 @@ func TestSizePlanner(t *testing.T) {
 	}
 	t.Logf("pool %s: %d trades, partial %v, 5 SOL buy %.1f bps (%.1f to %.1f)", out.Pool[:6], out.Trades, out.Partial,
 		out.Estimate.CostBps, out.Estimate.LowBps, out.Estimate.HighBps)
+	if out.Venue == "" {
+		t.Errorf("no venue")
+	}
 	if !out.Enough {
 		t.Fatalf("not enough trades: %d (%s)", out.Trades, out.Words)
 	}
@@ -124,6 +128,14 @@ func TestPlanRetryWords(t *testing.T) {
 	} {
 		if got := planRetryWords(d); got != want {
 			t.Errorf("%v: %q", d, got)
+		}
+	}
+}
+
+func TestDexName(t *testing.T) {
+	for id, want := range map[string]string{"raydium-clmm": "Raydium CLMM", "pump-fun": "pump.fun", "stonkfun": "Stonkfun", "new-dex": "New dex", "": ""} {
+		if got := dexName(id); got != want {
+			t.Errorf("%q: %q", id, got)
 		}
 	}
 }
