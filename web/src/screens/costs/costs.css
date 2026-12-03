@@ -1,0 +1,35 @@
+/* What it cost: the detail panel's parts, ported from the prototype (app.css .slip, .gtn, .blk). Scoped under .cp,
+   the wrapper this screen puts inside the panel (desk card and phone sheet alike). */
+.cp .slip-head { padding: 0 0 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border-subtle); }
+.cp .slip-k { font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
+.cp .slip-t { font: 600 var(--text-h1)/var(--text-h1-lh) var(--font-sans); letter-spacing: var(--tracking-h1, -0.01em); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 0; }
+.cp .slip-sub { font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); margin: 4px 0 0; }
+.cp .blk { margin-bottom: 18px; }
+.cp .blk > p { font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); margin: 6px 0 0; }
+.cp .blk > p.ink { color: var(--fg); font-size: var(--text-body); line-height: var(--text-body-lh); margin-top: 0; }
+.cp .gtn { border-radius: var(--radius-md); background: var(--bg-sunk); padding: 4px 12px; margin-top: 14px; }
+.cp .gtn-r { display: grid; grid-template-columns: 1fr auto; align-items: center; min-height: 36px; border-bottom: 1px solid var(--border-subtle); }
+.cp .gtn-l { font-size: var(--text-small); color: var(--fg-muted); }
+.cp .gtn-r > .fig { font-weight: 500; }
+.cp .gtn-t { min-height: 44px; }
+.cp .gtn-t .gtn-l { color: var(--tare-ink); font-weight: 500; }
+.cp .gtn-t .fig { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+.cp .gtn-t .fig-u { font-size: 13px; font-weight: 400; }
+.cp .gtn-t .fig-v { color: var(--tare-ink); }
+.cp .gtn-n { border-bottom: 0; }
+.cp .rows { margin: 0 0 8px; }
+.cp .sw-joined { background: color-mix(in oklch, var(--tare) 50%, var(--tare-2)); }
+.cp .note { margin: 0 0 6px; }
+
+/* Panel swap (HANDOFF section 6): the first six lines rise 12 px over 320 ms (studio) and fade in over 200 ms,
+   45 ms apart; at once under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .cp .rise > * { animation: costs-rise-o 200ms linear both, costs-rise-y 320ms var(--ease-studio, cubic-bezier(.2, .8, .2, 1)) both; }
+  .cp .rise > :nth-child(2) { animation-delay: 45ms; }
+  .cp .rise > :nth-child(3) { animation-delay: 90ms; }
+  .cp .rise > :nth-child(4) { animation-delay: 135ms; }
+  .cp .rise > :nth-child(5) { animation-delay: 180ms; }
+  .cp .rise > :nth-child(n+6) { animation-delay: 225ms; }
+}
+@keyframes costs-rise-o { from { opacity: 0; } }
+@keyframes costs-rise-y { from { transform: translateY(12px); } }

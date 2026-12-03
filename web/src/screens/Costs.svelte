@@ -1,6 +1,438 @@
-<!-- What it cost (#/costs): placeholder until its screen is built. See web/README.md, "Adding a screen". -->
+<!--
+  What it cost (#/costs), the app's main screen (HANDOFF section 5; prototype js/screens/costs.js; frames FR06 to FR13).
+  The verdict, the cost card (one figure, the split, one action), the stage (every trade against size, the close look
+  at one trade, or the cost by token, exchange or hour), Your trades, and the detail panel (where the cost went, or the
+  picked trade). Route params: swap=<signature>, close=1, tab=token|venue|hour, rider=<SOL>.
+  States: loading (the first answer, or a wallet still being read, with its progress), empty (no trades in the
+  period), error (the API did not answer: its words and Try again; or prices that did not arrive for some trades).
+  Reads GET /api/wallets/{id}/costs (?group=), /swaps, /swaps/{sig}, /costs.csv, and /api/wallets/{id} while a
+  wallet is being read. The wallet is session.wallet; the period is the top bar's switch (shell.period).
+  Keys: J K or the arrows step through trades (or groups), Enter or C the moment of the trade, Esc back then clear,
+  R the ruler, [ ] move it, + - 0 zoom, 1 to 4 the views.
+-->
 <script lang="ts">
-  import Placeholder from './Placeholder.svelte';
+  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { ui } from '@platform/ui/context';
+  import { fly, fade } from 'svelte/transition';
+  import Page from '../lib/components/Page.svelte';
+  import Lede from '../lib/components/Lede.svelte';
+  import Fig from '../lib/components/Fig.svelte';
+  import Stage, { type StageTool } from '../lib/components/Stage.svelte';
+  import DetailPanel from '../lib/components/DetailPanel.svelte';
+  import Icon from '../lib/components/Icon.svelte';
+  import { ApiError, getWallet, type Wallet } from '../lib/api';
+  import { session } from '../lib/session.svelte';
+  import { router } from '../lib/router.svelte';
+  import { shell } from '../lib/shell/shell.svelte';
+  import { addCommands } from '../lib/commands.svelte';
+  import { reducedMotion } from '../lib/theme.svelte';
+  import { num, pct, plural, short, sol, usd, windowWords } from '../lib/format';
+  import SplitCard, { type SplitPart } from './costs/SplitCard.svelte';
+  import FieldChart, { type FieldPoint } from './costs/FieldChart.svelte';
+  import CloseChart from './costs/CloseChart.svelte';
+  import GroupsChart from './costs/GroupsChart.svelte';
+  import TradeTable from './costs/TradeTable.svelte';
+  import Summary from './costs/Summary.svelte';
+  import Trade from './costs/Trade.svelte';
+  import {
+    PART_WORDS, amountD, csvHref, dFor, getAllSwaps, getCosts, getSwap, hourOf, periodKicker, periodWords, rangeQuery, shareWords,
+    sideWord, symbolOf, venueOf, weigh, when, exchangeOf, type Costs, type Group, type Swap, type SwapDetail, type Tab,
+  } from './costs/data';
+  import './costs/costs.css';
+
+  let costs = $state<Costs | null>(null);
+  let swaps = $state<Swap[]>([]);
+  let loadErr = $state<string | null>(null);
+  let busy = $state(true);
+  let nonce = $state(0);
+  let progress = $state<Wallet | null>(null);
+
+  // ---- the route: the picked trade, the close look, the view ------------------------------------------------------
+  const q = $derived(router.route.query);
+  const selSig = $derived(q.get('swap'));
+  const sel = $derived(selSig ? swaps.find((x) => x.signature === selSig) ?? null : null);
+  const isPriced = (x: Swap | null) => !!x && x.status === 'priced' && x.cost_bps != null;
+  const close = $derived(q.get('close') === '1' && isPriced(sel));
+  const TABS = [{ key: 'all', label: 'Every trade' }, { key: 'token', label: 'By token' }, { key: 'venue', label: 'By exchange' }, { key: 'hour', label: 'By time of day' }];
+  const tab = $derived<Tab>((['token', 'venue', 'hour'] as const).find((t) => t === q.get('tab')) ?? 'all');
+  const riderQ = $derived(q.get('rider'));
+  let riderOn = $state(false);
+  let rider = $state(2);
+  $effect(() => { if (riderQ != null && +riderQ > 0) { riderOn = true; rider = +riderQ; } });
+  let zoom = $state(1);
+  let group = $state<string | null>(null);
+  let jump = $state(false);
+  let sheet = $state(false);
+
+  // ---- the wallet, the period and the data ------------------------------------------------------------------------
+  const wallet = $derived(session.wallet);
+  const wid = $derived(wallet?.id ?? null);
+  const range = $derived(rangeQuery(wallet, shell.period));
+  const reading = (w: Wallet | null) => !!w && (w.status === 'queued' || w.status === 'reading' || w.status === 'pricing');
+
+
+  $effect(() => {
+    const id = wid, r = range;
+    void nonce;
+    if (!id) return;
+    const ac = new AbortController();
+    busy = true;
+    Promise.all([getCosts(id, 'all', r, ac.signal), getAllSwaps(id, r, ac.signal)])
+      .then(([c, s]) => { costs = c; swaps = s.rows; loadErr = null; busy = false; })
+      .catch((e: unknown) => {
+        if ((e as Error).name === 'AbortError') return;
+        loadErr = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.';
+        busy = false;
+      });
+    return () => ac.abort();
+  });
+  // A wallet still being read: ask for its progress every few seconds and refresh the figures with it.
+  $effect(() => {
+    const id = wid;
+    if (!id || !reading(progress ?? wallet)) return;
+    const t = setInterval(() => {
+      getWallet(id).then((w) => { progress = w; nonce++; }).catch(() => {});
+    }, 4000);
+    return () => clearInterval(t);
+  });
+  $effect(() => { void wid; progress = null; });
+  const live = $derived(progress ?? wallet);
+
+  // The groups for the current tab, fetched when a group tab opens.
+  let groupData = $state<Record<string, Group[]>>({});
+  let groupErr = $state<string | null>(null);
+  $effect(() => {
+    const id = wid, r = range, t = tab;
+    void nonce;
+    if (!id || t === 'all') return;
+    const ac = new AbortController();
+    getCosts(id, t, r, ac.signal)
+      .then((c) => { groupData = { ...groupData, [`${t}|${r}`]: (c.groups ?? []).slice().sort((a, b) => b.cost_sol - a.cost_sol) }; groupErr = null; })
+      .catch((e: unknown) => { if ((e as Error).name !== 'AbortError') groupErr = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.'; });
+    return () => ac.abort();
+  });
+  const groups = $derived(tab === 'all' ? null : groupData[`${tab}|${range}`] ?? null);
+
+  function setTab(t: string) {
+    group = null;
+    router.setQuery({ tab: t === 'all' ? null : t, close: null });
+  }
+
+  // The swap detail for the picked trade.
+  let details = $state<Record<string, SwapDetail>>({});
+  let detailErr = $state<string | null>(null);
+  $effect(() => {
+    const id = wid, s = selSig;
+    if (!id || !s || details[s]) return;
+    const ac = new AbortController();
+    detailErr = null;
+    getSwap(id, s, ac.signal)
+      .then((d) => { details = { ...details, [s]: d }; })
+      .catch((e: unknown) => { if ((e as Error).name !== 'AbortError') detailErr = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.'; });
+    return () => ac.abort();
+  });
+  const detail = $derived(selSig ? details[selSig] ?? null : null);
+
+  // ---- derived states --------------------------------------------------------------------------------------------
+  const t = $derived(costs?.totals ?? null);
+  const first = $derived(!costs && !loadErr);                              // nothing yet: the first answer is on its way
+  const isReading = $derived(reading(live));
+  const empty = $derived(!!t && t.swaps === 0 && !isReading);
+  const noPrices = $derived(!!t && !isReading && t.pending > 0);           // a ready wallet whose prices did not arrive
+  const failed = $derived(!!loadErr && !costs);
+  const pendingSet = $derived(isReading ? new Set(swaps.filter((x) => x.status === 'pending').map((x) => x.signature)) : null);
+
+  const keyOf = (x: Swap) => (tab === 'token' ? symbolOf(x) : tab === 'venue' ? venueOf(x) : hourOf(x));
+  const rows = $derived(group && tab !== 'all' ? swaps.filter((x) => keyOf(x) === group) : swaps);
+  const groupRow = $derived(group && groups ? groups.find((g) => g.key === group) ?? null : null);
+  const pricedRows = $derived(swaps.filter(isPriced));
+  const points = $derived<FieldPoint[]>(pricedRows.filter((x) => x.size_sol != null && x.size_sol > 0).map((x) => ({
+    id: x.id, sig: x.signature, size: x.size_sol!, bps: x.cost_bps!, title: `${when(x.at)} ${sideWord(x)} ${symbolOf(x)}, ${num(x.size_sol, 2)} SOL, cost ${pct(x.cost_bps)}`,
+  })));
+
+  // ---- the card ----------------------------------------------------------------------------------------------------
+  /** A set of swaps' cost in SOL per part: each swap's cost split by its parts' share (they add up to its cost). */
+  function partsOfSwaps(list: Swap[]) {
+    const s = { impact: 0, joined: 0, timing: 0, fees: 0 };
+    for (const x of list) {
+      if (!isPriced(x) || x.cost_sol == null || !x.cost_bps) continue;
+      const k = x.cost_sol / x.cost_bps;
+      if (x.impact_timing_joined) s.joined += (x.impact_bps ?? 0) * k;
+      else { s.impact += (x.impact_bps ?? 0) * k; s.timing += (x.timing_bps ?? 0) * k; }
+      s.fees += (x.fees_bps ?? 0) * k;
+    }
+    return s;
+  }
+  function splitParts(s: { impact: number; joined: number; timing: number; fees: number }, base: number): SplitPart[] {
+    return ([['impact', s.impact], ['joined', s.joined], ['timing', s.timing], ['fees', s.fees]] as const)
+      .filter(([k, v]) => k !== 'joined' || Math.abs(v) > 0)
+      .map(([k, v]) => ({ key: k, label: PART_WORDS[k], value: v, d: dFor(v, base) }));
+  }
+  const card = $derived.by(() => {
+    if (close && sel) {
+      const sp = detail?.split;
+      const s = sp
+        ? (sp.joined ? { impact: 0, joined: sp.impact_sol + sp.timing_sol, timing: 0, fees: sp.fees_sol } : { impact: sp.impact_sol, joined: 0, timing: sp.timing_sol, fees: sp.fees_sol })
+        : partsOfSwaps([sel]);
+      return { kind: 'swap' as const, subject: sel.signature, value: sel.cost_sol, d: 4, sub: [usd(sel.cost_usd, 2), `${pct(sel.cost_bps)} of the trade`], parts: splitParts(s, 3).filter((p) => p.key !== 'impact' || !sel.impact_timing_joined).filter((p) => p.key !== 'timing' || !sel.impact_timing_joined) };
+    }
+    if (groupRow) {
+      const list = rows;
+      return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d: 2, sub: [groupRow.key, plural(groupRow.priced, 'trade'), `${pct(groupRow.cost_bps)} of what you traded`], parts: splitParts(partsOfSwaps(list), 2) };
+    }
+    if (t) {
+      return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d: 2, sub: [usd(t.cost_usd), `${pct(t.cost_bps)} of what you traded`],
+        parts: splitParts({ impact: t.impact_sol, joined: t.impact_timing_joined_sol, timing: t.timing_sol, fees: t.fees_sol }, 2) };
+    }
+    return null;
+  });
+  const w8 = $derived(close && sel ? weigh(sel) : null);
+  const panelKind = $derived(sel ? `${when(sel.at)} UTC · ${exchangeOf(sel)}` : costs && !empty && !isReading && t?.priced ? periodKicker(shell.period) : 'Trade details');
+
+  // ---- words -------------------------------------------------------------------------------------------------------
+  const kicker = $derived([wallet ? wallet.label || short(wallet.address) : null, costs ? windowWords(costs.range.from, costs.range.to) : null]);
+  const share = $derived(t && t.cost_bps ? (t.impact_bps ?? 0) / t.cost_bps : 0);
+
+  // ---- behaviour ---------------------------------------------------------------------------------------------------
+  const desk = () => matchMedia('(width >= 1024px)').matches;
+  function pick(x: Swap | null, via: 'pointer' | 'row' | 'key' = 'pointer') {
+    jump = via === 'key';
+    if (!x) { router.setQuery({ swap: null, close: null }); return; }
+    router.setQuery({ swap: x.signature, close: close && isPriced(x) ? 1 : null });
+    if (via !== 'key' && !desk()) sheet = true;
+  }
+  function pickSig(sig: string) { const x = swaps.find((s) => s.signature === sig); if (x) pick(x, 'pointer'); }
+  function setClose(on: boolean) {
+    if (on && !isPriced(sel)) return;
+    router.setQuery({ close: on ? 1 : null, tab: null });
+    if (on) { group = null; sheet = false; }
+  }
+  function step(d: number) {
+    if (tab !== 'all' && !group) return stepGroup(d);
+    const list = rows;
+    if (!list.length) return;
+    const i = sel ? list.indexOf(sel) : d > 0 ? -1 : list.length;
+    const n = Math.min(list.length - 1, Math.max(0, i + d));
+    pick(list[n], 'key');
+  }
+  function stepGroup(d: number) {
+    if (!groups?.length) return;
+    const i = group ? groups.findIndex((g) => g.key === group) : d > 0 ? -1 : groups.length;
+    group = groups[Math.min(groups.length - 1, Math.max(0, i + d))].key;
+  }
+  const SIZES = [0.1, 0.15, 0.25, 0.35, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 30, 40, 50];
+  function moveRider(d: number) {
+    riderOn = true;
+    let i = SIZES.findIndex((v) => v >= rider);
+    if (i < 0) i = SIZES.length - 1;
+    rider = SIZES[Math.min(SIZES.length - 1, Math.max(0, i + d))];
+    router.setQuery({ rider });
+  }
+  function toggleRider() { riderOn = !riderOn; router.setQuery({ rider: riderOn ? rider : null }); }
+  const setZoom = (z: number) => (zoom = Math.min(8, Math.max(1, z)));
+  function escape() {
+    if (close) setClose(false);
+    else if (group) group = null;
+    else if (sel) { pick(null); sheet = false; }
+  }
+  function retry() { loadErr = null; nonce++; }
+
+  let gAt = 0;
+  function onkey(e: KeyboardEvent) {
+    const el = e.target as HTMLElement | null;
+    if (e.metaKey || e.ctrlKey || e.altKey || ui.blocking > 0 || shell.signIn || shell.more || shell.search || shell.keys) return;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === 'g') { gAt = performance.now(); return; }
+    if (performance.now() - gAt < 1200) { gAt = 0; return; }       // the shell's G chord owns the next letter
+    if (el?.closest('[role="tablist"], [role="toolbar"], .grow')) { if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Enter' || k === ' ') return; }
+    const map: Record<string, () => void> = {
+      j: () => step(1), k: () => step(-1), ArrowDown: () => step(1), ArrowUp: () => step(-1), ArrowRight: () => step(1), ArrowLeft: () => step(-1),
+      Enter: () => setClose(true), c: () => setClose(!close), Escape: escape,
+      r: () => { if (tab === 'all' && !close) toggleRider(); }, '[': () => moveRider(-1), ']': () => moveRider(1),
+      '+': () => setZoom(zoom * 2), '=': () => setZoom(zoom * 2), '-': () => setZoom(zoom / 2), '0': () => setZoom(1),
+      '1': () => setTab('all'), '2': () => setTab('token'), '3': () => setTab('venue'), '4': () => setTab('hour'),
+    };
+    if (k === 'Enter' && el?.closest('button, a, summary')) return;
+    if (k === 'Escape' && !close && !group && !sel) return;
+    const f = map[k];
+    if (!f || first || failed) return;
+    e.preventDefault();
+    f();
+  }
+
+  // Trades in the command bar while this page is open.
+  $effect(() => {
+    if (!swaps.length) return;
+    return addCommands('Trades', swaps.slice(0, 500).map((x) => ({
+      value: `trade:${x.signature}`, trail: ['Trades', `${sideWord(x)} ${symbolOf(x)}, ${when(x.at)}`], keywords: [symbolOf(x), x.venue ?? '', x.signature],
+      run: () => router.go(`#/costs?swap=${encodeURIComponent(x.signature)}`),
+    })));
+  });
+
+  // ---- the stage ---------------------------------------------------------------------------------------------------
+  const tools = $derived<StageTool[]>(
+    first || failed || empty ? [] :
+    tab !== 'all' ? [] :
+    close ? [{ key: 'back', icon: 'chevron-left', label: 'Back to every trade', keys: 'Esc', onclick: () => setClose(false) }] :
+    [
+      { key: 'in', icon: 'zoom-in', label: 'Zoom in on small trades', keys: '+', disabled: zoom >= 8, onclick: () => setZoom(zoom * 2) },
+      { key: 'out', icon: 'zoom-out', label: 'Zoom out', keys: '-', disabled: zoom <= 1, onclick: () => setZoom(zoom / 2) },
+      { key: 'reset', icon: 'rotate-ccw', label: 'Reset the view', keys: '0', onclick: () => setZoom(1) },
+      { sep: true, key: 's1' },
+      { key: 'rider', icon: 'ruler', label: 'Read the typical cost at a size', keys: 'R', pressed: riderOn, onclick: toggleRider },
+      { key: 'moment', icon: 'eye', label: 'See the moment of the picked trade', keys: 'C', disabled: !isPriced(sel), onclick: () => setClose(true) },
+    ]);
+  const bandAt = (s: number) => costs?.by_size.find((b) => s >= b.lo && s < (b.hi ?? Infinity) && b.n) ?? null;
+  const stepLabel = $derived(tab !== 'all' ? (group ?? 'All groups') : sel ? `${num(rows.indexOf(sel) + 1)} of ${num(rows.length)}` : 'Trades');
+  const stageHeight = $derived(tab !== 'all' && groups ? `${Math.max(340, groups.length * 34 + 90)}px` : undefined);
+  const hint = $derived(!selSig && tab === 'all' && !first && !failed && !empty && points.length ? 'Click a dot to see that trade' : undefined);
+  const turn = (node: Element) => (reducedMotion() ? fade(node, { duration: 120 }) : fly(node, { y: 0, x: 24, duration: 320, opacity: 0 }));
 </script>
 
-<Placeholder name="What it cost" />
+<svelte:window onkeydown={onkey} />
+
+{#snippet weighFoot()}
+  {#if w8}
+    <span>At the fair price you would have got<Fig value={w8.gross} d={amountD(w8.gross)} unit={w8.unit} /></span>
+    <span>You got<Fig value={w8.net} d={amountD(w8.net)} unit={w8.unit} /></span>
+  {/if}
+{/snippet}
+
+<Page>
+  {#snippet lede()}
+    <Lede {kicker}>
+      {#if failed}Tare could not add up this wallet's costs.
+      {:else if first || (isReading && !t?.priced)}{#if live && reading(live)}Reading this wallet. <Fig>{num(live.swaps_priced)}</Fig> of <Fig>{num(live.swaps_found)}</Fig> trades are checked so far.{:else}Adding up what this wallet's trades cost.{/if}
+      {:else if isReading && live}Reading this wallet. <Fig>{num(live.swaps_priced)}</Fig> of <Fig>{num(live.swaps_found)}</Fig> trades are checked so far.
+      {:else if empty}This wallet made no trades {periodWords(shell.period)}, so there is nothing to check.
+      {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, 4)}</Fig>, {pct(sel.cost_bps)} of the trade.
+      {:else if noPrices && t}Prices did not arrive for <Fig>{num(t.pending)}</Fig> trades. The <Fig>{num(t.priced)}</Fig> already checked are below.
+      {:else if t}Your {num(t.swaps)} trades lost <Fig>{sol(t.cost_sol)}</Fig> to costs. {shareWords(share)} was your trade size moving the price.{/if}
+    </Lede>
+  {/snippet}
+
+  {#snippet top()}
+    {#if failed}
+      <section class="card card-pad">
+        <div class="err" role="alert">
+          <p class="err-t"><Icon name="triangle-alert" size={16} />The costs did not load</p>
+          <p>{loadErr}</p>
+          <Button glyph="rotate-cw" onclick={retry}>Try again</Button>
+        </div>
+      </section>
+    {:else if first || (isReading && !t?.priced)}
+      <SplitCard value={null} parts={[]} label="What it cost, still being read"
+        loadingNote={live && reading(live) ? `${num(live.swaps_priced)} of ${num(live.swaps_found)} checked` : 'Adding up'} />
+    {:else if empty}
+      <SplitCard value={0} sub={[`Nothing traded ${periodWords(shell.period)}`]} parts={[]}>
+        {#snippet action()}<Button variant="primary" href="#/start">Check another wallet</Button>{/snippet}
+      </SplitCard>
+    {:else if card}
+      <SplitCard value={card.value} d={card.d} sub={card.sub} parts={card.parts} subject={card.subject}
+        label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={card.kind === 'swap' && w8 ? weighFoot : undefined}>
+        {#snippet action()}
+          {#if card.kind === 'swap' && sel}
+            <Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(symbolOf(sel))}&size={sel.size_sol == null ? '' : +sel.size_sol.toPrecision(3)}">Plan this size cheaper</Button>
+          {:else}
+            <Button variant="primary" glyph="arrow-right" href="#/planner">Plan a cheaper trade</Button>
+          {/if}
+        {/snippet}
+      </SplitCard>
+    {/if}
+  {/snippet}
+
+  <Stage label="Cost against size" tabs={TABS} bind:tab={() => tab, setTab} {tools} {hint} height={stageHeight}
+    step={first || failed || empty ? undefined : { label: stepLabel, prev: () => step(-1), next: () => step(1) }}>
+    {#snippet children({ tab: view })}
+      {#if view === 'all'}
+        {#if failed || (noPrices && !close)}
+          <div class="well-msg">
+            <div class="err" role="alert">
+              {#if failed}
+                <p class="err-t"><Icon name="triangle-alert" size={16} />The costs did not load</p>
+                <p>{loadErr}</p>
+                <Button glyph="rotate-cw" onclick={retry}>Try again</Button>
+              {:else if t}
+                <p class="err-t"><Icon name="triangle-alert" size={16} />Prices did not arrive</p>
+                <p>{plural(t.pending, 'trade')} {t.pending === 1 ? 'is' : 'are'} waiting for prices from CoinGecko. Nothing is guessed in their place. The {num(t.priced)} already checked are in the total.</p>
+                <Button glyph="rotate-cw" onclick={retry}>Try now</Button>
+              {/if}
+            </div>
+          </div>
+        {:else if close && sel}
+          {#key sel.signature}
+            <div class="fill" in:turn>
+              {#if detail}<CloseChart {detail} />
+              {:else if detailErr}<div class="well-msg"><p class="note">{detailErr}</p></div>
+              {:else}<div class="well-msg center"><span class="ring" role="img" aria-label="Loading the moment of this trade"></span></div>{/if}
+            </div>
+          {/key}
+        {:else}
+          <FieldChart {points} bands={costs?.by_size ?? []} selected={isPriced(sel) ? selSig : null} {zoom} showLine={!isReading && !first}
+            rider={riderOn ? rider : null} onpick={pickSig}
+            onrider={(v, done) => { rider = v; if (done) router.setQuery({ rider: v }); }}
+            pendingNote={isReading && live ? `${plural(Math.max(0, live.swaps_found - live.swaps_priced), 'trade')} still being checked` : null} />
+        {/if}
+      {:else if groups}
+        <GroupsChart rows={groups} picked={group} typical={t?.median_bps ?? null} onpick={(k) => (group = k)} />
+      {:else if groupErr}
+        <div class="well-msg"><div class="err" role="alert"><p class="err-t"><Icon name="triangle-alert" size={16} />This view did not load</p><p>{groupErr}</p><Button glyph="rotate-cw" onclick={retry}>Try again</Button></div></div>
+      {:else}
+        <div class="well-msg center"><span class="ring" role="img" aria-label="Loading"></span></div>
+      {/if}
+    {/snippet}
+    {#snippet caption()}
+      {#if first}Dots appear as each trade is checked.
+      {:else if failed}Nothing is shown until the costs load.
+      {:else if empty}Each trade will show here as a dot: further right is bigger, higher cost more.
+      {:else if tab !== 'all'}Most costly first. The dot is the typical trade in each group; the dashed line is yours across all of them. Pick a row to see its trades. <CoinGeckoAttribution variant="compact" />
+      {:else if close && sel}Other people's trades in the same pool, 5 minutes either side. The dashed line is the fair price{#if detail?.arrival?.gap_s != null}, from a trade <Fig value={detail.arrival.gap_s} d={0} unit="s" /> before yours{/if}. <CoinGeckoAttribution variant="compact" />
+      {:else if isReading}Dots appear as each trade is checked.
+      {:else if riderOn}
+        {@const b = bandAt(rider)}
+        {#if b?.median_bps != null}A <Fig value={rider} d={rider < 1 ? 2 : 1} unit="SOL" /> trade typically cost you <b>{pct(b.median_bps)}</b>, from {plural(b.n, 'trade')}. Drag the line to try another size.
+        {:else}You have no trades near <Fig value={rider} d={1} unit="SOL" />. Plan a trade estimates sizes you have not traded.{/if}
+      {:else}Each dot is one trade. Bigger trades cost you more: the line is your typical cost at each size. <CoinGeckoAttribution variant="compact" />{/if}
+    {/snippet}
+  </Stage>
+
+  {#if !failed}
+    <TradeTable rows={first ? [] : rows} selected={selSig} {jump} pendingSigs={pendingSet}
+      meta={first ? 'Reading' : empty ? 'None' : groupRow ? `${plural(rows.length, 'trade')} in ${groupRow.key}, newest first` : `${plural(rows.length, 'trade')}, newest first`}
+      empty={first ? 'Trades appear here as they are read.' : `No trades ${periodWords(shell.period)}.`}
+      onpick={(x) => pick(x, 'row')} onopen={(x) => { pick(x, 'row'); setClose(true); }} />
+  {/if}
+
+  {#snippet aside()}
+    <DetailPanel kind={panelKind} bind:open={sheet} onclose={() => (sheet = false)}>
+      <div class="cp">
+        {#if sel}
+          {#key sel.signature}<Trade swap={sel} {detail} error={detailErr} onclose={() => setClose(true)} />{/key}
+        {:else if costs && !empty && !isReading && t?.priced}
+          <Summary {costs} csv={csvHref(costs.wallet.id, range)} />
+        {:else}
+          <div class="rise">
+            <header class="slip-head">
+              <h2 class="slip-t">{empty ? 'No trades to check' : failed ? 'Nothing to show yet' : 'Nothing picked yet'}</h2>
+              {#if empty}<p class="slip-sub">Nothing was traded {periodWords(shell.period)}.</p>{/if}
+            </header>
+            {#if empty}<Button variant="primary" href="#/start">Check another wallet</Button>
+            {:else if failed}<p class="note">The trades show here once the costs load.</p>
+            {:else}<p class="note">Trades appear in the list as they are read. Pick one to see what it cost.</p>{/if}
+          </div>
+        {/if}
+      </div>
+    </DetailPanel>
+  {/snippet}
+</Page>
+
+<style>
+  .fill { position: absolute; inset: 0; }
+  .well-msg { position: absolute; inset: 0; padding: 24px 60px 0 44px; }
+  .well-msg.center { display: grid; place-items: center; padding: 0; }
+  .well-msg .err { max-width: 64ch; }
+  .err p { margin: 4px 0 10px; }
+  .err-t { margin: 0; }
+  @media (width < 1024px) { .well-msg { padding: 16px 56px 0 16px; } }
+</style>

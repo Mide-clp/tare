@@ -1,0 +1,130 @@
+<!--
+  The detail panel for one trade (?swap=): when and where, the trade and how sure, what the fair price would have
+  given against what it gave, the cost split, See the moment and Plan this size, then disclosures for how sure, the
+  fees line by line, the same trade in other pools, and the proof (pool, trade and price record).
+  Reads GET /api/wallets/{id}/swaps/{sig}; until it answers, the row's own figures show with rings for the rest.
+-->
+<script lang="ts">
+  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import CostBar from '../../lib/components/CostBar.svelte';
+  import Disclosure from '../../lib/components/Disclosure.svelte';
+  import StateChip from '../../lib/components/StateChip.svelte';
+  import Fig from '../../lib/components/Fig.svelte';
+  import { num, pct, short, MINUS } from '../../lib/format';
+  import { FEE_WORDS, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
+
+  let { swap, detail, error = null, onclose: onmoment }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void } = $props();
+  const x = $derived(detail?.swap ?? swap);
+  const priced = $derived(x.status === 'priced' && x.cost_bps != null);
+  const w = $derived(weigh(x));
+  const unitOf = (u: string) => (u === 'USD' ? 'USD' : u);
+  const parts = $derived.by(() => {
+    const s = detail?.split;
+    if (!s) return [];
+    return s.joined
+      ? [['joined', s.impact_sol + s.timing_sol], ['fees', s.fees_sol]] as const
+      : [['impact', s.impact_sol], ['timing', s.timing_sol], ['fees', s.fees_sol]] as const;
+  });
+  const planHref = $derived(`#/planner?token=${encodeURIComponent(symbolOf(x))}&size=${x.size_sol == null ? '' : +x.size_sol.toPrecision(3)}`);
+  const network = $derived(detail?.fees.find((f) => f.kind === 'network'));
+  const signed = (v: number, d: number) => (v < 0 ? `${MINUS}${num(-v, d)}` : num(v, d));
+</script>
+
+<div class="rise">
+  <header class="slip-head">
+    <h2 class="slip-t">
+      <span>{sideWord(x)} {symbolOf(x)}</span>
+      {#if priced && isGrade(x.grade)}<span title={SURE[x.grade].why}><StateChip tone={SURE[x.grade].tone} icon={SURE[x.grade].icon}>{SURE[x.grade].word}</StateChip></span>{/if}
+      {#if x.status === 'left_out'}<StateChip tone="muted">Not counted</StateChip>{/if}
+    </h2>
+    {#if x.size_sol != null}<p class="slip-sub">{num(x.size_sol, 2)} SOL</p>{/if}
+  </header>
+
+  {#if error}
+    <p class="err-line" role="alert">{error}</p>
+  {:else if x.status === 'left_out'}
+    <section class="blk">
+      <p class="ink">Not counted: {x.left_out_words ?? 'no fair price to compare it with'}.</p>
+      {#if detail?.grade_reason}<p>{detail.grade_reason}</p>{/if}
+    </section>
+    <dl class="rows">
+      {#if x.size_sol != null}<div class="rows-r"><dt>Size</dt><dd><Fig value={x.size_sol} d={2} unit="SOL" /></dd></div>{/if}
+      <div class="rows-r"><dt>Network fee</dt><dd>{#if detail}<Fig value={network?.sol ?? 0} d={6} unit="SOL" />{:else}<Fig value={null} />{/if}</dd></div>
+    </dl>
+  {:else if x.status === 'pending'}
+    <p class="note">Waiting for prices for this pool.</p>
+  {:else}
+    <div class="gtn">
+      <div class="gtn-r"><span class="gtn-l">At the fair price</span>{#if w}<Fig value={w.gross} d={amountD(w.gross)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
+      <div class="gtn-r gtn-t"><span class="gtn-l">Cost</span><Fig value={x.cost_sol} d={4} unit="SOL" /></div>
+      <div class="gtn-r gtn-n"><span class="gtn-l">You got</span>{#if w}<Fig value={w.net} d={amountD(w.net)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
+    </div>
+    <section class="blk split">
+      <div class="bar"><CostBar impact={x.impact_bps} timing={x.timing_bps} fees={x.fees_bps} joined={x.impact_timing_joined} max={0} width="100%" /></div>
+      <dl class="rows">
+        {#if detail}
+          {#each parts as [k, v] (k)}
+            <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}{#if v < 0}<span class="fav">in your favour</span>{/if}</dt><dd><span class="fig"><span class="fig-v">{signed(v, dFor(v, 4))}</span><span class="fig-u"> SOL</span></span></dd></div>
+          {/each}
+        {:else}
+          <div class="rows-r"><dt>Working out the split</dt><dd><Fig value={null} /></dd></div>
+        {/if}
+        <div class="rows-r is-total"><dt>Total cost</dt><dd class="is-tare"><Fig value={x.cost_sol} d={4} unit="SOL" /></dd></div>
+      </dl>
+    </section>
+    <div class="btn-row">
+      <Button glyph="scan-search" onclick={onmoment}>See the moment</Button>
+      <Button glyph="arrow-right" href={planHref}>Plan this size</Button>
+    </div>
+    {#if detail}
+      <Disclosure summary="How sure is this?">
+        <p class="note">{detail.grade_line}</p>
+        <dl class="rows">
+          <div class="rows-r"><dt>Your price</dt><dd>{price(x.swap_price)} {unitOf(x.price_unit)}</dd></div>
+          <div class="rows-r"><dt>Fair price</dt><dd>{price(x.fair_price)} {unitOf(x.price_unit)}</dd></div>
+          {#if detail.median_bps != null}<div class="rows-r"><dt>Trades your size, typical cost</dt><dd>{pct(detail.median_bps)}</dd></div>{/if}
+          <div class="rows-r"><dt>Trades your size compared</dt><dd>{num(detail.comparables.length)}</dd></div>
+        </dl>
+      </Disclosure>
+      <Disclosure summary="Fees and tips, line by line">
+        <dl class="rows">
+          {#each detail.fees as f (f.kind)}
+            <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}</dt><dd><Fig value={f.sol} d={6} unit="SOL" /></dd></div>
+          {/each}
+        </dl>
+        <p class="note">{detail.pool_fee_note}</p>
+      </Disclosure>
+      <Disclosure summary="The same trade elsewhere">
+        {#if detail.other_pools.length}
+          <dl class="rows">
+            {#each detail.other_pools as p (p.address)}
+              <div class="rows-r"><dt>{p.name ?? short(p.address)}{p.dex ? ` on ${p.dex}` : ''}</dt><dd>{pct(p.cost_bps)}</dd></div>
+            {/each}
+          </dl>
+        {:else}
+          <p class="note">No other pool for this token had trades in the same minute.</p>
+        {/if}
+        <p class="note">{detail.other_pools_note}</p>
+      </Disclosure>
+      <Disclosure summary="Proof">
+        <dl class="rows">
+          {#if detail.pool}<div class="rows-r"><dt>Pool</dt><dd>{#if detail.explorer.pool}<a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noopener noreferrer" title={detail.pool.address}>{short(detail.pool.address)}</a>{:else}<span class="mono">{short(detail.pool.address)}</span>{/if}</dd></div>{/if}
+          <div class="rows-r"><dt>Trade</dt><dd><a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noopener noreferrer" title={x.signature}>{short(x.signature)}</a></dd></div>
+          {#each detail.snapshots.slice(0, 2) as s (s.hash)}
+            <div class="rows-r"><dt>Price record</dt><dd><span class="mono" title={s.hash}>{short(s.hash)}</span></dd></div>
+          {/each}
+        </dl>
+        <CoinGeckoAttribution variant="compact" />
+      </Disclosure>
+    {/if}
+  {/if}
+</div>
+
+<style>
+  .split { margin-top: 16px; }
+  .bar { padding: 0 0 8px; display: flex; }
+  .bar :global(.cbar) { flex: 1; }
+  .fav { font-size: var(--text-caption); color: var(--fg-faint); margin-left: 4px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+  .err-line { color: var(--danger); font-size: var(--text-small); }
+</style>
