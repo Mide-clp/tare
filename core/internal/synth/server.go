@@ -149,14 +149,21 @@ func (w *World) cg(rw http.ResponseWriter, r *http.Request) {
 	case len(parts) == 6 && parts[3] == "wallets" && parts[5] == "trades":
 		// CoinGecko's own reading of the wallet: it misses the swaps it has
 		// no pool for, as a real index would.
+		from, _ := strconv.ParseInt(q.Get("from"), 10, 64)
+		to, _ := strconv.ParseInt(q.Get("to"), 10, 64)
 		data := []any{}
 		for _, tx := range w.Txs {
+			if to > 0 && (tx.At.Unix() < from || tx.At.Unix() > to) {
+				continue
+			}
 			if tx.SwapPool != nil && tx.SwapPool.Listed && !tx.SwapPool.Dark && tx.Kind == "swap" {
-				data = append(data, w.tradeJSON(Trade{ID: "w" + tx.Sig[:16], Pool: tx.SwapPool, TxHash: tx.Sig, Sender: w.Wallet,
-					Slot: tx.Slot, At: tx.At, Side: tx.Side, TokenAmt: tx.TokenAmt, QuoteAmt: tx.QuoteAmt}))
+				j := w.tradeJSON(Trade{ID: "w" + tx.Sig[:16], Pool: tx.SwapPool, TxHash: tx.Sig, Sender: w.Wallet,
+					Slot: tx.Slot, At: tx.At, Side: tx.Side, TokenAmt: tx.TokenAmt, QuoteAmt: tx.QuoteAmt})
+				j["attributes"].(map[string]any)["pool_address"] = tx.SwapPool.Address
+				data = append(data, j)
 			}
 		}
-		writeJSON(rw, map[string]any{"data": data})
+		writeJSON(rw, map[string]any{"data": data, "meta": map[string]any{"next_cursor": nil}})
 	case len(parts) == 4 && parts[1] == "wallets" && parts[3] == "pnl":
 		writeJSON(rw, map[string]any{"data": map[string]any{"attributes": map[string]any{"realized_pnl_usd": "0", "tokens": []any{}}}})
 	default:

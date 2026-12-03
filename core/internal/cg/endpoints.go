@@ -391,35 +391,56 @@ func (c *Client) KeyUsage(ctx context.Context) (Usage, error) {
 		Remaining: k.CurrentRemainingMonthlyCalls, RatePerMin: k.RateLimitRequestPerMinute}, nil
 }
 
-// WalletTrade is one row of CoinGecko's wallet trades (F13). Its shape is
-// not confirmed on Solana. [VERIFY: spike S1]
+// WalletTrade is one row of CoinGecko's wallet trades (F13). Confirmed on a
+// Solana trader wallet on 3 Dec 2026: same attributes as pool trades plus
+// pool_address; from/to bound the window; meta.next_cursor pages.
 type WalletTrade struct {
 	TxHash string
-	Kind   string
-	Token  string
+	Kind   string // buy or sell, of the pool's base token
+	Token  string // the token bought or sold
+	Pool   string
 	At     time.Time
 }
 
-// WalletTrades reads CoinGecko's own list of a wallet's trades.
-func (c *Client) WalletTrades(ctx context.Context, wallet string) ([]WalletTrade, error) {
-	var out struct {
-		Data []struct {
-			Attributes tradeAttrs `json:"attributes"`
-		} `json:"data"`
-	}
-	_, err := c.do(ctx, EpWalletTrade, "/onchain/networks/"+Network+"/wallets/"+url.PathEscape(wallet)+"/trades", nil, &out)
-	if err != nil {
-		return nil, err
-	}
+// WalletTrades reads CoinGecko's own list of a wallet's trades between from
+// and to, following the cursor for at most MaxPages pages.
+func (c *Client) WalletTrades(ctx context.Context, wallet string, from, to time.Time) ([]WalletTrade, error) {
 	var ts []WalletTrade
-	for _, d := range out.Data {
-		a := d.Attributes
-		at, _ := time.Parse(time.RFC3339, a.BlockTimestamp)
-		tok := a.ToToken
-		if a.Kind == "sell" {
-			tok = a.FromToken
+	cursor := ""
+	for page := 0; page < MaxPages; page++ {
+		q := url.Values{}
+		q.Set(qFrom, strconv.FormatInt(from.Unix(), 10))
+		q.Set(qTo, strconv.FormatInt(to.Unix(), 10))
+		if cursor != "" {
+			q.Set(qCursor, cursor)
 		}
-		ts = append(ts, WalletTrade{TxHash: a.TxHash, Kind: a.Kind, Token: tok, At: at})
+		var out struct {
+			Data []struct {
+				Attributes struct {
+					tradeAttrs
+					Pool string `json:"pool_address"`
+				} `json:"attributes"`
+			} `json:"data"`
+			Meta struct {
+				NextCursor string `json:"next_cursor"`
+			} `json:"meta"`
+		}
+		if _, err := c.do(ctx, EpWalletTrade, "/onchain/networks/"+Network+"/wallets/"+url.PathEscape(wallet)+"/trades", q, &out); err != nil {
+			return nil, err
+		}
+		for _, d := range out.Data {
+			a := d.Attributes
+			at, _ := time.Parse(time.RFC3339, a.BlockTimestamp)
+			tok := a.ToToken
+			if a.Kind == "sell" {
+				tok = a.FromToken
+			}
+			ts = append(ts, WalletTrade{TxHash: a.TxHash, Kind: a.Kind, Token: tok, Pool: a.Pool, At: at.UTC()})
+		}
+		if out.Meta.NextCursor == "" {
+			break
+		}
+		cursor = out.Meta.NextCursor
 	}
 	return ts, nil
 }

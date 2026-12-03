@@ -145,6 +145,9 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 					if err := e.Rebuild(callctx.WithWallet(ctx, x.id), x.id); err != nil {
 						e.Logf("rebuild positions: %v", err)
 					}
+					if err := e.CrossCheck(ctx, x.id); err != nil {
+						e.Logf("cross-check: %v", err)
+					}
 				}
 			}
 			did = true

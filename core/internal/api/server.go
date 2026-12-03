@@ -88,6 +88,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/wallets/{id}/costs", s.costs)
 	m.HandleFunc("GET /api/wallets/{id}/swaps", s.swaps)
 	m.HandleFunc("GET /api/wallets/{id}/costs.csv", s.costsCSV)
+	m.HandleFunc("GET /api/wallets/{id}/cross-check", s.crossCheck)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "not_found", "There is nothing at this address.")
 	})
@@ -359,7 +360,7 @@ func (s *Server) sources(w http.ResponseWriter, r *http.Request) {
 	}
 	ok(w, map[string]any{
 		"sources":     []sourceUse{cgu, rpc},
-		"cross_check": map[string]any{"status": "not_available", "reason": "Not built yet."},
+		"cross_check": map[string]any{"status": "per_report", "reason": "Each report compares its swaps with CoinGecko's own list of the wallet's trades."},
 		"pnl_check":   map[string]any{"status": "not_available", "reason": "Not built yet."},
 		"snapshots":   snaps,
 	})
