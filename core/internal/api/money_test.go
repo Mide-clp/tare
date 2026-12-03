@@ -58,3 +58,69 @@ func TestMoneyFiguresAgree(t *testing.T) {
 		t.Errorf("closed costs: tokens %.6f, named %.6f", sumClosed, m.CostSOLClosed)
 	}
 }
+
+// The summary's per-token trades, per-day swaps, costs and fees, and its
+// volume and impact agree with its totals and with the costs view.
+func TestSummaryCountsAgree(t *testing.T) {
+	e := setup(t)
+	a := e.person(t)
+	wl := a.add(e.world.Wallet)
+	w := "/api/wallets/" + wl.Token
+	var sum struct {
+		Totals struct {
+			Swaps     int     `json:"swaps"`
+			CostSOL   float64 `json:"cost_sol"`
+			FeesSOL   float64 `json:"fees_sol"`
+			VolumeSOL float64 `json:"volume_sol"`
+			ImpactSOL float64 `json:"impact_sol"`
+		} `json:"totals"`
+		ByDay []struct {
+			Day     string   `json:"day"`
+			Swaps   *int     `json:"swaps"`
+			CostSOL *float64 `json:"cost_sol"`
+			FeesSOL *float64 `json:"fees_sol"`
+		} `json:"by_day"`
+		PnL []struct {
+			State     string  `json:"state"`
+			BoughtSOL float64 `json:"bought_sol"`
+			SoldSOL   float64 `json:"sold_sol"`
+			Trades    *int    `json:"trades"`
+		} `json:"pnl_by_token"`
+	}
+	a.get(w+"/summary", &sum)
+	var costs struct {
+		Totals costTotals `json:"totals"`
+	}
+	a.get(w+"/costs", &costs)
+	near := func(x, y float64) bool { return math.Abs(x-y) < 1e-6 }
+	tt := sum.Totals
+	if tt.VolumeSOL <= 0 || !near(tt.VolumeSOL, costs.Totals.VolumeSOL) || !near(tt.ImpactSOL, costs.Totals.ImpactSOL) {
+		t.Errorf("volume %v impact %v; costs %v %v", tt.VolumeSOL, tt.ImpactSOL, costs.Totals.VolumeSOL, costs.Totals.ImpactSOL)
+	}
+	var swaps int
+	var cost, fees float64
+	for _, d := range sum.ByDay {
+		if d.Swaps == nil || d.CostSOL == nil || d.FeesSOL == nil {
+			t.Fatalf("day %s lacks swaps, cost or fees", d.Day)
+		}
+		swaps += *d.Swaps
+		cost += *d.CostSOL
+		fees += *d.FeesSOL
+	}
+	if swaps != tt.Swaps || !near(cost, tt.CostSOL) || !near(fees, tt.FeesSOL) {
+		t.Errorf("days add to %d swaps, %.6f cost, %.6f fees; totals %d, %.6f, %.6f", swaps, cost, fees, tt.Swaps, tt.CostSOL, tt.FeesSOL)
+	}
+	trades := 0
+	for _, p := range sum.PnL {
+		if p.Trades == nil {
+			t.Fatalf("token row lacks trades: %+v", p)
+		}
+		if (p.BoughtSOL > 0 || p.SoldSOL > 0) && *p.Trades == 0 {
+			t.Errorf("a traded token shows 0 trades: %+v", p)
+		}
+		trades += *p.Trades
+	}
+	if trades == 0 || trades > tt.Swaps {
+		t.Errorf("tokens add to %d trades of %d swaps", trades, tt.Swaps)
+	}
+}

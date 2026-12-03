@@ -178,20 +178,44 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 		Scan(&t.Txs, &t.NetSOL)
 	t.Swaps, t.Priced, t.LeftOut, t.CostSOL, t.CostUSD, t.CostBps = ct.Swaps, ct.Priced, ct.LeftOut, ct.CostSOL, ct.CostUSD, ct.CostBps
 
+	// per day from the same swaps as the totals, so the days add up to them
+	type dayCost struct {
+		swaps int
+		cost  float64
+	}
+	swapDays := map[string]*dayCost{}
+	for _, x := range swapRows {
+		k := x.At.UTC().Format("2006-01-02")
+		dc := swapDays[k]
+		if dc == nil {
+			dc = &dayCost{}
+			swapDays[k] = dc
+		}
+		dc.swaps++
+		if x.priced() {
+			dc.cost += *x.CostUSD / *x.SolUSD
+		}
+	}
 	byDay := []map[string]any{}
 	if rows, err := s.DB.Query(ctx, `select d::date::text,
 		coalesce((select sum(amount_raw) from ledger l where l.wallet_id = $1 and l.kind = 'transfer_in' and l.mint = '' and l.at >= d and l.at < d + interval '1 day'), 0)::float8 / 1e9
 		  + coalesce((select sum(quote_raw) from swaps s where s.wallet_id = $1 and s.side = 'sell' and s.quote_mint = $4 and s.block_time >= d and s.block_time < d + interval '1 day'), 0)::float8 / 1e9,
 		coalesce((select -sum(amount_raw) from ledger l where l.wallet_id = $1 and l.kind = 'transfer_out' and l.mint = '' and l.at >= d and l.at < d + interval '1 day'), 0)::float8 / 1e9
 		  + coalesce((select sum(quote_raw) from swaps s where s.wallet_id = $1 and s.side = 'buy' and s.quote_mint = $4 and s.block_time >= d and s.block_time < d + interval '1 day'), 0)::float8 / 1e9,
-		(select count(*) from txs x where x.wallet_id = $1 and x.block_time >= d and x.block_time < d + interval '1 day')::int
+		(select count(*) from txs x where x.wallet_id = $1 and x.block_time >= d and x.block_time < d + interval '1 day')::int,
+		coalesce((select -sum(amount_raw) from ledger l where l.wallet_id = $1 and l.kind = 'fee' and l.at >= greatest(d, $2::timestamptz) and l.at < d + interval '1 day' and l.at <= $3), 0)::float8 / 1e9
 		from generate_series(date_trunc('day', $2::timestamptz), $3::timestamptz, interval '1 day') d order by d`, wl.ID, rg.From, rg.To, solMint); err == nil {
 		for rows.Next() {
 			var d string
-			var in, out float64
+			var in, out, fee float64
 			var n int
-			if rows.Scan(&d, &in, &out, &n) == nil {
-				byDay = append(byDay, map[string]any{"day": d, "sol_in": in, "sol_out": out, "txs": n})
+			if rows.Scan(&d, &in, &out, &n, &fee) == nil {
+				dc := swapDays[d]
+				if dc == nil {
+					dc = &dayCost{}
+				}
+				byDay = append(byDay, map[string]any{"day": d, "sol_in": in, "sol_out": out, "txs": n,
+					"swaps": dc.swaps, "cost_sol": dc.cost, "fees_sol": fee})
 			}
 		}
 		rows.Close()
@@ -283,13 +307,14 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			}
 			pnl = append(pnl, map[string]any{"mint": mint, "symbol": sym, "name": name, "state": state, "bought_sol": bought, "sold_sol": sold,
 				"qty": qty, "decimals": dec, "avg_cost_usd": avg, "realised_usd": real, "unrealised_usd": unreal, "mark_usd": mark,
-				"marked_at": markedAt, "cost_sol": tc, "fees_sol": fees, "result_sol": result, "in_money": inMoney,
+				"marked_at": markedAt, "cost_sol": tc, "trades": tradesByMint[mint], "fees_sol": fees, "result_sol": result, "in_money": inMoney,
 				"why_not_counted": map[bool]any{true: nil, false: "It arrived by transfer, so its sales are not a result."}[inMoney]})
 		}
 		rows.Close()
 	}
 	// swaps of tokens with no position row (none expected) still count, as "other"
 	var oBought, oSold, oFees float64
+	oTrades := 0
 	if rows, err := s.DB.Query(ctx, `select mint, coalesce(sum(quote_raw) filter (where side = 'buy'), 0)::float8 / 1e9,
 		coalesce(sum(quote_raw) filter (where side = 'sell'), 0)::float8 / 1e9, sum(fee_base + fee_priority + tip + front_end_fee)::float8 / 1e9
 		from swaps where wallet_id = $1 and quote_mint = $2 and block_time between $3 and $4 group by mint`, wl.ID, solMint, rg.From, rg.To); err == nil {
@@ -298,6 +323,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			var b, so, f float64
 			if rows.Scan(&m, &b, &so, &f) == nil && !counted[m] {
 				oBought, oSold, oFees = oBought+b, oSold+so, oFees+f
+				oTrades += tradesByMint[m]
 			}
 		}
 		rows.Close()
@@ -309,7 +335,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 		money.SoldSOL += oSold
 		money.FeesSOL += oFees
 		pnl = append(pnl, map[string]any{"mint": nil, "symbol": "other", "state": "other", "bought_sol": oBought, "sold_sol": oSold,
-			"fees_sol": oFees, "result_sol": r})
+			"fees_sol": oFees, "result_sol": r, "trades": oTrades})
 	}
 	if unmarked > 0 {
 		missing = append(missing, fmt.Sprintf("Prices now: CoinGecko gave no price for %d token(s) you hold, so their open profit is blank.", unmarked))
@@ -403,7 +429,8 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 		"wallet": wl, "range": rg,
 		"totals": map[string]any{"sol_in": t.SOLIn, "sol_out": t.SOLOut, "transfers_in_sol": t.TransfersIn, "transfers_out_sol": t.TransfersOut,
 			"fees_sol": t.FeesSOL, "tips_sol": t.TipsSOL, "net_sol": t.NetSOL, "txs": t.Txs, "swaps": t.Swaps,
-			"cost_sol": t.CostSOL, "cost_sol_all": t.CostSOL, "cost_sol_closed": costClosed, "cost_usd": t.CostUSD, "cost_bps": t.CostBps, "priced": t.Priced, "left_out": t.LeftOut},
+			"cost_sol": t.CostSOL, "cost_sol_all": t.CostSOL, "cost_sol_closed": costClosed, "cost_usd": t.CostUSD, "cost_bps": t.CostBps, "priced": t.Priced, "left_out": t.LeftOut,
+			"volume_sol": ct.VolumeSOL, "impact_sol": ct.ImpactSOL},
 		"money": map[string]any{"all": map[string]any{"net_sol": money.NetSOL, "bought_sol": money.BoughtSOL, "sold_sol": money.SoldSOL,
 			"fees_sol": money.FeesSOL, "cost_sol_all": t.CostSOL, "cost_sol_closed": costClosed},
 			"closed": map[string]any{"net_sol": closedNet, "cost_sol": costClosed, "before_costs_sol": closedNet + costClosed,
