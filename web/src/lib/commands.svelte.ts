@@ -7,6 +7,7 @@
  *
  * addCommands returns the function that removes them, so returning it from an $effect cleans up on its own.
  */
+import { untrack } from 'svelte';
 import type { CommandItem } from '@platform/ui/shell';
 
 export type CommandSet = { id: string; heading: string; items: CommandItem[]; typedOnly?: boolean };
@@ -19,6 +20,7 @@ export const commands = new Commands();
 let n = 0;
 export function addCommands(heading: string, items: CommandItem[], typedOnly = true): () => void {
   const id = `screen-${++n}`;
-  commands.sets = [...commands.sets, { id, heading, items, typedOnly }];
-  return () => { commands.sets = commands.sets.filter((s) => s.id !== id); };
+  // untracked: called from an $effect, reading the sets it writes would rerun that effect for ever
+  untrack(() => { commands.sets = [...commands.sets, { id, heading, items, typedOnly }]; });
+  return () => untrack(() => { commands.sets = commands.sets.filter((s) => s.id !== id); });
 }

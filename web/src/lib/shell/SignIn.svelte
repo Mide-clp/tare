@@ -7,6 +7,7 @@
   starts the session and answers with /api/me.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { Dialog } from 'bits-ui';
   import { Button } from '@platform/ui/components';
   import { WalletSignIn } from '@platform/ui/shell';
@@ -26,7 +27,7 @@
 
   $effect(() => {
     if (!shell.signIn) return;
-    wallets = null; chosen = null; address = null; message = null; done = false; run += 1;
+    wallets = null; chosen = null; address = null; message = null; done = false; run = untrack(() => run) + 1;
     let live = true;
     void findWallets().then((w) => { if (!live) return; wallets = w; if (w.length === 1) chosen = w[0]; });
     return () => { live = false; };
