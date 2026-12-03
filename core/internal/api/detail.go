@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mide-clp/tare/internal/pipeline"
 )
 
 // SolscanBase is the explorer the drawer links to.
@@ -120,7 +122,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 		var name, dex *string
 		var reserve *float64
 		_ = s.DB.QueryRow(ctx, `select name, dex, reserve_usd from pools where address = $1`, *x.PoolAddress).Scan(&name, &dex, &reserve)
-		pool = map[string]any{"address": *x.PoolAddress, "name": name, "dex": dex, "reserve_usd": reserve, "source": x.PoolSource, "multi_pool": x.MultiPool}
+		pool = map[string]any{"address": *x.PoolAddress, "name": pipeline.CleanSymbolPtr(name), "dex": dex, "reserve_usd": reserve, "source": x.PoolSource, "multi_pool": x.MultiPool}
 	}
 
 	var arrival any
@@ -202,7 +204,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 			var c float64
 			var n int
 			if rows.Scan(&a, &name, &dex, &c, &n) == nil {
-				others = append(others, map[string]any{"address": a, "name": name, "dex": dex, "cost_bps": c, "trades_in_minute": n})
+				others = append(others, map[string]any{"address": a, "name": pipeline.CleanSymbolPtr(name), "dex": dex, "cost_bps": c, "trades_in_minute": n})
 			}
 		}
 		rows.Close()

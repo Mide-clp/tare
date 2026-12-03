@@ -417,12 +417,13 @@ func (e *Engine) savePools(ctx context.Context, mint string, ps []cg.Pool) error
 		}
 		// a symbol from the pool's name, "MOSS / SOL" -> MOSS
 		if p.BaseMint == mint {
-			sym := strings.TrimSpace(strings.SplitN(p.Name, "/", 2)[0])
+			sym := strings.TrimSpace(strings.SplitN(CleanSymbol(p.Name), "/", 2)[0])
 			if f := strings.Fields(sym); len(f) > 0 {
 				sym = f[0]
 			}
-			if _, err := tx.Exec(ctx, `insert into tokens (mint, symbol, name, fetched_at) values ($1, $2, $2, now())
-				on conflict (mint) do update set symbol = coalesce(tokens.symbol, excluded.symbol)`, mint, sym); err != nil {
+			sym = CleanSymbol(sym)
+			if _, err := tx.Exec(ctx, `insert into tokens (mint, symbol, name, fetched_at) values ($1, nullif($2, ''), nullif($2, ''), now())
+				on conflict (mint) do update set symbol = coalesce(nullif(tokens.symbol, ''), excluded.symbol)`, mint, sym); err != nil {
 				return err
 			}
 		}
@@ -439,7 +440,7 @@ func upsertPool(ctx context.Context, tx pgx.Tx, p cg.Pool) error {
 		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (address) do update set dex = excluded.dex, name = excluded.name,
 		base_mint = excluded.base_mint, quote_mint = excluded.quote_mint, reserve_usd = excluded.reserve_usd,
 		volume_24h_usd = excluded.volume_24h_usd, created_at = excluded.created_at, fetched_at = excluded.fetched_at, snapshot_hash = excluded.snapshot_hash`,
-		p.Address, p.Dex, p.Name, p.BaseMint, p.QuoteMint, p.ReserveUSD, p.Volume24USD, nullTime(p.CreatedAt), p.FetchedAt, p.Hash)
+		p.Address, p.Dex, CleanSymbol(p.Name), p.BaseMint, p.QuoteMint, p.ReserveUSD, p.Volume24USD, nullTime(p.CreatedAt), p.FetchedAt, p.Hash)
 	return err
 }
 

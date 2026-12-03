@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/mide-clp/tare/internal/pipeline"
 )
 
 type txRow struct {
@@ -78,6 +80,7 @@ func (s *Server) txRows(ctx context.Context, wl Wallet, rg Range, kind string, l
 			&x.TokenDelta, &x.Decimals, &x.Venue, &x.Router, &x.Counterparty); err != nil {
 			return nil, 0, err
 		}
+		x.Symbol = pipeline.CleanSymbolPtr(x.Symbol)
 		x.FeeSOL, x.TipSOL, x.SOLDelta = float64(fee)/1e9, float64(tip)/1e9, float64(delta)/1e9
 		if prio != nil {
 			v := float64(*prio) / 1e9
@@ -249,6 +252,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			if rows.Scan(&mint, &sym, &name, &state, &qty, &q, &dec, &cost, &real, &mark, &markedAt, &bought, &sold, &fees) != nil {
 				continue
 			}
+			sym, name = pipeline.CleanSymbolPtr(sym), pipeline.CleanSymbolPtr(name)
 			result := sold - bought - fees
 			counted[mint] = true
 			tc := costByMint[mint]
@@ -389,7 +393,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			var v float64
 			var sym *string
 			if rows.Scan(&sig, &at, &v, &kind, &sym) == nil {
-				largest = append(largest, map[string]any{"signature": sig, "at": at, "kind": kind, "sol": v, "symbol": sym})
+				largest = append(largest, map[string]any{"signature": sig, "at": at, "kind": kind, "sol": v, "symbol": pipeline.CleanSymbolPtr(sym)})
 			}
 		}
 		rows.Close()

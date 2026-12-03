@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mide-clp/tare/internal/benchmark"
+	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/swaps"
 )
 
@@ -98,6 +99,7 @@ func isSOL(m string) bool { return m == swaps.WSOL }
 // finish fills the derived fields: the quote's name, sizes and cost in SOL,
 // the swap price in the unit it was compared in, and the left-out words.
 func (x *SwapRow) finish() {
+	x.Symbol = pipeline.CleanSymbolPtr(x.Symbol)
 	switch {
 	case isSOL(x.quoteMint):
 		x.Quote = "SOL"

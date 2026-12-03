@@ -126,7 +126,7 @@ func (e *Engine) PnLCheck(ctx context.Context, id int64) error {
 		b := &pgx.Batch{}
 		for _, t := range rows {
 			b.Queue(`insert into cg_wallet_pnl (wallet_id, mint, symbol, realised_usd, buys, sells) values ($1, $2, $3, $4, $5, $6)
-				on conflict do nothing`, id, t.Mint, t.Symbol, t.RealisedUSD, t.Buys, t.Sells)
+				on conflict do nothing`, id, t.Mint, CleanSymbolPtr(&t.Symbol), t.RealisedUSD, t.Buys, t.Sells)
 		}
 		if err := tx.SendBatch(ctx, b).Close(); err != nil {
 			return err

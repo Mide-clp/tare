@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/mide-clp/tare/internal/pipeline"
 )
 
 // tokenView is H3 One token: GET /api/wallets/{id}/tokens/{mint}: what the
@@ -30,6 +32,7 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 	}
 	var sym, name *string
 	_ = s.DB.QueryRow(ctx, `select symbol, name from tokens where mint = $1`, mint).Scan(&sym, &name)
+	sym, name = pipeline.CleanSymbolPtr(sym), pipeline.CleanSymbolPtr(name)
 	var position map[string]any
 	var state string
 	var qty float64

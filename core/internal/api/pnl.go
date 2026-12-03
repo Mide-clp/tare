@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"sort"
 	"time"
+
+	"github.com/mide-clp/tare/internal/pipeline"
 )
 
 // PnLGapPct is the gap, in percent of CoinGecko's figure, above which a
@@ -136,7 +138,7 @@ func (s *Server) pnlCheck(w http.ResponseWriter, r *http.Request) {
 	rows := []pnlRow{}
 	q, err := s.DB.Query(ctx, `with l as (select mint, count(*) filter (where side = 'buy')::int b, count(*) filter (where side = 'sell')::int s
 			from position_log where wallet_id = $1 and side in ('buy', 'sell') group by mint)
-		select l.mint, coalesce(c.symbol, t.symbol), l.b, l.s, p.realised_usd, p.state, c.buys, c.sells, c.realised_usd
+		select l.mint, coalesce(nullif(c.symbol, ''), t.symbol), l.b, l.s, p.realised_usd, p.state, c.buys, c.sells, c.realised_usd
 		from l left join positions p on p.wallet_id = $1 and p.mint = l.mint
 		left join cg_wallet_pnl c on c.wallet_id = $1 and c.mint = l.mint
 		left join tokens t on t.mint = l.mint`, wl.ID)
@@ -151,6 +153,7 @@ func (s *Server) pnlCheck(w http.ResponseWriter, r *http.Request) {
 			s.dbFail(w, err)
 			return
 		}
+		x.Symbol = pipeline.CleanSymbolPtr(x.Symbol)
 		rows = append(rows, x)
 	}
 	q.Close()
