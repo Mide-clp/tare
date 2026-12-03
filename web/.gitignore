@@ -1,0 +1,5 @@
+# Reproducible outputs: npm run tokens writes them from brand/ and platform/design.
+src/generated/
+public/fonts/
+node_modules/
+build/

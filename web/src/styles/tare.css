@@ -1,0 +1,131 @@
+/* Tare's own rules, ported from the approved prototype (docs/design/prototype/css/app.css, rev 4): the frame, a page,
+   cards, figures, state words, fields and links. Tokens only: every value is a var() over tokens.css or a measure the
+   prototype states. Each shared component keeps its own look in its .svelte file; this file holds what many share. */
+
+/* ---- phone measures: the tokens that change under 1024 px -------------------------------------------------------- */
+@media (width < 1024px) {
+  :root {
+    --text-hero: var(--text-hero-hand); --text-hero-lh: var(--text-hero-hand-lh);
+    --text-title: var(--text-title-hand); --text-title-lh: var(--text-title-hand-lh);
+    --text-promise: var(--text-promise-hand); --text-promise-lh: var(--text-promise-hand-lh);
+    --layout-topbar: var(--layout-topbar-hand);
+    --space-card: var(--space-card-hand);
+    --control-md: var(--control-hand);
+    --row-data: var(--row-touch);
+  }
+}
+
+/* ---- base ---------------------------------------------------------------------------------------------------------- */
+html { background: var(--bg-app); color: var(--fg); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; font-variant-numeric: normal; }
+html, body { height: 100%; }
+body { overflow: hidden; font-family: var(--font-sans); }
+html.theme-fade, html.theme-fade * { transition: background-color var(--motion-theme) linear, color var(--motion-theme) linear, border-color var(--motion-theme) linear, fill var(--motion-theme) linear, stroke var(--motion-theme) linear !important; }
+::selection { background: var(--tare-soft); color: var(--fg); }
+:where(button, a, [role="button"], [tabindex], input, select, textarea, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; box-shadow: none; border-radius: var(--radius-xs); }
+/* Keys are learned from tooltips and the keys sheet, never from chips on the page (HANDOFF section 1). */
+.page kbd, .card kbd { display: none; }
+
+.mono { font-family: var(--font-mono); font-size: 0.92em; line-height: inherit; white-space: nowrap; }
+.fig, .n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fig-u { color: var(--fg-muted); }
+.is-tare, .is-tare .fig-v { color: var(--tare-ink); }
+.muted { color: var(--fg-muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ic { flex: none; display: block; }
+
+/* A value not known yet. */
+.ring { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--border-subtle); border-top-color: var(--fg-muted); border-radius: 50%; vertical-align: -1px; animation: spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
+
+/* ---- the frame ----------------------------------------------------------------------------------------------------- */
+.app { display: grid; height: 100dvh; grid-template: "side top" var(--layout-topbar) "side band" auto "side main" 1fr / calc(var(--layout-sidebar) + 24px) minmax(0, 1fr); }
+.main { grid-area: main; overflow: auto; min-width: 0; position: relative; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.band-slot { grid-area: band; padding: 0 var(--space-gutter-desk) 0 calc(var(--space-gutter-desk) - 12px); display: grid; gap: 4px; }
+.band-slot:empty { display: none; }
+.hand-only { display: none !important; }
+@media (width < 1024px) {
+  .app { grid-template: "top" var(--layout-topbar) "band" auto "main" 1fr "tabbar" calc(var(--layout-tabbar) + env(safe-area-inset-bottom)) / minmax(0, 1fr); }
+  .no-hand { display: none !important; }
+  .hand-only { display: inline-flex !important; }
+  .band-slot { padding: 8px var(--space-gutter) 0; }
+}
+
+/* ---- a page: the verdict, the top card, then the stage and table beside the detail panel ------------------------- */
+.page { padding: 8px var(--space-gutter-desk) 48px calc(var(--space-gutter-desk) - 12px); min-width: 0; max-width: calc(var(--layout-content-max) + var(--space-gutter-desk) * 2); }
+.page-main { display: grid; grid-template-columns: minmax(0, 1fr) var(--layout-inspector); gap: var(--space-section); align-items: start; }
+.page-main.no-aside { grid-template-columns: minmax(0, 1fr); }
+.page-left { min-width: 0; display: flex; flex-direction: column; gap: var(--space-section); }
+.page > * + * { margin-top: var(--space-section); }
+.page > .lede + * { margin-top: 0; }
+@media (width < 1024px) {
+  .page { padding: 12px var(--space-gutter) 24px; }
+  .page-main { display: block; }
+  .page-left { gap: 12px; }
+  .page > * + * { margin-top: 12px; }
+}
+
+.card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); min-width: 0; }
+.card-pad { padding: var(--space-card); }
+.card-t { font: 600 var(--text-h2)/var(--text-h2-lh) var(--font-sans); margin: 0 0 6px; }
+
+/* Small text and notes */
+.note { font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); }
+.empty { padding: 16px var(--space-card); color: var(--fg-muted); max-width: 60ch; }
+.err { border-radius: var(--radius-lg); background: var(--danger-soft); padding: 14px 16px; max-width: 64ch; }
+.err-t { display: flex; gap: 8px; align-items: center; font-weight: 600; color: var(--danger); }
+.err p { margin: 4px 0 10px; }
+
+/* Label and value rows with hairlines between (detail panels, dialogs) */
+.rows { margin: 0; }
+.rows-r { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 34px; padding: 7px 0; border-bottom: 1px solid var(--border-subtle); }
+.rows-r:last-child { border-bottom: 0; }
+.rows dt { font-size: var(--text-small); color: var(--fg-muted); display: inline-flex; gap: 6px; align-items: center; min-width: 0; }
+.rows dd { margin: 0; text-align: right; font-weight: 500; display: inline-flex; gap: 8px; align-items: center; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.rows-r.is-total { border-top: 1px solid var(--border); border-bottom: 0; }
+.rows-r.is-total dt { color: var(--fg); font-weight: 600; }
+
+/* Block heading inside a card or panel */
+.bh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.bh-t { font: 600 var(--text-body)/var(--text-body-lh) var(--font-sans); }
+.bh-m { font-size: var(--text-caption); color: var(--fg-muted); white-space: nowrap; }
+
+/* ---- controls Tare keeps as plain HTML (fields, segments, tool squares, links) ------------------------------------- */
+.lnk { display: inline-flex; align-items: center; gap: 4px; color: var(--fg); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; cursor: pointer; }
+.lnk:hover { text-decoration-color: var(--fg); }
+.field { display: flex; align-items: center; gap: 8px; height: var(--control-md); border: 1px solid var(--border); border-radius: var(--radius-control); padding: 0 12px; background: var(--bg-card); box-shadow: var(--shadow-card); color: var(--fg-muted); }
+.field:focus-within { border-color: var(--fg-muted); box-shadow: 0 0 0 3px var(--tare-soft); }
+.field input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; color: var(--fg); font: 400 var(--text-body)/1 var(--font-sans); }
+.field input:focus-visible { outline: none; }
+.field input::placeholder { color: var(--fg-faint); }
+.field-lg { height: var(--control-lg); padding: 0 14px; border-radius: var(--radius-lg); }
+.field-msg { font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); margin-top: 6px; }
+.field-msg.is-danger { color: var(--danger); } .field-msg.is-ok { color: var(--ok); }
+
+.seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--bg-sunk); border-radius: var(--radius-md); height: var(--control-md); }
+.seg button { padding: 0 10px; border-radius: 7px; font: 500 var(--text-small)/1 var(--font-sans); color: var(--fg-muted); min-width: 40px; cursor: pointer; }
+.seg button:hover { color: var(--fg); }
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { color: var(--fg); background: var(--bg-card); box-shadow: var(--shadow-card), 0 0 0 1px var(--border-subtle); }
+
+.tool { width: var(--control-tool); height: var(--control-tool); display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); color: var(--fg-muted); background: var(--bg-card); position: relative; flex: none; box-shadow: var(--shadow-card); cursor: pointer; }
+.tool:hover { color: var(--fg); background: var(--bg-hover); }
+.tool:active { background: var(--bg-press); }
+.tool[aria-pressed="true"] { color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
+.tool[disabled], .tool[aria-disabled="true"] { opacity: .4; cursor: default; }
+.tool-sm { width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-sm); }
+@media (width < 1024px) { .tool { width: 40px; height: 40px; } .tool-sm { width: 36px; height: 36px; } }
+
+/* The term a newcomer would not know: explained on hover or tap. */
+.term { text-decoration: underline dotted var(--fg-faint); text-underline-offset: 4px; cursor: help; }
+
+/* ---- Tare's own dialogs (sign in): the float card, radius 20, over the scrim; a bottom sheet on the phone ---------- */
+.tare-scrim { position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--scrim); }
+.tare-dialog { position: fixed; z-index: var(--z-dialog); left: 50%; top: 12vh; transform: translateX(-50%); width: min(480px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; padding: 24px; background: var(--bg-float); color: var(--fg); border-radius: var(--radius-xl); box-shadow: var(--shadow-dialog); outline: none; }
+.tare-dialog .d-title { font: 600 var(--text-h1)/var(--text-h1-lh) var(--font-sans); letter-spacing: var(--tracking-h1); margin: 0 0 8px; }
+.tare-dialog .d-why { color: var(--fg-muted); margin: 0 0 12px; }
+.tare-dialog .d-note { display: flex; gap: 8px; align-items: center; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); margin: 10px 0 0; }
+.tare-dialog .d-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+@media (width < 1024px) {
+  .tare-dialog { top: auto; bottom: 0; left: 0; transform: none; width: 100%; max-height: 92dvh; border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .tare-dialog .d-buttons { flex-direction: column-reverse; }
+  .tare-dialog .d-buttons .btn-wrap, .tare-dialog .d-buttons .btn { width: 100%; }
+}

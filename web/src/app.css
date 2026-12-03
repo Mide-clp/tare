@@ -1,0 +1,11 @@
+/* Tare's stylesheet entry. Layer order as every platform console has it; the generated tokens (brand/brand.tokens.json
+   merged onto platform/design by scripts/tokens.mjs) and the platform foundations, then Tare's own rules, which are
+   unlayered on purpose: the platform components' scoped styles are unlayered too, and Tare restyles them. */
+@layer reset, tokens, theme, base, components, utilities, overrides;
+@import './generated/fonts.css' layer(base);
+@import './generated/tokens.css' layer(tokens);
+@import '@platform/ui/foundations/base.css';
+@import '@platform/ui/foundations/layers.css';
+@import './styles/tare.css';
+@import './styles/platform.css';
+@import './styles/charts.css';

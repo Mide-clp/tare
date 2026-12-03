@@ -1,0 +1,51 @@
+/* Restyles of @platform/ui components to Tare's prototype (HANDOFF sections 3 and 4). Most of the look already comes
+   through the tokens (radius.control 10, control.md 36, bg.surface white card, shadow.xs the contact shadow, the ink
+   primary); these rules only change shape where Tare's design differs from the platform default. Selectors are a
+   step more specific than the components' own (scoped) rules, never !important. */
+
+/* Menu (the wallet switcher and the account menu): a floating card with the pop shadow, rows on radius.sm. */
+:root .pl-menu { min-width: 260px; padding: 6px; border: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); background: var(--bg-float); }
+:root .pl-menu-item { flex-direction: row; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: var(--radius-sm); }
+:root .pl-menu-item[data-highlighted] { background: var(--bg-hover); }
+:root .pl-menu-title { font-weight: 400; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root .pl-menu-desc { font-size: var(--text-caption); line-height: var(--text-caption-lh); white-space: nowrap; padding-left: 16px; }
+:root .pl-menu-heading { padding: 4px 10px 0; font: 500 var(--text-caption)/24px var(--font-sans); }
+:root .pl-menu-sep { margin: 6px 4px; }
+
+/* ConfirmDialog (Stop signing, Resume): radius 20, the dialog shadow, no hairline; a bottom sheet on the phone. */
+:root .confirm-dialog { top: 12vh; width: min(480px, calc(100vw - 32px)); padding: 24px; gap: 8px; border: 0; border-radius: var(--radius-xl); background: var(--bg-float); box-shadow: var(--shadow-dialog); }
+:root .confirm-dialog[data-hand="true"] { top: auto; border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); }
+:root .confirm-dialog .t-heading { font: 600 var(--text-h1)/var(--text-h1-lh) var(--font-sans); letter-spacing: var(--tracking-h1); }
+:root .confirm-dialog .t-label { color: var(--fg-muted); }
+:root .confirm-scrim { background: var(--scrim); }
+
+/* CommandBar (search): a wide dialog over the scrim, the field 48 px, rows 36 px. */
+:root .cmd-scrim { background: var(--scrim); }
+:root .cmd { top: 12vh; width: min(640px, calc(100vw - 32px)); border: 0; border-radius: var(--radius-xl); background: var(--bg-float); box-shadow: var(--shadow-dialog); }
+:root .cmd-input { height: var(--control-lg); padding: 0 20px; color: var(--fg); background: none; border-bottom: 1px solid var(--border-subtle); }
+:root .cmd-list { max-height: 44vh; padding: 6px; }
+:root .cmd-heading { background: var(--bg-float); padding: 4px 10px 0; font: 500 var(--text-caption)/24px var(--font-sans); height: auto; }
+:root .cmd-item { height: 36px; border-radius: var(--radius-sm); }
+:root .cmd-item[data-selected] { background: var(--bg-hover); }
+@media (width < 1024px) { :root .cmd { top: 8vh; } }
+
+/* ShortcutSheet (the keys sheet, ?): the float surface; it stays a side sheet, as the platform draws it. */
+:root .ui-sheet-scrim::before { background: var(--scrim); }
+:root .ui-sheet-panel { background: var(--bg-float); border-left: 0; box-shadow: var(--shadow-dialog); }
+
+/* Banner as Tare's Notice: one quiet card line above the page, never a bar. */
+:root .banner[data-component="Banner"].inset { min-height: 40px; margin: 0 0 4px; padding: 6px 8px 6px 14px; gap: 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-card); box-shadow: var(--shadow-card); }
+:root .banner[data-component="Banner"].inset[data-banner="stopped"] { background: var(--danger-soft); border-color: transparent; box-shadow: none; }
+:root .banner[data-component="Banner"].inset[data-banner="stopped"] .text { color: var(--danger); }
+:root .banner[data-component="Banner"].inset[data-banner="paused"] { background: var(--bg-card); }
+:root .banner[data-component="Banner"] .h { font-weight: 600; color: var(--fg); }
+:root .banner[data-component="Banner"] .words { color: var(--fg-muted); }
+:root .banner[data-component="Banner"] .text { gap: 8px; }
+@media (width < 1024px) { :root .banner[data-component="Banner"].inset { padding: 8px 8px 8px 12px; } }
+
+/* Tip (tooltips): the float card. */
+:root .tip[data-component="Tip"] { background: var(--bg-float); color: var(--fg); border-color: var(--border-subtle); box-shadow: var(--shadow-pop); font-weight: 400; }
+
+/* Buttons: the prototype's 14 px side padding on md; the primary keeps its flat ink. */
+:root .btn[data-size="md"] { --pad: 14px; }
+:root .btn[data-size="lg"] { --pad: 18px; font-size: 15px; }
