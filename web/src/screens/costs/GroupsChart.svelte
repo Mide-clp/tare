@@ -7,9 +7,9 @@
 <script lang="ts">
   import { num, pct } from '../../lib/format';
   import { lin, px } from './chart';
-  import type { Group } from './data';
+  import { unescape, type Group } from './data';
 
-  let { rows, picked = null, typical = null, onpick }: { rows: Group[]; picked?: string | null; typical?: number | null; onpick: (key: string | null) => void } = $props();
+  let { rows, picked = null, typical = null, label = unescape, onpick }: { rows: Group[]; picked?: string | null; typical?: number | null; label?: (key: string) => string; onpick: (key: string | null) => void } = $props();
   let w = $state(0), h = $state(0);
   const narrow = $derived(w < 600);
   const m = $derived(narrow ? { l: 92, r: 96, t: 64, b: 30 } : { l: 168, r: 316, t: 40, b: 30 });
@@ -37,12 +37,12 @@
         {@const cy = Math.round(box.y + rh * i + rh / 2) + 0.5}
         {@const on = picked === r.key}
         <g class="grow" class:on role="button" tabindex="0" aria-pressed={on}
-          aria-label="{r.key}: {num(r.priced)} priced trades, cost {num(r.cost_sol, 2)} SOL, {pct(r.cost_bps)} of what was traded; typical trade {pct(r.median_bps)}"
+          aria-label="{label(r.key)}: {num(r.priced)} priced trades, cost {num(r.cost_sol, 2)} SOL, {pct(r.cost_bps)} of what was traded; typical trade {pct(r.median_bps)}"
           onclick={() => onpick(on ? null : r.key)} onkeydown={(e) => key(e, r.key)}>
           <rect class="hit" x="0" y={cy - rh / 2} width={w} height={rh} />
           {#if on}<rect class="cur" x="0" y={cy - rh / 2} width={w} height={rh} /><rect class="edge" x="0" y={cy - rh / 2} width="3" height={rh} />{/if}
           <line class="rule" x1="0" x2={w} y1={cy + rh / 2 - 0.5} y2={cy + rh / 2 - 0.5} />
-          <text class="lbl" x="12" y={cy + 4}>{clip(r.key, narrow ? 11 : 22)}</text>
+          <text class="lbl" x="12" y={cy + 4}>{clip(label(r.key), narrow ? 11 : 22)}</text>
           {#if r.median_bps != null}
             <line class="ln-thin" x1={x(0)} x2={x(r.median_bps)} y1={cy} y2={cy} />
             <circle class={on ? 'dot is-cost' : 'mk'} cx={x(r.median_bps)} cy={cy} r="4.5" />

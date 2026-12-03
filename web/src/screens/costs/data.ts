@@ -113,8 +113,11 @@ export const FEE_WORDS: Record<string, string> = { network: 'Network fee', prior
 /** A token's name for a label; a missing or blank symbol falls back to the short mint. */
 export function symbolOf(x: { symbol: string | null; mint: string }): string {
   const s = x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '');
-  return s ? x.symbol!.trim() : short(x.mint);
+  return s ? unescape(x.symbol!.trim()) : short(x.mint);
 }
+/** Token names sometimes arrive HTML-escaped from the source ("A&amp;B"); show them as written. */
+const ENT: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+export const unescape = (v: string) => v.replace(/&(amp|lt|gt|quot|#39);/g, (m) => ENT[m]);
 export const sideWord = (x: { side: string }) => (x.side === 'buy' ? 'Buy' : 'Sell');
 export const venueOf = (x: Swap) => x.venue || 'Unknown venue';
 export const hourOf = (x: Swap) => `${String(new Date(x.at).getUTCHours()).padStart(2, '0')}:00`;

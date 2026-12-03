@@ -37,7 +37,7 @@
   import Trade from './costs/Trade.svelte';
   import {
     PART_WORDS, csvHref, dFor, getAllSwaps, getCosts, getSwap, hourOf, periodKicker, periodWords, rangeQuery, shareWords,
-    sideWord, symbolOf, venueOf, when, exchangeOf, price, type Costs, type Group, type Swap, type SwapDetail, type Tab,
+    sideWord, symbolOf, venueOf, when, exchangeOf, price, unescape, type Costs, type Group, type Swap, type SwapDetail, type Tab,
   } from './costs/data';
   import './costs/costs.css';
 
@@ -145,6 +145,11 @@
 
   const keyOf = (x: Swap) => (tab === 'token' ? (x.symbol || short(x.mint)) : tab === 'venue' ? venueOf(x) : hourOf(x));
   const rows = $derived(group && tab !== 'all' ? swaps.filter((x) => keyOf(x) === group) : swaps);
+  /** A group's name as shown: a token whose symbol is blank shows its short mint. */
+  function groupLabel(k: string): string {
+    if (tab === 'token' && !k.replace(/[\sㅤᅟᅠ​]/g, '')) { const x = swaps.find((s) => s.symbol === k); return x ? short(x.mint) : 'No name'; }
+    return unescape(k);
+  }
   const groupRow = $derived(group && groups ? groups.find((g) => g.key === group) ?? null : null);
   const pricedRows = $derived(swaps.filter(isPriced));
   const points = $derived<FieldPoint[]>(pricedRows.filter((x) => x.size_sol != null && x.size_sol > 0).map((x) => ({
@@ -179,7 +184,7 @@
     }
     if (groupRow) {
       const list = rows;
-      return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d: 2, sub: [groupRow.key, plural(groupRow.priced, 'trade'), `${pct(groupRow.cost_bps)} of what you traded`], parts: splitParts(partsOfSwaps(list), 2) };
+      return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d: 2, sub: [groupLabel(groupRow.key), plural(groupRow.priced, 'trade'), `${pct(groupRow.cost_bps)} of what you traded`], parts: splitParts(partsOfSwaps(list), 2) };
     }
     if (t) {
       return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d: 2, sub: [usd(t.cost_usd), `${pct(t.cost_bps)} of what you traded`],
@@ -215,6 +220,7 @@
     const n = Math.min(list.length - 1, Math.max(0, i + d));
     pick(list[n], 'key');
   }
+  const arrow = (d: number) => (tab === 'all' ? step(d) : stepGroup(d));
   function stepGroup(d: number) {
     if (!groups?.length) return;
     const i = group ? groups.findIndex((g) => g.key === group) : d > 0 ? -1 : groups.length;
@@ -247,7 +253,7 @@
     if (performance.now() - gAt < 1200) { gAt = 0; return; }       // the shell's G chord owns the next letter
     if (el?.closest('[role="tablist"], [role="toolbar"], .grow')) { if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Enter' || k === ' ') return; }
     const map: Record<string, () => void> = {
-      j: () => step(1), k: () => step(-1), ArrowDown: () => step(1), ArrowUp: () => step(-1), ArrowRight: () => step(1), ArrowLeft: () => step(-1),
+      j: () => step(1), k: () => step(-1), ArrowDown: () => arrow(1), ArrowUp: () => arrow(-1), ArrowRight: () => arrow(1), ArrowLeft: () => arrow(-1),
       Enter: () => setClose(true), c: () => setClose(!close), Escape: escape,
       r: () => { if (tab === 'all' && !close) toggleRider(); }, '[': () => moveRider(-1), ']': () => moveRider(1),
       '+': () => setZoom(zoom * 2), '=': () => setZoom(zoom * 2), '-': () => setZoom(zoom / 2), '0': () => setZoom(1),
@@ -285,7 +291,7 @@
       { key: 'moment', icon: 'eye', label: 'See the moment of the picked trade', keys: 'C', disabled: !isPriced(sel), onclick: () => setClose(true) },
     ]);
   const bandAt = (s: number) => costs?.by_size.find((b) => s >= b.lo && s < (b.hi ?? Infinity) && b.n) ?? null;
-  const stepLabel = $derived(tab !== 'all' ? (group ?? 'All groups') : sel ? `${num(rows.indexOf(sel) + 1)} of ${num(rows.length)}` : 'Trades');
+  const stepLabel = $derived(tab !== 'all' ? (group ? groupLabel(group) : 'All groups') : sel ? `${num(rows.indexOf(sel) + 1)} of ${num(rows.length)}` : 'Trades');
   const stageHeight = $derived(tab !== 'all' && groups ? `${Math.max(340, groups.length * 34 + 90)}px` : undefined);
   const hint = $derived(!selSig && !riderOn && tab === 'all' && !first && !failed && !empty && points.length ? 'Click a dot to see that trade' : undefined);
   const turn = (node: Element) => (reducedMotion() ? fade(node, { duration: 120 }) : fly(node, { y: 0, x: 24, duration: 320, opacity: 0 }));
@@ -370,7 +376,7 @@
             pendingNote={isReading && live ? `${plural(Math.max(0, live.swaps_found - live.swaps_priced), 'trade')} still being checked` : null} />
         {/if}
       {:else if groups}
-        <GroupsChart rows={groups} picked={group} typical={t?.median_bps ?? null} onpick={(k) => (group = k)} />
+        <GroupsChart rows={groups} picked={group} label={groupLabel} typical={t?.median_bps ?? null} onpick={(k) => (group = k)} />
       {:else if groupErr}
         <div class="well-msg"><div class="err" role="alert"><p class="err-t"><Icon name="triangle-alert" size={16} />This view did not load</p><p>{groupErr}</p><Button glyph="rotate-cw" onclick={retry}>Try again</Button></div></div>
       {:else}
@@ -394,7 +400,7 @@
 
   {#if !failed}
     <TradeTable rows={first ? [] : rows} selected={selSig} {jump} pendingSigs={pendingSet}
-      meta={first ? 'Reading' : empty ? 'None' : groupRow ? `${plural(rows.length, 'trade')} in ${groupRow.key}, newest first` : `${plural(rows.length, 'trade')}, newest first`}
+      meta={first ? 'Reading' : empty ? 'None' : groupRow ? `${plural(rows.length, 'trade')} in ${groupLabel(groupRow.key)}, newest first` : `${plural(rows.length, 'trade')}, newest first`}
       empty={first ? 'Trades appear here as they are read.' : `No trades ${periodWords(shell.period)}.`}
       onpick={(x) => pick(x, 'row')} onopen={(x) => { pick(x, 'row'); setClose(true); }} />
   {/if}

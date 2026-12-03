@@ -43,7 +43,7 @@
     glide = untrack(() => band) !== null && !jump;
     band = { y: tr.offsetTop, h: tr.offsetHeight };
     const r = tr.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > window.innerHeight) tr.scrollIntoView({ block: 'nearest' });
+    if (jump && (r.top < 0 || r.bottom > window.innerHeight)) tr.scrollIntoView({ block: 'nearest' });
   });
 </script>
 
@@ -110,7 +110,7 @@
   @media (hover: hover) { tbody tr:not(.cursor):not(.none):hover td { background: var(--bg-hover); } }
   tr.out { color: var(--fg-muted); }
   tr.none td { color: var(--fg-muted); cursor: default; }
-  .c-when { width: 112px; } .c-trade { width: 22%; } .c-size { width: 88px; } .c-ex { width: auto; } .c-bar { width: 120px; } .c-cost { width: 92px; } .c-pct { width: 92px; }
+  .c-when { width: 104px; } .c-trade { width: 18%; } .c-size { width: 92px; } .c-ex { width: auto; } .c-bar { width: 100px; } .c-cost { width: 88px; } .c-pct { width: 86px; }
   .ex { display: block; overflow: hidden; text-overflow: ellipsis; }
   .pick { all: unset; cursor: pointer; border-radius: var(--radius-xs); }
   .pick:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
