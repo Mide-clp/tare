@@ -6,7 +6,9 @@
 <script lang="ts">
   import type { Component } from 'svelte';
   import { UiProvider } from '@platform/ui/components';
-  import { ui } from '@platform/ui/context';
+  import { setGlossary, setHelp, ui } from '@platform/ui/context';
+  import { HELP_ENTRIES } from './lib/copy/help';
+  import { TERMS } from './lib/copy/glossary';
   import Sidebar from './lib/shell/Sidebar.svelte';
   import TopBar from './lib/shell/TopBar.svelte';
   import Notice from './lib/shell/Notice.svelte';
@@ -27,6 +29,27 @@
   import { PAGES, hrefOf, pageById } from './lib/pages';
 
   ui.showKeys = true; // keys live in tooltips and the keys sheet, never as chips on the page
+
+  // Help marks (lib/components/HelpMark, HelpTerm, and the shared parts): the platform InfoTip reads Tare's copy file
+  // (lib/copy), with the words around the sentence from HANDOFF section 4: "More about <label>", "‘pool’ in the
+  // glossary", and the link #/guide?term=<word>.
+  setGlossary(TERMS.map((t) => ({ term: t.word, def: t.meaning, group: t.group })));
+  setHelp(HELP_ENTRIES, {
+    markLabel: (label) => `More about ${label}`,
+    moreLabel: (word) => `‘${word}’ in the glossary`,
+    termHref: (slug) => `#/guide?term=${slug}`,
+  });
+  // A plain click on a tip's glossary link opens All terms here, over the page, at that word; the href is the same
+  // place in the Guide (a new tab, or a link copied). Focus goes back to the mark when the dialog closes.
+  function termLink(e: MouseEvent) {
+    const a = (e.target as HTMLElement | null)?.closest?.('[data-infotip-bubble] a[href^="#/guide?term="]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    const key = new URLSearchParams((a.getAttribute('href') ?? '').split('?')[1]).get('term');
+    if (!key) return;
+    e.preventDefault();
+    shell.termsBack = a.closest('[data-component="InfoTip"]')?.querySelector('button') ?? null;
+    shell.terms = key;
+  }
 
   const DEV_PAGES: Record<string, () => Promise<{ default: Component }>> = import.meta.env.DEV ? { kit: () => import('./screens/Kit.svelte') } : {};
 
@@ -76,7 +99,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={onkey} onclickcapture={termLink} />
 
 <UiProvider>
   <a class="skip" href="#main" onclick={(e) => { e.preventDefault(); main?.focus(); }}>Skip to the page</a>

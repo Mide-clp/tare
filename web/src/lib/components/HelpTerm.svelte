@@ -1,0 +1,18 @@
+<!--
+  HelpTerm: the dotted-word form of a help mark, for a column head, a status word, or a term inside a sentence or a
+  heading: the words keep their place and width, a dotted rule says there is more, and the words themselves open the
+  same tip as HelpMark (hover, keyboard focus, tap; Escape or a tap outside closes). Words with no sentence print as
+  they are. Lookup as HelpMark (label as shown, kind, or a typed key).
+  <HelpTerm label="Cost" kind="column">Cost</HelpTerm>     <HelpTerm key="Fair price">fair price</HelpTerm>
+  Props: label (defaults to nothing: give it unless you give key), kind, key, screen, side, children (the words).
+-->
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { InfoTip } from '@platform/ui/components';
+  import { helpKey, type HelpKey, type HelpKind } from '../copy/help';
+  import { router } from '../router.svelte';
+  let { label = '', kind, key, screen, side = 'top', children }: { label?: string; kind?: HelpKind; key?: HelpKey; screen?: string; side?: 'top' | 'bottom'; children: Snippet } = $props();
+  const k = $derived(key ?? helpKey(label, screen ?? router.route.id, kind));
+</script>
+
+{#if k}<InfoTip helpKey={k} label={label || k} {side}>{@render children()}</InfoTip>{:else}{@render children()}{/if}

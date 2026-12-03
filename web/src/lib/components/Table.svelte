@@ -11,7 +11,13 @@
   A row picked with these keys is scrolled into view when off screen; so is a page's pick when `jump` is set (the page's
   own keys made it), which also jumps instead of gliding. A pick made on a chart never scrolls the page.
 
-  Props: title, meta, label, columns (key, label, align, figure, mono, width, phoneWidth, sortable, sortValue), rows,
+  Help (HANDOFF section 4, Help marks): each head's label is a dotted word that opens its sentence from
+  lib/copy/help.ts (looked up by label, kind column, on the page in view; a column's `help` names another key, null
+  none), so a head costs no width. A sortable head with a sentence keeps its arrows in a small sort button after the
+  dotted label ("Sort by <label>"); one without keeps the whole label as the sort button. The title gets a mark (?).
+  Status chips in the rows are not tab stops of their own: the column head explains them.
+
+  Props: title, help (the title's key, when not the one it finds), meta, label, columns (key, label, align, figure, mono, width, phoneWidth, sortable, sortValue, help), rows,
   rowKey, cell (snippet(col, row) for rich cells: CostBar, StateChip, Fig), selected (bindable row key), jump,
   onselect(row, via), onopen(row), rowClass(row) (e.g. "out": a muted row), empty (the sentence when there are no
   rows), sort (bindable), onsort (the page sorts; rows shown as given), maxHeight (the body scrolls, the head stays),
@@ -21,24 +27,32 @@
 -->
 <script lang="ts" module>
   import type { SheetColumn } from '@platform/ui/components';
-  export type TableColumn<T = Record<string, unknown>> = SheetColumn<T> & { phoneWidth?: string };
+  import type { HelpKey } from '../copy/help';
+  /** help: the head's sentence, when not the one its label finds (a key in lib/copy/help.ts), or null for none. */
+  export type TableColumn<T = Record<string, unknown>> = Omit<SheetColumn<T>, 'help'> & { phoneWidth?: string; help?: HelpKey | null };
 </script>
 
 <script lang="ts" generics="T extends Record<string, unknown>">
-  import { untrack, type Snippet } from 'svelte';
+  import { setContext, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { CoinGeckoAttribution } from '@platform/ui/components';
   import { nextSort, sortRows, type SortState, type SortValue } from '@platform/ui/table';
   import { num, plural } from '../format';
+  import HelpMark from './HelpMark.svelte';
+  import HelpTerm from './HelpTerm.svelte';
+  import { helpKey } from '../copy/help';
+  import { router } from '../router.svelte';
 
-  let { title, meta, label, columns, rows, rowKey, cell, selected = $bindable(null), jump = false, onselect, onopen, rowClass, empty = 'Nothing here yet.',
+  let { title, help, meta, label, columns, rows, rowKey, cell, selected = $bindable(null), jump = false, onselect, onopen, rowClass, empty = 'Nothing here yet.',
     sort = $bindable(null), onsort, maxHeight, page, noun = 'row', fixed = false, foot, attribution = false, hideOnPhone = [] }: {
-    title?: string; meta?: string; label?: string; columns: TableColumn<T>[]; rows: T[]; rowKey: (r: T) => string;
+    title?: string; help?: HelpKey; meta?: string; label?: string; columns: TableColumn<T>[]; rows: T[]; rowKey: (r: T) => string;
     cell?: Snippet<[TableColumn<T>, T]>; selected?: string | null; jump?: boolean; onselect?: (r: T, via: 'pointer' | 'key') => void; onopen?: (r: T) => void;
     rowClass?: (r: T) => string | undefined; empty?: string; sort?: SortState; onsort?: (s: SortState) => void; maxHeight?: string;
     page?: number; noun?: string; fixed?: boolean; foot?: Snippet; attribution?: boolean; hideOnPhone?: string[];
   } = $props();
 
+  // StateChips rendered in this table's cells leave their help mark to the column head.
+  setContext('tare-in-table', true);
   const phone = new MediaQuery('(width < 1024px)', false);
   const cols = $derived(phone.current && hideOnPhone.length ? columns.filter((c) => !hideOnPhone.includes(c.key)) : columns);
   const name = $derived(label ?? title ?? 'Table');
@@ -50,6 +64,8 @@
     if (!col) return rows;
     return sortRows(rows, col.sortValue ?? ((r: T) => r[col.key] as SortValue), sort.dir);
   });
+  /** A head's sentence: its own key, or the one its label finds as a column on the page in view. */
+  const headKey = (c: TableColumn<T>) => (c.help === null ? undefined : (c.help ?? helpKey(c.label, router.route.id, 'column')));
   function press(c: TableColumn<T>) { sort = nextSort(sort, c.key, c.figure); onsort?.(sort); }
   const ariaSort = (c: TableColumn<T>) => (!c.sortable ? undefined : sort?.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
 
@@ -115,7 +131,7 @@
 
 <section class="tbl card" aria-label={name}>
   {#if title || meta}
-    <div class="head">{#if title}<h2 class="t">{title}</h2>{/if}{#if meta}<p class="m">{meta}</p>{/if}</div>
+    <div class="head">{#if title}<h2 class="t">{title}<HelpMark label={title} kind="heading" key={help} /></h2>{/if}{#if meta}<p class="m">{meta}</p>{/if}</div>
   {/if}
   <div class="body" bind:this={box}>
     {#if band}<span class="band" class:glide style:transform="translateY({band.y}px)" style:height="{band.h}px" aria-hidden="true"></span>{/if}
@@ -127,12 +143,16 @@
         <thead><tr>
           {#each cols as c (c.key)}
             <th style:text-align={c.align ?? 'left'} style:--w={c.width} style:--pw={c.phoneWidth ?? c.width} aria-sort={ariaSort(c)}>
-              {#if c.sortable}
+              {#if c.sortable && headKey(c)}
+                <span class="hd" class:end={c.align === 'right'}><HelpTerm label={c.label} key={headKey(c)}>{c.label}</HelpTerm><button type="button" class="sort sort-only" aria-label="Sort by {c.label}" onclick={() => press(c)}>
+                  <svg viewBox="0 0 16 16" aria-hidden="true" data-dir={sort?.key === c.key ? sort.dir : 'none'}><path class="arr-asc" d="M5 6.5 8 3.5l3 3" /><path class="arr-desc" d="M5 9.5l3 3 3-3" /></svg>
+                </button></span>
+              {:else if c.sortable}
                 <button type="button" class="sort" class:end={c.align === 'right'} onclick={() => press(c)}>
                   <span>{c.label}</span>
                   <svg viewBox="0 0 16 16" aria-hidden="true" data-dir={sort?.key === c.key ? sort.dir : 'none'}><path class="arr-asc" d="M5 6.5 8 3.5l3 3" /><path class="arr-desc" d="M5 9.5l3 3 3-3" /></svg>
                 </button>
-              {:else}{c.label}{/if}
+              {:else if headKey(c)}<HelpTerm label={c.label} key={headKey(c)}>{c.label}</HelpTerm>{:else}{c.label}{/if}
             </th>
           {/each}
         </tr></thead>
@@ -191,6 +211,11 @@
   @media (hover: hover) { tbody tr:not(.cursor):not(.none):hover td { background: var(--bg-hover); } }
   .sort { display: inline-flex; align-items: center; gap: 4px; margin: 0 -4px; padding: 2px 4px; border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; cursor: pointer; }
   .sort.end { flex-direction: row-reverse; }
+  /* A head with a sentence: the dotted label, then the arrows in their own small button. */
+  .hd { display: inline-flex; align-items: center; gap: 2px; }
+  .hd.end { flex-direction: row-reverse; }
+  .sort-only { margin: 0; padding: 2px; }
+  th[aria-sort='ascending'] .hd, th[aria-sort='descending'] .hd { color: var(--fg); }
   @media (hover: hover) { .sort:hover { color: var(--fg); background: var(--bg-hover); } }
   .sort:focus-visible { outline: 2px solid var(--ring); outline-offset: 0; }
   th[aria-sort='ascending'] .sort, th[aria-sort='descending'] .sort { color: var(--fg); }

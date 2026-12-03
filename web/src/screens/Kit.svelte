@@ -16,6 +16,9 @@
   import Tip from '../lib/components/Tip.svelte';
   import StateChip from '../lib/components/StateChip.svelte';
   import DetailPanel from '../lib/components/DetailPanel.svelte';
+  import HelpMark from '../lib/components/HelpMark.svelte';
+  import HelpTerm from '../lib/components/HelpTerm.svelte';
+  import ChartMark from '../lib/components/ChartMark.svelte';
   import { toast } from '../lib/toast.svelte';
 
   type Row = { id: string; when: string; token: string; size: number; impact: number; timing: number; fees: number; sure: string };
@@ -26,13 +29,14 @@
   let pick = $state<Row>(rows[0]);
   let sheet = $state(false);
   let tab = $state('every');
+  let kw = $state(0), kh = $state(0);
   const dots = Array.from({ length: 60 }, (_, i) => ({ x: 40 + ((i * 97) % 600), y: 40 + ((i * 53) % 230) }));
 </script>
 
 <Page>
   {#snippet lede()}
     <Lede kicker={['Example wallet', 'Examples for building screens']} meta="Every figure on this page is an example.">
-      Your <Fig>6</Fig> example trades lost <Fig>0.52 SOL</Fig> to costs. Most of it was trade size moving the price.
+      Your <Fig>6</Fig> example trades lost <Fig>0.52 SOL</Fig> to costs. Most of it was <HelpTerm label="Your size moved the price">trade size moving the price</HelpTerm>.
     </Lede>
   {/snippet}
   {#snippet top()}
@@ -44,20 +48,23 @@
 
   <Stage label="Example chart" tabs={[{ key: 'every', label: 'Every trade' }, { key: 'token', label: 'By token' }, { key: 'venue', label: 'By exchange' }, { key: 'hour', label: 'By time of day' }]} bind:tab
     tools={[{ key: 'in', label: 'Zoom in', icon: 'zoom-in', keys: '+', onclick: () => {} }, { key: 'out', label: 'Zoom out', icon: 'zoom-out', keys: '-', onclick: () => {} }, { key: 'reset', label: 'Fit', icon: 'rotate-ccw', keys: '0', onclick: () => {} }, { sep: true, key: 's' }, { key: 'focus', label: 'Focus on the chart', icon: 'maximize-2', keys: 'f', onclick: () => {} }]}
-    hint="Click a dot to see that trade" step={{ label: 'Trades', prev: () => {}, next: () => {} }}>
+    hint="Click a dot to see that trade" legend={[{ label: 'Your size moved the price', swatch: 'sw-impact' }, { label: 'Fees and tips', swatch: 'sw-fees' }]} step={{ label: 'Trades', prev: () => {}, next: () => {} }}>
     {#snippet children({ tab: t })}
-      <svg class="chart" width="100%" height="100%" viewBox="0 0 700 340" preserveAspectRatio="none" aria-label="Example dots">
+      <div style="position: absolute; inset: 0" bind:clientWidth={kw} bind:clientHeight={kh}>
+      <svg class="chart" width={kw} height={kh} aria-label="Example dots">
         {#each [60, 120, 180, 240, 300] as y (y)}<line class="grid-line" x1="40" x2="660" y1={y} y2={y} />{/each}
         {#each dots as d, i (i)}<circle class="dot" class:is-on={i === 7} cx={d.x} cy={d.y} r={i === 7 ? 5 : 4} />{/each}
         <circle class="dot-ring" cx={dots[7].x} cy={dots[7].y} r="9" />
-        <text x="44" y="24">{t === 'every' ? 'Cost' : 'Example view'}</text>
+        <text class="ax-unit" x="44" y="24">{t === 'every' ? 'Cost' : 'Example view'}</text>
       </svg>
+      {#if t === 'every'}<ChartMark label="Cost" x={44} y={24} anchor="start" />{/if}
+      </div>
     {/snippet}
     {#snippet caption()}Each dot is one example trade. <CoinGeckoAttribution variant="compact" />{/snippet}
   </Stage>
 
   <Table title="Your trades" meta="Example rows" rows={rows} rowKey={(r) => r.id} attribution hideOnPhone={['when']}
-    columns={[{ key: 'when', label: 'When' }, { key: 'token', label: 'Token' }, { key: 'size', label: 'Size, SOL', align: 'right', figure: true, sortable: true }, { key: 'split', label: 'Cost split' }, { key: 'sure', label: 'How sure' }]}
+    columns={[{ key: 'when', label: 'When' }, { key: 'token', label: 'Token' }, { key: 'size', label: 'Size', align: 'right', figure: true, sortable: true }, { key: 'split', label: 'Cost split' }, { key: 'sure', label: 'How sure' }]}
     onselect={(r) => { pick = r; sheet = true; }}>
     {#snippet cell(c, r)}
       {#if c.key === 'size'}{r.size.toFixed(2)}
@@ -75,7 +82,7 @@
         <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price</dt><dd>{(pick.impact / 100).toFixed(2)}%</dd></div>
         <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting</dt><dd>{(pick.timing / 100).toFixed(2)}%</dd></div>
         <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips</dt><dd>{(pick.fees / 100).toFixed(2)}%</dd></div>
-        <div class="rows-r is-total"><dt>Total cost</dt><dd class="is-tare">{((pick.impact + pick.timing + pick.fees) / 100).toFixed(2)}%</dd></div>
+        <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare">{((pick.impact + pick.timing + pick.fees) / 100).toFixed(2)}%</dd></div>
       </dl>
       <div style="margin: 14px 0"><Tip>Most of it came from size. Splitting bigger trades would have cost less.</Tip></div>
       <Disclosure summary="How sure are these numbers?"><p class="note">An example disclosure body.</p></Disclosure>

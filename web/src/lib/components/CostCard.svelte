@@ -28,18 +28,24 @@
     phoneAction ('below' | 'above')        on the phone the action sits full width under the bar (HANDOFF, Your wallet);
                                            'above' puts it between the legend and the bar (the Costs prototype)
     label                                  the region's accessible name (default "What it cost")
+    help                                   a help key (lib/copy/help.ts) for a mark (?) after the hero figure, when
+                                           the page has a sentence for it (Your wallet: 'wallet:Made')
+    parts[].help                           a part's key, when not the one its label finds (kind legend, on the page in
+                                           view), or null for none; every legend entry with a sentence gets a mark
 -->
 <script lang="ts" module>
-  export type CostPart = { key: 'impact' | 'joined' | 'timing' | 'fees' | 'ink'; label: string; value: number | null; unit?: string; d?: number };
+  import type { HelpKey } from '../copy/help';
+  export type CostPart = { key: 'impact' | 'joined' | 'timing' | 'fees' | 'ink'; label: string; value: number | null; unit?: string; d?: number; help?: HelpKey | null };
 </script>
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { num, signed as signedNum, THIN } from '../format';
+  import HelpMark from './HelpMark.svelte';
 
-  let { value, unit = 'SOL', d = 2, signed = false, none, sub = [], parts = [], ink = false, subject, action, note, foot, label = 'What it cost', phoneAction = 'below' }: {
+  let { value, unit = 'SOL', d = 2, signed = false, none, sub = [], parts = [], ink = false, subject, action, note, foot, label = 'What it cost', phoneAction = 'below', help }: {
     value: number | null; unit?: string; d?: number; signed?: boolean; none?: string; sub?: string[]; parts?: CostPart[]; ink?: boolean;
-    subject?: string | number | null; action?: Snippet; note?: Snippet; foot?: Snippet; label?: string; phoneAction?: 'below' | 'above';
+    subject?: string | number | null; action?: Snippet; note?: Snippet; foot?: Snippet; label?: string; phoneAction?: 'below' | 'above'; help?: HelpKey;
   } = $props();
 
   const known = $derived(value != null && parts.every((p) => p.value != null));
@@ -66,7 +72,7 @@
     <span class="hero">
       {#if value == null && none}<span class="none">{none}</span>
       {:else if value == null}<span class="ring big" role="img" aria-label="Not known yet"></span>
-      {:else}<span class="fig-v">{signed ? signedNum(value, d) : num(value, d)}</span><span class="fig-u">{THIN}{unit}</span>{/if}
+      {:else}<span class="fig-v">{signed ? signedNum(value, d) : num(value, d)}</span><span class="fig-u">{THIN}{unit}</span>{/if}{#if help && value != null}<span class="hero-help"><HelpMark key={help} label={label} /></span>{/if}
     </span>
     {#if sub.length}<p class="sub">{#each sub as s, i (i)}<span>{s}</span>{/each}</p>{/if}
   </div>
@@ -75,7 +81,7 @@
     <ul class="legend">
       {#each parts as p (p.key)}
         <li class:fav={fav(p)}>
-          <span class="sw sw-{ink && p.key === 'impact' ? 'ink' : p.key}"></span><span class="pl">{p.label}</span>
+          <span class="sw sw-{ink && p.key === 'impact' ? 'ink' : p.key}"></span><span class="pl">{p.label}{#if p.help !== null}<HelpMark label={p.label} kind="legend" key={p.help} />{/if}</span>
           {#if fav(p)}<span class="fav-w">in your favour</span>{/if}
           <span class="fig"><span class="fig-v">{num(p.value, p.d ?? d)}</span><span class="fig-u">{THIN}{p.unit ?? unit}</span></span>
         </li>
@@ -98,6 +104,8 @@
   .hero { font: 600 var(--text-hero)/var(--text-hero-lh) var(--font-sans); letter-spacing: var(--tracking-hero); color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .hero .fig-u { font-size: 18px; letter-spacing: 0; color: var(--fg-muted); font-weight: 500; margin-left: 2px; }
   .hero .none { color: var(--fg-muted); }
+  /* The hero's mark sits on the figure's baseline side, at body size, and opens above, clear of the figure and the split. */
+  .hero-help { display: inline-block; font: 400 var(--text-body)/1 var(--font-sans); letter-spacing: 0; vertical-align: middle; margin-left: 2px; }
   .ring.big { width: 24px; height: 24px; border-width: 3px; }
   .sub { display: flex; gap: 12px; margin: 6px 0 0; font-size: var(--text-small); color: var(--fg-muted); white-space: nowrap; flex-wrap: wrap; align-self: center; }
   .sub span + span::before { content: "·"; margin-right: 12px; color: var(--fg-faint); }

@@ -1,41 +1,48 @@
 /**
- * The glossary: every word Tare uses in its own sense, verbatim from docs/GUIDE.md (section 5, All terms), in its four
- * groups and in the designer's order. Each word has a stable key: help.ts points at it (`term`), and
- * `shell.terms = '<key>'` opens the All terms dialog at it from any page. Change a meaning in docs/GUIDE.md first.
+ * The glossary: every word Tare uses in its own sense, in four groups, verbatim from the designer's copy file
+ * (docs/design/prototype/js/copy.js, `words`; the same as docs/GUIDE.md, All terms). Change a meaning there first, then
+ * here. A word's key is its slug ("fees and tips" is fees-and-tips): help sentences name the word (help.ts), and
+ * `#/guide?term=<word or slug>` or `shell.terms = '<word or slug>'` opens All terms at it from any page.
  */
-export const GROUPS = ['Cost words', 'Market words', 'Your record', 'Your account'] as const;
-export type TermGroup = (typeof GROUPS)[number];
-export type Term = { word: string; meaning: string; group: TermGroup };
+export const WORDS = {
+  'Cost words': [
+    ['cost', 'How much worse your price was than the fair price, as a percent of the trade and in SOL.'],
+    ['fair price', 'The price other people got in the same pool just before your trade, from CoinGecko.'],
+    ['your size moving the price', 'How far your own trade pushed the pool’s price. A bigger trade in a smaller pool moves it more.'],
+    ['timing', 'How far the price moved between the fair price and the moment your trade landed.'],
+    ['fees and tips', 'The pool’s fee, Solana’s fee, any priority fee and any tip. Read exactly from your trade.'],
+    ['how sure', 'Very sure: other trades landed within seconds of yours. Fairly sure: within a minute. Rough: from the minute’s average price.'],
+    ['left out', 'A trade Tare could not price. It is listed with the reason and is in no total.']
+  ],
+  'Market words': [
+    ['trade', 'One swap of one token for another, in one transaction.'], ['pool', 'One market where two tokens trade against each other.'],
+    ['exchange', 'The program that ran your trade, such as Raydium, Orca or pump.fun.'], ['slippage', 'The worst price you agree to accept when you send a trade.'],
+    ['priority fee', 'An extra fee you pay Solana to have a trade included sooner.'], ['tip', 'A payment to a block builder for faster inclusion.']
+  ],
+  'Your record': [
+    ['closed trade', 'A buy you have since sold.'], ['profit and loss', 'What you made or lost, after costs.'],
+    ['simple rule', '"Sell everything 2 hours after each buy." A yardstick for your own selling.'], ['exit plan', 'Your own list of steps for selling a token. Tare never acts on it.'],
+    ['limit', 'A number you set: largest size, share of a pool, daily loss or price impact.'], ['practice mode', 'Plan a trade estimates and never sends. On from the start.']
+  ],
+  'Your account': [
+    ['address', 'A wallet’s public name on Solana. Anyone can read what it did. It is not a key.'],
+    ['sign in', 'Proving a wallet is yours by signing a message in it. It is not a trade and costs nothing.'],
+    ['share link', 'A read-only link to one wallet’s report. It expires, and you can take it back.'],
+    ['sample wallet', 'A made-up wallet with a month of trades, so you can try Tare without your own.']
+  ]
+} as const satisfies Record<string, readonly (readonly [string, string])[]>;
 
-export const GLOSSARY = {
-  'cost': { group: 'Cost words', word: 'cost', meaning: 'How much worse your price was than the fair price, as a percent of the trade and in SOL.' },
-  'fair-price': { group: 'Cost words', word: 'fair price', meaning: 'The price other people got in the same pool just before your trade, from CoinGecko.' },
-  'your-size': { group: 'Cost words', word: 'your size moving the price', meaning: 'How far your own trade pushed the pool’s price. A bigger trade in a smaller pool moves it more.' },
-  'timing': { group: 'Cost words', word: 'timing', meaning: 'How far the price moved between the fair price and the moment your trade landed.' },
-  'fees-and-tips': { group: 'Cost words', word: 'fees and tips', meaning: 'The pool’s fee, Solana’s fee, any priority fee and any tip. Read exactly from your trade.' },
-  'how-sure': { group: 'Cost words', word: 'how sure', meaning: 'Very sure: other trades landed within seconds of yours. Fairly sure: within a minute. Rough: from the minute’s average price.' },
-  'left-out': { group: 'Cost words', word: 'left out', meaning: 'A trade Tare could not price. It is listed with the reason and is in no total.' },
-  'trade': { group: 'Market words', word: 'trade', meaning: 'One swap of one token for another, in one transaction.' },
-  'pool': { group: 'Market words', word: 'pool', meaning: 'One market where two tokens trade against each other.' },
-  'exchange': { group: 'Market words', word: 'exchange', meaning: 'The program that ran your trade, such as Raydium, Orca or pump.fun.' },
-  'slippage': { group: 'Market words', word: 'slippage', meaning: 'The worst price you agree to accept when you send a trade.' },
-  'priority-fee': { group: 'Market words', word: 'priority fee', meaning: 'An extra fee you pay Solana to have a trade included sooner.' },
-  'tip': { group: 'Market words', word: 'tip', meaning: 'A payment to a block builder for faster inclusion.' },
-  'closed-trade': { group: 'Your record', word: 'closed trade', meaning: 'A buy you have since sold.' },
-  'profit-and-loss': { group: 'Your record', word: 'profit and loss', meaning: 'What you made or lost, after costs.' },
-  'simple-rule': { group: 'Your record', word: 'simple rule', meaning: '"Sell everything 2 hours after each buy." A yardstick for your own selling.' },
-  'exit-plan': { group: 'Your record', word: 'exit plan', meaning: 'Your own list of steps for selling a token. Tare never acts on it.' },
-  'limit': { group: 'Your record', word: 'limit', meaning: 'A number you set: largest size, share of a pool, daily loss or price impact.' },
-  'practice-mode': { group: 'Your record', word: 'practice mode', meaning: 'Plan a trade estimates and never sends. On from the start.' },
-  'address': { group: 'Your account', word: 'address', meaning: 'A wallet’s public name on Solana. Anyone can read what it did. It is not a key.' },
-  'sign-in': { group: 'Your account', word: 'sign in', meaning: 'Proving a wallet is yours by signing a message in it. It is not a trade and costs nothing.' },
-  'share-link': { group: 'Your account', word: 'share link', meaning: 'A read-only link to one wallet’s report. It expires, and you can take it back.' },
-  'sample-wallet': { group: 'Your account', word: 'sample wallet', meaning: 'A made-up wallet with a month of trades, so you can try Tare without your own.' },
-} as const satisfies Record<string, Term>;
+export type TermGroup = keyof typeof WORDS;
+export const GROUPS = Object.keys(WORDS) as TermGroup[];
+export type Term = { key: string; word: string; meaning: string; group: TermGroup };
 
-export type TermKey = keyof typeof GLOSSARY;
-export const TERM_KEYS = Object.keys(GLOSSARY) as TermKey[];
-/** The words of one group, in order, with their keys. */
-export const termsIn = (g: TermGroup) => TERM_KEYS.filter((k) => GLOSSARY[k].group === g).map((k) => ({ key: k, ...GLOSSARY[k] }));
+/** A word's key: lower case, runs of anything else to one hyphen (the platform's slugOf, so its links match). */
+export const termKey = (w: string) => w.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const TERMS: Term[] = GROUPS.flatMap((group) => WORDS[group].map(([word, meaning]) => ({ key: termKey(word), word, meaning, group })));
+const BY_KEY = new Map(TERMS.map((t) => [t.key, t]));
+/** A term by its word or its key; undefined for a word that is not in the glossary. */
+export const termOf = (wordOrKey: string | null | undefined): Term | undefined => (wordOrKey ? BY_KEY.get(termKey(wordOrKey)) : undefined);
+/** The words of one group, in order. */
+export const termsIn = (g: TermGroup) => TERMS.filter((t) => t.group === g);
 /** The element id of a word's row in the All terms dialog. */
-export const termAnchor = (k: TermKey) => `term-${k}`;
+export const termAnchor = (key: string) => `term-${key}`;

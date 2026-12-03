@@ -4,14 +4,28 @@
   Phone: a bottom sheet 56 dvh above the tab bar with a grab handle and a Close control; `open` raises it (a row or a
   dot picked) and it goes down on Close, Escape or a tap outside, up in 240 ms (at once under reduced motion).
   Put it in <Page>'s aside snippet. Props: kind (the panel's first line: "This trade"), open (bindable, the phone
-  sheet), onclose, children.
+  sheet), onclose, help (a key in lib/copy/help.ts: a help mark (?) right after the kind line, desk and phone alike;
+  the kind line is often a value, a date or a period, so it is never looked up), children. Inside, headings and named figures take a HelpMark after their words
+  (<dt>Fair price<HelpMark label="Fair price" kind="figure" /></dt>).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { Inspector } from '@platform/ui/components';
+  import HelpMark from './HelpMark.svelte';
+  import type { HelpKey } from '../copy/help';
 
-  let { kind = 'Detail', open = $bindable(false), onclose, children }: { kind?: string; open?: boolean; onclose?: () => void; children?: Snippet } = $props();
+  let { kind = 'Detail', open = $bindable(false), onclose, help, children }: { kind?: string; open?: boolean; onclose?: () => void; help?: HelpKey; children?: Snippet } = $props();
+  const helpId = $derived(help ?? undefined);
+  // The Inspector prints the kind line itself, so the mark is drawn here and moved in beside it.
+  let mark = $state<HTMLElement | null>(null);
+  $effect(() => {
+    const m = mark;
+    if (!m) return;
+    const kindEl = m.closest('[data-component="Inspector"]')?.querySelector(':scope > .head > .kind');
+    if (kindEl && m.previousElementSibling !== kindEl) kindEl.after(m);
+    return () => m.remove();
+  });
   const desk = new MediaQuery('(width >= 1024px)', true);
   let deskOpen = $state(true);
 </script>
@@ -19,16 +33,18 @@
 {#if desk.current}
   <div class="tare-panel">
     <Inspector bind:open={deskOpen} {kind} mode="docked" closable={false} width="inspector" wideWidth="inspector" emptyText="Nothing picked yet." emptyHint="Pick a row or a dot to see it here.">
-      {#if children}{@render children()}{/if}
+      {#if helpId}<span class="dp-help" bind:this={mark}><HelpMark key={helpId} label={kind} /></span>{/if}{#if children}{@render children()}{/if}
     </Inspector>
   </div>
 {:else}
   <Inspector bind:open {kind} mode="sheet" {onclose} closeLabel="Close">
-    {#if children}{@render children()}{/if}
+    {#if helpId}<span class="dp-help" bind:this={mark}><HelpMark key={helpId} label={kind} /></span>{/if}{#if children}{@render children()}{/if}
   </Inspector>
 {/if}
 
 <style>
+  /* Beside the kind line, in the panel's head: kind, mark, then (on the phone) Close at the far end. */
+  :global([data-component="Inspector"] .head > .dp-help) { display: inline-flex; margin-right: auto; margin-left: 2px; }
   .tare-panel { position: sticky; top: 8px; min-width: 0; }
   /* Desk: the Inspector's docked pane as a card. */
   .tare-panel :global([data-component="Inspector"].docked) { position: static; width: 100%; height: auto; max-height: calc(100dvh - var(--layout-topbar) - 32px); overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-card); box-shadow: var(--shadow-card); scrollbar-width: thin; }

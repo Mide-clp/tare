@@ -10,12 +10,17 @@
 
   Props
     label                 the region's name ("Cost of every trade")
-    tabs: { key, label, n? }[] and tab (bindable)
+    tabs: { key, label, n? }[] and tab (bindable); tabs take no help mark (a control in a control; HANDOFF section 4)
     tools: { key, label, icon or text, keys?, pressed?, disabled?, onclick }[]   (a { sep: true } entry spaces a group;
                           text is a short face in place of a glyph, as "1 d", "7 d", "30 d"; label stays the name)
     hint                  the pill's words ("Click a dot to see that trade")
     step: { label, prev, next }                                          the stepper (prev/next are callbacks)
     caption               snippet or string: one line in Tare's voice; add <CoinGeckoAttribution variant="compact" />
+    legend: { label, help?, swatch? }[]
+                          the chart's key, under the well: a swatch (a class from charts.css: sw-impact, sw-timing,
+                          sw-fees, sw-ink, sw-joined, or any class the chart defines) and the words, each with its help
+                          mark when lib/copy/help.ts has a sentence (kind legend; help names another key)
+    Axis titles drawn in the chart's SVG take their marks from ChartMark, placed by the chart itself.
     height                the well's height (default the layout.stage token)
     children              snippet({ tab, dir }): the chart
 -->
@@ -31,9 +36,12 @@
   import { Tip } from '@platform/ui/components';
   import Icon from './Icon.svelte';
   import { reducedMotion } from '../theme.svelte';
+  import HelpMark from './HelpMark.svelte';
+  import type { HelpKey } from '../copy/help';
 
-  let { label, tabs = [], tab = $bindable(tabs[0]?.key ?? ''), tools = [], hint, step, caption, height, children }: {
-    label: string; tabs?: { key: string; label: string; n?: number }[]; tab?: string; tools?: StageTool[]; hint?: string;
+  let { label, tabs = [], tab = $bindable(tabs[0]?.key ?? ''), tools = [], hint, step, caption, legend = [], height, children }: {
+    label: string; tabs?: { key: string; label: string; n?: number }[];
+    legend?: { label: string; help?: HelpKey; swatch?: string }[]; tab?: string; tools?: StageTool[]; hint?: string;
     step?: { label: string; prev: () => void; next: () => void }; caption?: Snippet | string; height?: string;
     children: Snippet<[{ tab: string; dir: number }]>;
   } = $props();
@@ -92,6 +100,11 @@
     {/if}
     {#if hint}<div class="hint" class:gone={touched} aria-hidden={touched}>{hint}</div>{/if}
   </div>
+  {#if legend.length}
+    <ul class="legend">
+      {#each legend as l (l.label)}<li>{#if l.swatch}<span class="sw {l.swatch}" aria-hidden="true"></span>{/if}<span>{l.label}</span><HelpMark label={l.label} kind="legend" key={l.help} /></li>{/each}
+    </ul>
+  {/if}
   {#if step || caption}
     <div class="foot">
       {#if step}
@@ -113,6 +126,8 @@
   .tab:hover { color: var(--fg); }
   .tab[aria-selected="true"] { color: var(--fg); background: var(--bg-card); box-shadow: var(--shadow-card), 0 0 0 1px var(--border-subtle); }
   .tab-n { font-size: var(--text-caption); color: var(--fg-muted); font-weight: 400; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 10px 4px 0; list-style: none; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); }
+  .legend li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .well { position: relative; height: var(--layout-stage); overflow: hidden; border-radius: var(--radius-md); background: var(--bg-sunk); }
   .view { position: absolute; inset: 0; }
   .tools { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }

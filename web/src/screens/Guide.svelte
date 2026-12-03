@@ -40,6 +40,8 @@
 
   const hand = new MediaQuery('(width < 1024px)', false);
   const q0 = router.route.query;
+  // #/guide?term=<glossary key> (a help tip's link opened in a new tab) opens All terms at that word.
+  if (q0.has('term')) queueMicrotask(() => (shell.terms = q0.get('term') ?? ''));
   const reduced = q0.get('motion') === 'reduced' || (q0.get('motion') !== 'full' && reducedMotion());
 
   // ---- live figures --------------------------------------------------------------------------------------------------

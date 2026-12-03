@@ -1,7 +1,7 @@
 <!--
   All terms: the glossary (lib/copy/glossary.ts) in a dialog, four groups, the Guide's design. One for the whole app,
-  opened from any page: shell.terms = '' opens it at the top, shell.terms = '<key>' (a TermKey) opens it scrolled to
-  that word, highlighted and focused (a help mark's "What is ...?" link does this). Escape or Close shuts it and focus
+  opened from any page: shell.terms = '' opens it at the top, shell.terms = '<word or its key>' opens it scrolled to
+  that word, highlighted and focused (#/guide?term=<word>, where every help tip's glossary link points, does this). Escape or Close shuts it and focus
   goes back to what had it before. Holds the page's keys while open (ui.block).
 -->
 <script lang="ts">
@@ -10,19 +10,19 @@
   import { Button } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import { shell } from './shell.svelte';
-  import { GLOSSARY, GROUPS, termAnchor, termsIn, type TermKey } from '../copy/glossary';
+  import { GROUPS, termAnchor, termOf, termsIn } from '../copy/glossary';
 
   const open = $derived(shell.terms != null);
-  const at = $derived(shell.terms && shell.terms in GLOSSARY ? (shell.terms as TermKey) : null);
+  const at = $derived(termOf(shell.terms)?.key ?? null);
   let back: HTMLElement | null = null;
   let box = $state<HTMLElement | null>(null);
 
   // What had focus when it opened gets it back on close.
-  $effect.pre(() => { if (open) { back = document.activeElement as HTMLElement | null; return ui.block(); } });
+  $effect.pre(() => { if (open) { back = shell.termsBack ?? (document.activeElement as HTMLElement | null); shell.termsBack = null; return ui.block(); } });
   // A new word asked for while the dialog is already open moves to it too.
   $effect(() => { const k = at; if (open && box) void show(k); });
 
-  async function show(k: TermKey | null) {
+  async function show(k: string | null) {
     await tick();
     if (!box) return;
     const row = k ? box.querySelector<HTMLElement>('#' + termAnchor(k)) : null;

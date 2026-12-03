@@ -12,7 +12,7 @@
   import { Button, ConfirmDialog } from '@platform/ui/components';
   import { MediaQuery } from 'svelte/reactivity';
   import { ui } from '@platform/ui/context';
-  import type { SheetColumn } from '@platform/ui/components';
+  import type { TableColumn } from '../lib/components/Table.svelte';
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
   import Table from '../lib/components/Table.svelte';
@@ -96,7 +96,7 @@
     : `You keep ${plural(mine.length, 'wallet')} here. ${privateN === 0 ? (mine.length === 1 ? 'It is public.' : 'All are public.') : privateN === mine.length ? (mine.length === 1 ? 'It is private.' : 'All are private.') : `${num(privateN)} ${privateN === 1 ? 'is' : 'are'} private.`}`);
 
   // ---- tables ----------------------------------------------------------------------------------------------------
-  const walletCols: SheetColumn<Wallet>[] = [
+  const walletCols: TableColumn<Wallet>[] = [
     { key: 'name', label: 'Name', sortable: true, sortValue: (w) => nameOf(w).toLowerCase() },
     { key: 'address', label: 'Address', mono: true, width: '120px' },
     { key: 'who', label: 'Who can see it', width: '130px' },
@@ -105,7 +105,7 @@
     { key: 'status', label: 'Report', width: '150px' },
   ];
   type LinkRow = ShareLink & Record<string, unknown>;
-  const linkCols: SheetColumn<LinkRow>[] = [
+  const linkCols: TableColumn<LinkRow>[] = [
     { key: 'name', label: 'Wallet' },
     { key: 'token', label: 'Link', mono: true, width: '120px' },
     { key: 'madeAt', label: 'Made', width: '110px' },
@@ -128,7 +128,7 @@
     return rows;
   });
   const keptPick = $derived(kept.find((k) => k.id === pickKept) ?? null);
-  const keptCols: SheetColumn<Kept>[] = [
+  const keptCols: TableColumn<Kept>[] = [
     { key: 'what', label: 'What Tare keeps' },
     { key: 'now', label: 'Now', align: 'right', width: '120px' },
     { key: 'how', label: 'For how long', width: '200px' },
