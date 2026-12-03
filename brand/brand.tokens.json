@@ -1,0 +1,1171 @@
+{
+  "$description": "Tare's brand for the platform token builder (DESIGN-LANGUAGE rev 4, HANDOFF section 2): light first, white cards on a cool page, a deep ink primary, and one berry ramp (hue 348) that means cost and nothing else. Shared groups map the platform's semantic slots onto Tare's own tokens by reference; the paper and night groups hold the values. New names (bg.card, bg.sunk, tare.*, ok.*, shadow.raised, layer.cursor, text.title, layout.stage...) come out of the build as CSS custom properties next to the platform's. Build: node platform/design/scripts/build-tokens.mjs --brand brand/brand.tokens.json --brand-fonts brand/fonts --out web/src/generated --fonts web/public/fonts",
+  "theme": {
+    "default": "paper"
+  },
+  "fonts": {
+    "shared": false,
+    "faces": [
+      {
+        "family": "IBM Plex Sans",
+        "file": "ibm-plex-sans-latin-400-normal.woff2",
+        "weight": 400
+      },
+      {
+        "family": "IBM Plex Sans",
+        "file": "ibm-plex-sans-latin-500-normal.woff2",
+        "weight": 500
+      },
+      {
+        "family": "IBM Plex Sans",
+        "file": "ibm-plex-sans-latin-600-normal.woff2",
+        "weight": 600
+      },
+      {
+        "family": "IBM Plex Mono",
+        "file": "ibm-plex-mono-latin-400-normal.woff2",
+        "weight": 400
+      },
+      {
+        "family": "IBM Plex Mono",
+        "file": "ibm-plex-mono-latin-500-normal.woff2",
+        "weight": 500
+      }
+    ]
+  },
+  "font": {
+    "sans": {
+      "$value": [
+        "IBM Plex Sans",
+        "system-ui",
+        "-apple-system",
+        "Segoe UI",
+        "sans-serif"
+      ],
+      "$description": "Every word on the screen."
+    },
+    "mono": {
+      "$value": [
+        "IBM Plex Mono",
+        "ui-monospace",
+        "SF Mono",
+        "Menlo",
+        "monospace"
+      ],
+      "$description": "Addresses, signatures and hashes only, never UI text."
+    }
+  },
+  "bg": {
+    "subtle": {
+      "$value": "{bg.sunk}"
+    },
+    "popover": {
+      "$value": "{bg.float}"
+    },
+    "surface": {
+      "$value": "{bg.card}"
+    },
+    "muted": {
+      "$value": "{bg.sunk}"
+    },
+    "inset": {
+      "$value": "{bg.sunk}"
+    },
+    "panel": {
+      "$value": "{bg.card}",
+      "$description": "The detail panel (Tare --bg-card)."
+    },
+    "element": {
+      "DEFAULT": {
+        "$value": "{bg.hover}"
+      },
+      "hover": {
+        "$value": "{bg.press}"
+      },
+      "active": {
+        "$value": "{bg.press}"
+      }
+    },
+    "success": {
+      "DEFAULT": {
+        "$value": "{ok.soft}"
+      },
+      "subtle": {
+        "$value": "{ok.soft}"
+      }
+    },
+    "warning": {
+      "DEFAULT": {
+        "$value": "{warning.soft}"
+      },
+      "subtle": {
+        "$value": "{warning.soft}"
+      }
+    },
+    "danger": {
+      "DEFAULT": {
+        "$value": "{danger.soft}"
+      },
+      "subtle": {
+        "$value": "{danger.soft}"
+      }
+    }
+  },
+  "fg": {
+    "on-solid": {
+      "$value": "{on-primary}"
+    },
+    "success": {
+      "DEFAULT": {
+        "$value": "{ok.DEFAULT}"
+      },
+      "strong": {
+        "$value": "{ok.DEFAULT}"
+      }
+    },
+    "warning": {
+      "DEFAULT": {
+        "$value": "{warning.DEFAULT}"
+      },
+      "strong": {
+        "$value": "{warning.DEFAULT}"
+      }
+    },
+    "danger": {
+      "DEFAULT": {
+        "$value": "{danger.DEFAULT}"
+      },
+      "strong": {
+        "$value": "{danger.DEFAULT}"
+      }
+    }
+  },
+  "solid": {
+    "DEFAULT": {
+      "$value": "{primary.DEFAULT}"
+    },
+    "hover": {
+      "$value": "{primary.hover}"
+    },
+    "contrast": {
+      "$value": "{on-primary}"
+    },
+    "neutral": {
+      "DEFAULT": {
+        "$value": "{border.strong}"
+      },
+      "hover": {
+        "$value": "{fg.muted}"
+      }
+    },
+    "accent": {
+      "DEFAULT": {
+        "$value": "{tare.DEFAULT}"
+      },
+      "hover": {
+        "$value": "{tare.ink}"
+      }
+    },
+    "success": {
+      "DEFAULT": {
+        "$value": "{ok.DEFAULT}"
+      },
+      "hover": {
+        "$value": "{ok.DEFAULT}"
+      }
+    },
+    "danger": {
+      "DEFAULT": {
+        "$value": "{danger.DEFAULT}"
+      },
+      "hover": {
+        "$value": "{danger.DEFAULT}"
+      }
+    },
+    "warning": {
+      "DEFAULT": {
+        "$value": "{warning.DEFAULT}"
+      },
+      "hover": {
+        "$value": "{warning.DEFAULT}"
+      }
+    }
+  },
+  "border": {
+    "danger": {
+      "DEFAULT": {
+        "$value": "{danger.DEFAULT}"
+      },
+      "subtle": {
+        "$value": "{danger.soft}"
+      },
+      "hover": {
+        "$value": "{danger.DEFAULT}"
+      }
+    }
+  },
+  "ring": {
+    "DEFAULT": {
+      "$value": "{tare.DEFAULT}",
+      "$description": "Focus is the one non-cost use of the berry."
+    },
+    "contrast": {
+      "$value": "oklch(0 0 0 / 0)",
+      "$description": "No contrast halo: the outline sits on white cards."
+    }
+  },
+  "link": {
+    "hover": {
+      "$value": "{fg.DEFAULT}"
+    }
+  },
+  "tooltip": {
+    "bg": {
+      "$value": "{bg.float}"
+    },
+    "border": {
+      "$value": "{border.subtle}"
+    }
+  },
+  "kbd": {
+    "bg": {
+      "$value": "{bg.sunk}"
+    }
+  },
+  "card": {
+    "bg": {
+      "$value": "{bg.card}"
+    },
+    "border": {
+      "$value": "{border.subtle}"
+    }
+  },
+  "tool": {
+    "on": {
+      "bg": {
+        "$value": "{primary.DEFAULT}"
+      },
+      "fg": {
+        "$value": "{on-primary}"
+      }
+    }
+  },
+  "btn": {
+    "border": {
+      "DEFAULT": {
+        "$value": "{border.subtle}"
+      },
+      "quiet": {
+        "$value": "{border.subtle}"
+      }
+    },
+    "neutral": {
+      "fill": {
+        "DEFAULT": {
+          "$value": "{bg.hover}"
+        },
+        "fg": {
+          "$value": "{fg.DEFAULT}"
+        }
+      }
+    },
+    "primary": {
+      "bg": {
+        "$value": "{primary.DEFAULT}"
+      },
+      "fg": {
+        "$value": "{on-primary}"
+      },
+      "fill": {
+        "DEFAULT": {
+          "$value": "{primary.hover}"
+        },
+        "fg": {
+          "$value": "{on-primary}"
+        }
+      }
+    },
+    "danger": {
+      "fill": {
+        "DEFAULT": {
+          "$value": "{danger.soft}"
+        },
+        "fg": {
+          "$value": "{danger.DEFAULT}"
+        }
+      }
+    },
+    "ghost": {
+      "fill": {
+        "DEFAULT": {
+          "$value": "{bg.hover}"
+        },
+        "fg": {
+          "$value": "{fg.DEFAULT}"
+        }
+      }
+    }
+  },
+  "radius": {
+    "xs": {
+      "$value": "6px"
+    },
+    "sm": {
+      "$value": "8px"
+    },
+    "md": {
+      "$value": "10px",
+      "$description": "Controls: buttons, fields, segments, menu rows."
+    },
+    "lg": {
+      "$value": "16px",
+      "$description": "Cards."
+    },
+    "xl": {
+      "$value": "20px",
+      "$description": "The sidebar, dialogs and the phone sheet."
+    },
+    "pill": {
+      "$value": "999px"
+    },
+    "chip": {
+      "$value": "{radius.pill}",
+      "$description": "State chips are pills."
+    }
+  },
+  "text": {
+    "h1": {
+      "$value": "20px",
+      "$description": "Panel titles."
+    },
+    "h1-lh": {
+      "$value": "28px"
+    },
+    "h2": {
+      "$value": "16px",
+      "$description": "Card titles and the top bar's page name."
+    },
+    "h2-lh": {
+      "$value": "22px"
+    },
+    "small": {
+      "$value": "{text.secondary}",
+      "$description": "Small text, 13/18."
+    },
+    "small-lh": {
+      "$value": "{text.secondary-lh}"
+    },
+    "caption": {
+      "$value": "{text.label}",
+      "$description": "Captions and chart labels, 12/16."
+    },
+    "caption-lh": {
+      "$value": "{text.label-lh}"
+    },
+    "title": {
+      "$value": "28px",
+      "$description": "The verdict sentence (Lede)."
+    },
+    "title-lh": {
+      "$value": "36px"
+    },
+    "title-hand": {
+      "$value": "22px"
+    },
+    "title-hand-lh": {
+      "$value": "30px"
+    },
+    "hero": {
+      "$value": "44px",
+      "$description": "The one big number per screen (CostCard)."
+    },
+    "hero-lh": {
+      "$value": "52px"
+    },
+    "hero-hand": {
+      "$value": "36px"
+    },
+    "hero-hand-lh": {
+      "$value": "44px"
+    },
+    "promise": {
+      "$value": "36px",
+      "$description": "The promise line on Check a wallet."
+    },
+    "promise-lh": {
+      "$value": "44px"
+    },
+    "promise-hand": {
+      "$value": "26px"
+    },
+    "promise-hand-lh": {
+      "$value": "34px"
+    }
+  },
+  "tracking": {
+    "title": {
+      "$value": "-0.015em"
+    },
+    "hero": {
+      "$value": "-0.025em"
+    },
+    "h1": {
+      "$value": "-0.01em"
+    }
+  },
+  "layout": {
+    "topbar": {
+      "$value": "64px"
+    },
+    "topbar-hand": {
+      "$value": "56px",
+      "$description": "The top bar under 1024 px."
+    },
+    "sidebar": {
+      "$value": "248px",
+      "$description": "The floating sidebar card."
+    },
+    "inspector": {
+      "$value": "360px",
+      "$description": "The detail panel, a sticky card."
+    },
+    "inspector-wide": {
+      "$value": "360px"
+    },
+    "tabbar": {
+      "$value": "64px"
+    },
+    "content-max": {
+      "$value": "1200px"
+    },
+    "stage": {
+      "$value": "340px",
+      "$description": "The Stage's chart well."
+    },
+    "sheet": {
+      "$value": "56dvh",
+      "$description": "The phone bottom sheet."
+    }
+  },
+  "space": {
+    "gutter": {
+      "$value": "16px",
+      "$description": "Phone gutter."
+    },
+    "gutter-desk": {
+      "$value": "32px",
+      "$description": "Desk gutter."
+    },
+    "section": {
+      "$value": "20px",
+      "$description": "Between cards."
+    },
+    "card": {
+      "$value": "20px",
+      "$description": "Card padding."
+    },
+    "card-hand": {
+      "$value": "16px",
+      "$description": "Card padding on the phone."
+    },
+    "cell": {
+      "$value": "12px"
+    },
+    "inset": {
+      "$value": "20px"
+    }
+  },
+  "row": {
+    "data": {
+      "$value": "44px"
+    },
+    "touch": {
+      "$value": "52px",
+      "$description": "Table rows on the phone."
+    },
+    "head": {
+      "$value": "36px"
+    },
+    "nav": {
+      "$value": "36px"
+    }
+  },
+  "control": {
+    "xs": {
+      "$value": "22px",
+      "$description": "State chips."
+    },
+    "sm": {
+      "$value": "28px"
+    },
+    "md": {
+      "$value": "36px"
+    },
+    "lg": {
+      "$value": "48px"
+    },
+    "field": {
+      "$value": "36px"
+    },
+    "tool": {
+      "$value": "32px"
+    },
+    "hand": {
+      "$value": "44px",
+      "$description": "Controls on the phone."
+    }
+  },
+  "motion": {
+    "settle": {
+      "$value": "420ms",
+      "$description": "The cost split travels to its new widths."
+    },
+    "trace": {
+      "$value": "400ms"
+    },
+    "turn-out": {
+      "$value": "160ms"
+    },
+    "turn-in": {
+      "$value": "320ms"
+    },
+    "sheet": {
+      "$value": "240ms",
+      "$description": "The phone bottom sheet."
+    },
+    "theme": {
+      "$value": "300ms",
+      "$description": "Theme cross-fade."
+    }
+  },
+  "paper": {
+    "bg": {
+      "app": {
+        "$value": "oklch(0.972 0.004 250)",
+        "$type": "color",
+        "$description": "The page (Tare --bg-app)."
+      },
+      "card": {
+        "$value": "oklch(1 0 0)",
+        "$type": "color",
+        "$description": "Cards, the sidebar, the detail panel (Tare --bg-card)."
+      },
+      "float": {
+        "$value": "oklch(1 0 0)",
+        "$type": "color",
+        "$description": "Menus and dialogs (Tare --bg-float)."
+      },
+      "sunk": {
+        "$value": "oklch(0.962 0.005 250)",
+        "$type": "color",
+        "$description": "Chart wells, segmented tracks, the table head (Tare --bg-sunk)."
+      },
+      "hover": {
+        "$value": "oklch(0.950 0.005 250)",
+        "$type": "color",
+        "$description": "Hover layer (Tare --bg-hover)."
+      },
+      "press": {
+        "$value": "oklch(0.925 0.006 250)",
+        "$type": "color",
+        "$description": "Press layer (Tare --bg-press)."
+      }
+    },
+    "border": {
+      "DEFAULT": {
+        "$value": "oklch(0.835 0.008 250)",
+        "$type": "color",
+        "$description": "Control edges (Tare --border)."
+      },
+      "subtle": {
+        "$value": "oklch(0.918 0.005 250)",
+        "$type": "color",
+        "$description": "Card edges, row rules, gridlines (Tare --border-subtle)."
+      },
+      "hover": {
+        "$value": "oklch(0.750 0.010 255)",
+        "$type": "color",
+        "$description": "A control edge under the pointer."
+      },
+      "strong": {
+        "$value": "oklch(0.600 0.010 255)",
+        "$type": "color",
+        "$description": "Edges that need 3:1 (Tare --border-strong)."
+      }
+    },
+    "fg": {
+      "DEFAULT": {
+        "$value": "oklch(0.225 0.018 262)",
+        "$type": "color",
+        "$description": "Text (Tare --fg)."
+      },
+      "muted": {
+        "$value": "oklch(0.500 0.014 260)",
+        "$type": "color",
+        "$description": "Secondary text, 4.5:1 on card and page (Tare --fg-muted)."
+      },
+      "faint": {
+        "$value": "oklch(0.640 0.010 260)",
+        "$type": "color",
+        "$description": "Placeholders and axis units only, never body (Tare --fg-faint)."
+      }
+    },
+    "primary": {
+      "DEFAULT": {
+        "$value": "oklch(0.255 0.030 262)",
+        "$type": "color",
+        "$description": "The one primary button per view: deep ink blue, never the accent (Tare --primary)."
+      },
+      "hover": {
+        "$value": "oklch(0.330 0.040 262)",
+        "$type": "color",
+        "$description": "The primary button under the pointer."
+      }
+    },
+    "on-primary": {
+      "$value": "oklch(0.985 0.003 250)",
+      "$type": "color",
+      "$description": "Words on the primary fill (Tare --on-primary)."
+    },
+    "tare": {
+      "DEFAULT": {
+        "$value": "oklch(0.520 0.175 348)",
+        "$type": "color",
+        "$description": "Price impact, any total cost, the selected mark, focus (Tare --tare)."
+      },
+      "2": {
+        "$value": "oklch(0.680 0.140 348)",
+        "$type": "color",
+        "$description": "Timing: price moved while waiting (Tare --tare-2)."
+      },
+      "3": {
+        "$value": "oklch(0.840 0.075 348)",
+        "$type": "color",
+        "$description": "Fees and tips (Tare --tare-3)."
+      },
+      "soft": {
+        "$value": "oklch(0.960 0.022 348)",
+        "$type": "color",
+        "$description": "Tip boxes and highlight grounds (Tare --tare-soft)."
+      },
+      "ink": {
+        "$value": "oklch(0.440 0.160 348)",
+        "$type": "color",
+        "$description": "Cost figures in text (Tare --tare-ink)."
+      }
+    },
+    "fair": {
+      "$value": "oklch(0.225 0.018 262)",
+      "$type": "color",
+      "$description": "The fair price line is ink (Tare --fair)."
+    },
+    "ok": {
+      "DEFAULT": {
+        "$value": "oklch(0.500 0.120 150)",
+        "$type": "color",
+        "$description": "State word: fine (Tare --ok)."
+      },
+      "soft": {
+        "$value": "oklch(0.955 0.040 150)",
+        "$type": "color",
+        "$description": "State chip ground (Tare --ok-soft)."
+      }
+    },
+    "warning": {
+      "DEFAULT": {
+        "$value": "oklch(0.540 0.120 70)",
+        "$type": "color",
+        "$description": "State word: needs a look (Tare --warning)."
+      },
+      "soft": {
+        "$value": "oklch(0.960 0.050 85)",
+        "$type": "color",
+        "$description": "State chip ground (Tare --warning-soft)."
+      }
+    },
+    "danger": {
+      "DEFAULT": {
+        "$value": "oklch(0.530 0.190 27)",
+        "$type": "color",
+        "$description": "State word: wrong or stopped (Tare --danger)."
+      },
+      "soft": {
+        "$value": "oklch(0.955 0.030 27)",
+        "$type": "color",
+        "$description": "State chip ground (Tare --danger-soft)."
+      }
+    },
+    "layer": {
+      "cursor": {
+        "$value": "oklch(0.945 0.012 348 / 0.7)",
+        "$type": "color",
+        "$description": "The table's row cursor band (Tare --layer-cursor)."
+      },
+      "flash": {
+        "$value": "oklch(0.900 0.060 348 / 0.6)",
+        "$type": "color",
+        "$description": "A changed figure's highlighter (Tare --layer-flash)."
+      }
+    },
+    "scrim": {
+      "DEFAULT": {
+        "$value": "rgb(15 20 35 / 0.32)",
+        "$type": "color",
+        "$description": "Behind a dialog."
+      }
+    },
+    "shadow": {
+      "xs": {
+        "$value": "0 1px 1px 0 rgb(15 20 35 / 0.05)",
+        "$description": "Contact shadow of controls (Tare --shadow-card)."
+      },
+      "card": {
+        "$value": "0 1px 1px 0 rgb(15 20 35 / 0.05)",
+        "$description": "Cards on the page (Tare --shadow-card)."
+      },
+      "raised": {
+        "$value": "0 0 0 1px rgb(15 20 35 / 0.05), 0 1px 12px 0 rgb(15 20 35 / 0.06)",
+        "$description": "The floating sidebar (Tare --shadow-raised)."
+      },
+      "pop": {
+        "$value": "0 0 0 1px rgb(15 20 35 / 0.06), 0 4px 6px -2px rgb(15 20 35 / 0.05), 0 10px 15px -3px rgb(15 20 35 / 0.10)",
+        "$description": "Menus, the hint pill, the toast (Tare --shadow-pop)."
+      },
+      "dropdown": {
+        "$value": "0 0 0 1px rgb(15 20 35 / 0.06), 0 4px 6px -2px rgb(15 20 35 / 0.05), 0 10px 15px -3px rgb(15 20 35 / 0.10)",
+        "$description": "Menus (Tare --shadow-pop)."
+      },
+      "dialog": {
+        "$value": "0 0 0 1px rgb(15 20 35 / 0.06), 0 10px 10px -5px rgb(15 20 35 / 0.04), 0 20px 25px -5px rgb(15 20 35 / 0.12)",
+        "$description": "Dialogs and the phone sheet (Tare --shadow-dialog)."
+      },
+      "ambient": {
+        "$value": "0 0 0 1px rgb(15 20 35 / 0.05), 0 1px 12px 0 rgb(15 20 35 / 0.06)",
+        "$description": "Fallback floating shadow."
+      }
+    },
+    "solid": {
+      "accent": {
+        "contrast": {
+          "$value": "oklch(0.985 0.003 250)",
+          "$type": "color",
+          "$description": "Words on a berry fill."
+        }
+      },
+      "danger": {
+        "contrast": {
+          "$value": "oklch(0.985 0.003 250)",
+          "$type": "color",
+          "$description": "Words on a danger fill."
+        }
+      },
+      "success": {
+        "contrast": {
+          "$value": "oklch(0.985 0.003 250)",
+          "$type": "color",
+          "$description": "Words on an ok fill."
+        }
+      },
+      "warning": {
+        "contrast": {
+          "$value": "oklch(0.985 0.003 250)",
+          "$type": "color",
+          "$description": "Words on a warning fill."
+        }
+      }
+    },
+    "color": {
+      "accent": {
+        "1": {
+          "$value": "oklch(0.985 0.008 348)"
+        },
+        "2": {
+          "$value": "oklch(0.972 0.015 348)"
+        },
+        "3": {
+          "$value": "oklch(0.960 0.022 348)"
+        },
+        "4": {
+          "$value": "oklch(0.940 0.032 348)"
+        },
+        "5": {
+          "$value": "oklch(0.915 0.045 348)"
+        },
+        "6": {
+          "$value": "oklch(0.880 0.060 348)"
+        },
+        "7": {
+          "$value": "oklch(0.760 0.110 348)"
+        },
+        "8": {
+          "$value": "oklch(0.680 0.140 348)"
+        },
+        "9": {
+          "$value": "oklch(0.520 0.175 348)"
+        },
+        "10": {
+          "$value": "oklch(0.480 0.170 348)"
+        },
+        "11": {
+          "$value": "oklch(0.440 0.160 348)"
+        },
+        "12": {
+          "$value": "oklch(0.300 0.100 348)"
+        }
+      },
+      "neutral": {
+        "1": {
+          "$value": "oklch(0.972 0.004 250)"
+        },
+        "2": {
+          "$value": "oklch(0.962 0.005 250)"
+        },
+        "3": {
+          "$value": "oklch(0.950 0.005 250)"
+        },
+        "4": {
+          "$value": "oklch(0.925 0.006 250)"
+        },
+        "5": {
+          "$value": "oklch(0.915 0.006 250)"
+        },
+        "6": {
+          "$value": "oklch(0.918 0.005 250)"
+        },
+        "7": {
+          "$value": "oklch(0.835 0.008 250)"
+        },
+        "8": {
+          "$value": "oklch(0.750 0.010 255)"
+        },
+        "9": {
+          "$value": "oklch(0.600 0.010 255)"
+        },
+        "10": {
+          "$value": "oklch(0.550 0.012 258)"
+        },
+        "11": {
+          "$value": "oklch(0.500 0.014 260)"
+        },
+        "12": {
+          "$value": "oklch(0.225 0.018 262)"
+        }
+      }
+    }
+  },
+  "night": {
+    "bg": {
+      "app": {
+        "$value": "oklch(0.165 0.010 262)",
+        "$type": "color",
+        "$description": "The page (Tare --bg-app)."
+      },
+      "card": {
+        "$value": "oklch(0.205 0.012 262)",
+        "$type": "color",
+        "$description": "Cards, the sidebar, the detail panel (Tare --bg-card)."
+      },
+      "float": {
+        "$value": "oklch(0.235 0.013 262)",
+        "$type": "color",
+        "$description": "Menus and dialogs (Tare --bg-float)."
+      },
+      "sunk": {
+        "$value": "oklch(0.185 0.011 262)",
+        "$type": "color",
+        "$description": "Chart wells, segmented tracks, the table head (Tare --bg-sunk)."
+      },
+      "hover": {
+        "$value": "oklch(0.255 0.013 262)",
+        "$type": "color",
+        "$description": "Hover layer (Tare --bg-hover)."
+      },
+      "press": {
+        "$value": "oklch(0.290 0.014 262)",
+        "$type": "color",
+        "$description": "Press layer (Tare --bg-press)."
+      }
+    },
+    "border": {
+      "DEFAULT": {
+        "$value": "oklch(0.380 0.014 262)",
+        "$type": "color",
+        "$description": "Control edges (Tare --border)."
+      },
+      "subtle": {
+        "$value": "oklch(0.285 0.013 262)",
+        "$type": "color",
+        "$description": "Card edges, row rules, gridlines (Tare --border-subtle)."
+      },
+      "hover": {
+        "$value": "oklch(0.470 0.014 262)",
+        "$type": "color",
+        "$description": "A control edge under the pointer."
+      },
+      "strong": {
+        "$value": "oklch(0.560 0.014 262)",
+        "$type": "color",
+        "$description": "Edges that need 3:1 (Tare --border-strong)."
+      }
+    },
+    "fg": {
+      "DEFAULT": {
+        "$value": "oklch(0.955 0.005 250)",
+        "$type": "color",
+        "$description": "Text (Tare --fg)."
+      },
+      "muted": {
+        "$value": "oklch(0.730 0.012 255)",
+        "$type": "color",
+        "$description": "Secondary text, 4.5:1 on card and page (Tare --fg-muted)."
+      },
+      "faint": {
+        "$value": "oklch(0.600 0.012 255)",
+        "$type": "color",
+        "$description": "Placeholders and axis units only, never body (Tare --fg-faint)."
+      }
+    },
+    "primary": {
+      "DEFAULT": {
+        "$value": "oklch(0.925 0.012 250)",
+        "$type": "color",
+        "$description": "The one primary button per view: deep ink blue, never the accent (Tare --primary)."
+      },
+      "hover": {
+        "$value": "oklch(0.985 0.005 250)",
+        "$type": "color",
+        "$description": "The primary button under the pointer."
+      }
+    },
+    "on-primary": {
+      "$value": "oklch(0.200 0.020 262)",
+      "$type": "color",
+      "$description": "Words on the primary fill (Tare --on-primary)."
+    },
+    "tare": {
+      "DEFAULT": {
+        "$value": "oklch(0.740 0.150 348)",
+        "$type": "color",
+        "$description": "Price impact, any total cost, the selected mark, focus (Tare --tare)."
+      },
+      "2": {
+        "$value": "oklch(0.600 0.130 348)",
+        "$type": "color",
+        "$description": "Timing: price moved while waiting (Tare --tare-2)."
+      },
+      "3": {
+        "$value": "oklch(0.450 0.080 348)",
+        "$type": "color",
+        "$description": "Fees and tips (Tare --tare-3)."
+      },
+      "soft": {
+        "$value": "oklch(0.290 0.060 348)",
+        "$type": "color",
+        "$description": "Tip boxes and highlight grounds (Tare --tare-soft)."
+      },
+      "ink": {
+        "$value": "oklch(0.850 0.090 348)",
+        "$type": "color",
+        "$description": "Cost figures in text (Tare --tare-ink)."
+      }
+    },
+    "fair": {
+      "$value": "oklch(0.955 0.005 250)",
+      "$type": "color",
+      "$description": "The fair price line is ink (Tare --fair)."
+    },
+    "ok": {
+      "DEFAULT": {
+        "$value": "oklch(0.780 0.130 150)",
+        "$type": "color",
+        "$description": "State word: fine (Tare --ok)."
+      },
+      "soft": {
+        "$value": "oklch(0.300 0.050 150)",
+        "$type": "color",
+        "$description": "State chip ground (Tare --ok-soft)."
+      }
+    },
+    "warning": {
+      "DEFAULT": {
+        "$value": "oklch(0.820 0.120 80)",
+        "$type": "color",
+        "$description": "State word: needs a look (Tare --warning)."
+      },
+      "soft": {
+        "$value": "oklch(0.310 0.050 80)",
+        "$type": "color",
+        "$description": "State chip ground (Tare --warning-soft)."
+      }
+    },
+    "danger": {
+      "DEFAULT": {
+        "$value": "oklch(0.740 0.150 27)",
+        "$type": "color",
+        "$description": "State word: wrong or stopped (Tare --danger)."
+      },
+      "soft": {
+        "$value": "oklch(0.310 0.070 27)",
+        "$type": "color",
+        "$description": "State chip ground (Tare --danger-soft)."
+      }
+    },
+    "layer": {
+      "cursor": {
+        "$value": "oklch(0.300 0.050 348 / 0.6)",
+        "$type": "color",
+        "$description": "The table's row cursor band (Tare --layer-cursor)."
+      },
+      "flash": {
+        "$value": "oklch(0.400 0.090 348 / 0.6)",
+        "$type": "color",
+        "$description": "A changed figure's highlighter (Tare --layer-flash)."
+      }
+    },
+    "scrim": {
+      "DEFAULT": {
+        "$value": "rgb(0 0 0 / 0.55)",
+        "$type": "color",
+        "$description": "Behind a dialog."
+      }
+    },
+    "shadow": {
+      "xs": {
+        "$value": "0 1px 1px 0 rgb(0 0 0 / 0.20)",
+        "$description": "Contact shadow of controls (Tare --shadow-card)."
+      },
+      "card": {
+        "$value": "0 1px 1px 0 rgb(0 0 0 / 0.20)",
+        "$description": "Cards on the page (Tare --shadow-card)."
+      },
+      "raised": {
+        "$value": "0 0 0 1px rgb(255 255 255 / 0.04), 0 1px 12px 0 rgb(0 0 0 / 0.30)",
+        "$description": "The floating sidebar (Tare --shadow-raised)."
+      },
+      "pop": {
+        "$value": "0 0 0 1px rgb(255 255 255 / 0.06), 0 10px 15px -3px rgb(0 0 0 / 0.40)",
+        "$description": "Menus, the hint pill, the toast (Tare --shadow-pop)."
+      },
+      "dropdown": {
+        "$value": "0 0 0 1px rgb(255 255 255 / 0.06), 0 10px 15px -3px rgb(0 0 0 / 0.40)",
+        "$description": "Menus (Tare --shadow-pop)."
+      },
+      "dialog": {
+        "$value": "0 0 0 1px rgb(255 255 255 / 0.06), 0 20px 25px -5px rgb(0 0 0 / 0.50)",
+        "$description": "Dialogs and the phone sheet (Tare --shadow-dialog)."
+      },
+      "ambient": {
+        "$value": "0 0 0 1px rgb(255 255 255 / 0.04), 0 1px 12px 0 rgb(0 0 0 / 0.30)",
+        "$description": "Fallback floating shadow."
+      }
+    },
+    "solid": {
+      "accent": {
+        "contrast": {
+          "$value": "oklch(0.200 0.020 262)",
+          "$type": "color",
+          "$description": "Words on a berry fill."
+        }
+      },
+      "danger": {
+        "contrast": {
+          "$value": "oklch(0.200 0.020 262)",
+          "$type": "color",
+          "$description": "Words on a danger fill."
+        }
+      },
+      "success": {
+        "contrast": {
+          "$value": "oklch(0.200 0.020 262)",
+          "$type": "color",
+          "$description": "Words on an ok fill."
+        }
+      },
+      "warning": {
+        "contrast": {
+          "$value": "oklch(0.200 0.020 262)",
+          "$type": "color",
+          "$description": "Words on a warning fill."
+        }
+      }
+    },
+    "color": {
+      "accent": {
+        "1": {
+          "$value": "oklch(0.190 0.020 348)"
+        },
+        "2": {
+          "$value": "oklch(0.225 0.035 348)"
+        },
+        "3": {
+          "$value": "oklch(0.290 0.060 348)"
+        },
+        "4": {
+          "$value": "oklch(0.320 0.070 348)"
+        },
+        "5": {
+          "$value": "oklch(0.360 0.080 348)"
+        },
+        "6": {
+          "$value": "oklch(0.400 0.085 348)"
+        },
+        "7": {
+          "$value": "oklch(0.450 0.080 348)"
+        },
+        "8": {
+          "$value": "oklch(0.600 0.130 348)"
+        },
+        "9": {
+          "$value": "oklch(0.740 0.150 348)"
+        },
+        "10": {
+          "$value": "oklch(0.800 0.130 348)"
+        },
+        "11": {
+          "$value": "oklch(0.850 0.090 348)"
+        },
+        "12": {
+          "$value": "oklch(0.920 0.040 348)"
+        }
+      },
+      "neutral": {
+        "1": {
+          "$value": "oklch(0.165 0.010 262)"
+        },
+        "2": {
+          "$value": "oklch(0.185 0.011 262)"
+        },
+        "3": {
+          "$value": "oklch(0.255 0.013 262)"
+        },
+        "4": {
+          "$value": "oklch(0.290 0.014 262)"
+        },
+        "5": {
+          "$value": "oklch(0.310 0.014 262)"
+        },
+        "6": {
+          "$value": "oklch(0.285 0.013 262)"
+        },
+        "7": {
+          "$value": "oklch(0.380 0.014 262)"
+        },
+        "8": {
+          "$value": "oklch(0.470 0.014 262)"
+        },
+        "9": {
+          "$value": "oklch(0.560 0.014 262)"
+        },
+        "10": {
+          "$value": "oklch(0.650 0.013 258)"
+        },
+        "11": {
+          "$value": "oklch(0.730 0.012 255)"
+        },
+        "12": {
+          "$value": "oklch(0.955 0.005 250)"
+        }
+      }
+    }
+  }
+}
