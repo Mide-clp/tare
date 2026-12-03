@@ -65,6 +65,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("DELETE /api/auth", s.signOut)
 	m.HandleFunc("GET /api/me", s.me)
 	m.HandleFunc("DELETE /api/me", s.deleteMe)
+	m.HandleFunc("GET /api/me/shares", s.myShares)
+	m.HandleFunc("DELETE /api/me/shares/{share_id}", s.turnOffShare)
 	m.HandleFunc("POST /api/me/stop", s.userStop(true))
 	m.HandleFunc("POST /api/me/resume", s.userStop(false))
 	m.HandleFunc("GET /api/admin/usage", s.admin(s.adminUsage))

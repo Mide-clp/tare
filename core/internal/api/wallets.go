@@ -87,6 +87,9 @@ func (s *Server) labelled(w Wallet, err error) (Wallet, error) {
 // canRead: a public report, a report nobody made private, its private
 // owner, or someone holding a live share link.
 func (s *Server) canRead(ctx context.Context, who accounts.Who, wl Wallet, share string) bool {
+	if share != "" {
+		s.countShareOpen(ctx, who, wl.ID, share)
+	}
 	if wl.Public || wl.privateOwner == nil {
 		return true
 	}
