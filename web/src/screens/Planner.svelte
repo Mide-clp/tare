@@ -267,7 +267,7 @@
         saves={reading ? { label: 'Splitting saves', value: Math.max(0, reading.split.saves_sol) } : null}>
         {#snippet action()}
           {#if reading && reading.split.trades > 1}
-            <Button variant={useSplit ? 'neutral' : 'primary'} glyph={useSplit ? undefined : 'columns-2'} onclick={toggleSplit} aria-keyshortcuts="x">
+            <Button variant={useSplit || reading.split.saves_sol <= 0 ? 'neutral' : 'primary'} glyph={useSplit ? undefined : 'columns-2'} onclick={toggleSplit} aria-keyshortcuts="x">
               {useSplit ? 'Back to one trade' : `Split into ${reading.split.trades} trades`}
             </Button>
           {/if}

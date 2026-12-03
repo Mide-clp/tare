@@ -163,7 +163,7 @@
         {#if loadErr && !svc}Admin could not read the service just now. Users' pages are not affected.
         {:else if !svc}Reading the service.
         {:else if svc.stopped}New reads are paused for everyone. Reports already made stay open.
-        {:else if down.length}Tare is running, but {sourceName(down[0].kind)} is not answering{down[0].last_error ? `: ${down[0].last_error}` : '.'}
+        {:else if down.length}Tare is running, but {sourceName(down[0].kind)} is not answering. Its last error is in the panel.
         {:else if recorded}Tare is running on recorded data: CoinGecko and Solana answers come from the recording.
         {:else}Tare is running. CoinGecko and the Solana node are answering{use?.working ? `, and ${use.working === 1 ? '1 read is' : `${num(use.working)} reads are`} in progress` : ''}.{/if}
       </Lede>
