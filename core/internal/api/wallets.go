@@ -75,8 +75,17 @@ func (s *Server) walletByID(ctx context.Context, who accounts.Who, id int64) (Wa
 	return s.labelled(scanWallet(s.DB.QueryRow(ctx, walletSQL+`where w.id = $3`, who.UserID, who.VisitorHash, id)))
 }
 
-// labelled says when a report is served from recorded data.
+// SampleWalletLabel is the sample wallet's name (PRODUCT-VOICE: "sample wallet").
+const SampleWalletLabel = "Sample wallet"
+
+// labelled names the sample wallet and says when a report is served from
+// recorded data.
 func (s *Server) labelled(w Wallet, err error) (Wallet, error) {
+	if err == nil && w.Demo {
+		// one name for it on every screen, whatever the recording called it
+		l := SampleWalletLabel
+		w.Label = &l
+	}
 	if err == nil && w.source == "replay" && s.Info.DemoLabel != "" {
 		l := s.Info.DemoLabel
 		w.DataLabel = &l

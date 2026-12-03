@@ -40,9 +40,9 @@ export const HELP = {
   'When': ['When it happened, in UTC.', null],
   'Trades': ['How many trades this counts.', 'trade'],
   'Trade': ['One swap of one token for another.', 'trade'],
-  'Sample data': ['These pages show a made-up wallet so you can try Tare. Nothing here is your money.', 'sample wallet'],
-  'Example': ['A made-up wallet, shown so you can see what Tare tells you before you check your own.', 'sample wallet'],
-  'Sample wallet': ['A made-up wallet with a month of trades, so you can try Tare without your own.', 'sample wallet'],
+  'Sample data': ['These pages show a sample wallet with a month of real trades, so you can try Tare. Nothing here is your money.', 'sample wallet'], // draft: awaiting designer
+  'Example': ['A sample wallet with a month of real trades, shown so you can see what Tare tells you before you check your own.', 'sample wallet'], // draft: awaiting designer
+  'Sample wallet': ['A sample wallet with a month of real trades, so you can try Tare without your own.', 'sample wallet'],
 
   /* ---- how sure ---- */
   'Very sure': ['Other trades landed within seconds of yours, so the fair price is close.', 'how sure'],
@@ -53,7 +53,7 @@ export const HELP = {
   'How sure': ['How close the fair price behind this figure is, from very sure to rough.', 'how sure'],
 
   /* ---- Check a wallet ---- */
-  'start:Example': ['A made-up wallet, shown so you can see what Tare tells you before you check your own.', 'sample wallet'],
+  'start:Example': ['A sample wallet with a month of real trades, shown so you can see what Tare tells you before you check your own.', 'sample wallet'], // draft: awaiting designer
 
   /* ---- Your wallet ---- */
   'Your tokens': ['Each token this wallet traded this month, with what its sales made or lost.', null],

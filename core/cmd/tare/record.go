@@ -68,7 +68,7 @@ func recordDemo(ctx context.Context, dsn, out string, days int, create bool) (re
 	r := chain.NewLiveURL(rpcNow, rpcPace())
 	m := fixture.Manifest{
 		Label: "Recorded on " + now.Format("2 January 2006"), RecordedOn: now.Format("2006-01-02"), Now: now,
-		Wallet: wallet, WalletLabel: "Demo wallet", WindowFrom: now.AddDate(0, 0, -days), WindowTo: now, SOLUSDPool: pool,
+		Wallet: wallet, WalletLabel: "Sample wallet", WindowFrom: now.AddDate(0, 0, -days), WindowTo: now, SOLUSDPool: pool,
 	}
 	res, err := recorder.Run(ctx, db, c, r, out, m)
 	if err == nil {

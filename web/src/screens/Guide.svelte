@@ -61,6 +61,12 @@
   let estTried = '';
   let n = $state(0); // bumps on Try again
 
+  /** The sample's date, said as sample data: "Sample data, recorded on 3 December 2026." (PRODUCT-VOICE section 6). */
+  const dataLine = $derived.by(() => {
+    const l = live?.data_label;
+    if (!l) return null;
+    return /^Recorded on /.test(l) ? `Sample data, recorded on ${l.slice('Recorded on '.length)}.` : `${l}.`;
+  });
   const walletId = $derived(session.loaded ? (session.wallet?.id ?? 'demo') : null);
   $effect(() => {
     void n;
@@ -478,7 +484,7 @@
         {#if figs.length}
           <section class="gd-sec">
             <h3>{facts.demo === false ? 'In your report, now' : 'In the example, now'}</h3>{@render rows(figs)}
-            {#if live?.data_label}<p class="gd-hint gd-label">{live.data_label}.</p>{/if}
+            {#if dataLine}<p class="gd-hint gd-label">{dataLine}</p>{/if}
           </section>
         {/if}
         {#if p.id === 'coingecko'}<p class="gd-hint"><CoinGeckoAttribution variant="compact" /></p>{/if}
@@ -502,7 +508,7 @@
                 <div><dt><i class="gd-sw gd-split-fees"></i>Network fees and tips</dt><dd class="gd-num">{pct(trade.fees_bps)}</dd></div>
                 <div><dt>Cost, {sureWord(trade.grade)}</dt><dd><b class="gd-num gd-tare">{pct(trade.cost_bps)}</b></dd></div>
               </dl>
-              {#if live?.data_label}<p class="gd-hint gd-label">{live.data_label}.</p>{/if}
+              {#if dataLine}<p class="gd-hint gd-label">{dataLine}</p>{/if}
             {:else}
               <h3>One trade</h3>
             {/if}
