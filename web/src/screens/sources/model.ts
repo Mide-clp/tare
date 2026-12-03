@@ -15,7 +15,9 @@ export type CrossRow = { signature: string; at: string; token: string; detail: s
 export type Cross = {
   status: 'done' | 'pending' | 'not_in_recording' | 'unavailable' | string;
   checked_at: string | null; note: string; data_source: string; words?: string;
-  found_by_tare?: number; found_by_coingecko?: number; both?: number; agree_pct?: number;
+  /** In trades, as every other page counts them: Tare's trades, those whose transaction CoinGecko lists, the ones only
+   *  CoinGecko lists, and CoinGecko's list in trades (both plus its own). `words` is the one headline with both sides. */
+  found_by_tare?: number; found_by_coingecko?: number; both?: number; agree_pct?: number; trades?: number; only_coingecko_count?: number;
   only_tare?: CrossRow[]; only_coingecko?: CrossRow[];
 };
 

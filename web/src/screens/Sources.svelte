@@ -144,8 +144,9 @@
       <section class="hero card" aria-label="How well Tare and CoinGecko agree">
         <div class="hero-read">
           {#if crossDone && cross}
+            {@const more = cross.only_coingecko_count ?? 0}
             <span class="hero-fig"><span class="fig-v">{num(cross.both)}</span></span>
-            <span class="hero-sub">of the {num(cross.found_by_tare)} trades Tare found match CoinGecko's</span>
+            <span class="hero-sub">of the {plural(cross.found_by_tare ?? 0, 'trade')} Tare found {cross.both === 1 ? 'is' : 'are'} in CoinGecko's list for this wallet{more > 0 ? `, and CoinGecko lists ${num(more)} more` : ''}</span>
             <span class="hero-cg"><CoinGeckoAttribution variant="compact" /></span>
           {:else if cross}
             <span class="hero-fig none">Not checked</span>
@@ -190,7 +191,6 @@
             <span class="bc-q">Does CoinGecko see the same trades? <StateChip tone={crossTone}>{toneWord(crossTone)}</StateChip></span>
             {#if crossDone && cross}
               <span class="bc-big">{num(cross.both)} of {num(cross.found_by_tare)} trades</span>
-              <span class="bc-s">{cross.words}</span>
               <CheckScale tare={cross.found_by_tare ?? 0} coingecko={cross.found_by_coingecko ?? 0} label="Trades found" />
             {:else}
               <span class="bc-s">{cross?.words ?? (walletId ? 'Reading the check.' : 'No report in view.')}</span>

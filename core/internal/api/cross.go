@@ -40,7 +40,7 @@ func (s *Server) crossCheck(w http.ResponseWriter, r *http.Request) {
 		st = *status
 	}
 	out := map[string]any{"status": st, "checked_at": at, "data_source": "Data by CoinGecko API",
-		"note": "Compared by transaction: CoinGecko lists a routed swap once per pool it crossed, Tare once per token bought or sold."}
+		"note": "Matched by the Solana transaction each trade is in: CoinGecko lists a trade once per pool it crossed, Tare once per token bought or sold."}
 	if st != "done" {
 		if st == "" {
 			out["status"] = "pending"
@@ -49,18 +49,24 @@ func (s *Server) crossCheck(w http.ResponseWriter, r *http.Request) {
 		ok(w, out)
 		return
 	}
-	var tare, cg, both int
-	err := s.DB.QueryRow(ctx, `with t as (select distinct signature from swaps where wallet_id = $1 and coalesce(left_out_reason, '') <> 'failed_tx'),
+	// Counted in trades, as every other page counts them (one per token bought
+	// or sold), and matched by transaction: one transaction can hold two
+	// trades, and CoinGecko lists a routed swap once per pool it crossed.
+	var tare, cgTx, bothTx, trades, matched, cgOnly int
+	err := s.DB.QueryRow(ctx, `with t as (select signature from swaps where wallet_id = $1 and coalesce(left_out_reason, '') <> 'failed_tx'),
 		c as (select distinct tx_hash as signature from cg_wallet_trades where wallet_id = $1)
-		select (select count(*) from t), (select count(*) from c), (select count(*) from t join c using (signature))`, wl.ID).Scan(&tare, &cg, &both)
+		select (select count(distinct signature) from t), (select count(*) from c),
+			(select count(*) from (select distinct signature from t) d join c using (signature)),
+			(select count(*) from t), (select count(*) from t join c using (signature)),
+			(select count(*) from c where not exists (select 1 from t where t.signature = c.signature))`, wl.ID).
+		Scan(&tare, &cgTx, &bothTx, &trades, &matched, &cgOnly)
 	if err != nil {
 		s.dbFail(w, err)
 		return
 	}
-	union := tare + cg - both
 	agree := 100.0
-	if union > 0 {
-		agree = 100 * float64(both) / float64(union)
+	if trades+cgOnly > 0 {
+		agree = 100 * float64(matched) / float64(trades+cgOnly)
 	}
 	onlyTare, onlyCG := []crossRow{}, []crossRow{}
 	rows, err := s.DB.Query(ctx, `select distinct on (s.signature) s.signature, s.block_time, s.mint,
@@ -98,8 +104,51 @@ func (s *Server) crossCheck(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	rows.Close()
-	out["found_by_tare"], out["found_by_coingecko"], out["both"], out["agree_pct"] = tare, cg, both, agree
-	out["words"] = fmt.Sprintf("%d found by Tare, %d by CoinGecko, %.1f%% agree.", tare, cg, agree)
+	// trades: Tare's trades; both: those whose transaction CoinGecko lists;
+	// only_coingecko_count: transactions only CoinGecko lists, each counted
+	// as one trade; found_by_coingecko: CoinGecko's list in trades (both
+	// plus those). The transaction counts stay for the record.
+	out["trades"], out["both"], out["only_coingecko_count"] = trades, matched, cgOnly
+	out["found_by_tare"], out["found_by_coingecko"], out["agree_pct"] = trades, matched+cgOnly, agree
+	out["transactions"] = map[string]int{"tare": tare, "coingecko": cgTx, "both": bothTx}
+	out["words"] = crossHeadline(trades, matched, cgOnly)
 	out["only_tare"], out["only_coingecko"] = onlyTare, onlyCG
 	ok(w, out)
+}
+
+// crossHeadline says both sides in one sentence, in trades: "All 56 trades
+// Tare found are in CoinGecko's list for this wallet, and CoinGecko lists 1
+// more."
+func crossHeadline(trades, matched, cgOnly int) string {
+	var b string
+	switch {
+	case trades == 0:
+		b = "Tare found no trades in this wallet"
+	case matched == trades && trades == 1:
+		b = "The 1 trade Tare found is in CoinGecko's list for this wallet"
+	case matched == trades:
+		b = fmt.Sprintf("All %s trades Tare found are in CoinGecko's list for this wallet", thousands(trades))
+	default:
+		b = fmt.Sprintf("%s of the %s trades Tare found %s in CoinGecko's list for this wallet", thousands(matched), thousands(trades), isAre(matched))
+	}
+	if cgOnly > 0 {
+		return b + fmt.Sprintf(", and CoinGecko lists %s more.", thousands(cgOnly))
+	}
+	return b + "."
+}
+
+func isAre(n int) string {
+	if n == 1 {
+		return "is"
+	}
+	return "are"
+}
+
+// thousands writes a count with a thousands comma.
+func thousands(n int) string {
+	s := fmt.Sprintf("%d", n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
