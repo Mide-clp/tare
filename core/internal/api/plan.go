@@ -193,6 +193,9 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, planner.ErrTooFew) {
 		out["enough"] = false
 		out["words"] = "Too few trades to estimate."
+		if len(d.Trades) == 0 {
+			out["words"] = "No recent trades to estimate from."
+		}
 		out["trades"] = m.Trades
 		ok(w, out)
 		return

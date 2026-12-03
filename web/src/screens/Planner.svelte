@@ -298,7 +298,8 @@
       {#if !mint && tokensDone}Pick a token to see what a trade of it would cost.
       {:else if err && err.code === 'no_pool'}{err.words}
       {:else if err}There is no estimate for <span class:mono={monoOf(mint)}>{sym}</span> yet.
-      {:else if tooFew && plan}The <span class:mono={monoOf(mint)}>{sym}</span> pool had only <Fig>{num(plan.trades)}</Fig> recent trades, too few to say what a trade would cost.
+      {:else if tooFew && plan && plan.trades_read === 0}The <span class:mono={monoOf(mint)}>{sym}</span> pool had no recent trades, so Tare cannot say what a trade would cost.
+      {:else if tooFew && plan}The <span class:mono={monoOf(mint)}>{sym}</span> pool had only <Fig>{num(plan.trades || plan.trades_read)}</Fig> recent {(plan.trades || plan.trades_read) === 1 ? 'trade' : 'trades'}, too few to say what a trade would cost.
       {:else if allBeyond}{allBeyondLine}
       {:else if reading && reading.cost_sol <= 0}
         {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost about nothing: recent trades this size got the fair price or better.
@@ -317,7 +318,7 @@
       {@const three = reading?.split.cost_sol ?? null}
       <PlanCard value={tooFew || allBeyond ? null : useSplit ? three : one} none={tooFew || allBeyond ? 'No estimate' : undefined} fmt={fig}
         subject={`${mint}|${side}|${shownSize}|${useSplit}`}
-        sub={tooFew && plan ? [plan.words ?? '', plural(plan.trades, 'trade')] : allBeyond ? [] : reading
+        sub={tooFew && plan ? (plan.trades_read === 0 ? [plan.words ?? ''] : [plan.words ?? '', plural(plan.trades, 'trade')]) : allBeyond ? [] : reading
           ? [...((useSplit ? reading.split.cost_bps : reading.est.cost_bps) > 0 ? [`${pct(useSplit ? reading.split.cost_bps : reading.est.cost_bps)} of what you would trade`] : []),
             `likely ${range(reading.est.low_bps, reading.est.high_bps)}`,
             useSplit ? `in ${reading.split.trades} trades of ${sizeWords(reading.split.size_sol_each)} SOL` : 'in one trade']
@@ -400,7 +401,7 @@
           {#if splitHelps}<div class="rows-r is-total"><dt>Splitting saves<HelpMark label="Splitting saves" kind="figure" /></dt><dd><span class="fig">{solFig(reading.split.saves_sol)}</span></dd></div>{/if}
         </dl>
         {#if splitHelps}<div class="blk"><Tip>{splitLine}</Tip></div>{:else if reading.cost_sol > 0}<p class="note blk">Splitting would not make this cheaper.</p>{/if}
-      {:else if tooFew && plan}
+      {:else if tooFew && plan && plan.trades_read > 0}
         <p class="note blk">{plan.words} {plural(plan.trades, 'trade')} could be used, from {plural(plan.trades_read, 'trade')} read in the pool.</p>
       {/if}
       {#if plan && !err}

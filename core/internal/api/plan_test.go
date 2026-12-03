@@ -238,3 +238,43 @@ func TestPlanNoPoolWords(t *testing.T) {
 		t.Fatalf("words %q", out.Error)
 	}
 }
+
+// A pool with no recent trades says so in its own words, not "only 0".
+func TestPlanNoRecentTradesWords(t *testing.T) {
+	e := setup(t)
+	p := e.person(t)
+	type plan struct {
+		Enough     bool   `json:"enough"`
+		TradesRead int    `json:"trades_read"`
+		Words      string `json:"words"`
+	}
+	// quiet every SOL pool; the first one the test wallet never traded in has no trades at all
+	for _, pl := range e.world.Pools {
+		if pl.Quote == synth.WSOL {
+			pl.Rate = 0
+		}
+	}
+	for _, pl := range e.world.Pools {
+		if pl.Quote != synth.WSOL {
+			continue
+		}
+		var out plan
+		if c := p.do("POST", "/api/plan/estimate", map[string]any{"mint": pl.Token.Mint, "side": "buy", "size_sol": 1}, &out); c != http.StatusOK {
+			continue
+		}
+		if out.Enough {
+			t.Fatalf("a quiet pool has an estimate: %+v", out)
+		}
+		if out.TradesRead > 0 {
+			if out.Words != "Too few trades to estimate." {
+				t.Fatalf("%+v", out)
+			}
+			continue
+		}
+		if out.Words != "No recent trades to estimate from." {
+			t.Fatalf("%+v", out)
+		}
+		return
+	}
+	t.Fatal("no SOL pool without trades")
+}
