@@ -1,0 +1,26 @@
+<!--
+  Notice (HANDOFF section 3): the platform Banner as one card line above the page, never a bar. At most one of:
+  the user's own stop ("Signing is stopped.", with Resume), the operator's pause for everyone, or today's allowance
+  of new wallets used up. Reads GET /api/status and GET /api/me.
+-->
+<script lang="ts">
+  import { Banner } from '@platform/ui/shell';
+  import { session } from '../session.svelte';
+  import { shell } from './shell.svelte';
+
+  const capped = $derived.by(() => {
+    const a = session.me?.allowances ?? [];
+    return a.find((x) => x.kind === 'report_day' && x.used >= x.limit) ?? a.find((x) => x.kind === 'report_hour' && x.used >= x.limit) ?? null;
+  });
+</script>
+
+{#if session.signedIn && session.stopped}
+  <Banner kind="stopped" inset heading="Signing is stopped." text="Tare will not build orders for you. Reading and pricing carry on."
+    action={{ label: 'Resume', onclick: () => (shell.resume = true) }} />
+{:else if session.status?.stopped}
+  <Banner kind="paused" inset heading="Paused for everyone." text="New wallets cannot be read for now. Reports already made stay open." />
+{:else if capped}
+  <Banner kind="info" inset
+    heading={capped.kind === 'report_day' ? `That is today's ${capped.limit} wallets.` : `That is this hour's ${capped.limit} wallets.`}
+    text={capped.kind === 'report_day' ? 'You can check more tomorrow. Everything already read stays open.' : 'You can check more within the hour. Everything already read stays open.'} />
+{/if}
