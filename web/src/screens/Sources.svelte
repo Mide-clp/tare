@@ -78,6 +78,12 @@
     { key: 'check:trades', tab: 'checks' }, { key: 'check:profit', tab: 'checks' },
   ]);
   let tab = $state(router.route.query.get('tab') === 'checks' ? 'checks' : 'sources');
+  // The stepper names what it steps: the picked source or check and its place, or how many there are.
+  const partName = (k: string) => (k === 'check:trades' ? 'Trades check' : k === 'check:profit' ? 'Profit check' : plainName(src?.sources.find((s) => `src:${s.kind}` === k)?.name ?? 'Source'));
+  const stepLabel = $derived.by(() => {
+    const i = pick ? parts.findIndex((p) => p.key === pick) : -1;
+    return i >= 0 ? `${partName(parts[i].key)}, ${i + 1} of ${parts.length}` : `${parts.length} sources and checks`;
+  });
   let pick = $state<string | null>(router.route.query.get('pick'));
   let sheet = $state(false);
   $effect(() => { const t = tab, p = pick; untrack(() => router.setQuery({ tab: t === 'sources' ? null : t, pick: p })); });
@@ -115,8 +121,8 @@
 
 <Page>
   {#snippet lede()}
-    <Lede kicker={[session.wallet?.label ?? (session.wallet ? short(session.wallet.address) : null), 'Sources']}
-      meta={src?.data_label ? `${src.data_label}. This sample uses prices recorded then.` : cg?.last_read ? `Last read ${readAt(cg.last_read)}.` : undefined}>
+    <Lede kicker={[session.wallet?.label ?? (session.wallet ? short(session.wallet.address) : null), 'Where the data comes from']}
+      meta={src?.data_label ? (session.replay ? `Sample data, ${src.data_label.charAt(0).toLowerCase()}${src.data_label.slice(1)}.` : `${src.data_label}.`) : cg?.last_read ? `Last read ${readAt(cg.last_read)}.` : undefined}>
       {#if srcErr}Tare could not say where its data comes from just now.
       {:else if !src}Checking where your figures come from.
       {:else if down.length}{plainName(down[0].name)} is not answering right now. Figures already shown stay; new ones wait for it.
@@ -138,8 +144,8 @@
       <section class="hero card" aria-label="How well Tare and CoinGecko agree">
         <div class="hero-read">
           {#if crossDone && cross}
-            <span class="hero-fig"><span class="fig-v">{num(cross.both)}</span><span class="fig-u">{THIN}of {num(cross.found_by_tare)}</span></span>
-            <span class="hero-sub">of your trades are in CoinGecko's records too</span>
+            <span class="hero-fig"><span class="fig-v">{num(cross.both)}</span><span class="fig-u">{THIN}of the {num(cross.found_by_coingecko ?? cross.found_by_tare)}</span></span>
+            <span class="hero-sub">trades CoinGecko lists for this wallet match Tare's</span>
             <span class="hero-cg"><CoinGeckoAttribution variant="compact" /></span>
           {:else if cross}
             <span class="hero-fig none">Not checked</span>
@@ -162,7 +168,7 @@
   <Stage label="Where the data comes from" tabs={[{ key: 'sources', label: 'Where each figure comes from' }, { key: 'checks', label: 'Checked against CoinGecko' }]}
     bind:tab height={phone.current ? (tab === 'sources' ? '470px' : '640px') : '330px'}
     tools={[{ key: 'x', label: tab === 'sources' ? 'Show the checks' : 'Show the sources', icon: 'git-compare', keys: '1 2', onclick: () => (tab = tab === 'sources' ? 'checks' : 'sources') }]}
-    step={{ label: pick ? `${parts.findIndex((p) => p.key === pick) + 1} of ${parts.length}` : 'Sources', prev: () => move(-1), next: () => move(1) }}>
+    step={{ label: stepLabel, prev: () => move(-1), next: () => move(1) }}>
     {#snippet children({ tab: t })}
       <div class="sv">
         {#if t === 'sources'}
@@ -173,7 +179,7 @@
               <span class="bc-h"><span class="bc-ic"><Icon name={k.icon} size={18} /></span><span class="bc-t">{k.what}, from {plainName(s.name)}</span></span>
               <span class="bc-s">{s.provides}</span>
               <span class="bc-f">
-                {#if s.ok}<StateChip tone="ok">Answering</StateChip>{:else}<StateChip tone="danger">Not answering</StateChip>{/if}
+                {#if s.ok}<StateChip tone="ok" help="Answering">Working</StateChip>{:else}<StateChip tone="danger">Not working</StateChip>{/if}
                 <span class="muted">Last read {readAt(s.last_read)}</span>
               </span>
               {#if s.kind === 'coingecko'}<span class="bc-cg">Data by CoinGecko API</span>{/if}
@@ -214,7 +220,7 @@
         <h2 class="slip-t">{plainName(picked.name)}</h2>
         <p class="ink">{picked.provides}</p>
         <dl class="rows">
-          <div class="rows-r"><dt>State<HelpMark label="State" kind="figure" /></dt><dd>{#if picked.ok}<StateChip tone="ok">Answering</StateChip>{:else}<StateChip tone="danger">Not answering</StateChip>{/if}</dd></div>
+          <div class="rows-r"><dt>State<HelpMark label="State" kind="figure" /></dt><dd>{#if picked.ok}<StateChip tone="ok" help="Answering">Working</StateChip>{:else}<StateChip tone="danger">Not working</StateChip>{/if}</dd></div>
           <div class="rows-r"><dt>Last read<HelpMark label="Last read" kind="figure" /></dt><dd>{readAt(picked.last_read)}</dd></div>
           {#if src?.data_label}<div class="rows-r"><dt>Data<HelpMark label="Data" kind="figure" /></dt><dd>{src.data_label}</dd></div>{/if}
         </dl>
