@@ -2,7 +2,7 @@
   PracticeSwitch (HANDOFF section 4, Placing a trade and practice mode; the prototype's UI.practiceSwitch): one
   switch, the same on Plan a trade (in Place this trade) and at the head of Your limits.
   A row: "Practice mode" at the left; at the right a 36 by 20 switch (role switch, aria-checked) and a glyph and word,
-  ✓ On or − Off (44 px target on the phone). Under it one line saying what the setting does.
+  ✓ On or − Off (44 px target on the phone); the label carries its help mark. Under it one line saying what the setting does.
   - On (the default): turning it off asks once in a dialog, "Stay in practice mode" focused.
   - Off: turning it on is immediate.
   - A visitor sees it on and fixed, "On. Sign in to change it."; pressing it opens Sign in.
@@ -16,6 +16,7 @@
 <script lang="ts">
   import { ConfirmDialog } from '@platform/ui/components';
   import Icon from './Icon.svelte';
+  import HelpMark from './HelpMark.svelte';
   import { session } from '../session.svelte';
   import { shell } from '../shell/shell.svelte';
   import { setPractice } from '../api';
@@ -48,7 +49,7 @@
 
 <div class="pm" class:is-on={on}>
   <div class="pm-top">
-    <span class="pm-l" id="{id}-l">Practice mode</span>
+    <span class="pm-l"><span id="{id}-l">Practice mode</span><HelpMark label="Practice mode" /></span>
     <button class="pm-sw" type="button" role="switch" aria-checked={on} aria-labelledby="{id}-l" aria-describedby="{id}-t"
       aria-disabled={visitor || busy ? 'true' : undefined} title={visitor ? 'Sign in to change this' : undefined} onclick={flip}>
       <span class="pm-track" aria-hidden="true"><span class="pm-knob"></span></span>
