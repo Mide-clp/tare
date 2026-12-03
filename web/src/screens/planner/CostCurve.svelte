@@ -15,8 +15,11 @@
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { reducedMotion } from '../../lib/theme.svelte';
 
-  let { bands, size, split, showSplit = false, label, onsize, oncommit, hand = false }: {
-    bands: Band[]; size: number; split: Split | null; showSplit?: boolean; label: string;
+  let { bands, max = 0, size, split, showSplit = false, label, onsize, oncommit, hand = false }: {
+    bands: Band[];
+    /** The largest recent trade (Plan.max_sol): past it a size is bigger than any recent trade. */
+    max?: number;
+    size: number; split: Split | null; showSplit?: boolean; label: string;
     /** The size while dragging (live) */
     onsize: (v: number) => void;
     /** The size where the pointer let go, or a key step */
@@ -45,7 +48,8 @@
     return () => cancelAnimationFrame(raf);
   });
 
-  const lastBand = $derived(bands[bands.length - 1]?.size_sol ?? 1);
+  // Where the pool's recent trades end: the largest of them, or the last band's size when it is not known.
+  const lastBand = $derived(Math.max(bands[bands.length - 1]?.size_sol ?? 1, max));
   // The beam runs from a quarter of the smallest of (the first band, the size) to four times the largest.
   const X0 = $derived(Math.max(0.001, Math.min(bands[0]?.size_sol ?? 0.1, size) / 2));
   const X1 = $derived(Math.max(lastBand, size) * 4);
@@ -55,7 +59,7 @@
   const x = (v: number) => box.x + ((Math.log(v) - lx0) / (lx1 - lx0)) * box.w;
   const xInv = (px: number) => Math.exp(lx0 + ((px - box.x) / box.w) * (lx1 - lx0));
 
-  const line = $derived(curveOf(bands, X1, 48).filter((e) => e.size_sol >= X0));
+  const line = $derived(curveOf(bands, X1, 48, max).filter((e) => e.size_sol >= X0));
   const yTop = $derived.by(() => {
     const hi = Math.max(...line.map((e) => e.high_bps), at(bands, size).cost_bps, 1);
     const step = hi > 1200 ? 400 : hi > 600 ? 200 : hi > 200 ? 100 : hi > 80 ? 50 : 25;
@@ -146,7 +150,7 @@
       </g>
       {#if lastBand < X1 && x(lastBand) < box.x + box.w - 40}
         <line class="cc-edge" x1={px(x(lastBand))} x2={px(x(lastBand))} y1={box.y} y2={by - 10} />
-        {#if !hand}<text class="lbl-m" x={x(lastBand) + 8} y={box.y + 12}>Bigger than any recent trade</text>{/if}
+        {#if !hand}{@const nearEnd = x(lastBand) > box.x + box.w - 180}<text class="lbl-m" x={x(lastBand) + (nearEnd ? -8 : 8)} y={box.y + 12} text-anchor={nearEnd ? 'end' : 'start'}>Bigger than any recent trade</text>{/if}
       {/if}
       <!-- the reading: two soft guides to the point, its value at the axis -->
       <line class="cc-guide" x1={px(pX)} x2={px(pX)} y1={pY + 8} y2={by - 10} />

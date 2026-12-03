@@ -32,6 +32,7 @@
   import CostCurve from './planner/CostCurve.svelte';
   import { anyKept, estimate, looksLikeMint, planError, read, sizeWords, STEPS, unescape, type Plan, type PlanError, type Side, type TokenOption } from './planner/model';
   import { api, seg } from '../lib/api';
+  import { getPlanPick, type PlanPick } from './planner/pick';
   import { session } from '../lib/session.svelte';
   import { router } from '../lib/router.svelte';
   import { addCommands } from '../lib/commands.svelte';
@@ -63,6 +64,25 @@
     return () => ctl.abort();
   });
   const NONAME = 'A token with no name';
+
+  // Which of the wallet's tokens can be estimated, and its costliest trade that can (no plan is spent on this).
+  let picks = $state<PlanPick | null>(null);
+  let picksDone = $state(false);
+  $effect(() => {
+    const id = session.wallet?.id;
+    if (!id) { if (session.loaded) picksDone = true; return; }
+    const ctl = new AbortController();
+    getPlanPick(id, '', ctl.signal)
+      .then((p) => { picks = p; picksDone = true; })
+      .catch((e) => { if ((e as Error).name !== 'AbortError') picksDone = true; });
+    return () => ctl.abort();
+  });
+  /** A token the planner can estimate, other than the one in view: offered when the one in view cannot be. */
+  const otherToken = $derived.by(() => {
+    if (!picks) return null;
+    const can = new Set(picks.tokens.filter((t) => t.can_plan).map((t) => t.mint));
+    return tokens.find((t) => t.mint !== mint && can.has(t.mint)) ?? null;
+  });
   // A pasted address that is not one of the wallet's tokens shows as its short address, in mono.
   const labelOf = (m: string | null) => (m ? tokens.find((t) => t.mint === m)?.label ?? short(m) : '');
   const monoOf = (m: string | null) => !!m && !tokens.some((t) => t.mint === m);
@@ -80,12 +100,16 @@
   let loading = $state(false);
   let ctl: AbortController | null = null;
 
-  // Resolve ?token= (a symbol of the wallet's tokens, or an address) once the tokens are in.
+  // Resolve ?token= (a symbol of the wallet's tokens, or an address) once the tokens are in. With no token asked for,
+  // the page opens on the wallet's costliest trade that can be estimated, else its most traded token.
   $effect(() => {
     if (!tokensDone || mint) return;
     const w = wanted.trim();
+    if (!w && !picksDone) return;
     const bySym = w ? tokens.filter((t) => t.label.toLowerCase() === w.toLowerCase()) : [];
-    const m = looksLikeMint(w) ? w : bySym.length === 1 ? bySym[0].mint : tokens.find((t) => t.traded > 0)?.mint ?? tokens[0]?.mint ?? null;
+    const best = !w && picks?.pick ? picks.pick : null;
+    const m = looksLikeMint(w) ? w : bySym.length === 1 ? bySym[0].mint : best?.mint ?? tokens.find((t) => t.traded > 0)?.mint ?? tokens[0]?.mint ?? null;
+    if (best && m === best.mint && !router.route.query.get('size')) untrack(() => { size = best.size_sol; side = best.side; });
     if (m) untrack(() => pick(m));
   });
 
@@ -167,6 +191,9 @@
   const splitHelps = $derived(!!reading && reading.split.trades > 1 && reading.cost_sol > 0 && reading.split.saves_sol >= reading.cost_sol * 0.01);
   const useSplit = $derived(split && splitHelps);
   const beyondWords = $derived(reading?.est.beyond_data ? plan?.beyond_words ?? null : null);
+  /** Every size in the table is past the pool's largest recent trade: one sentence, no figure and no table. */
+  const allBeyond = $derived(!!reading && reading.sizes.length > 0 && reading.sizes.every((e) => e.beyond_data));
+  const allBeyondLine = $derived(plan?.all_beyond_words ?? 'This pool had too few recent trades to estimate any size.');
   const window24 = $derived(plan?.window_to ? dayMonth(plan.window_to) : null);
 
   let sheet = $state(false);
@@ -251,11 +278,12 @@
 {#snippet problem()}
   {#if err}
     <div class="err" role="alert">
-      <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? 'Too many plans for now' : err.code === 'replay' ? 'Not in the sample data' : err.code === 'no_pool' ? 'No SOL pool for this token' : 'No estimate yet'}</p>
-      <p>{err.words}</p>
+      {#if err.code !== 'no_pool'}
+        <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? 'Too many plans for now' : err.code === 'replay' ? 'Not in the sample data' : 'No estimate yet'}</p>
+        <p>{err.words}</p>
+      {/if}
       {#if err.code === 'replay' || err.code === 'no_pool'}
-        {@const other = tokens.find((t) => t.traded > 0 && t.mint !== mint)}
-        {#if other}<Button variant="neutral" onclick={() => pick(other.mint)}>Plan {other.label} instead</Button>{/if}
+        {#if otherToken}<Button variant="neutral" onclick={() => pick(otherToken.mint)}>Plan {otherToken.label} instead</Button>{/if}
       {:else if err.code !== 'bad_mint'}
         <Button variant="neutral" glyph="rotate-cw" unavailable={waiting ? 'Wait until the time above, then try again.' : undefined} onclick={() => load(true)}>Try again</Button>
       {/if}
@@ -268,8 +296,10 @@
     <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', session.replay ? 'Sample data, prices from the last 24 hours' : 'Prices from the last 24 hours']}
       meta={reading ? 'An estimate only. Nothing is sent.' : undefined}>
       {#if !mint && tokensDone}Pick a token to see what a trade of it would cost.
+      {:else if err && err.code === 'no_pool'}{err.words}
       {:else if err}There is no estimate for <span class:mono={monoOf(mint)}>{sym}</span> yet.
-      {:else if tooFew && plan}The <span class:mono={monoOf(mint)}>{sym}</span> pool had only <Fig>{num(plan.trades)}</Fig> usable trades, too few to say what a trade would cost.
+      {:else if tooFew && plan}The <span class:mono={monoOf(mint)}>{sym}</span> pool had only <Fig>{num(plan.trades)}</Fig> recent trades, too few to say what a trade would cost.
+      {:else if allBeyond}{allBeyondLine}
       {:else if reading && reading.cost_sol <= 0}
         {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost about nothing: recent trades this size got the fair price or better.
       {:else if reading}
@@ -285,28 +315,28 @@
     {:else}
       {@const one = reading?.cost_sol ?? null}
       {@const three = reading?.split.cost_sol ?? null}
-      <PlanCard value={tooFew ? null : useSplit ? three : one} none={tooFew ? 'No estimate' : undefined} fmt={fig}
+      <PlanCard value={tooFew || allBeyond ? null : useSplit ? three : one} none={tooFew || allBeyond ? 'No estimate' : undefined} fmt={fig}
         subject={`${mint}|${side}|${shownSize}|${useSplit}`}
-        sub={tooFew && plan ? [plan.words ?? '', plural(plan.trades, 'trade')] : reading
+        sub={tooFew && plan ? [plan.words ?? '', plural(plan.trades, 'trade')] : allBeyond ? [] : reading
           ? [...((useSplit ? reading.split.cost_bps : reading.est.cost_bps) > 0 ? [`${pct(useSplit ? reading.split.cost_bps : reading.est.cost_bps)} of what you would trade`] : []),
             `likely ${range(reading.est.low_bps, reading.est.high_bps)}`,
             useSplit ? `in ${reading.split.trades} trades of ${sizeWords(reading.split.size_sol_each)} SOL` : 'in one trade']
           : []}
-        ways={reading ? [
+        ways={reading && !allBeyond ? [
           { label: 'In one trade', value: reading.cost_sol, on: !useSplit },
           { label: `In ${reading.split.trades} trades of ${sizeWords(reading.split.size_sol_each)} SOL`, value: reading.split.cost_sol, on: useSplit },
-        ] : tooFew ? [] : [{ label: 'In one trade', value: null, on: true }, { label: 'In 3 smaller trades', value: null, on: false }]}
-        saves={reading && splitHelps ? { label: 'Splitting saves', value: Math.max(0, reading.split.saves_sol) } : null}>
+        ] : tooFew || allBeyond ? [] : [{ label: 'In one trade', value: null, on: true }, { label: 'In 3 smaller trades', value: null, on: false }]}
+        saves={reading && splitHelps && !allBeyond ? { label: 'Splitting saves', value: Math.max(0, reading.split.saves_sol) } : null}>
         {#snippet action()}
-          {#if reading && splitHelps}
+          {#if reading && splitHelps && !allBeyond}
             <Button variant={useSplit ? 'neutral' : 'primary'} glyph={useSplit ? undefined : 'columns-2'} onclick={toggleSplit} aria-keyshortcuts="x">
               {useSplit ? 'Back to one trade' : `Split into ${reading.split.trades} trades`}
             </Button>
           {/if}
         {/snippet}
         {#snippet notes()}
-          {#if reading?.est.beyond_data}<p class="pl-note"><StateChip tone="warning">Bigger than any recent trade</StateChip><span>{beyondLine}</span></p>{/if}
-          {#if reading && !splitHelps && reading.cost_sol > 0}<p class="pl-note"><span>Splitting would not make this cheaper.</span></p>{/if}
+          {#if reading?.est.beyond_data && !allBeyond}<p class="pl-note"><StateChip tone="warning">Bigger than any recent trade</StateChip><span>{beyondLine}</span></p>{/if}
+          {#if reading && !allBeyond && !splitHelps && reading.cost_sol > 0}<p class="pl-note"><span>Splitting would not make this cheaper.</span></p>{/if}
           {#if plan?.partial && plan.partial_words}<p class="pl-note"><StateChip tone="warning">Busy pool</StateChip><span>{plan.partial_words}</span></p>{/if}
         {/snippet}
       </PlanCard>
@@ -319,19 +349,22 @@
     hint={reading && !router.route.query.get('size') ? 'Drag the weight to try another size' : undefined}
     step={{ label: `Size ${sizeWords(shownSize)} SOL`, prev: () => nudge(-1), next: () => nudge(1) }}>
     {#snippet children()}
-      {#if reading && plan?.bands}
-        <CostCurve bands={plan.bands} size={shownSize} split={reading.split} showSplit={useSplit} hand={phone.current}
+      {#if reading && plan?.bands && !allBeyond}
+        <CostCurve bands={plan.bands} max={plan.max_sol} size={shownSize} split={reading.split} showSplit={useSplit} hand={phone.current}
           label="What each size of {sym} would cost, as a share of the trade. {sizeWords(shownSize)} SOL would cost {pct(reading.est.cost_bps)}."
           onsize={(v) => (live = v)} oncommit={commit} />
       {:else}
-        <p class="pl-empty">{loading ? 'Working out the cost line.' : tooFew ? 'No cost line: too few trades in the pool.' : err ? 'No cost line without an estimate.' : !mint ? 'Pick a token to draw its cost line.' : 'Working out the cost line.'}</p>
+        <p class="pl-empty">{loading ? 'Working out the cost line.' : tooFew || allBeyond ? 'No cost line: too few recent trades in the pool.' : err ? 'No cost line without an estimate.' : !mint ? 'Pick a token to draw its cost line.' : 'Working out the cost line.'}</p>
       {/if}
     {/snippet}
     {#snippet caption()}
-      {#if reading}The line is what each size would cost; the shaded band is how far it may be off. {/if}<CoinGeckoAttribution variant="compact" />
+      {#if reading && !allBeyond}The line is what each size would cost; the shaded band is how far it may be off. {/if}<CoinGeckoAttribution variant="compact" />
     {/snippet}
   </Stage>
 
+  <!-- With no estimate (no pool, too few trades, every size past the pool's recent trades) the sentence above says
+       so once; no empty table. -->
+  {#if !allBeyond && !tooFew && !err}
   <Table title="What each size would cost" meta={mint ? `${sym}, ${side}` : undefined} label="What each size would cost"
     rows={rows} rowKey={(r) => r.id} selected={rows.find((r) => r.at)?.id ?? null} attribution hideOnPhone={['range', 'data']}
     empty={loading ? 'Working out each size.' : tooFew ? 'No sizes: the pool has too few trades to estimate a cost.' : 'No sizes to show yet.'}
@@ -352,12 +385,15 @@
     {/snippet}
     {#snippet foot()}Click a row to try that size.{/snippet}
   </Table>
+  {/if}
 
   {#snippet aside()}
     <DetailPanel kind="This trade" bind:open={sheet}>
       <h2 class="slip-t">{verb} {sizeWords(shownSize)} SOL of <span class:mono={monoOf(mint)}>{sym || 'a token'}</span></h2>
       {#if !phone.current}<div class="blk">{@render controls('pl-desk')}</div>{/if}
-      {#if reading}
+      {#if allBeyond}
+        <p class="note blk">{allBeyondLine}</p>
+      {:else if reading}
         <dl class="rows blk">
           <div class="rows-r"><dt>In one trade<HelpMark label="In one trade" kind="figure" /></dt><dd>{#if reading.est.cost_bps > 0}<span class="muted">{pct(reading.est.cost_bps)}</span>{/if}<span class="fig is-tare">{solFig(reading.cost_sol)}</span></dd></div>
           <div class="rows-r"><dt>In {reading.split.trades} trades of {sizeWords(reading.split.size_sol_each)} SOL</dt><dd>{#if reading.split.cost_bps > 0}<span class="muted">{pct(reading.split.cost_bps)}</span>{/if}<span class="fig is-tare">{solFig(reading.split.cost_sol)}</span></dd></div>
@@ -371,7 +407,7 @@
         <Disclosure summary="How sure is this?">
           <p class="note">{plan.note}</p>
           <dl class="rows">
-            {#if reading}<div class="rows-r"><dt>Likely range<HelpMark label="Likely range" kind="figure" /></dt><dd><span class="fig">{range(reading.est.low_bps, reading.est.high_bps)}</span></dd></div>{/if}
+            {#if reading && !allBeyond}<div class="rows-r"><dt>Likely range<HelpMark label="Likely range" kind="figure" /></dt><dd><span class="fig">{range(reading.est.low_bps, reading.est.high_bps)}</span></dd></div>{/if}
             <div class="rows-r"><dt>Trades used<HelpMark label="Trades used" kind="figure" /></dt><dd><span class="fig">{num(plan.trades)} of {num(plan.trades_read)}</span></dd></div>
             <div class="rows-r"><dt>{side === 'buy' ? 'Buys' : 'Sells'} among them<HelpMark label="{side === 'buy' ? 'Buys' : 'Sells'} among them" kind="figure" /></dt><dd><span class="fig">{num(plan.side_trades)}</span></dd></div>
             {#if plan.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" /></dt><dd><span class="mono" title={plan.pool}>{short(plan.pool)}</span></dd></div>{/if}

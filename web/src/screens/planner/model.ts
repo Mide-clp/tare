@@ -23,6 +23,10 @@ export type Plan = {
   data_label?: string; recorded_words?: string;
   enough: boolean; words?: string; trades: number;
   estimate?: Est; cost_sol?: number; split?: Split; sizes?: Est[]; curve?: Est[]; bands?: Band[]; beyond_words?: string;
+  /** The largest recent trade the fit used: a size above it is bigger than any recent trade. */
+  max_sol?: number;
+  /** Every size the API was asked about is past the largest recent trade; the words say so instead of a table. */
+  all_beyond?: boolean; all_beyond_words?: string;
 };
 
 /** What the screen shows for one size: the API's answer when it was for this size, else read from its model. */
@@ -31,13 +35,14 @@ export type Reading = { size: number; est: Est; cost_sol: number; split: Split; 
 export const MIN_SIZE = 0.01;
 export const MAX_SIZE = 100000; // plan.go MaxPlanSOL
 
-export function at(bands: Band[], size: number): Est {
+/** `max` is the largest recent trade (Plan.max_sol); without it, the last band's size marks where the data ends. */
+export function at(bands: Band[], size: number, max = 0): Est {
   const e: Est = { size_sol: size, cost_bps: 0, low_bps: 0, high_bps: 0, beyond_data: false };
   if (!bands.length || size <= 0) return e;
   const set = (b: Band) => { e.cost_bps = b.cost_bps; e.low_bps = b.low_bps; e.high_bps = b.high_bps; };
   const last = bands[bands.length - 1];
   if (size <= bands[0].size_sol) set(bands[0]);
-  else if (size >= last.size_sol) { set(last); e.beyond_data = size > last.size_sol * 1.0001; }
+  else if (size >= last.size_sol) set(last);
   else {
     for (let i = 1; i < bands.length; i++) {
       if (size <= bands[i].size_sol) {
@@ -50,14 +55,15 @@ export function at(bands: Band[], size: number): Est {
       }
     }
   }
+  e.beyond_data = size > Math.max(max, last.size_sol) * 1.0001;
   return e;
 }
 
-export function curve(bands: Band[], upTo: number, n = 20): Est[] {
+export function curve(bands: Band[], upTo: number, n = 20, max = 0): Est[] {
   if (!bands.length) return [];
   const lo = bands[0].size_sol, hi = Math.max(upTo, bands[bands.length - 1].size_sol);
-  if (lo <= 0 || hi <= lo) return [at(bands, lo)];
-  return Array.from({ length: n }, (_, i) => at(bands, Math.exp(Math.log(lo) + (i / (n - 1)) * (Math.log(hi) - Math.log(lo)))));
+  if (lo <= 0 || hi <= lo) return [at(bands, lo, max)];
+  return Array.from({ length: n }, (_, i) => at(bands, Math.exp(Math.log(lo) + (i / (n - 1)) * (Math.log(hi) - Math.log(lo))), max));
 }
 
 /** The reading for `size` from a plan (same token and side). Null when the plan has no model (too few trades). */
@@ -66,12 +72,13 @@ export function read(p: Plan, size: number): Reading | null {
   if (Math.abs(p.size_sol - size) < 1e-9) {
     return { size, est: p.estimate, cost_sol: p.cost_sol ?? 0, split: p.split, sizes: p.sizes ?? [], curve: p.curve ?? [], fromApi: true };
   }
-  const est = at(p.bands, size), each = at(p.bands, size / 3);
+  const mx = p.max_sol ?? 0;
+  const est = at(p.bands, size, mx), each = at(p.bands, size / 3, mx);
   return {
     size, est, cost_sol: (size * est.cost_bps) / 1e4, fromApi: false,
     split: { ...p.split, size_sol_each: size / 3, cost_bps: each.cost_bps, cost_sol: (size * each.cost_bps) / 1e4, saves_sol: (size * (est.cost_bps - each.cost_bps)) / 1e4 },
-    sizes: [0.25, 0.5, 1, 2, 4].map((f) => at(p.bands!, size * f)),
-    curve: curve(p.bands, size),
+    sizes: [0.25, 0.5, 1, 2, 4].map((f) => at(p.bands!, size * f, mx)),
+    curve: curve(p.bands, size, 20, mx),
   };
 }
 
