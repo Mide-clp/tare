@@ -13,9 +13,9 @@ import (
 	"github.com/mide-clp/tare/internal/testdb"
 )
 
-// The committed synthetic set replays offline to a ready wallet, with no
+// The newest committed replay set replays offline to a ready wallet, with no
 // call missing a file.
-func TestSyntheticSetReplays(t *testing.T) {
+func TestNewestSetReplays(t *testing.T) {
 	dir, err := Pick(filepath.Join("..", "..", "..", "fixtures"))
 	if err != nil {
 		t.Skip(err)
@@ -58,4 +58,14 @@ func TestSyntheticSetReplays(t *testing.T) {
 		t.Fatalf("%d calls had no fixture, first: %s", len(misses), misses[0])
 	}
 	t.Logf("%s: %d priced", m.Label, priced)
+	rows, _ := db.Query(ctx, `select coalesce(s.route_label, '-'), coalesce(p.dex, '-'), s.status, coalesce(b.grade, '-'), count(*)
+		from swaps s left join benchmarks b on b.swap_id = s.id left join pools p on p.address = s.pool_address
+		group by 1, 2, 3, 4 order by 5 desc`)
+	for rows.Next() {
+		var r, d, st, g string
+		var n int
+		_ = rows.Scan(&r, &d, &st, &g, &n)
+		t.Logf("  route %-28s pool dex %-14s %-9s %-4s %d", r, d, st, g, n)
+	}
+	rows.Close()
 }
