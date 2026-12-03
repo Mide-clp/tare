@@ -90,6 +90,10 @@ func (r Route) Label() string {
 }
 
 // RouteOf reads a route from the ordered top-level and inner programs.
+// AnotherApp is the router name of an unnamed front-end program that sent
+// the swap to a known venue.
+const AnotherApp = "another app"
+
 func RouteOf(outer []string, inner []string) Route {
 	var r Route
 	jup := false
@@ -120,6 +124,27 @@ func RouteOf(outer []string, inner []string) Route {
 				} else {
 					r.Venue = "unlabelled venue"
 				}
+			}
+		}
+	}
+	order := append(append([]string{}, outer...), inner...)
+	if jup {
+		order = append(append([]string{}, inner...), outer...)
+	}
+	// The venue is the first known swap program anywhere in the
+	// transaction: a front-end app's own program that calls Pump.fun or a
+	// pool inside is the router, not the venue.
+	for _, p := range order {
+		if Programs[p].Swap && p != JupiterV6 {
+			r.VenueProgram, r.Venue = p, ProgramName(p)
+			break
+		}
+	}
+	if r.VenueProgram != "" && !jup {
+		for _, p := range outer {
+			if p != "" && !Neutral(p) && p != JupiterV6 && ProgramName(p) == "" {
+				r.Router = AnotherApp
+				break
 			}
 		}
 	}
