@@ -6,13 +6,13 @@ package accounts
 
 import (
 	"context"
-	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	platformauth "github.com/mide-clp/longtail-platform/go/auth"
 	"net"
 	"net/http"
 	"strings"
@@ -162,29 +162,11 @@ func (s *Service) Nonce(ctx context.Context, address string) (nonce, message str
 	return nonce, message, err
 }
 
-// decodeSig takes a signature in base58 or base64.
-func decodeSig(sig string) []byte {
-	if b, err := decode.FromBase58(sig); err == nil && len(b) == ed25519.SignatureSize {
-		return b
-	}
-	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
-		if b, err := enc.DecodeString(sig); err == nil && len(b) == ed25519.SignatureSize {
-			return b
-		}
-	}
-	return nil
-}
-
 // Verify checks a signed sign-in message, uses up its nonce, and opens a
 // session. A caller already signed in keeps its user and adds the address
 // to the ones it proved.
 func (s *Service) Verify(ctx context.Context, w http.ResponseWriter, current Who, address, message, signature string) (Who, error) {
-	pub, err := decode.FromBase58(address)
-	if err != nil || len(pub) != ed25519.PublicKeySize {
-		return current, ErrBadSignature
-	}
-	sig := decodeSig(signature)
-	if sig == nil || !ed25519.Verify(ed25519.PublicKey(pub), []byte(message), sig) {
+	if !platformauth.VerifySignature(address, message, signature) {
 		return current, ErrBadSignature
 	}
 	tx, err := s.DB.Begin(ctx)
