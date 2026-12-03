@@ -24,7 +24,7 @@
       <Dialog.Title class="more-t">More</Dialog.Title>
       <div class="list">
         {#each listed as p (p.id)}
-          <a class="row" href={hrefOf(p)} aria-current={router.route.id === p.id ? 'page' : undefined} onclick={close}><Icon name={p.icon} size={16} /><span>{p.name}</span></a>
+          <a class="row" href={hrefOf(p)} aria-current={router.route.id === p.id ? 'page' : undefined} onclick={close}><Icon name={p.icon} size={16} /><span>{p.name}</span>{#if p.soon}<span class="soon">Soon</span>{/if}</a>
         {/each}
         <div class="sep"></div>
         <a class="row" href="#/start" onclick={close}><Icon name="plus" size={16} /><span>Check another wallet</span></a>
@@ -36,6 +36,7 @@
 </Dialog.Root>
 
 <style>
+  .soon { margin-left: auto; font-size: var(--text-micro, 11px); color: var(--fg-faint); }
   :global(.sheet-scrim) { position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--scrim); animation: dim-in var(--motion-enter) var(--ease-enter) both; }
   :global(.more-sheet) { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-dialog); max-height: 85dvh; overflow-y: auto; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); background: var(--bg-float); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-dialog); outline: none; }
   @media (prefers-reduced-motion: no-preference) { :global(.more-sheet) { animation: tare-sheet-up var(--motion-sheet) var(--ease-studio) both; } }

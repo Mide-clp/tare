@@ -21,7 +21,10 @@ class Session {
   /** The operator's token works (GET /api/admin/service answered). */
   isAdmin = $state(false);
   /** The report wallet pages show: a report id ("demo" is the sample). A share link opens on its report. */
-  walletId = $state<string | null>(router.share?.wallet ?? read(WALLET_KEY));
+  /** Kept on this browser: the report last picked, used when the address names none. */
+  private stored = $state<string | null>(read(WALLET_KEY));
+  /** The report in view: the address's wallet=, else a share link's report, else the one last picked. */
+  get walletId(): string | null { return router.carry.wallet ?? router.share?.wallet ?? this.stored; }
   /** The person opened a share link (/r/<report>?share=<token>): that report is read only, nothing of theirs is shown. */
   readonly shared = !!router.share;
   /** The API's words when the share link's report did not open (turned off, or never made); null when it did. */
@@ -43,8 +46,8 @@ class Session {
 
   /** Switches the report wallet pages show; kept on this browser (not when looking through a share link). */
   useWallet(id: string) {
-    this.walletId = id;
-    if (!this.shared) write(WALLET_KEY, id);
+    if (!this.shared) { this.stored = id; write(WALLET_KEY, id); }
+    router.setCarry('wallet', id);
   }
 
   async refresh(): Promise<void> {

@@ -26,7 +26,7 @@
 
 {#snippet item(p: PageDef)}
   <a class="nav-i" href={hrefOf(p)} aria-current={cur === p.id ? 'page' : undefined} title={tipOf(p)}>
-    <Icon name={p.icon} size={18} /><span>{p.name}</span>
+    <Icon name={p.icon} size={18} /><span>{p.name}</span>{#if p.soon}<span class="soon">Soon</span>{/if}
   </a>
 {/snippet}
 
@@ -67,6 +67,7 @@
   .side-search { margin: 0 12px 8px; display: flex; align-items: center; gap: 8px; height: var(--control-md); padding: 0 10px; border-radius: var(--radius-md); background: var(--bg-sunk); color: var(--fg-muted); width: calc(100% - 24px); text-align: left; cursor: pointer; }
   .side-search:hover { background: var(--bg-hover); color: var(--fg); }
   .side-nav { flex: 1; overflow-y: auto; padding: 4px 12px 12px; scrollbar-width: none; }
+  .soon { margin-left: auto; font-size: var(--text-micro, 11px); color: var(--fg-faint); font-weight: 500; }
   .nav-i { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: var(--radius-md); color: var(--fg-muted); text-decoration: none; font-weight: 500; width: 100%; text-align: left; cursor: pointer; }
   .nav-i:hover { background: var(--bg-hover); color: var(--fg); }
   .nav-i[aria-current="page"] { background: var(--bg-sunk); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border-subtle); }

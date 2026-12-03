@@ -23,7 +23,7 @@
   import { session } from './lib/session.svelte';
   import { router } from './lib/router.svelte';
   import { theme } from './lib/theme.svelte';
-  import { PAGES, pageById } from './lib/pages';
+  import { PAGES, hrefOf, pageById } from './lib/pages';
 
   ui.showKeys = true; // keys live in tooltips and the keys sheet, never as chips on the page
 
@@ -34,7 +34,10 @@
   });
 
   const page = $derived(pageById(router.route.id));
+  // The screen in view and the page it belongs to: the old screen stays until the new one's code has loaded, so a
+  // page change never shows an empty frame or mounts the old screen under the new address.
   let Screen = $state<Component | null>(null);
+  let shown = $state('');
   let missing = $state(false);
   let main = $state<HTMLElement | null>(null);
   $effect(() => {
@@ -44,7 +47,7 @@
     if (!load) { Screen = null; missing = true; return; }
     missing = false;
     let live = true;
-    void load().then((m) => { if (live) { Screen = m.default; main?.scrollTo({ top: 0 }); } });
+    void load().then((m) => { if (live) { Screen = m.default; shown = id; main?.scrollTo({ top: 0 }); } });
     return () => { live = false; };
   });
   $effect(() => { document.title = page ? `${page.name} · Tare` : 'Tare'; });
@@ -62,7 +65,7 @@
     if (performance.now() - gAt < 1200) {
       gAt = 0;
       const p = PAGES.find((x) => x.keys === k && (x.place !== 'admin' || session.isAdmin));
-      if (p) { e.preventDefault(); router.go(`#/${p.id}`); }
+      if (p) { e.preventDefault(); router.go(hrefOf(p)); }
       return;
     }
     if (k === 'g') { gAt = performance.now(); return; }
@@ -87,7 +90,7 @@
           <p><a class="lnk" href="#/start">Check a wallet</a></p>
         </Page>
       {:else if Screen}
-        {#key router.route.id}<Screen />{/key}
+        {#key shown}<Screen />{/key}
       {/if}
     </main>
     <TabBar />
