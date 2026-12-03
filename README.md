@@ -6,6 +6,8 @@ Paste a wallet address. Tare reads its trades from Solana, compares each one wit
 
 Tare never holds your key. Trades you choose to place are approved in your own wallet.
 
+![What it cost, on the sample wallet](assets/what-it-cost.png)
+
 ## Run it
 
 ```sh
@@ -95,6 +97,15 @@ the Plex fonts to `public/fonts`. Both outputs are gitignored. `src/app.css` loa
 layers, then Tare's own CSS (`styles/tare.css`, `styles/platform.css` for restyled platform parts, and
 `styles/charts.css`). Use the CSS variables, never raw colours or sizes.
 
+### Navigation and shared state
+
+Navigation is client side on hash routes. The wallet in view and the period (Day, Week, Month) are carried in the
+address as `?wallet=` and `?period=` (`router.carry` in `src/lib/router.svelte.ts`), so Back, Forward and a copied
+link keep them. Each page remembers its last address, so a page link returns to the tab and item you left. The
+period switch is the shell's (`shell.period`); on the phone it sits in `lib/shell/Period.svelte`. Practice mode is
+per user (`PUT /api/me/practice`) and has one control, `lib/components/PracticeSwitch.svelte`, used on Plan a trade
+and Account.
+
 The theme comes from `?theme=night` or `?theme=paper`, then from localStorage (`tare.theme`). `index.html` sets it
 before first paint.
 
@@ -109,7 +120,8 @@ before first paint.
    `more`, `admin` or `none`), `tab` (the phone tab label, if any), `wallet` (the page reads a wallet and gets the
    period switch), `sample` (show the "Sample data" chip in replay), `keys` (G then this letter), and
    `screen: () => import('../screens/YourScreen.svelte')`. The sidebar, the tab bar, the More sheet, search and the
-   keys sheet all read this list, so nothing else needs editing.
+   keys sheet all read this list (through `navPages()` and `tabPages()`), so nothing else needs editing. A page not
+   built yet carries `soon: true`: its address opens Coming soon and it is left out of every list.
 3. Read data with `src/lib/api.ts`: the typed helpers, or `api.get<T>(path)` for routes not wrapped yet. Errors
    arrive as `ApiError` with the API's own words in `message`. Show those words, never an HTTP code. The signed-in
    user, `/api/status`, the wallets and the picked wallet are in `session` (`src/lib/session.svelte.ts`). The route
