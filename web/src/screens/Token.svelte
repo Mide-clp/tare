@@ -236,7 +236,7 @@
         {:else}<p>Pick another token, or see every token this wallet traded.</p><Button variant="primary" glyph="arrow-right" href="#/wallet">See all your tokens</Button>{/if}
       </section>
     {:else}
-    <CostCard label="What these trades cost" value={view === 'ready' && t ? t.cost_sol : null} none={view === 'empty' ? 'No trades' : undefined} d={solD(t?.cost_sol)} sub={cardSub} {parts} subject={mint}>
+    <CostCard label="What these trades cost" value={view === 'ready' && t ? t.cost_sol : null} d={solD(t?.cost_sol)} sub={cardSub} {parts} subject={mint}>
       {#snippet action()}
         {#if view === 'ready'}<Button variant="primary" glyph="arrow-right" href={planHref}>Plan your next {sym} trade</Button>
         {:else if view === 'error'}<Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button>{/if}
@@ -254,15 +254,14 @@
         <div class="pad"><div class="err"><p class="err-t"><Icon name="circle-alert" size={16} />The trades did not arrive</p><p>{err ?? sumErr}</p><Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button></div></div>
       {:else if view === 'loading'}
         <p class="wait">Your trades show here once they are checked.<span class="ring" role="img" aria-label="Still checking"></span></p>
-      {:else if view === 'empty' || !sum}
+      {:else if !sum}
         <p class="wait">When this wallet trades {sym}, each trade shows here at the moment it was made.</p>
       {:else}
         <PriceChart {swaps} from={sum.range.from} to={sum.range.to} {range} {picked} onpick={(s) => pick(s)} {sym} inkKey="token" />
       {/if}
     {/snippet}
     {#snippet caption()}
-      {#if view === 'empty'}When this wallet trades {sym}, each trade shows on the chart at the moment it was made.
-      {:else if view === 'error'}Nothing is guessed in place of what did not arrive.
+      {#if view === 'error'}Nothing is guessed in place of what did not arrive.
       {:else if view === 'loading'}Your trades show on the chart once they are checked.
       {:else}<span class="lg"><i class="is-buy"></i>Your buys<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>Your sells<HelpMark label="Your sells" kind="legend" /></span><span class="no-hand">Each dot is a trade at the price it got, against the first one in view. </span><CoinGeckoAttribution variant="compact" />{/if}
     {/snippet}
@@ -288,7 +287,6 @@
 
 <style>
   .plain :global(.fig) { color: var(--fg); }
-  .soft { font-weight: 600; }
   .wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 24px; text-align: center; font-size: var(--text-small); color: var(--fg-muted); }
   .pad { padding: 24px; }
   .none-card { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
