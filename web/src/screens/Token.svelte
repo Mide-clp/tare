@@ -14,7 +14,7 @@
   import Lede from '../lib/components/Lede.svelte';
   import Fig from '../lib/components/Fig.svelte';
   import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
-  import Stage from '../lib/components/Stage.svelte';
+  import Stage, { type StageTool } from '../lib/components/Stage.svelte';
   import Table from '../lib/components/Table.svelte';
   import DetailPanel from '../lib/components/DetailPanel.svelte';
   import StateChip from '../lib/components/StateChip.svelte';
@@ -126,6 +126,14 @@
     pick(swaps[Math.max(0, Math.min(swaps.length - 1, i + d))].signature, 'key');
   }
 
+  // the range (1 d, 7 d, 30 d; [ and ]) and the moment of the picked trade, at the well's top right
+  const RANGES = [[1, 'day', '['], [7, 'week', undefined], [30, 'month', ']']] as const;
+  const tools = $derived<StageTool[]>(view !== 'ready' || !sum ? [] : [
+    ...RANGES.map(([d, word, keys]): StageTool => ({ key: `r${d}`, text: `${d} d`, label: `Show the last ${word}`, keys, pressed: range === d, onclick: () => (rangeSet = d) })),
+    { sep: true, key: 's1' },
+    { key: 'moment', icon: 'zoom-in', label: 'See the moment of this trade', keys: 'C', disabled: !sel || sel.status !== 'priced', onclick: moment },
+  ]);
+
   // ---- the verdict and the card --------------------------------------------------------------------------------
   const t = $derived(tok?.totals ?? null);
   const moveWords = $derived.by(() => {
@@ -208,7 +216,7 @@
     </CostCard>
   {/snippet}
 
-  <Stage label="Your trades of the token at the price each got" tabs={tabs} bind:tab={() => mint ?? '', setTab}
+  <Stage label="Your trades of the token at the price each got" tabs={tabs} bind:tab={() => mint ?? '', setTab} {tools}
     hint={view === 'ready' && !picked ? 'Click a dot to see that trade' : undefined}
     step={{ label: sel ? `${swaps.length - swaps.indexOf(sel)} of ${swaps.length}` : 'Trades', prev: () => step(1), next: () => step(-1) }}>
     {#snippet children()}
@@ -219,7 +227,7 @@
       {:else if view === 'empty' || !sum}
         <p class="wait">When this wallet trades {sym}, each trade shows here at the moment it was made.</p>
       {:else}
-        <PriceChart {swaps} from={sum.range.from} to={sum.range.to} {range} onrange={(d) => (rangeSet = d)} {picked} onpick={(s) => pick(s)} {sym} onmoment={moment} inkKey="token" />
+        <PriceChart {swaps} from={sum.range.from} to={sum.range.to} {range} {picked} onpick={(s) => pick(s)} {sym} inkKey="token" />
       {/if}
     {/snippet}
     {#snippet caption()}

@@ -11,7 +11,8 @@
   Props
     label                 the region's name ("Cost of every trade")
     tabs: { key, label, n? }[] and tab (bindable)
-    tools: { key, label, icon, keys?, pressed?, disabled?, onclick }[]   (a { sep: true } entry spaces a group)
+    tools: { key, label, icon or text, keys?, pressed?, disabled?, onclick }[]   (a { sep: true } entry spaces a group;
+                          text is a short face in place of a glyph, as "1 d", "7 d", "30 d"; label stays the name)
     hint                  the pill's words ("Click a dot to see that trade")
     step: { label, prev, next }                                          the stepper (prev/next are callbacks)
     caption               snippet or string: one line in Tare's voice; add <CoinGeckoAttribution variant="compact" />
@@ -20,7 +21,8 @@
 -->
 <script lang="ts" module>
   import type { IconName } from './Icon.svelte';
-  export type StageTool = { key: string; label: string; icon: IconName; keys?: string; pressed?: boolean; disabled?: boolean; onclick: () => void } | { sep: true; key: string };
+  type ToolBase = { key: string; label: string; keys?: string; pressed?: boolean; disabled?: boolean; onclick: () => void };
+  export type StageTool = (ToolBase & ({ icon: IconName; text?: never } | { text: string; icon?: never })) | { sep: true; key: string };
 </script>
 
 <script lang="ts">
@@ -81,7 +83,7 @@
           {:else}
             <Tip text={t.label} keys={t.keys}>
               {#snippet trigger(p)}
-                <button {...p} class="tool" type="button" aria-label={t.label} aria-pressed={t.pressed == null ? undefined : t.pressed} disabled={t.disabled} onclick={t.onclick}><Icon name={t.icon} size={16} /></button>
+                <button {...p} class="tool" type="button" aria-label={t.label} aria-pressed={t.pressed == null ? undefined : t.pressed} disabled={t.disabled} onclick={t.onclick}>{#if t.icon}<Icon name={t.icon} size={16} />{:else}<span class="tool-t">{t.text}</span>{/if}</button>
               {/snippet}
             </Tip>
           {/if}
@@ -115,6 +117,7 @@
   .view { position: absolute; inset: 0; }
   .tools { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
   .tools-sep { height: 6px; }
+  .tool-t { font: 500 var(--text-caption)/1 var(--font-sans); white-space: nowrap; }
   .hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); font-size: var(--text-small); color: var(--fg-muted); background: var(--bg-card); box-shadow: var(--shadow-pop); border-radius: var(--radius-pill); padding: 6px 14px; white-space: nowrap; transition: opacity 400ms linear; z-index: 2; pointer-events: none; }
   .hint.gone { opacity: 0; }
   .foot { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 10px 4px 2px; }

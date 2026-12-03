@@ -2,20 +2,18 @@
   One token's chart (token.js draw): your trades of the token on a time axis, each at the price it got, as a percent
   from the first one in view. Buys are ink dots, sells hollow rings, trades left out of the costs dashed. The picked
   trade is berry with a ring that breathes when idle, a dashed time line and its cost beside it (desk). The range
-  control (1 d, 7 d, 30 d; [ and ]) sits at the well's top right. Dots ink in once per token and range per session.
+  control (1 d, 7 d, 30 d; [ and ]) is the Stage's tools (Token.svelte). Dots ink in once per token and range per session.
   The API has no hourly market price for a token yet (see the report), so no price line is drawn.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Tip } from '@platform/ui/components';
   import { MINUS, num, pct } from '../../lib/format';
-  import Icon from '../../lib/components/Icon.svelte';
   import type { Swap } from '../../lib/api';
   import { clock, firstView, ticks as tickOf } from '../wallet/data';
 
-  let { swaps, from, to, range, onrange, picked = null, onpick, sym, onmoment, inkKey }: {
-    swaps: Swap[]; from: string; to: string; range: number; onrange: (d: number) => void; picked?: string | null;
-    onpick: (sig: string | null) => void; sym: string; onmoment: () => void; inkKey: string;
+  let { swaps, from, to, range, picked = null, onpick, sym, inkKey }: {
+    swaps: Swap[]; from: string; to: string; range: number; picked?: string | null;
+    onpick: (sig: string | null) => void; sym: string; inkKey: string;
   } = $props();
 
   let w = $state(0), h = $state(0);
@@ -64,7 +62,6 @@
   const selIn = $derived(!!sel && shown.includes(sel));
   const ink = $derived(firstView(untrack(() => inkKey) + ':' + range + ':' + sym));
   const side = (s: Swap) => (s.side === 'buy' ? 'Buy' : 'Sell');
-  const RANGES: [number, string, string][] = [[1, '1 d', 'day'], [7, '7 d', 'week'], [30, '30 d', 'month']];
 </script>
 
 <div class="price" bind:clientWidth={w} bind:clientHeight={h}>
@@ -107,25 +104,11 @@
       {/if}
     </svg>
   {/if}
-  <div class="tools" role="toolbar" aria-label="Chart tools">
-    {#each RANGES as [d, label, word] (d)}
-      <Tip text="Show the last {word}" keys={d === 1 ? '[' : d === 30 ? ']' : undefined}>
-        {#snippet trigger(p)}<button {...p} class="tool txt" type="button" aria-pressed={range === d} aria-label="Show the last {word}" onclick={() => onrange(d)}>{label}</button>{/snippet}
-      </Tip>
-    {/each}
-    <span class="sep"></span>
-    <Tip text="See the moment of this trade" keys="c">
-      {#snippet trigger(p)}<button {...p} class="tool" type="button" aria-label="See the moment of this trade" disabled={!sel || sel.status !== 'priced'} onclick={onmoment}><Icon name="zoom-in" size={16} /></button>{/snippet}
-    </Tip>
-  </div>
 </div>
 
 <style>
   .price { position: absolute; inset: 0; }
   .zero { stroke: var(--border); stroke-width: 1; shape-rendering: crispEdges; }
-  .tools { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
-  .sep { height: 6px; }
-  .tool.txt { font: 500 var(--text-caption)/1 var(--font-sans); }
   .tk-buy { fill: var(--fg); stroke: var(--bg-sunk); stroke-width: 1.5; cursor: pointer; }
   .tk-sell { fill: var(--bg-sunk); stroke: var(--fg); stroke-width: 2; cursor: pointer; }
   .tk-out { fill: var(--bg-sunk); stroke: var(--fg-faint); stroke-width: 1.5; stroke-dasharray: 2 2; cursor: pointer; }
@@ -138,5 +121,4 @@
   circle { outline: none; }
   .ink { animation: ink-in 120ms ease-out both; }
   @keyframes ink-in { from { opacity: 0; } }
-  @media (width < 1024px) { .tools { top: 8px; right: 8px; } }
 </style>
