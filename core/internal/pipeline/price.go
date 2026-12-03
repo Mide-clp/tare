@@ -138,7 +138,7 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 	}
 	m := swaps.MatchPool(tx.Accounts, refs, p.QuoteMint)
 	if m.Pool == nil {
-		return e.leaveOut(ctx, walletID, p, "pool_not_found", sizeUSD, solUSD, "Left out: the pool this swap used is not on CoinGecko.")
+		return e.leaveOut(ctx, walletID, p, "pool_not_found", sizeUSD, solUSD, "Could not be priced: CoinGecko does not list the pool this trade used.")
 	}
 	pool := m.Pool.Address
 	multi := p.Multi || m.Multi

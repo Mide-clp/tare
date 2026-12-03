@@ -80,7 +80,7 @@ func TestJupiterIntoRaydiumIsOneRowWithFeesToTheLamport(t *testing.T) {
 	if len(f.Legs) != 1 {
 		t.Fatalf("%d legs, want one row for the routed swap", len(f.Legs))
 	}
-	if got := f.Route.Label(); got != "Jupiter → Raydium" {
+	if got := f.Route.Label(); got != "Raydium, through Jupiter" {
 		t.Fatalf("route %q", got)
 	}
 	l := f.Legs[0]

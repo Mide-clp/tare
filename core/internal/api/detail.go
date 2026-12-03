@@ -226,9 +226,9 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 
 	reason := ""
 	if b.Reason != nil {
-		reason = *b.Reason
+		reason = reasonWords(*b.Reason)
 	} else if x.LeftOutWords != nil {
-		reason = "Left out: " + *x.LeftOutWords + "."
+		reason = "Could not be priced: " + *x.LeftOutWords + "."
 	}
 	explorer := map[string]any{"tx": SolscanBase + "/tx/" + x.Signature, "token": SolscanBase + "/token/" + x.Mint}
 	if x.PoolAddress != nil {
@@ -239,7 +239,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 		"arrival": arrival, "split": split, "fees": fees,
 		"pool_fee_note": "The pool's own fee is inside the price you got, so it is counted in the price impact.",
 		"comparables":   comps, "median_bps": b.Median, "mad_bps": b.MAD, "series": series, "band": band,
-		"other_pools": others, "other_pools_note": "Compares the same size in other pools at the same minute. It ignores the cost of routing.",
+		"other_pools": others, "other_pools_note": "What the same size would have cost in this token's other pools in the same minute.",
 		"premium": nil, "snapshots": snaps, "explorer": explorer,
 	})
 }

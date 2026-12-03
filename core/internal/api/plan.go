@@ -142,7 +142,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no_pool", "CoinGecko lists no pool pairing this token with SOL.")
 		return
 	case errors.Is(err, pipeline.ErrPlanNeedsLive):
-		fail(w, http.StatusConflict, "replay", "This copy shows recorded data, and the recording holds no trades for this token. Try a token the sample wallet traded.")
+		fail(w, http.StatusConflict, "replay", "Tare is showing sample data here, so it can plan only the tokens the sample wallet traded.")
 		return
 	case errors.Is(err, cg.ErrNoAnalyst):
 		fail(w, http.StatusServiceUnavailable, "no_analyst", "The size planner needs a CoinGecko plan with pool trade history.")
@@ -170,7 +170,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	}
 	if d.Recorded {
 		out["data_label"] = s.Info.DataLabel
-		out["recorded_words"] = "From recorded data: the pool's trades in the 24 hours up to its latest recorded trade."
+		out["recorded_words"] = "Sample data: the pool's trades in the 24 hours before its last trade in the sample."
 	}
 	if d.Partial {
 		out["partial_words"] = "A busy pool: only its newest trades were read, not the full 24 hours."

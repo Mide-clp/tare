@@ -15,8 +15,8 @@ func TestRoutes(t *testing.T) {
 		label        string
 	}{
 		{"direct pump.fun", []string{cb, decode.CurveProgramID}, nil, "pump.fun"},
-		{"an unnamed app calling pump.fun", []string{cb, unknown}, []string{decode.CurveProgramID}, "another app → pump.fun"},
-		{"Jupiter into Raydium", []string{cb, JupiterV6}, []string{"675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8"}, "Jupiter → Raydium"},
+		{"an unnamed app calling pump.fun", []string{cb, unknown}, []string{decode.CurveProgramID}, "pump.fun"},
+		{"Jupiter into Raydium", []string{cb, JupiterV6}, []string{"675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8"}, "Raydium, through Jupiter"},
 		{"an unnamed program alone", []string{cb, unknown}, nil, "unlabelled venue"},
 	}
 	for _, c := range cases {

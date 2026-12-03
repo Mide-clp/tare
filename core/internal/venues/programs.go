@@ -78,10 +78,14 @@ type Route struct {
 	Hops         int // swap programs seen beneath the router
 }
 
-// Label is the route as the blotter writes it: "Jupiter → Raydium".
+// Label is the route as a user reads it: "Raydium, through Jupiter", or the
+// exchange alone when the app is not known ("pump.fun").
 func (r Route) Label() string {
 	if r.Router != "" && r.Venue != "" && r.Venue != r.Router {
-		return r.Router + " → " + r.Venue
+		if r.Router == AnotherApp {
+			return r.Venue
+		}
+		return r.Venue + ", through " + r.Router
 	}
 	if r.Venue != "" {
 		return r.Venue

@@ -249,7 +249,7 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	who := whoOf(r)
 	if s.Info.Mode != "live" {
-		fail(w, http.StatusConflict, "replay", "Adding an address needs live mode. This copy shows recorded data only.")
+		fail(w, http.StatusConflict, "replay", "Tare is showing sample data here, so it cannot check your own wallet yet.")
 		return
 	}
 	var body struct {

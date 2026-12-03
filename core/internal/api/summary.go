@@ -346,7 +346,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 	var skipped int
 	_ = s.DB.QueryRow(ctx, `select txs_skipped from wallets where id = $1`, wl.ID).Scan(&skipped)
 	if skipped > 0 {
-		missing = append(missing, fmt.Sprintf("%d transactions could not be read and are left out of every total.", skipped))
+		missing = append(missing, fmt.Sprintf("%d transactions could not be read, so they are in no total.", skipped))
 	}
 	if wl.Status == "error" && wl.StatusNote != nil {
 		missing = append(missing, *wl.StatusNote)

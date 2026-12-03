@@ -12,15 +12,16 @@ import (
 	"github.com/mide-clp/tare/internal/benchmark"
 	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/swaps"
+	"github.com/mide-clp/tare/internal/venues"
 )
 
 // LeftOutWords are the plain words for each left-out reason.
 var LeftOutWords = map[string]string{
-	"token_to_token": "token for token: no SOL or dollar side to price against",
-	"pool_not_found": "pool not found on CoinGecko",
-	"no_benchmark":   "no trade or candle close enough to price against",
-	"failed_tx":      "the transaction failed",
-	"call_budget":    "not priced: this report reached its share of price lookups (signed-in reports get more)",
+	"token_to_token": "it swapped one token straight for another, so there was no SOL or dollar price to compare",
+	"pool_not_found": "CoinGecko does not list the pool it traded in",
+	"no_benchmark":   "no other trade in its pool was close enough in time to compare with",
+	"failed_tx":      "the trade failed on Solana, so nothing was swapped",
+	"call_budget":    "this report used up its price checks for now; signed-in reports get more",
 }
 
 // SwapRow is one swap as the blotter shows it.
@@ -100,6 +101,24 @@ func isSOL(m string) bool { return m == swaps.WSOL }
 // the swap price in the unit it was compared in, and the left-out words.
 func (x *SwapRow) finish() {
 	x.Symbol = pipeline.CleanSymbolPtr(x.Symbol)
+	if x.RouteLabel != nil {
+		l := routeWords(*x.RouteLabel)
+		x.RouteLabel = &l
+	}
+	// A size part below zero means the split failed for this trade (stored
+	// before the engine said so): its size and waiting parts become one.
+	if !x.Joined && x.ImpactBps != nil && *x.ImpactBps < 0 {
+		x.Joined = true
+		v := *x.ImpactBps + f0(x.TimingBps)
+		x.ImpactBps = &v
+		z := 0.0
+		x.TimingBps = &z
+		if x.impactUSD != nil || x.timingUSD != nil {
+			u := f0(x.impactUSD) + f0(x.timingUSD)
+			x.impactUSD = &u
+			x.timingUSD = &z
+		}
+	}
 	switch {
 	case isSOL(x.quoteMint):
 		x.Quote = "SOL"
@@ -523,3 +542,31 @@ func (s *Server) swaps(w http.ResponseWriter, r *http.Request) {
 
 // solMint is wrapped SOL, the mint the swaps table stores for a SOL quote.
 const solMint = swaps.WSOL
+
+// routeWords rewrites a route label stored in the older "Router → Exchange"
+// form the way a user reads it: "Orca, through Jupiter", or the exchange
+// alone when the app was not known.
+func routeWords(l string) string {
+	router, venue, ok := strings.Cut(l, " → ")
+	if !ok {
+		return l
+	}
+	if router == venues.AnotherApp || router == "" {
+		return venue
+	}
+	return venue + ", through " + router
+}
+
+// reasonWords rewrites how-sure reasons stored with the older grade letters.
+func reasonWords(r string) string {
+	for _, p := range [][2]string{
+		{"Grade A: ", "Very sure: "}, {"Grade B: ", "Fairly sure: "}, {"Grade C: ", "Rough: "},
+		{"Left out: ", "Could not be priced: "}, {" Capped at B: the route crossed more than one pool.", " Fairly sure at most: the trade went through more than one pool."},
+		{"so impact and timing are one figure", "so size and waiting can't be told apart"},
+		{"The fair price is the open of the 1-minute candle your swap fell in.", "so the fair price is the price at the start of that minute."},
+		{" of your size", " of about your size"}, {"a trade ", "another trade "},
+	} {
+		r = strings.ReplaceAll(r, p[0], p[1])
+	}
+	return r
+}

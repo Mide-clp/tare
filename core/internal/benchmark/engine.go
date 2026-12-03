@@ -252,23 +252,23 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	case arrival != nil && gap <= p.AGapS && len(compA) >= p.AMinComp:
 		r.Grade = GradeA
 		r.Comparables = compA
-		r.GradeReason = fmt.Sprintf("Grade A: %d trades in the same pool within 5 minutes.", len(compA))
+		r.GradeReason = fmt.Sprintf("Very sure: %d other trades in the same pool within 5 minutes.", len(compA))
 	case arrival != nil && gap <= p.BGapS && len(compB) >= p.BMinComp:
 		r.Grade = GradeB
 		r.Comparables = compB
-		r.GradeReason = fmt.Sprintf("Grade B: a trade %s before yours and %d of your size within 30 minutes.", secs(gap), len(compB))
+		r.GradeReason = fmt.Sprintf("Fairly sure: another trade %s before yours, and %d of about your size within 30 minutes.", secs(gap), len(compB))
 	case arrival != nil && gap <= p.BGapS:
 		// A close trade but too few of your size: the price stands, the split joins.
 		r.Grade = GradeB
 		r.Comparables = compB
-		r.GradeReason = fmt.Sprintf("Grade B: a trade %s before yours, but only %d of your size, so impact and timing are one figure.", secs(gap), len(compB))
+		r.GradeReason = fmt.Sprintf("Fairly sure: another trade %s before yours, but only %d of about your size, so size and waiting can't be told apart.", secs(gap), len(compB))
 	case candle != nil && candle.Open > 0:
 		r.Grade = GradeC
 		r.Method = "candles"
-		r.GradeReason = "Grade C: no trade close enough. The fair price is the open of the 1-minute candle your swap fell in."
+		r.GradeReason = "Rough: no other trade close enough, so the fair price is the price at the start of that minute."
 	default:
 		r.Grade, r.LeftOut = GradeNone, LeftNoBenchmark
-		r.GradeReason = "Left out: no trade in this pool within 30 minutes of your swap, and no candle."
+		r.GradeReason = "Could not be priced: no other trade in this pool within 30 minutes of yours."
 		return r
 	}
 
@@ -279,7 +279,7 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 		if candle.InUSD && !r.InUSD {
 			if sw.QuoteUSD <= 0 {
 				r.Grade, r.LeftOut = GradeNone, LeftNoBenchmark
-				r.GradeReason = "Left out: the candle is in dollars and the swap's quote has no dollar price."
+				r.GradeReason = "Could not be priced: the price that minute is in dollars, and this trade has no dollar price."
 				return r
 			}
 			cs = swapPx * sw.QuoteUSD
@@ -309,7 +309,7 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	if r.Grade == GradeA && (sw.MultiPool || r.InUSD) {
 		r.Grade = GradeB
 		if sw.MultiPool {
-			r.GradeReason += " Capped at B: the route crossed more than one pool."
+			r.GradeReason += " Fairly sure at most: the trade went through more than one pool."
 		} else {
 			r.GradeReason += " Capped at B: compared in dollars, the pool's other side is not your quote."
 		}
@@ -330,7 +330,9 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	r.TotalBps = r.ShortfallBps + r.FeesBps
 	r.TotalLo = r.ShortfallLo + r.FeesBps
 	r.TotalHi = r.ShortfallHi + r.FeesBps
-	if len(cb) >= 2 {
+	// A size part below zero means the split failed for this trade (a trade
+	// cannot push the price its own way): its cost stays as one figure.
+	if len(cb) >= 2 && r.MedianBps >= 0 {
 		r.ImpactBps = r.MedianBps
 		r.TimingBps = r.ShortfallBps - r.ImpactBps
 	} else {
@@ -378,5 +380,8 @@ func secs(s float64) string {
 	if s < 1 {
 		return "under a second"
 	}
-	return fmt.Sprintf("%.0f s", s)
+	if s < 1.5 {
+		return "1 second"
+	}
+	return fmt.Sprintf("%.0f seconds", s)
 }
