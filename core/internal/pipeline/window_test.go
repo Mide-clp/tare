@@ -39,3 +39,25 @@ func TestCountWords(t *testing.T) {
 		}
 	}
 }
+
+// A first read cut at max_txs: the report's period starts at the oldest
+// transaction read, not 30 days back (product review 3, A6).
+func TestWindowFromFollowsTheCut(t *testing.T) {
+	e, w := newSynthetic(t)
+	e.Cfg.MaxTxs = 20
+	ctx := context.Background()
+	id, err := e.AddWallet(ctx, w.Wallet, "", false, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.RunUntilIdle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var from, oldest time.Time
+	if err := e.DB.QueryRow(ctx, `select window_from, (select min(block_time) from txs where wallet_id = $1) from wallets where id = $1`, id).Scan(&from, &oldest); err != nil {
+		t.Fatal(err)
+	}
+	if !from.Equal(oldest) {
+		t.Fatalf("window from %s, oldest transaction read %s", from, oldest)
+	}
+}

@@ -51,7 +51,7 @@
     <h2 class="slip-t">
       <span>{sideWord(x)} {symbolOf(x)}</span>
       {#if priced && isGrade(x.grade)}<span title={SURE[x.grade].why}><StateChip tone={SURE[x.grade].tone} icon={SURE[x.grade].icon}>{SURE[x.grade].word}</StateChip></span>{/if}
-      {#if x.status === 'left_out'}<StateChip tone="muted">Could not be priced</StateChip>{/if}
+      {#if x.status === 'left_out'}<StateChip tone="muted">{x.left_out_reason === 'call_budget' ? 'Not checked yet' : x.left_out_reason === 'too_small' ? 'Too small to measure' : 'Could not be priced'}</StateChip>{/if}
     </h2>
     {#if x.size_sol != null}<p class="slip-sub">{num(x.size_sol, 2)} SOL</p>{/if}
   </header>
@@ -60,7 +60,7 @@
     <p class="err-line" role="alert">{error}</p>
   {:else if x.status === 'left_out'}
     <section class="blk">
-      <p class="ink">Could not be priced: {x.left_out_words ?? 'no fair price to compare it with'}.</p>
+      <p class="ink">{x.left_out_reason === 'call_budget' ? 'Not checked yet: this report used its price checks for now. Signing in checks the rest.' : x.left_out_reason === 'too_small' ? 'Too small to measure: under 0.01 SOL, the token\'s smallest unit and the pool\'s rounding outweigh the price.' : `Could not be priced: ${x.left_out_words ?? 'no fair price to compare it with'}.`}</p>
       {#if detail?.grade_reason}<p>{detail.grade_reason}</p>{/if}
     </section>
     <dl class="rows">

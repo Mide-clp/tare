@@ -179,6 +179,17 @@ func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, curs
 	if maxTxs > 0 && len(sigs) > maxTxs {
 		sigs = sigs[:maxTxs]
 	}
+	// A first read cut at max_txs covers only back to its oldest
+	// transaction (a busy wallet's 1,000 can be 5 hours): the report's
+	// period says so, not the 30 days it asked for.
+	if cursor == nil && maxTxs > 0 && len(sigs) >= maxTxs {
+		if at := sigs[len(sigs)-1].At(); !at.IsZero() && at.After(*from) {
+			if _, err := e.DB.Exec(ctx, `update wallets set window_from = $2 where id = $1`, id, at); err != nil {
+				e.endRun(ctx, runID, 0, err)
+				return err
+			}
+		}
+	}
 	b := &pgx.Batch{}
 	for _, s := range sigs {
 		var at *time.Time
