@@ -98,6 +98,9 @@ type Writer struct {
 
 // Save writes one reply; a name already written is kept as it was.
 func (w *Writer) Save(name string, body []byte) {
+	if NeverRecorded(name) {
+		return
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	p := filepath.Join(w.Dir, name)
@@ -115,6 +118,12 @@ func (w *Writer) Save(name string, body []byte) {
 		return
 	}
 	w.n++
+}
+
+// NeverRecorded is true for replies a replay set must not hold: a wallet's
+// lifetime P&L (F17) is far more than a 30-day report shows.
+func NeverRecorded(name string) bool {
+	return strings.Contains(name, "_onchain_wallets_") && strings.Contains(name, "_pnl")
 }
 
 // Err is the first write error.

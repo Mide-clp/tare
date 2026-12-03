@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"sort"
 	"strconv"
@@ -165,7 +166,58 @@ func (w *World) cg(rw http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(rw, map[string]any{"data": data, "meta": map[string]any{"next_cursor": nil}})
 	case len(parts) == 4 && parts[1] == "wallets" && parts[3] == "pnl":
-		writeJSON(rw, map[string]any{"data": map[string]any{"attributes": map[string]any{"realized_pnl_usd": "0", "tokens": []any{}}}})
+		// CoinGecko's P&L by token over the wallet's whole history, from the
+		// swaps it can see, average cost in USD; 100 tokens a page.
+		type acc struct {
+			mint, symbol        string
+			buys, sells         int
+			qty, cost, realised float64
+		}
+		byMint := map[string]*acc{}
+		var order []string
+		for _, tx := range w.Txs {
+			if tx.Kind != "swap" || tx.SwapPool == nil || !tx.SwapPool.Listed || tx.SwapPool.Dark || tx.TokenAmt <= 0 {
+				continue
+			}
+			t := tx.SwapPool.Token
+			a := byMint[t.Mint]
+			if a == nil {
+				a = &acc{mint: t.Mint, symbol: t.Symbol}
+				byMint[t.Mint] = a
+				order = append(order, t.Mint)
+			}
+			usd := tx.QuoteAmt * w.QuoteUSD(tx.SwapPool, tx.At)
+			if tx.Side == "buy" {
+				a.buys++
+				a.qty += tx.TokenAmt
+				a.cost += usd
+			} else {
+				a.sells++
+				if a.qty > 0 {
+					sold := math.Min(tx.TokenAmt, a.qty)
+					basis := a.cost * sold / a.qty
+					a.realised += usd*sold/tx.TokenAmt - basis
+					a.cost -= basis
+					a.qty -= sold
+				}
+			}
+		}
+		sort.SliceStable(order, func(i, j int) bool {
+			return math.Abs(byMint[order[i]].realised) > math.Abs(byMint[order[j]].realised)
+		})
+		page, _ := strconv.Atoi(q.Get("page"))
+		if page < 1 {
+			page = 1
+		}
+		stats := []any{}
+		for i := (page - 1) * 100; i < len(order) && i < page*100; i++ {
+			a := byMint[order[i]]
+			stats = append(stats, map[string]any{"network": "solana", "address": a.mint, "symbol": a.symbol,
+				"realized_pnl_usd": strconv.FormatFloat(a.realised, 'f', 6, 64),
+				"total_buy_count":  a.buys, "total_sell_count": a.sells})
+		}
+		writeJSON(rw, map[string]any{"data": map[string]any{"attributes": map[string]any{
+			"total_tokens": len(order), "token_stats": stats}}})
 	default:
 		http.NotFound(rw, r)
 	}

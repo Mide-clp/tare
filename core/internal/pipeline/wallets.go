@@ -66,6 +66,6 @@ func (e *Engine) AddWallet(ctx context.Context, address, label string, demo bool
 
 // Refresh queues a read of what is new.
 func (e *Engine) Refresh(ctx context.Context, id int64) error {
-	_, err := e.DB.Exec(ctx, `update wallets set status = 'queued', status_note = null, cg_calls_this_read = 0, cross_check = null, updated_at = now() where id = $1 and status in ('ready','error')`, id)
+	_, err := e.DB.Exec(ctx, `update wallets set status = 'queued', status_note = null, cg_calls_this_read = 0, cross_check = null, pnl_check = null, updated_at = now() where id = $1 and status in ('ready','error')`, id)
 	return err
 }

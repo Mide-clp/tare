@@ -148,6 +148,9 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 					if err := e.CrossCheck(ctx, x.id); err != nil {
 						e.Logf("cross-check: %v", err)
 					}
+					if err := e.PnLCheck(ctx, x.id); err != nil {
+						e.Logf("P&L check: %v", err)
+					}
 				}
 			}
 			did = true

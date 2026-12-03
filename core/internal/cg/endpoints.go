@@ -445,34 +445,54 @@ func (c *Client) WalletTrades(ctx context.Context, wallet string, from, to time.
 	return ts, nil
 }
 
-// WalletPnL is CoinGecko's realised P&L for a wallet (F17). [VERIFY: spike S1]
-type WalletPnL struct {
+// PnLToken is one token of CoinGecko's wallet P&L (F17). Confirmed on
+// Solana on 3 Dec 2026: GET /onchain/wallets/{address}/pnl?networks=solana
+// covers the wallet's whole history (no period), 100 tokens a page (page=N),
+// largest realised P&L first.
+type PnLToken struct {
+	Mint        string
+	Symbol      string
 	RealisedUSD float64
-	Tokens      map[string]float64
+	Buys, Sells int
 }
 
-// WalletPnL reads CoinGecko's P&L for a wallet on Solana.
-func (c *Client) WalletPnL(ctx context.Context, wallet string) (WalletPnL, error) {
+// PnLPage is one page of a wallet's P&L by token.
+type PnLPage struct {
+	Tokens []PnLToken
+	Total  int // tokens over every page
+}
+
+// WalletPnL reads one page (from 1) of a wallet's P&L by token on Solana.
+func (c *Client) WalletPnL(ctx context.Context, wallet string, page int) (PnLPage, error) {
 	q := url.Values{}
 	q.Set("networks", Network)
+	if page > 1 {
+		q.Set("page", strconv.Itoa(page))
+	}
 	var out struct {
 		Data struct {
 			Attributes struct {
-				RealisedUSD num `json:"realized_pnl_usd"`
-				Tokens      []struct {
+				TotalTokens int `json:"total_tokens"`
+				TokenStats  []struct {
+					Network     string `json:"network"`
 					Address     string `json:"address"`
+					Symbol      string `json:"symbol"`
 					RealisedUSD num    `json:"realized_pnl_usd"`
-				} `json:"tokens"`
+					Buys        int    `json:"total_buy_count"`
+					Sells       int    `json:"total_sell_count"`
+				} `json:"token_stats"`
 			} `json:"attributes"`
 		} `json:"data"`
 	}
-	_, err := c.do(ctx, EpWalletPnL, "/onchain/wallets/"+url.PathEscape(wallet)+"/pnl", q, &out)
-	if err != nil {
-		return WalletPnL{}, err
+	if _, err := c.do(ctx, EpWalletPnL, "/onchain/wallets/"+url.PathEscape(wallet)+"/pnl", q, &out); err != nil {
+		return PnLPage{}, err
 	}
-	p := WalletPnL{RealisedUSD: float64(out.Data.Attributes.RealisedUSD), Tokens: map[string]float64{}}
-	for _, t := range out.Data.Attributes.Tokens {
-		p.Tokens[t.Address] = float64(t.RealisedUSD)
+	p := PnLPage{Total: out.Data.Attributes.TotalTokens}
+	for _, t := range out.Data.Attributes.TokenStats {
+		if t.Network != "" && t.Network != Network {
+			continue
+		}
+		p.Tokens = append(p.Tokens, PnLToken{Mint: t.Address, Symbol: t.Symbol, RealisedUSD: float64(t.RealisedUSD), Buys: t.Buys, Sells: t.Sells})
 	}
 	return p, nil
 }
