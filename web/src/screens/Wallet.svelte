@@ -8,7 +8,7 @@
   size). While the report is still being read it polls GET /api/wallets/{id} for its progress.
 -->
 <script lang="ts">
-  import { solD, partWords } from '../lib/format';
+  import { solD, partWords, sol } from '../lib/format';
   import { untrack } from 'svelte';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
@@ -87,7 +87,10 @@
   /** the report stopped part way (wallet status error): what was read is shown, and the sentence says so */
   const partial = $derived(view === 'ready' && wallet?.status === 'error');
 
-  const when = $derived(whenWords(sum?.range ?? (wallet?.window_from && wallet?.window_to ? { from: wallet.window_from, to: wallet.window_to } : null)));
+  /** The period on screen in words: "in the last day", "in the last week"; for the month, its dates ("from 3 Nov to
+   *  3 Dec"), never a calendar month the period only touches. */
+  const when = $derived(shell.period !== 'month' ? periodWords(shell.period)
+    : whenWords(sum?.range ?? (wallet?.window_from && wallet?.window_to ? { from: wallet.window_from, to: wallet.window_to } : null)) || periodWords('month'));
   const kicker = $derived([wallet?.label ?? (wallet?.demo ? 'Sample wallet' : null), sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
   const exportHref = $derived(wallet ? withShare(`/api/wallets/${seg(wallet.id)}/export.csv`) : '#/wallet');
 
@@ -97,7 +100,8 @@
     const n = new Map((costs?.groups ?? []).map((g) => [g.key, g.n]));
     const all = sum.pnl_by_token;
     return all
-      .filter((t) => t.in_money !== false || t.bought_sol > 0 || t.sold_sol > 0)
+      // only the tokens traded in the period on screen
+      .filter((t) => t.bought_sol > 0 || t.sold_sol > 0 || (n.get(groupKey(t)) ?? 0) > 0)
       .map((t) => ({
         ...t, key: t.mint ?? 'other', label: symOf(t), mono: symIsMint(t), trades: n.get(groupKey(t)) ?? null,
         href: t.mint ? tokenHref(t, all) : '#/costs', counted: t.in_money !== false,
@@ -116,7 +120,7 @@
   const closed = $derived(sum?.money.closed ?? null);
   const cw = $derived(closed ? closedWords(closed) : null);
   /** The empty sentence, one per period: "No trades in the last day." */
-  const noneWords = $derived(`No trades ${shell.period === 'month' ? (when || periodWords('month')) : periodWords(shell.period)}.`);
+  const noneWords = $derived(`No trades ${when}.`);
 
   // ---- the card: closed trades, made after costs against costs on closed trades ---------------------------------
   const cardParts = $derived.by<CostPart[]>(() => {
@@ -130,7 +134,7 @@
     return [{ key: 'ink', label: 'Lost before costs', value: -closed.before_costs_sol }, c];
   });
   const cardSub = $derived(
-    view === 'ready' && closed ? [closed.trades ? `${closed.net_sol < 0 ? 'lost' : 'made'} after costs, from ${plural(closed.trades, 'closed trade')}` : 'No token sold in full yet, so no closed trades']
+    view === 'ready' && closed ? (closed.trades ? [`${closed.net_sol < 0 ? 'lost' : 'made'} after costs, from ${plural(closed.trades, 'closed trade')}`] : [])
       : view === 'loading' ? ['Still reading the month']
       : view === 'none' ? ['No wallet picked yet']
       : ['Not added up yet']);
@@ -190,8 +194,8 @@
   })));
   const tokenSpan = $derived.by(() => { const v = tokens.filter((t) => t.counted).map((t) => t.result_sol); return [Math.min(0, ...v), Math.max(0, ...v)]; });
   const feeRows = $derived<ChartRow[]>(fees.map((f) => ({
-    key: f.kind, label: feeWord(f.kind).name, bars: [{ a: 0, b: f.sol, cls: 'tp-fees' }], colA: num(f.count), colB: num(f.sol, dOf(f.sol)), colBClass: 'cost',
-    title: `${feeWord(f.kind).name}: ${num(f.sol, dOf(f.sol))} SOL, ${plural(f.count, 'time')}`,
+    key: f.kind, label: feeWord(f.kind).name, bars: [{ a: 0, b: f.sol, cls: 'tp-fees' }], colA: num(f.count), colB: feeFig(f.sol), colBClass: 'cost',
+    title: `${feeWord(f.kind).name}: ${sol(f.sol)}, ${plural(f.count, 'time')}`,
   })));
   const whoRows = $derived<ChartRow[]>(who.map((c) => ({
     key: c.counterparty, label: c.counterparty, mono: true,
@@ -203,10 +207,15 @@
   })));
   const whoSpan = $derived(Math.max(0.01, ...who.map((c) => Math.max(c.sol_in, c.sol_out))));
   const feeMax = $derived(Math.max(1e-9, ...fees.map((f) => f.sol)));
+  /** A fee at the SOL size rule, without its unit (the column says SOL): "under 0.001" below a thousandth. */
+  const feeFig = (v: number) => (v === 0 ? '0' : v < 0.001 ? 'under 0.001' : num(v, solD(v)));
+  /** Gridline labels for the fees: none under 0.001 SOL, where every label would read the same. */
+  const feeTick = (v: number) => (v === 0 ? '0' : v < 0.001 ? '' : num(v, solD(v)));
   const rowH = (n: number) => (n > 12 ? 26 : n > 8 ? 30 : 38);
   const wellH = $derived(tab === 'token' && view === 'ready' ? `${Math.max(340, 46 + rowH(tokenRows.length) * tokenRows.length)}px`
     : tab === 'who' && view === 'ready' ? `${Math.max(340, 46 + rowH(whoRows.length) * whoRows.length)}px` : undefined);
-  const tick = (v: number) => (v > 0 ? '+' : v < 0 ? MINUS : '') + num(Math.abs(v), Math.abs(v) < 1 && v !== 0 ? 1 : 0);
+  // a whole tick prints whole, any other with one decimal, so steps of 0.2 do not read "1, 1, 1"
+  const tick = (v: number) => (v > 0 ? '+' : v < 0 ? MINUS : '') + num(Math.abs(v), Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1);
 
   // ---- the panel -----------------------------------------------------------------------------------------------
   const pickedToken = $derived(tokens.find((t) => t.key === pick) ?? null);
@@ -273,7 +282,7 @@
       {:else if view === 'empty'}{noneWords}
       {:else if sum && closed}
         {#if partial}Tare stopped reading after <span class="plain"><Fig value={wallet?.txs_read ?? null} d={0} /></span> of <span class="plain"><Fig value={wallet?.txs_total ?? null} d={0} /></span> transactions. What was read is below.
-        {:else if !closed.trades}This wallet sold no token in full {when}, so it has no closed trades yet. Costs on all its trades were <Fig>{num(sum.money.all.cost_sol_all, solD(sum.money.all.cost_sol_all))} SOL</Fig>.
+        {:else if !closed.trades}No closed trades {when}.{#if sum.totals.priced > 0}{' '}Costs on its {plural(sum.totals.priced, 'trade')} were <Fig>{sol(sum.money.all.cost_sol_all)}</Fig>.{/if}
         {:else if closed.net_sol < 0}This wallet's {num(closed.trades)} closed trades lost <span class="plain"><Fig>{cw?.net} SOL</Fig></span> {when}. Costs were <Fig>{cw?.cost} SOL</Fig> of that.
         {:else}This wallet's {num(closed.trades)} closed trades made <span class="plain"><Fig>{cw?.net} SOL</Fig></span> {when}, after <Fig>{cw?.cost} SOL</Fig> of costs.{/if}
       {/if}
@@ -282,7 +291,8 @@
 
   {#snippet top()}
     {#if view === 'empty'}<NoTrades sample={!!wallet?.demo} />{:else}
-    <CostCard label="What this wallet made, and what costs took" value={view === 'ready' && closed ? Math.abs(closed.net_sol) : null} d={solD(closed?.net_sol)}
+    <CostCard label="What this wallet made, and what costs took" value={view === 'ready' && closed?.trades ? Math.abs(closed.net_sol) : null} d={solD(closed?.net_sol)}
+      none={view === 'ready' && closed && !closed.trades ? 'No closed trades' : undefined}
       sub={cardSub} parts={cardParts} subject={wallet?.id} help="wallet:Made">
       {#snippet action()}
         {#if view === 'ready'}<Button variant="primary" glyph="arrow-right" href="#/costs">See where the costs came from</Button>
@@ -310,7 +320,7 @@
         <RowsChart rows={tokenRows} lo={tokenSpan[0]} hi={tokenSpan[1]} fmtTick={tick} head="Token" colA="Trades" colB="Costs, SOL" colBShort="Costs, SOL"
           picked={pick} onpick={(k) => setPick(k)} label="What each token made or lost" inkKey="wallet-token" rh={rowH(tokenRows.length)} empty="No token was bought or sold." />
       {:else if t === 'fees'}
-        <RowsChart rows={feeRows} lo={0} hi={feeMax} fmtTick={(v) => num(v, feeMax < 0.01 ? 4 : 2)} head="Kind" colA="Times" colB="Paid, SOL" colBShort="SOL" zero={false}
+        <RowsChart rows={feeRows} lo={0} hi={feeMax} fmtTick={feeTick} head="Kind" colA="Times" colB="Paid, SOL" colBShort="SOL" zero={false}
           picked={pick} onpick={(k) => setPick(k)} label="Network fees and tips by kind" inkKey="wallet-fees" rh={rowH(feeRows.length)} empty="No network fees or tips were paid." />
       {:else}
         <RowsChart rows={whoRows} lo={-whoSpan} hi={whoSpan} fmtTick={(v) => num(Math.abs(v), whoSpan < 5 ? 1 : 0)} head="Wallet" colA="Times" colB="What it is"
@@ -323,7 +333,7 @@
       {:else if view === 'error'}Nothing is guessed in place of what is missing.
       {:else if tab === 'flow'}<span class="lg"><i class="sw" style:background="var(--border-strong)"></i>SOL in<HelpMark label="SOL in" kind="legend" /></span><span class="lg"><i class="sw" style:background="var(--border)"></i>SOL out<HelpMark label="SOL out" kind="legend" /></span>{#if showBal}<span class="lg"><i class="sw" style:background="var(--fg)"></i>Balance at the end of each day<HelpMark label="Balance at the end of each day" kind="legend" /></span>{/if}
       {:else if tab === 'token'}What each token’s sales made or lost after costs, in SOL. They add up to the figure above. Trades and costs count every trade of the token, sold or not. <CoinGeckoAttribution variant="compact" />
-      {:else if tab === 'fees'}{@const all = fees.reduce((a, f) => a + f.sol, 0)}Every network fee and tip this wallet paid, by kind. Together <Fig>{partWords(all, solD(all) === 3 && all < 0.01 ? 2 : solD(all))} SOL</Fig>.
+      {:else if tab === 'fees'}{@const all = fees.reduce((a, f) => a + f.sol, 0)}Every network fee and tip this wallet paid, by kind. Together <Fig>{sol(all)}</Fig>.
       {:else}SOL this wallet sent to the left, SOL it got to the right, outside of trades. Tare keeps a scrambled code for each, never the address.{/if}
     {/snippet}
   </Stage>

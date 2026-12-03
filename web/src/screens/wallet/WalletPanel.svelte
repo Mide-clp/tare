@@ -10,7 +10,7 @@
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import Result from './Result.svelte';
-  import { dateLong, num, plural, signed, THIN, usd } from '../../lib/format';
+  import { dateLong, num, plural, signed, sol, THIN, usd } from '../../lib/format';
   import type { Costs, Summary, Wallet } from '../../lib/api';
   import { clock, closedWords, dOf, feeWord, KIND_WORDS, sign, stateWord, type TokenRow } from './data';
 
@@ -88,7 +88,7 @@
       <dl class="rows blk">
         <div class="rows-r"><dt>Came in<HelpMark label="Came in" kind="figure" /></dt><dd><Fig value={sum.totals.sol_in} unit="SOL" /></dd></div>
         <div class="rows-r"><dt>Went out<HelpMark label="Went out" kind="figure" /></dt><dd><Fig value={sum.totals.sol_out} unit="SOL" /></dd></div>
-        <div class="rows-r"><dt>Network fees and tips<HelpMark label="Network fees and tips" kind="figure" /></dt><dd><Fig value={sum.totals.fees_sol + sum.totals.tips_sol} d={dOf(sum.totals.fees_sol + sum.totals.tips_sol)} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt>Network fees and tips<HelpMark label="Network fees and tips" kind="figure" /></dt><dd><Fig>{sol(sum.totals.fees_sol + sum.totals.tips_sol)}</Fig></dd></div>
         {#if sum.balance.length}<div class="rows-r is-total"><dt>Balance on {dateLong(sum.balance[sum.balance.length - 1].day + 'T00:00:00Z').replace(/ \d{4}$/, '')}</dt><dd><Fig value={sum.balance[sum.balance.length - 1].sol} unit="SOL" /></dd></div>{/if}
       </dl>
       {#if sum.largest.length}
@@ -119,13 +119,13 @@
       {@const fw = feeWord(fee.kind)}
       {@render title(fw.name, `${plural(fee.count, 'time')} ${when}`)}
       <dl class="rows blk">
-        <div class="rows-r"><dt>Paid<HelpMark label="Paid" kind="figure" /></dt><dd class="is-tare"><Fig value={fee.sol} d={dOf(fee.sol)} unit="SOL" /></dd></div>
-        {#if fee.count}<div class="rows-r"><dt>Each time, on average<HelpMark label="Each time, on average" kind="figure" /></dt><dd><Fig value={fee.sol / fee.count} d={6} unit="SOL" /></dd></div>{/if}
+        <div class="rows-r"><dt>Paid<HelpMark label="Paid" kind="figure" /></dt><dd class="is-tare"><Fig>{sol(fee.sol)}</Fig></dd></div>
+        {#if fee.count}<div class="rows-r"><dt>Each time, on average<HelpMark label="Each time, on average" kind="figure" /></dt><dd><Fig>{sol(fee.sol / fee.count)}</Fig></dd></div>{/if}
         {#if feeSum > 0}<div class="rows-r"><dt>Share of all fees and tips<HelpMark label="Share of all fees and tips" kind="figure" /></dt><dd><Fig>{num((fee.sol / feeSum) * 100, 1)}%</Fig></dd></div>{/if}
       </dl>
       <p class="note">{fw.about}</p>
     {:else}
-      {@render title(`${num(feeSum, dOf(feeSum))} SOL`, `Paid ${when}, all kinds together.`)}
+      {@render title(sol(feeSum), `Paid ${when}, all kinds together.`)}
       <p class="note">Network fees and tips are paid on every transaction. Pool fees are paid inside each trade, so they are part of what costs took.</p>
       <p class="note">Pick a row to see one kind.</p>
     {/if}
@@ -146,6 +146,11 @@
     {/if}
   {:else if token}
     {@render tokenSlip(token)}
+  {:else if closed && !closed.trades}
+    <!-- nothing was closed in the period: no 0.000 figures for what did not happen -->
+    {@render title('No closed trades', `No token was sold in full ${when}.`)}
+    <p class="note pick">Pick a token to see how it did.</p>
+    <div class="acts"><a class="lnk" href={exportHref} download>Download transactions</a></div>
   {:else if closed}
     {@const cw = closedWords(closed)}
     {@render title(`${closed.net_sol < 0 ? 'Lost' : 'Made'} ${cw.net} SOL`, `After ${cw.cost} SOL of costs, on ${plural(closed.tokens, 'token')} sold in full.`)}
