@@ -178,6 +178,10 @@ func TestRoutesOnTheSyntheticWallet(t *testing.T) {
 			t.Errorf("detail has no %s", k)
 		}
 	}
+	// the note names no row the card may not have
+	if n, _ := d["pool_fee_note"].(string); n != "The pool's own fee is part of the price you got, so it is counted in the rows above." {
+		t.Errorf("pool fee note %q", n)
+	}
 
 	var sum map[string]any
 	a.get(w+"/summary", &sum)
