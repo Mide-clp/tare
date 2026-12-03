@@ -1,0 +1,175 @@
+/**
+ * Tare's API client: small typed fetch wrappers over the Go app's JSON (core/internal/api/server.go).
+ *
+ * - Same origin only: every call goes to /api on this page's own host, with the session cookie (credentials:
+ *   'same-origin'). The server refuses writes whose Origin is another site, so never point this at another host.
+ * - Writes send Content-Type: application/json (the server refuses anything else with 415).
+ * - A failed call throws ApiError, whose message is the API's own plain `error` words when it sent them, else a
+ *   plain sentence for the status (401, 403, 404, 409, 429, 5xx, no answer). Show err.message to the user as is.
+ *
+ * Screens call the typed helpers below (getStatus, getWallets...) or api.get<T>(path) for routes not wrapped yet.
+ */
+
+export class ApiError extends Error {
+  /** HTTP status; 0 when the server did not answer. */
+  readonly status: number;
+  /** The API's machine code (e.g. "not_found", "rate_limited", "replay"), when it sent one. */
+  readonly code: string | null;
+  /** Seconds to wait before trying again (429). */
+  readonly retryAfter: number | null;
+  constructor(message: string, status: number, code: string | null = null, retryAfter: number | null = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.retryAfter = retryAfter;
+  }
+}
+
+const WORDS: Record<number, string> = {
+  400: 'Tare could not read that request.',
+  401: 'Sign in to do this.',
+  403: 'You cannot do this from here.',
+  404: 'There is nothing at this address.',
+  409: 'That cannot be done right now.',
+  415: 'Tare could not read that request.',
+  429: 'Too many requests. Wait a minute, then try again.',
+};
+const wordsFor = (status: number) => WORDS[status] ?? (status >= 500 ? 'Tare had a problem answering. Try again.' : 'That did not work. Try again.');
+
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+export type RequestOptions = { signal?: AbortSignal; headers?: Record<string, string> };
+
+async function request<T>(method: Method, path: string, body?: unknown, opt: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json', ...opt.headers };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method, headers, credentials: 'same-origin', signal: opt.signal,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new ApiError('Tare did not answer. Check your connection, then try again.', 0);
+  }
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) { try { data = JSON.parse(text); } catch { data = null; } }
+  if (!res.ok) {
+    const d = (data ?? {}) as { error?: string; code?: string; retry_after_s?: number };
+    const retry = d.retry_after_s ?? (Number(res.headers.get('Retry-After')) || null);
+    throw new ApiError(d.error || wordsFor(res.status), res.status, d.code ?? null, retry);
+  }
+  return data as T;
+}
+
+export const api = {
+  get: <T>(path: string, opt?: RequestOptions) => request<T>('GET', path, undefined, opt),
+  post: <T>(path: string, body?: unknown, opt?: RequestOptions) => request<T>('POST', path, body ?? {}, opt),
+  put: <T>(path: string, body?: unknown, opt?: RequestOptions) => request<T>('PUT', path, body ?? {}, opt),
+  del: <T>(path: string, opt?: RequestOptions) => request<T>('DELETE', path, undefined, opt),
+};
+
+/** A path segment, escaped. */
+export const seg = (s: string | number) => encodeURIComponent(String(s));
+
+// ---- shapes (the API contract as of core/internal/api; extend as screens need more) ----------------------------
+
+/** GET /api/status: what any user may see about the service. */
+export type Status = {
+  mode: 'live' | 'replay';
+  /** "Recorded on 3 December 2026", "Synthetic data"; null in live. */
+  data_label: string | null;
+  demo_label?: string | null;
+  recorded_on: string | null;
+  synthetic: boolean;
+  /** Paused for everyone (the operator's switch). */
+  stopped: boolean;
+  /** This user's own stop switch. */
+  you_stopped: boolean;
+  signed_in: boolean;
+  practice: boolean;
+  public_mode: boolean;
+  can_add_wallet: boolean;
+  last_read: string | null;
+};
+
+export type Allowance = { kind: 'report_hour' | 'report_day' | string; limit: number; used: number; window_s: number };
+
+/** GET /api/me: who is asking (a visitor until signed in). */
+export type Me = {
+  signed_in: boolean;
+  address: string | null;
+  addresses: string[];
+  stopped: boolean;
+  reports: number;
+  calls_today: number;
+  allowances: Allowance[];
+  max_txs_per_report: number;
+  price_lookups_per_report: number;
+};
+
+/** One report (a wallet Tare read). id is the report's token; the sample's id is "demo". */
+export type Wallet = {
+  id: string;
+  address: string;
+  label: string | null;
+  demo: boolean;
+  data_label: string | null;
+  public: boolean;
+  private: boolean;
+  yours: boolean;
+  can_make_private: boolean;
+  status: 'queued' | 'reading' | 'pricing' | 'ready' | 'error' | string;
+  status_note: string | null;
+  queue_position: number | null;
+  txs_read: number;
+  txs_total: number;
+  swaps_found: number;
+  swaps_priced: number;
+  max_txs: number;
+  window_from: string | null;
+  window_to: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Rows<T> = { rows: T[]; total: number };
+
+// ---- shell calls ----------------------------------------------------------------------------------------------
+
+export const getStatus = (o?: RequestOptions) => api.get<Status>('/api/status', o);
+export const getMe = (o?: RequestOptions) => api.get<Me>('/api/me', o);
+export const getWallets = (o?: RequestOptions) => api.get<Rows<Wallet>>('/api/wallets', o);
+export const getWallet = (id: string, o?: RequestOptions) => api.get<Wallet>(`/api/wallets/${seg(id)}`, o);
+
+/** POST /api/auth/nonce: the message the wallet signs (it names the address, a nonce and its expiry). */
+export const authNonce = (address: string) => api.post<{ nonce: string; message: string }>('/api/auth/nonce', { address });
+/** POST /api/auth/verify: signature is base58. Starts the session cookie and answers with /api/me. */
+export const authVerify = (address: string, message: string, signature: string) =>
+  api.post<Me>('/api/auth/verify', { address, message, signature });
+export const signOut = () => api.del<{ signed_in: false }>('/api/auth');
+/** The user's own stop switch: Tare builds and signs nothing for them while it is on. */
+export const stopSigning = () => api.post<Me>('/api/me/stop');
+export const resumeSigning = () => api.post<Me>('/api/me/resume', { confirm: true });
+
+// ---- operator --------------------------------------------------------------------------------------------------
+// Admin routes answer only with the operator's token (Authorization: Bearer); anyone else gets 404. The token is kept
+// for this browser tab only (sessionStorage), never in the address, local storage or a cookie.
+
+const ADMIN_KEY = 'tare.admin';
+const adminToken = () => { try { return sessionStorage.getItem(ADMIN_KEY); } catch { return null; } };
+const bearer = (): Record<string, string> => { const t = adminToken(); return t ? { Authorization: `Bearer ${t}` } : {}; };
+
+export const admin = {
+  get: <T>(path: string, o: RequestOptions = {}) => api.get<T>(path, { ...o, headers: { ...o.headers, ...bearer() } }),
+  post: <T>(path: string, body?: unknown, o: RequestOptions = {}) => api.post<T>(path, body, { ...o, headers: { ...o.headers, ...bearer() } }),
+  hasToken: () => !!adminToken(),
+  /** Checks a token against GET /api/admin/service and keeps it for this tab when it works. */
+  async signIn(token: string): Promise<void> {
+    await api.get('/api/admin/service', { headers: { Authorization: `Bearer ${token}` } });
+    try { sessionStorage.setItem(ADMIN_KEY, token); } catch { /* private mode: works for this page only */ }
+  },
+  signOut() { try { sessionStorage.removeItem(ADMIN_KEY); } catch { /* nothing kept */ } },
+};
