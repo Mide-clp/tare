@@ -1,8 +1,9 @@
 <!--
   Check a wallet (#/start), the landing page for a new visitor (HANDOFF section 5): the promise line, the address
   field and one finished example answer. #/start?report=<id> follows the report the user asked for (queued, reading,
-  checking prices, ready, or failed). The field is off, and says why, when GET /api/status can_add_wallet is false
-  (recorded data, a read-only copy) or the service is paused; when the user's own allowance is used up
+  checking prices, ready, or failed); while it is read the field shows its address, locked. On sample data only
+  (replay, can_add_wallet false) there is no field: one button, Open the sample wallet. The field is off, and says
+  why, when can_add_wallet is false otherwise or the service is paused; when the user's own allowance is used up
   (GET /api/me allowances, or a 429 from POST /api/wallets) it says so and offers Sign in or Your wallets.
   Reads: GET /api/status, GET /api/me, GET /api/wallets (session), POST /api/wallets, GET /api/wallets/{id},
   GET /api/wallets/{sample}/costs.
@@ -18,7 +19,7 @@
   import ExampleAnswer from './start/ExampleAnswer.svelte';
   import ReportProgress from './start/ReportProgress.svelte';
   import YourWallets from './start/YourWallets.svelte';
-  import { allowanceWords, cappedBy } from './start/reports';
+  import { allowanceWords, cappedBy, working } from './start/reports';
 
   const desk = new MediaQuery('(width >= 1024px)', true);
   let value = $state('');
@@ -34,14 +35,25 @@
   const sample = $derived(session.wallets.find((w) => w.demo) ?? null);
   const mine = $derived(session.wallets.filter((w) => w.yours && !w.demo && w.id !== reportId));
 
+  // Sample data only: no address field at all, one button to the sample wallet (product review finding 8).
+  const sampleOnly = $derived(!!status && status.mode === 'replay' && !status.can_add_wallet);
   const closed = $derived(!!status && (!status.can_add_wallet || status.stopped));
-  const mode = $derived<'open' | 'closed' | 'capped'>(closed ? 'closed' : capped || refused ? 'capped' : 'open');
+  const mode = $derived<'open' | 'sample' | 'closed' | 'capped'>(sampleOnly ? 'sample' : closed ? 'closed' : capped || refused ? 'capped' : 'open');
 
   const closedWords = $derived.by(() => {
     if (!status) return '';
-    if (status.mode === 'replay') return 'This copy of Tare shows recorded data only, so it cannot check a new wallet.';
+    if (sampleOnly) return 'Tare is showing sample data here, so it cannot check your own wallet yet.';
     if (status.stopped) return 'New wallets cannot be read for now. Reports already made stay open.';
-    return 'This copy of Tare is read only, so it cannot check a new wallet.';
+    return 'Tare cannot check a new wallet here yet. Reports already made stay open.';
+  });
+
+  // The wallet being read: its address stays in the field, locked, until the report is ready.
+  let current = $state<Wallet | null>(null);
+  $effect(() => { void reportId; current = null; });
+  const readingWallet = $derived.by(() => {
+    if (!reportId) return null;
+    const w = current?.id === reportId ? current : made?.id === reportId ? made : session.wallets.find((x) => x.id === reportId) ?? null;
+    return w && working(w) ? w.address : null;
   });
   const cappedWords = $derived.by(() => {
     if (refused) return refused;
@@ -55,8 +67,8 @@
     ? 'It is saved to your account. Tare reads public trades only. Tare never holds your key. Trades you choose to place are approved in your own wallet.'
     : `No sign-in needed: Tare reads public trades only. Tare never holds your key. Trades you choose to place are approved in your own wallet.${allowanceWords(session.me) ? ` Visitors can check ${allowanceWords(session.me)}.` : ''}`);
 
-  const action = $derived(mode === 'closed'
-    ? (sample ? { label: 'See the example', run: openSample } : undefined)
+  const action = $derived(mode === 'sample' || mode === 'closed'
+    ? (sample ? { label: 'Open the sample wallet', run: openSample } : undefined)
     : mode === 'capped'
       ? (session.signedIn ? { label: 'Your wallets', run: () => router.go('#/account') } : { label: 'Sign in', run: () => (shell.signIn = true) })
       : undefined);
@@ -97,11 +109,11 @@
 
 <Page>
   <div class="start">
-    <Hero bind:value bind:error bind:field {mode} words={mode === 'closed' ? closedWords : cappedWords} {reassure} {busy} {action} onsubmit={check} />
+    <Hero bind:value bind:error bind:field {mode} reading={readingWallet} words={mode === 'sample' || mode === 'closed' ? closedWords : cappedWords} {reassure} {busy} {action} onsubmit={check} />
     {#if reportId}
-      <ReportProgress id={reportId} initial={made} onclose={another} />
+      <ReportProgress id={reportId} initial={made} onclose={another} onchange={(w) => (current = w)} />
     {:else}
-      <ExampleAnswer />
+      <ExampleAnswer link={mode !== 'sample' && mode !== 'closed'} />
     {/if}
     {#if mine.length}<YourWallets wallets={mine} />{/if}
   </div>

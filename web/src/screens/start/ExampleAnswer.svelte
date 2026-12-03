@@ -1,7 +1,8 @@
 <!--
   ExampleAnswer (HANDOFF section 4, Start): a finished answer for the sample wallet, so a newcomer sees what Tare gives
-  back before pasting anything. Card: the "Example" chip and "A sample wallet, <period>"; the headline; the split bar;
-  the legend; a tip from the sample's own size bands; "Open the full example" and the CoinGecko line.
+  back before pasting anything. Card: the "Sample wallet" chip and its period; the headline; the split bar; the legend
+  (the cost parts' names from costs/data.ts PART_WORDS); a tip from the sample's own size bands; "Open the sample
+  wallet" (left out with link={false}, when the page's own button already goes there) and the CoinGecko line.
   Reads GET /api/wallets/{id}/costs for the sample report (the wallet with demo: true; its id is "demo"): totals
   (priced, cost_sol, cost_usd, cost_bps, impact_sol, timing_sol, impact_timing_joined_sol, fees_sol), by_size, range.
 -->
@@ -14,8 +15,13 @@
   import { session } from '../../lib/session.svelte';
   import { router } from '../../lib/router.svelte';
   import { ApiError } from '../../lib/api';
-  import { num, pct, usd, windowWords, THIN } from '../../lib/format';
+  import { num, usd, windowWords, THIN } from '../../lib/format';
+  import { helpKey, type HelpKey } from '../../lib/copy/help';
+  import { pct, solD, partWords } from '../figures';
+  import { PART_WORDS } from '../costs/data';
   import { bandWords, costsOf, type Costs } from './reports';
+
+  let { link = true }: { link?: boolean } = $props();
 
   const sample = $derived(session.wallets.find((w) => w.demo) ?? null);
   let costs = $state<Costs | null>(null);
@@ -28,7 +34,7 @@
     if (!w) return;
     let live = true;
     error = null;
-    costsOf(w).then((c) => { if (live) costs = c; }).catch((e) => { if (live) error = e instanceof ApiError ? e.message : 'Tare could not load the example.'; });
+    costsOf(w).then((c) => { if (live) costs = c; }).catch((e) => { if (live) error = e instanceof ApiError ? e.message : 'Tare could not load the sample wallet.'; });
     return () => { live = false; };
   });
 
@@ -37,15 +43,20 @@
   const parts = $derived.by<Part[]>(() => {
     if (!t) return [];
     const all: Part[] = [
-      { key: 'impact', label: 'Your size moved the price', value: t.impact_sol ?? 0 },
-      { key: 'timing', label: 'Price moved while waiting', value: t.timing_sol ?? 0 },
-      { key: 'joined', label: 'Size and waiting, not told apart', value: t.impact_timing_joined_sol ?? 0 },
-      { key: 'fees', label: 'Fees and tips', value: t.fees_sol ?? 0 },
+      { key: 'impact', label: PART_WORDS.impact, value: t.impact_sol ?? 0 },
+      { key: 'timing', label: PART_WORDS.timing, value: t.timing_sol ?? 0 },
+      { key: 'joined', label: PART_WORDS.joined, value: t.impact_timing_joined_sol ?? 0 },
+      { key: 'fees', label: PART_WORDS.fees, value: t.fees_sol ?? 0 },
     ];
     return all.filter((p) => p.key !== 'joined' || p.value > 0);
   });
   const sum = $derived(parts.reduce((a, p) => a + Math.max(0, p.value), 0));
-  const solWords = (x: number) => (x > 0 && x < 0.005 ? 'under 0.01' : num(x, 2));
+  // Parts take the total's decimals; a part too small for them reads "under 0.01".
+  const d = $derived(solD(t?.cost_sol));
+  const solWords = (x: number) => partWords(x, d);
+  // The help sentence for a part: its own label, else the name the copy file still has for it.
+  const OLD: Record<string, HelpKey> = { impact: 'Your size moved the price', timing: 'Price moved while waiting', joined: 'Size and waiting, not told apart', fees: 'Fees and tips' };
+  const helpOf = (p: Part): HelpKey | undefined => (helpKey(p.label, 'costs', 'legend') ? undefined : OLD[p.key]);
 
   /** One sentence on how to pay less, from the sample's size bands: where most of the cost sat, and a cheaper size. */
   const tip = $derived.by(() => {
@@ -53,10 +64,9 @@
     const total = bands.reduce((a, b) => a + b.cost_sol, 0);
     if (!bands.length || total <= 0) return null;
     const top = bands.reduce((a, b) => (b.cost_sol > a.cost_sol ? b : a));
-    const share = Math.round((top.cost_sol / total) * 100);
     const cheaper = bands.filter((b) => b.lo < top.lo && (b.median_bps ?? Infinity) < (top.median_bps ?? 0)).sort((a, b) => a.lo - b.lo)[0];
-    const lead = `${share > 50 ? 'Most of the cost' : 'The largest part of the cost'}, ${share}%, came from trades of ${bandWords(top)}, which typically lost ${pct(top.median_bps)}`;
-    return cheaper ? `${lead}; trades of ${bandWords(cheaper)} lost ${pct(cheaper.median_bps)}.` : `${lead}.`;
+    const lead = `Trades of ${bandWords(top)} lost about ${pct(top.median_bps)} each.`;
+    return cheaper ? `${lead} Trades of ${bandWords(cheaper)} lost about ${pct(cheaper.median_bps)}. Smaller trades would have cost less.` : lead;
   });
 
   function open() {
@@ -67,35 +77,35 @@
 </script>
 
 {#if sample}
-  <section class="card example" aria-label="An example answer">
+  <section class="card example" aria-label="The sample wallet's answer">
     <div class="ex-head">
-      <StateChip tone="muted" icon="box">Example</StateChip>
-      <span class="muted">A sample wallet{#if costs}, {windowWords(costs.range.from, costs.range.to)}{/if}</span>
+      <StateChip tone="muted" icon="box">Sample wallet</StateChip>
+      {#if costs}<span class="muted">{windowWords(costs.range.from, costs.range.to)}</span>{/if}
     </div>
     {#if t && t.cost_sol != null}
-      <p class="ex-t">{num(t.priced)} trades lost <span class="fig is-tare">{num(t.cost_sol, 2)}{THIN}SOL</span> to costs</p>
-      <p class="ex-sub">{usd(t.cost_usd)}, or {pct(t.cost_bps)} of everything traded</p>
+      <p class="ex-t">{num(t.priced)} trades lost <span class="fig is-tare">{num(t.cost_sol, d)}{THIN}SOL</span> to costs</p>
+      <p class="ex-sub">{usd(t.cost_usd, Math.abs(t.cost_usd ?? 0) < 100 ? 2 : 0)}, or {pct(t.cost_bps)} of what it traded</p>
       <div class="ex-bar" role="img" aria-label={'Split: ' + parts.map((p) => `${p.label} ${solWords(p.value)} SOL`).join(', ')}>
         {#each parts as p (p.key)}<span class="ex-p ex-{p.key}" style:flex-grow={sum > 0 ? Math.max(0, p.value) / sum : 0}></span>{/each}
       </div>
       <ul class="ex-legend">
         {#each parts as p (p.key)}
-          <li><span class="sw ex-{p.key}"></span><span>{p.label}<HelpMark label={p.label} kind="legend" screen="costs" /></span><b class="fig">{solWords(p.value)}{THIN}SOL</b></li>
+          <li><span class="sw ex-{p.key}"></span><span>{p.label}<HelpMark label={p.label} kind="legend" screen="costs" key={helpOf(p)} /></span><b class="fig">{solWords(p.value)}{THIN}SOL</b></li>
         {/each}
       </ul>
       {#if tip}<Tip>{tip}</Tip>{/if}
-      <div class="ex-foot">
-        <button type="button" class="lnk" onclick={open}>Open the full example <Icon name="arrow-right" size={14} /></button>
+      <div class="ex-foot" class:no-link={!link}>
+        {#if link}<button type="button" class="lnk" onclick={open}>Open the sample wallet <Icon name="arrow-right" size={14} /></button>{/if}
         <CoinGeckoAttribution variant="compact" />
       </div>
     {:else if error}
       <div class="err" role="alert">
-        <p class="err-t"><Icon name="triangle-alert" size={16} />The example did not load</p>
+        <p class="err-t"><Icon name="triangle-alert" size={16} />The sample wallet did not load</p>
         <p>{error}</p>
         <button type="button" class="lnk" onclick={() => (tries += 1)}>Try again</button>
       </div>
     {:else}
-      <div class="ex-wait" aria-busy="true" aria-label="Loading the example">
+      <div class="ex-wait" aria-busy="true" aria-label="Loading the sample wallet">
         <span class="bone w60"></span><span class="bone w40"></span><span class="bone bar"></span><span class="bone w80"></span>
       </div>
     {/if}
@@ -119,6 +129,7 @@
   .ex-legend li { display: inline-flex; align-items: center; gap: 8px; }
   .ex-legend b { color: var(--fg); font-weight: 500; }
   .ex-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
+  .ex-foot.no-link { justify-content: flex-end; }
   .ex-foot .lnk { background: none; padding: 0; font: inherit; font-weight: 500; }
   .err { max-width: none; }
   .ex-wait { display: flex; flex-direction: column; gap: 12px; padding: 6px 0 4px; }

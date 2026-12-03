@@ -16,7 +16,7 @@
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import { statusLook, working } from './reports';
 
-  let { id, initial = null, onclose }: { id: string; initial?: Wallet | null; onclose?: () => void } = $props();
+  let { id, initial = null, onclose, onchange }: { id: string; initial?: Wallet | null; onclose?: () => void; onchange?: (w: Wallet) => void } = $props();
 
   let w = $state<Wallet | null>(null);
   let error = $state<string | null>(null);
@@ -35,7 +35,7 @@
         const next = await getWallet(rid, { signal: ctl.signal });
         if (!live) return;
         const was = w?.status;
-        w = next; error = null;
+        w = next; error = null; onchange?.(next);
         if (was && was !== next.status && next.status === 'ready') void session.refresh();
         if (working(next)) t = setTimeout(poll, 2000);
       } catch (e) {
