@@ -17,7 +17,8 @@
 <Dialog.Root bind:open>
   <Dialog.Portal>
     <Dialog.Overlay class="tare-scrim" />
-    <Dialog.Content class="tare-dialog gd-terms-d">
+    <Dialog.Content class="tare-dialog gd-terms-d" tabindex={-1}
+      onOpenAutoFocus={(e) => { e.preventDefault(); const el = document.querySelector<HTMLElement>('.gd-terms-d'); el?.focus({ preventScroll: true }); if (el) el.scrollTop = 0; }}>
       <Dialog.Title class="d-title">Words in Tare</Dialog.Title>
       <Dialog.Description class="sr">What each word means, in four groups.</Dialog.Description>
       {#each Object.entries(WORDS) as [group, list] (group)}

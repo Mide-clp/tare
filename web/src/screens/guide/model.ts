@@ -39,6 +39,8 @@ export type Trade = {
   impact_bps: number; timing_bps: number; fees_bps: number; grade: string | null; mint: string;
 };
 export type Facts = {
+  /** False when the report in view is the user's own, not the sample. */
+  demo?: boolean;
   label?: string | null;
   swaps?: number; priced?: number; leftOut?: number; shareA?: number | null; txsRead?: number; days?: number | null;
   costSol?: number | null;
@@ -219,14 +221,14 @@ export const PARTS: Part[] = [
     does: 'Where your trades start. Tare needs only its address.',
     words: 'Paste your wallet’s address and Tare reads the trades it made. Tare never asks for your key and never moves anything.',
     use: { action: 'Paste your wallet', href: '#/start', where: 'Check a wallet' },
-    live: (f) => [...(f.label ? [['In the example', f.label] as [string, string]] : []), ...(f.swaps != null ? [['Trades it made', num(f.swaps)] as [string, string]] : [])],
+    live: (f) => [...(f.label ? [[f.demo === false ? 'Wallet' : 'In the example', f.label] as [string, string]] : []), ...(f.swaps != null ? [['Trades it made', num(f.swaps)] as [string, string]] : [])],
     ex: [-8, 0, 4], lab: [-96, 22, 14], labDir: [-0.5, -1], rest: [-96, 25, 16.5],
     prims: walletForm(WAL[0], WAL[1], WAL[2], WAL[3], WAL[4]) },
   { n: 2, id: 'solana', kind: 'source', name: 'Solana', short: 'Solana', at: 'Solana',
     does: 'Where every trade is recorded, for anyone to read.',
     words: 'Every trade you make is written to Solana’s public record. Tare reads your wallet’s trades from there, and writes nothing back.',
     use: { action: 'See where the data comes from', href: '#/sources', where: 'Where the data comes from' },
-    live: (f) => [...(f.txsRead != null ? [['Transactions read for the example', num(f.txsRead)] as [string, string]] : []), ...(f.days ? [['Days covered', num(f.days)] as [string, string]] : [])],
+    live: (f) => [...(f.txsRead != null ? [[f.demo === false ? 'Transactions read' : 'Transactions read for the example', num(f.txsRead)] as [string, string]] : []), ...(f.days ? [['Days covered', num(f.days)] as [string, string]] : [])],
     ex: [-6, 0, 4], lab: [-62, 23, 22.6], labDir: [-0.3, -1], rest: [-62, 23, 25],
     prims: sourceForm(SOL[0], SOL[1], SOL[2], SOL[3], 20, solanaEmblem(SOL[0], SOL[1], SOL[2], 20)) },
   { n: 3, id: 'coingecko', kind: 'source', name: 'Market trades from CoinGecko', short: 'CoinGecko', at: 'CoinGecko',
@@ -248,7 +250,7 @@ export const PARTS: Part[] = [
     words: 'Every trade with its cost in SOL and as a percent of the trade, split three ways, with how sure each number is.',
     use: { action: 'See what it cost', href: '#/costs', where: 'What it cost' },
     live: (f) => [
-      ...(f.costSol != null && f.swaps != null ? [['In the example', `${sol(f.costSol)} in costs, ${num(f.swaps)} trades`] as [string, string]] : []),
+      ...(f.costSol != null && f.swaps != null ? [[f.demo === false ? 'All your trades' : 'In the example', `${sol(f.costSol)} in costs, ${num(f.swaps)} trades`] as [string, string]] : []),
       ...(f.trade ? [['One trade', `${pct(f.trade.cost_bps)}, ${sureWord(f.trade.grade)}`] as [string, string]] : []),
     ],
     ex: [0, -3, 8], lab: [25, 22, 1.6 + REP.h], labDir: [0.1, -1], rest: [25, 21, 1.6 + REP.h + 2.4],

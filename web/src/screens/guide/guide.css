@@ -76,7 +76,7 @@
 }
 
 /* ---------- page head ---------- */
-.gd-head { padding: 20px 0 0; max-width: 880px; }
+.gd-head { padding: 16px 0 0; max-width: 880px; }
 .gd-head h1 { margin: 0; font: 600 var(--text-title)/var(--text-title-lh) var(--font-sans); letter-spacing: -0.01em; color: var(--fg); }
 .gd-head p { margin: 6px 0 0; font-size: 15px; line-height: 22px; color: var(--fg-muted); max-width: 640px; }
 
@@ -316,3 +316,4 @@
   .gd.is-sheet .gd-panel { animation: gd-up var(--motion-sheet) var(--ease-studio) both; }
 }
 @keyframes gd-up { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+.gd-label { margin: 8px 0 4px !important; }

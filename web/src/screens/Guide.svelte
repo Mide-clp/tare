@@ -67,6 +67,7 @@
     if (!id) return;
     const ctl = new AbortController(), o = { signal: ctl.signal };
     liveErr = null;
+    untrack(() => { if (live && live.wallet !== id) { live = null; trade = null; costSol = null; est = null; } });
     api.get<GuideLive>(`/api/guide/live?wallet=${seg(id)}`, o)
       .then((l) => { live = l; })
       .catch((e) => { if ((e as Error).name !== 'AbortError') liveErr = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.'; });
@@ -85,6 +86,7 @@
     return [...pool].sort((a, b) => score(b) - score(a) || b.size_sol - a.size_sol)[0] ?? null;
   }
   const facts = $derived<Facts>({
+    demo: session.wallet ? session.wallet.demo : true,
     label: live?.label ?? null, swaps: live?.swaps, priced: live?.swaps_priced, leftOut: live?.swaps_left_out, shareA: live?.share_grade_a,
     txsRead: live?.txs_read,
     days: live?.window_from && live?.window_to ? Math.max(1, Math.round((+new Date(live.window_to) - +new Date(live.window_from)) / 864e5)) : null,
@@ -189,7 +191,7 @@
     ro.observe(sheetEl);
     return () => ro.disconnect();
   });
-  $effect(() => () => { pause(); cancelView?.(); cancelEx?.(); cancelVB?.(); });
+  $effect(() => () => { playing = false; cancelAnimationFrame(raf); cancelView?.(); cancelEx?.(); cancelVB?.(); });
 
   // ---- moving t ------------------------------------------------------------------------------------------------------
   let raf = 0, last = 0;
@@ -473,7 +475,10 @@
         </section>
         {@const figs = p.live(facts)}
         {#if figs.length}
-          <section class="gd-sec"><h3>{facts.label && session.wallet && !session.wallet.demo ? 'In this report, now' : 'In the example, now'}</h3>{@render rows(figs)}</section>
+          <section class="gd-sec">
+            <h3>{facts.demo === false ? 'In your report, now' : 'In the example, now'}</h3>{@render rows(figs)}
+            {#if live?.data_label}<p class="gd-hint gd-label">{live.data_label}.</p>{/if}
+          </section>
         {/if}
         {#if p.id === 'coingecko'}<p class="gd-hint"><CoinGeckoAttribution variant="compact" /></p>{/if}
       {:else}
@@ -496,6 +501,7 @@
                 <div><dt><i class="gd-sw gd-split-fees"></i>Fees and tips</dt><dd class="gd-num">{pct(trade.fees_bps)}</dd></div>
                 <div><dt>Cost, {sureWord(trade.grade)}</dt><dd><b class="gd-num gd-tare">{pct(trade.cost_bps)}</b></dd></div>
               </dl>
+              {#if live?.data_label}<p class="gd-hint gd-label">{live.data_label}.</p>{/if}
             {:else}
               <h3>One trade</h3>
             {/if}
