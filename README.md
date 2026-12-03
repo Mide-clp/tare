@@ -1,87 +1,72 @@
-# Fillproof
+# Tare
 
-Fillproof reads a Solana wallet's swaps from the chain and prices each one against what its pool was trading at in that moment, using CoinGecko's onchain trade data. It totals the hidden cost of execution in bps (hundredths of a percent) and dollars, shows the trades behind every number, and helps size the next trade.
+See what your Solana trades really cost you, and how to pay less next time.
 
-**Status:** planning, 2 Dec 2026. No code yet.
+Paste a wallet address. Tare reads its trades from Solana, compares each one with the price other people got in the same pool at that moment (prices from CoinGecko), and shows where the cost came from: your trade size moving the price, the price moving before your trade landed, and network fees and tips. Then it helps you plan the next trade so it costs less.
 
-**Track:** CoinGecko × Superteam "Long Tail" hackathon, Trading & Financial Markets.
+Tare never holds your key. Trades you choose to place are approved in your own wallet.
 
-## Who it serves
+## Run it
 
-- An active Solana DEX trader who places 20 to 500 swaps a week in sizes that move thin pools.
-- A small fund or treasury operator who has to show someone else how well trades were executed.
-- A bot operator who wants to know which venues and settings cost the bot money.
+```sh
+cp .env.example .env
+docker compose up --build
+```
+
+Then open http://127.0.0.1:8801. With no keys it opens on a sample wallet, and every page that shows it carries the chip "Sample data".
+
+To check any wallet, give Tare a CoinGecko API key (Analyst plan or higher) and, ideally, your own Solana mainnet RPC URL. Put each in a one-line file in a keys folder and point `KEYS_DIR` in `.env` at it (`coingecko_api_key`, `solana_rpc_url`). Tare reads them at each use and never writes them anywhere. Everything else it keeps is in `DATA_DIR`.
+
+## What you can do
+
+| Page | What it answers |
+| --- | --- |
+| Check a wallet | Paste an address and get a report in about a minute. Visitors can check a few wallets an hour; signing in with a Solana wallet gives more and lets you save and share reports. |
+| What it cost | What your trades lost to costs, in SOL, dollars and percent of what you traded; the split by cause; every trade, with how sure the figure is and the other trades it was compared with. Download as CSV. |
+| Your wallet | What your closed trades made or lost after costs, token by token, day by day, and the fees and tips you paid. |
+| Your trades in one token | Your buys and sells of one token at the price each got, and what each cost. |
+| Plan a trade | What a trade of a given size would cost now, from the pool's recent trades, and whether splitting it would cost less. Nothing is sent. |
+| Check a token | What Tare can check about a token before you trade it, and what it found. |
+| Where the data comes from | The sources, and Tare's own trades and results checked against CoinGecko's lists for the same wallet. |
+| How it works | Tare drawn part by part, then one of your trades followed through it. |
+| Account | Your saved wallets, share links, practice mode and your data (download or delete it). |
+
+## How CoinGecko API is used
+
+Every price comes from CoinGecko's onchain API (Solana network):
+
+- `/onchain/networks/solana/pools/{pool}/trades/range`: other people's trades in your pool around each of your trades. The fair price is the price just before yours; trades of about your size show how much size alone moves the price.
+- `/onchain/networks/solana/pools/{pool}/ohlcv/minute`: the price at the start of the minute, when no trade was close enough.
+- `/onchain/networks/solana/tokens/{token}/pools` and `/pools/multi/{addresses}`: which pools a token trades in, for matching each trade to its pool, the other pools at the same minute, and Plan a trade.
+- `/onchain/simple/networks/solana/token_price/{tokens}`: today's value of what a wallet still holds.
+- `/onchain/networks/solana/wallets/{address}/trades` and `/onchain/wallets/{address}/pnl`: CoinGecko's own list of the wallet's trades and its results, to check Tare's reading against.
+
+Calls are cached and capped per report, and a report that reaches its share says so rather than guessing. "Data by CoinGecko API" is shown wherever its data is.
+
+## How Solana is used
+
+Tare reads the wallet's own record from a Solana mainnet node: `getSignaturesForAddress` and `getTransaction` for each trade (what was swapped, on which exchange, through which app, and every fee and tip), `getMultipleAccounts`, `getTokenSupply` and `getTokenLargestAccounts` for tokens. Sign in is a signed message (never a transaction), checked on the server. Tare only reads from Solana; it never sends anything.
+
+## How sure the figures are
+
+Each trade says how sure its fair price is: very sure (other trades in the same pool within seconds), fairly sure (within a minute) or rough (the price at the start of that minute). When too few trades were nearby to tell your size from the wait, that cost is shown as "size or waiting, can't tell which". A trade with nothing to compare against is listed as "could not be priced", with the reason, and is in no total.
+
+## Tests
+
+```sh
+cd core && TARE_TEST_DSN='postgres://postgres:<password>@127.0.0.1:<port>/<db>?sslmode=disable' go test ./...
+cd web && npm ci && npm run check && npm run check:dashes && npm run build
+```
+
+The Go tests that need a database skip without `TARE_TEST_DSN` (any scratch Postgres 16 will do; each test makes and drops its own schema). The rest run against a synthetic CoinGecko and Solana server in `core/internal/synth`.
 
 ## What is carried and what is new
 
-Fillproof starts from an existing project, `crypto-research-harness` (read at commit `6053522e`). The hackathon allows that when the new work is clearly separate and described. These two lists are that description. Each name is a feature in [docs/FEATURES.md](docs/FEATURES.md). "Planned" means in the plan's dates; the others are designed and estimated but not scheduled before 15 Dec.
+Tare starts from an existing project, `crypto-research-harness`. The hackathon allows that when the new work is clearly separate and described.
 
-### Carried from crypto-research-harness
+**Carried and adapted:** the Solana RPC client and transaction decoder, the HTTP client, the design tokens and shell components (now the shared `platform/` subtree), the cost basis, the token screen, the safety screen's idea, the Guide's form and the glossary.
 
-Each existed in the harness's Meme Desk or research console. Fillproof moves it and adapts it to a wallet you name. The harness files behind each are in [docs/HARNESS-PICKS.md](docs/HARNESS-PICKS.md), Layer 7.
-
-| Feature | From the harness | What you can do | Planned |
-| --- | --- | --- | --- |
-| H1 Your wallet | My wallets | See a wallet's money in and out, P&L by token, fees and transactions | Yes |
-| H2 What each swap really cost | Fill reconciliation | See every swap in one table and open the evidence behind its cost | Yes |
-| H3 One swap, up close | Token page | See your swaps on the token's price chart, and the price afterwards | |
-| H4 Try a size first | Paper fill model and pool maths | See what a size would cost before you trade it | |
-| H5 Is this token safe to trade? | Rug screen | Run safety checks on a token, each with its evidence | |
-| H6 Your limits | Rails | Set limits and see which past swaps broke them | |
-| H7 Plan your exits | Exit ladders | Set an exit plan and see how your sells matched it | |
-| H8 Where your money goes | Analytics | See P&L sliced by venue, size, hour, token and grade | |
-| H9 Against a simple rule | Shadow book | Compare your trading with "hold for 2 hours" | |
-| H10 Unexpected moves | Account watch | See transfers Fillproof cannot explain | |
-| H11 Ready for size? | Go-live gate | See whether your record supports trading larger | |
-| H12 Stop switch | Kill switch, mode switch, live drills | Stop all signing with one button | |
-| H13 Suggested size | Sizing curve and authorization path | Get a suggested size, with the reasons | |
-| H14 Cost basis | Portfolio | One cost method behind every P&L figure | Yes |
-| H15 The Guide | The Guide | Read how Fillproof is built, one part at a time | Yes |
-| H16 Words and data sources | Meme Desk About page | Look up any term and see where the data comes from | Yes |
-| H17 Shell | Platform shell | The top bar, rail, status line and banners on every screen | Yes |
-
-Lower layers are also taken from the harness: the HTTP client, the Solana RPC client, the transaction decoder and the design tokens. The shared ones arrive as a git subtree of `longtail-platform` under `platform/`. Every copied file will be listed in `COPIED.md` with its source path and commit.
-
-### Built from 1 Dec
-
-None of this exists in the harness. The harness measured its own paper trades against a model. It never priced a real wallet's swaps against CoinGecko's pool trades.
-
-| Feature | What you can do | Planned |
-| --- | --- | --- |
-| F1 CoinGecko data layer | Every price comes from CoinGecko pool trades and candles, cached and saved | Yes |
-| F2 Swap reader | Add any Solana address and have its swaps read from the chain | Yes |
-| F3 Pool match | Each swap is matched to the pool it traded in | Yes |
-| F4 Fair price | Each swap gets a fair price from the pool's own trades, with a grade A, B or C | Yes |
-| F5 Cost split | Each cost is split into price impact, timing, and fees and tips | Yes |
-| F6 Cost summary | See the total, and where it went | Yes |
-| F7 Replay mode | Run it with no keys, on recorded data that is labelled as recorded | Yes |
-| F8 Hosted copy | Open it at a public URL | Yes, on recorded data |
-| F9 Private reports | Sign in with your wallet and share a report by link | |
-| F10 Other pools | See what other pools were paying at the same moment | |
-| F11 Size planner | See cost against size for a pool, from its recent trades | |
-| F12 Quote check | Check a live quote against CoinGecko's price | |
-| F13 CoinGecko cross-check | Compare the chain read with CoinGecko's wallet trades | |
-| F14 Cost CSV | Export the costs | |
-| F15 Sign from the Planner | Sign a planned swap in your own wallet | |
-| F16 Tokenized stocks | See costs for tokenized stocks apart from the rest | |
-| F17 P&L cross-check | Compare Fillproof's P&L with CoinGecko's | |
-
-Fillproof also has its own design language, written from 1 Dec: [docs/DESIGN-LANGUAGE.md](docs/DESIGN-LANGUAGE.md).
-
-## Plan documents
-
-| Document | What it holds |
-| --- | --- |
-| [docs/USE-CASES.md](docs/USE-CASES.md) | The people, the ten use cases, and what Fillproof is not |
-| [docs/FEATURES.md](docs/FEATURES.md) | All 34 features: what you can do, how it works, checks, routes, priority and estimate |
-| [docs/HARNESS-PICKS.md](docs/HARNESS-PICKS.md) | Every piece taken from `crypto-research-harness`, with files, symbols, tables, screens and decisions |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Services, repo layout, tables, API routes, the 14 screens, loops and secrets |
-| [docs/DESIGN-LANGUAGE.md](docs/DESIGN-LANGUAGE.md) | Fillproof's type, colour, measures, skeleton and voice |
-| [docs/GUIDE.md](docs/GUIDE.md) | The in-app Guide: the construction plates, the lifecycle of a swap, the parts list, the glossary |
-| [docs/FRAMES.md](docs/FRAMES.md) | The index of the 55 drawn frames in [docs/frames/](docs/frames/), with the flow map |
-| [docs/PLAN.md](docs/PLAN.md) | Estimates against the days, what to cut first, spikes, milestones, checklist, demo script and risks |
-
-The frames are generated: `python3 docs/frames/tools/draw.py` from the repo root redraws all of them and the index.
+**New for this hackathon:** pricing a real wallet's trades against CoinGecko's pool trades (the fair price, how sure it is, the split by cause), matching each trade to its pool, the other pools at the same minute, Plan a trade from a pool's recent trades, the checks against CoinGecko's wallet trades and results, Check a token's checks, accounts with Solana sign in, share links and practice mode, the sample data, and every screen of this web app.
 
 ## The web app
 
@@ -139,8 +124,7 @@ it in the screen and return its remover from an `$effect` so the commands leave 
 
 ### Help marks
 
-The help words live in `web/src/lib/copy`. They are ported word for word from the designer's
-`docs/design/prototype/js/copy.js`, and `docs/design/HELP.md` lists them. `glossary.ts` holds the glossary
+The help words live in `web/src/lib/copy`. They are the designer's words, kept word for word. `glossary.ts` holds the glossary
 (`WORDS`, `TERMS`, `termOf`). `help.ts` holds `HELP`, a map from key to `[sentence, glossary word or null]`, plus
 `helpKey(label, screen, kind)`. That function finds a label's key the way copy.js does: `screen:kind:Label`, then
 `screen:Label`, then `kind:Label`, then `Label`, then the patterns for labels that carry a figure. It returns
@@ -160,7 +144,3 @@ Each looks its key up from the label and the screen in view, takes `key` to name
 when there is no sentence. Some shared parts mark themselves. `Table` marks its column heads and its `title`.
 `StateChip` marks its word, except inside a table or a control. `CostCard` marks its parts. `Stage` marks its
 `legend`. `DetailPanel` and `CostCard`'s hero take an explicit `help` key. Pass `help={null}` to leave a label plain.
-
-## Still to write
-
-Setup steps, `.env.example`, two to four screenshots, and the sections "How CoinGecko API is used" and "How Solana is used" are written when the code exists (milestone M11 in docs/PLAN.md).
