@@ -28,6 +28,7 @@
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import { addCommands } from '../lib/commands.svelte';
+  import { addKeys } from '../lib/keys.svelte';
   import { MINUS, dayMonth, num, plural, signed, windowWords } from '../lib/format';
   import {
     dOf, feeWord, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
@@ -219,7 +220,16 @@
     { key: 'cost', label: 'Costs took', align: 'right' as const, figure: true, width: '96px' },
   ];
 
-  // ---- keys (listed in the tooltips; the keys sheet is shared, see the report) ----------------------------------
+  // ---- keys (in the tooltips, and in the keys sheet while this page is open) ----------------------------------
+  $effect(() => addKeys('Your wallet', [
+    { label: 'Next or previous token, day or row', keys: ['→', '←'] },
+    { label: 'By token', keys: ['1'] },
+    { label: 'Day by day', keys: ['2'] },
+    { label: 'Fees and tips', keys: ['3'] },
+    { label: 'Who it traded with', keys: ['4'] },
+    { label: 'Show or hide the balance line (day by day)', keys: ['b'] },
+    { label: 'Open the picked token', keys: ['enter'] },
+  ]));
   function onkey(e: KeyboardEvent) {
     if (!screenKey(e, ui.blocking) || view !== 'ready') return;
     const k = e.key;

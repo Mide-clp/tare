@@ -26,6 +26,7 @@
   import { router } from '../lib/router.svelte';
   import { shell } from '../lib/shell/shell.svelte';
   import { addCommands } from '../lib/commands.svelte';
+  import { addKeys } from '../lib/keys.svelte';
   import { reducedMotion } from '../lib/theme.svelte';
   import { num, pct, plural, short, sol, usd, windowWords } from '../lib/format';
   import SplitCard, { type SplitPart } from './costs/SplitCard.svelte';
@@ -266,6 +267,21 @@
     e.preventDefault();
     f();
   }
+
+  // The same keys in the keys sheet (?), while this page is open.
+  $effect(() => addKeys('What it cost', [
+    { label: 'Next or previous trade', keys: ['j', 'k'] },
+    { label: 'Step through the view', keys: ['↓', '↑'] },
+    { label: 'See the moment of the picked trade', keys: ['enter', 'c'] },
+    { label: 'Read the typical cost at a size', keys: ['r'] },
+    { label: 'Move the reading', keys: ['[', ']'] },
+    { label: 'Zoom in or out on small trades', keys: ['+', '-'] },
+    { label: 'Reset the view', keys: ['0'] },
+    { label: 'Every trade', keys: ['1'] },
+    { label: 'By token', keys: ['2'] },
+    { label: 'By exchange', keys: ['3'] },
+    { label: 'By time of day', keys: ['4'] },
+  ]));
 
   // Trades in the command bar while this page is open.
   $effect(() => {

@@ -25,6 +25,7 @@
   import { session } from '../lib/session.svelte';
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
+  import { addKeys } from '../lib/keys.svelte';
   import { num, pct, plural, sure, windowWords } from '../lib/format';
   import {
     clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, tokenHref, whenWords,
@@ -179,7 +180,13 @@
   ];
   const tone = (g: string | null) => (g === 'A' ? 'ok' : g === 'B' ? 'muted' : 'warning') as 'ok' | 'muted' | 'warning';
 
-  // ---- keys ----------------------------------------------------------------------------------------------------
+  // ---- keys (in the tooltips, and in the keys sheet while this page is open) ----------------------------------
+  $effect(() => addKeys('One token', [
+    { label: 'Older or newer trade', keys: ['←', '→'] },
+    { label: 'Shorter or longer view', keys: ['[', ']'] },
+    { label: 'See the moment of the picked trade', keys: ['c', 'enter'] },
+    { label: 'A token above the chart, by its place, 1 to 9', keys: ['1'] },
+  ]));
   function onkey(e: KeyboardEvent) {
     if (!screenKey(e, ui.blocking) || view !== 'ready') return;
     const k = e.key;

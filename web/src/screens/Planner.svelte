@@ -31,6 +31,7 @@
   import { session } from '../lib/session.svelte';
   import { router } from '../lib/router.svelte';
   import { addCommands } from '../lib/commands.svelte';
+  import { addKeys } from '../lib/keys.svelte';
   import { dayMonth, num, pct, plural, short } from '../lib/format';
 
   const phone = new MediaQuery('(width < 1024px)', false);
@@ -191,6 +192,12 @@
     else if (k === 'x') { toggleSplit(); e.preventDefault(); }
     else if (/^[1-7]$/.test(k) && tabs[Number(k) - 1]) { pick(tabs[Number(k) - 1].key); e.preventDefault(); }
   }
+  $effect(() => addKeys('Plan a trade', [
+    { label: 'A smaller or bigger size', keys: ['[', ']'] },
+    { label: 'Buying or selling', keys: ['b'] },
+    { label: 'Split the trade in 3, or back to one', keys: ['x'] },
+    { label: 'A token above the chart, by its place, 1 to 7', keys: ['1'] },
+  ]));
   // addCommands reads the command list it changes, so it runs untracked (else the effect would run on its own write).
   $effect(() => {
     const items = tokens.filter((t) => t.traded > 0).map((t) => ({
