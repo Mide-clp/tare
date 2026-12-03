@@ -170,6 +170,10 @@ var (
 	IPLimits      = []accounts.Limit{{Kind: "report_day", N: 30, Window: 24 * time.Hour}}
 	VisitorMaxTxs = 1000
 	UserMaxTxs    = 3000
+	// CoinGecko calls one read of a report may spend (a busy pool costs
+	// several calls an hour; a bot wallet can ask for thousands).
+	VisitorMaxCGCalls = 300
+	UserMaxCGCalls    = 1500
 )
 
 func retryWords(d time.Duration) string {
@@ -214,9 +218,9 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !exists {
-		limits, max := VisitorLimits, VisitorMaxTxs
+		limits, max, calls := VisitorLimits, VisitorMaxTxs, VisitorMaxCGCalls
 		if who.SignedIn() {
-			limits, max = UserLimits, UserMaxTxs
+			limits, max, calls = UserLimits, UserMaxTxs, UserMaxCGCalls
 		}
 		good, after, err := s.Accounts.Take(ctx, who.Owner(), limits...)
 		if err == nil && good {
@@ -236,14 +240,15 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 			s.dbFail(w, err)
 			return
 		}
-		if _, err := s.DB.Exec(ctx, `update wallets set token = coalesce(token, $2), max_txs = $3, requested_by = coalesce(requested_by, $4)
-			where id = $1`, id, accounts.NewToken(12), max, who.Owner()); err != nil {
+		if _, err := s.DB.Exec(ctx, `update wallets set token = coalesce(token, $2), max_txs = $3, requested_by = coalesce(requested_by, $4),
+			max_cg_calls = $5 where id = $1`, id, accounts.NewToken(12), max, who.Owner(), calls); err != nil {
 			s.dbFail(w, err)
 			return
 		}
 	} else if who.SignedIn() {
 		// a user following a report read for a visitor gets the user's depth on the next read
-		_, _ = s.DB.Exec(ctx, `update wallets set max_txs = greatest(max_txs, $2) where id = $1`, id, UserMaxTxs)
+		_, _ = s.DB.Exec(ctx, `update wallets set max_txs = greatest(max_txs, $2),
+			max_cg_calls = case when max_cg_calls = 0 then 0 else greatest(max_cg_calls, $3) end where id = $1`, id, UserMaxTxs, UserMaxCGCalls)
 	}
 	if err := s.follow(ctx, who, id, pipeline.CleanLabel(body.Label)); err != nil {
 		s.dbFail(w, err)

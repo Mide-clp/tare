@@ -74,6 +74,14 @@ func (e *Engine) PriceWallet(ctx context.Context, id int64) (bool, error) {
 	}
 	rows.Close()
 	for _, p := range ps {
+		if over, err := e.overBudget(ctx, id); err != nil {
+			return false, err
+		} else if over {
+			if err := e.leaveOutRest(ctx, id); err != nil {
+				return false, err
+			}
+			break
+		}
 		if err := e.priceOne(ctx, id, p); err != nil {
 			if errors.Is(err, cg.ErrNoAnalyst) {
 				// fall through to candles: price what can be priced
@@ -672,6 +680,37 @@ func (e *Engine) saveBenchmark(ctx context.Context, walletID int64, p pendingSwa
 func (e *Engine) sizeLeftOut(ctx context.Context, id int64) error {
 	_, err := e.DB.Exec(ctx, `insert into position_log (wallet_id, mint, signature, side, qty_raw, decimals, usd, at)
 		select wallet_id, mint, signature, side, token_raw, token_decimals, null, block_time from swaps
-		where wallet_id = $1 and status = 'left_out' and left_out_reason = 'token_to_token' on conflict do nothing`, id)
+		where wallet_id = $1 and status = 'left_out' and left_out_reason in ('token_to_token', 'call_budget') on conflict do nothing`, id)
 	return err
+}
+
+// overBudget reports whether this read of the wallet has spent its cap of
+// CoinGecko calls (the shared key's fair use; 0 means no cap).
+func (e *Engine) overBudget(ctx context.Context, id int64) (bool, error) {
+	var over bool
+	err := e.DB.QueryRow(ctx, `select max_cg_calls > 0 and cg_calls_this_read >= max_cg_calls from wallets where id = $1`, id).Scan(&over)
+	return over, err
+}
+
+// CallBudgetWords is the plain reason shown for swaps left out at the cap.
+const CallBudgetWords = "not priced: this report reached its share of price lookups"
+
+// leaveOutRest leaves out every swap still waiting, once the cap is spent.
+func (e *Engine) leaveOutRest(ctx context.Context, id int64) error {
+	tx, err := e.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `insert into benchmarks (swap_id, engine_version, grade, grade_reason)
+		select id, $2, 'none', $3 from swaps where wallet_id = $1 and status = 'pending'
+		on conflict (swap_id) do update set grade = 'none', grade_reason = excluded.grade_reason, computed_at = now()`,
+		id, benchmark.EngineVersion, CallBudgetWords); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `update swaps set status = 'left_out', left_out_reason = 'call_budget' where wallet_id = $1 and status = 'pending'`, id); err != nil {
+		return err
+	}
+	e.Logf("wallet %d: CoinGecko call cap reached, the rest left out", id)
+	return tx.Commit(ctx)
 }

@@ -71,9 +71,9 @@ func (s *Server) meFor(w http.ResponseWriter, r *http.Request) {
 		who.UserID, who.VisitorHash).Scan(&reports)
 	_ = s.DB.QueryRow(ctx, `select coalesce(sum(c.calls), 0) from wallet_calls c where c.day = current_date and c.wallet_id in
 		(select wallet_id from follows where (user_id = $1 and $1 <> 0) or (visitor_hash = $2 and $2 <> ''))`, who.UserID, who.VisitorHash).Scan(&callsToday)
-	limits, max := VisitorLimits, VisitorMaxTxs
+	limits, max, lookups := VisitorLimits, VisitorMaxTxs, VisitorMaxCGCalls
 	if who.SignedIn() {
-		limits, max = UserLimits, UserMaxTxs
+		limits, max, lookups = UserLimits, UserMaxTxs, UserMaxCGCalls
 		out["address"] = who.Address
 		var addrs []string
 		if rows, err := s.DB.Query(ctx, `select address from user_addresses where user_id = $1 order by proved_at`, who.UserID); err == nil {
@@ -100,6 +100,7 @@ func (s *Server) meFor(w http.ResponseWriter, r *http.Request) {
 	out["calls_today"] = callsToday
 	out["allowances"] = allow
 	out["max_txs_per_report"] = max
+	out["price_lookups_per_report"] = lookups
 	ok(w, out)
 }
 

@@ -19,6 +19,7 @@ var LeftOutWords = map[string]string{
 	"pool_not_found": "pool not found on CoinGecko",
 	"no_benchmark":   "no trade or candle close enough to price against",
 	"failed_tx":      "the transaction failed",
+	"call_budget":    "not priced: this report reached its share of price lookups (signed-in reports get more)",
 }
 
 // SwapRow is one swap as the blotter shows it.

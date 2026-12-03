@@ -99,4 +99,7 @@ func (c Counter) ForWallet(id int64, source string, at time.Time) {
 	defer cancel()
 	_, _ = c.DB.Exec(ctx, `insert into wallet_calls (wallet_id, day, source, calls) values ($1, $2, $3, 1)
 		on conflict (wallet_id, day, source) do update set calls = wallet_calls.calls + 1`, id, at.UTC().Format("2006-01-02"), source)
+	if source == "coingecko" {
+		_, _ = c.DB.Exec(ctx, `update wallets set cg_calls_this_read = cg_calls_this_read + 1 where id = $1`, id)
+	}
 }
