@@ -328,6 +328,11 @@ export const HELP = {
   'admin:Users': ['Accounts that have signed in at least once.', null], // draft: awaiting designer
   'admin:Pool trade history': ['Whether the CoinGecko plan includes past trades for each pool. Tare needs them to find the fair price.', 'fair price'], // draft: awaiting designer
   'admin:Node': ['The Solana node Tare reads the chain from.', null], // draft: awaiting designer
+
+  /* ---- Check a token: the result and verdict words the built page uses ---- */
+  'safety:Not known': ['Tare could not run this check, so it says nothing either way.', null], // HELP.md "Not checked", the word the page shows
+  'safety:Be careful': ['At least one check found something to be careful about. It may be fine.', null], // draft: awaiting designer
+  'safety:No problems found': ['None of the checks Tare could run found a problem. It does not mean the token is safe.', null], // draft: awaiting designer
 } as const satisfies Record<string, readonly [string, string | null]>;
 
 export type HelpKey = keyof typeof HELP;
