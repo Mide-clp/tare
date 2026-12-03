@@ -3,8 +3,7 @@
   given in `none` ("not counted", "not known") muted.
 -->
 <script lang="ts">
-  import TrendingUp from '@lucide/svelte/icons/trending-up';
-  import TrendingDown from '@lucide/svelte/icons/trending-down';
+  import Icon from '../../lib/components/Icon.svelte';
   import { signed, THIN } from '../../lib/format';
   let { value, d = 2, unit = 'SOL', none = 'not known', word = true }: { value: number | null | undefined; d?: number; unit?: string; none?: string; word?: boolean } = $props();
 </script>
@@ -12,7 +11,7 @@
 {#if value == null}<span class="muted">{none}</span>
 {:else}
   <span class="res">
-    {#if value < 0}<TrendingDown size={12} strokeWidth={1.75} class="ic" aria-hidden="true" />{:else}<TrendingUp size={12} strokeWidth={1.75} class="ic" aria-hidden="true" />{/if}
+    <Icon name={value < 0 ? 'trending-down' : 'trending-up'} size={12} />
     <span class="fig"><span class="fig-v">{signed(value, d)}</span>{#if unit}<span class="fig-u">{THIN}{unit}</span>{/if}</span>
     {#if word}<span class="res-w">{value < 0 ? 'lost' : 'made'}</span>{/if}
   </span>

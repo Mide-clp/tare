@@ -52,6 +52,13 @@
   import Info from '@lucide/svelte/icons/info';
   import Pause from '@lucide/svelte/icons/pause';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+  import TrendingUp from '@lucide/svelte/icons/trending-up';
+  import TrendingDown from '@lucide/svelte/icons/trending-down';
+  import Download from '@lucide/svelte/icons/download';
+  import Scissors from '@lucide/svelte/icons/scissors';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+  import Flag from '@lucide/svelte/icons/flag';
 
   export const icons = {
     'scale': Scale,
@@ -100,7 +107,14 @@
     'circle-alert': CircleAlert,
     'info': Info,
     'pause': Pause,
-    'loader-circle': LoaderCircle
+    'loader-circle': LoaderCircle,
+    'trending-up': TrendingUp,
+    'trending-down': TrendingDown,
+    'download': Download,
+    'scissors': Scissors,
+    'arrow-left': ArrowLeft,
+    'refresh-cw': RefreshCw,
+    'flag': Flag
   } as const;
   export type IconName = keyof typeof icons;
 </script>
