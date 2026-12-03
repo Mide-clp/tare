@@ -493,13 +493,13 @@
             {#if trade}
               {@const tot = split[0] + split[1] + split[2] || 1}
               <h3>One trade: {trade.side} {num(trade.size_sol, trade.size_sol < 10 ? 2 : 1)} SOL of {trade.symbol ?? 'a token'}</h3>
-              <div class="gd-split" role="img" aria-label="Cost split: size moved the price {pct(trade.impact_bps)}, price moved while waiting {pct(trade.timing_bps)}, fees and tips {pct(trade.fees_bps)}">
+              <div class="gd-split" role="img" aria-label="Cost split: your trade size moved the price {pct(trade.impact_bps)}, the price moved before your trade landed {pct(trade.timing_bps)}, network fees and tips {pct(trade.fees_bps)}">
                 <span class="gd-split-impact" style:flex={split[0] / tot}></span><span class="gd-split-timing" style:flex={split[1] / tot}></span><span class="gd-split-fees" style:flex={split[2] / tot}></span>
               </div>
               <dl class="gd-rows">
-                <div><dt><i class="gd-sw gd-split-impact"></i>Your size moved the price</dt><dd class="gd-num">{pct(trade.impact_bps)}</dd></div>
-                <div><dt><i class="gd-sw gd-split-timing"></i>Price moved while waiting</dt><dd class="gd-num">{pct(trade.timing_bps)}</dd></div>
-                <div><dt><i class="gd-sw gd-split-fees"></i>Fees and tips</dt><dd class="gd-num">{pct(trade.fees_bps)}</dd></div>
+                <div><dt><i class="gd-sw gd-split-impact"></i>Your trade size moved the price</dt><dd class="gd-num">{pct(trade.impact_bps)}</dd></div>
+                <div><dt><i class="gd-sw gd-split-timing"></i>The price moved before your trade landed</dt><dd class="gd-num">{pct(trade.timing_bps)}</dd></div>
+                <div><dt><i class="gd-sw gd-split-fees"></i>Network fees and tips</dt><dd class="gd-num">{pct(trade.fees_bps)}</dd></div>
                 <div><dt>Cost, {sureWord(trade.grade)}</dt><dd><b class="gd-num gd-tare">{pct(trade.cost_bps)}</b></dd></div>
               </dl>
               {#if live?.data_label}<p class="gd-hint gd-label">{live.data_label}.</p>{/if}
@@ -510,7 +510,7 @@
               {#each G.LIFE_STEPS as x (x.id)}
                 <li class:is-on={x === step} class:is-later={x.i > step.i}>
                   <button type="button" aria-current={x === step ? 'step' : undefined} onclick={() => { pause(); seek(G.endOf(x), true); }}>
-                    <span class="gd-st-n">{x.i - G.BUILD.length + 1}</span><span><b>{x.name}</b><span class="gd-muted">{' at ' + G.PART_BY[x.part].at}</span></span>
+                    <span class="gd-st-n">{x.i - G.BUILD.length + 1}</span><span><b>{x.name}</b></span>
                   </button>
                 </li>
               {/each}

@@ -196,7 +196,7 @@ export const FLOOR = { cx: -16, cy: 40, rx: 84, ry: 44, x0: -114, x1: 80 };
 export const DIMS: [number, number, string][] = [[-110, -82, 'You'], [-76, -48, 'Outside'], [-30, 76, 'Tare']];
 export const READOUT: V3 = [REP.x0 + 3, REP.y - 0.3, 1.6 + REP.h * 0.55];
 /* marks on the model where a promise applies: one or two words, no sentence */
-export const NOTES = [{ id: 'reads', by: 'compare', at: [-39, 23, PZ + PH] as V3, dir: [0.15, 1] as V2, text: 'Reads only' }];
+export const NOTES = [{ id: 'key', by: 'wallet', at: [-90, 20, 6] as V3, dir: [0.3, 1] as V2, text: 'Your key stays here' }];
 
 /* ---------- words for figures ---------- */
 /** Percent of the trade, 2 decimals; a part under 0.01% says so rather than print 0.00%. */
@@ -241,14 +241,14 @@ export const PARTS: Part[] = [
     prims: sourceForm(CGB[0], CGB[1], CGB[2], CGB[3], 20, candleEmblem(CGB[0], CGB[1], CGB[2], 20)) },
   { n: 4, id: 'compare', kind: 'working', name: 'Tare comparing', short: 'Tare comparing', at: 'Tare',
     does: 'Sets your price beside the fair price, and splits the gap.',
-    words: 'Tare puts your price beside the price other people got just before you. The gap is your cost. It splits the gap three ways: your size moving the price, the price moving while you waited, and fees and tips.',
+    words: 'Tare puts your price beside the price other people got just before you. The gap is your cost. It splits the gap by cause: your trade size moving the price, the price moving before your trade landed, and fees and tips.',
     use: { action: 'How sure are these numbers?', href: '#/costs', where: 'What it cost' },
     live: (f) => [...(f.priced != null ? [['Trades compared', num(f.priced)] as [string, string]] : []), ...(f.leftOut != null ? [['Left out, each with the reason', num(f.leftOut)] as [string, string]] : [])],
     ex: [0, 0, 8], lab: [-10, 23, 17.2], labDir: [0.2, -1], rest: [-10, 23, 20],
     prims: CMP.prims, dyn: (p) => machineDyn(CMP, p.spin, p.hand, p.active === 'compare') },
   { n: 5, id: 'report', kind: 'get', name: 'Your cost report', short: 'Your cost report', at: 'your cost report',
     does: 'What every trade cost you, and why.',
-    words: 'Every trade with its cost in SOL and as a percent of the trade, split three ways, with how sure each number is.',
+    words: 'Every trade with its cost in SOL and as a percent of the trade, split by cause, with how sure each number is.',
     use: { action: 'See what it cost', href: '#/costs', where: 'What it cost' },
     live: (f) => [
       ...(f.costSol != null && f.swaps != null ? [[f.demo === false ? 'All your trades' : 'In the example', `${sol(f.costSol)} in costs, ${num(f.swaps)} trades`] as [string, string]] : []),
@@ -305,16 +305,16 @@ const BUILD_IN: StepIn[] = [
 const LIFE_IN: StepIn[] = [
   { id: 'trade', part: 'wallet', short: 'Trade', name: 'You make a trade', len: 1.1,
     words: (f) => (f.trade ? `You ${sideWord(f.trade.side)} ${tradeName(f.trade)} from your wallet.` : 'You make a trade from your wallet.') },
-  { id: 'recorded', part: 'solana', short: 'Recorded', name: 'Recorded on Solana', len: 1.4, path: 'walletSol', words: 'The trade is written to Solana’s public record.' },
+  { id: 'recorded', part: 'solana', short: 'Recorded', name: 'Solana records it', len: 1.4, path: 'walletSol', words: 'The trade is written to Solana’s public record.' },
   { id: 'found', part: 'compare', short: 'Found', name: 'Tare finds it', len: 1.2, path: 'solTare', words: 'Tare finds it from your address alone.' },
-  { id: 'compared', part: 'compare', short: 'Compared', name: 'Compared', len: 1.7, others: 'cgTare', words: 'Tare sets it beside other people’s trades in the same pool, in the same second.' },
-  { id: 'split', part: 'compare', short: 'Split', name: 'Split three ways', len: 1.2,
+  { id: 'compared', part: 'compare', short: 'Compared', name: 'Tare compares your price with the fair price', len: 1.7, others: 'cgTare', words: 'Tare sets it beside other people’s trades in the same pool, in the same second.' },
+  { id: 'split', part: 'compare', short: 'Split', name: 'Tare splits the cost by cause', len: 1.2,
     words: (f) => (f.trade
-      ? `Your size moved the price ${pct(f.trade.impact_bps)}, timing ${pct(f.trade.timing_bps)}, fees and tips ${pct(f.trade.fees_bps)}.`
-      : 'The gap is split three ways: your size moving the price, timing, and fees and tips.') },
-  { id: 'report', part: 'report', short: 'Report', name: 'In your cost report', len: 1.2, path: 'tareReport',
+      ? `Your trade size moved the price ${pct(f.trade.impact_bps)}, the price moved before it landed ${pct(f.trade.timing_bps)}, network fees and tips ${pct(f.trade.fees_bps)}.`
+      : 'The gap is split by cause: your trade size moving the price, the price moving before your trade landed, and network fees and tips.') },
+  { id: 'report', part: 'report', short: 'Report', name: 'It shows in your cost report', len: 1.2, path: 'tareReport',
     words: (f) => (f.trade ? `It lands in your cost report: ${pct(f.trade.cost_bps)}, ${sureWord(f.trade.grade)}.` : 'It lands in your cost report, with how sure the number is.') },
-  { id: 'next', part: 'plan', short: 'Next trade', name: 'Your next trade', len: 1.3, path: 'reportPlan',
+  { id: 'next', part: 'plan', short: 'Plan', name: 'It shapes the plan for your next trade', len: 1.3, path: 'reportPlan',
     words: (f) => (f.trade && f.three != null
       ? `It helps size your next trade: the same ${sideWord(f.trade.side)} in 3 pieces would cost about ${sol(f.three, 3)}.`
       : 'It helps size your next trade, in one piece or in smaller ones.') },

@@ -19,7 +19,7 @@ const R_FRONT: R = { x0: 28, y0: 30, x1: 262, y1: 140 }, R_PLAN: R = { x0: 28, y
 const R_ISO: R = { x0: 272, y0: 16, x1: 404, y1: 158 }, R_MAIN: R = { x0: 0, y0: 0, x1: W, y1: H };
 export type ViewId = 'iso' | 'front' | 'top' | 'drawing';
 export const VIEWS: Record<ViewId, { th: number; ph: number; name: string }> = {
-  iso: { th: -35 * D, ph: 42 * D, name: 'Isometric' }, front: { th: 0, ph: 0, name: 'Front' }, top: { th: 0, ph: 90 * D, name: 'Top' }, drawing: { th: 0, ph: 0, name: 'Drawing' },
+  iso: { th: -35 * D, ph: 42 * D, name: '3D' }, front: { th: 0, ph: 0, name: 'Front' }, top: { th: 0, ph: 90 * D, name: 'Top' }, drawing: { th: 0, ph: 0, name: 'Drawing' },
 };
 export const isoTh = (hand: boolean) => (hand ? -38 : -35) * D;
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -301,7 +301,7 @@ function drawSheet(root: Element, st: St, on: (id: string) => boolean) {
   if (on('dims')) G.DIMS.forEach((d) => dimLine(gN, SF([d[0], 0, 0]), SF([d[1], 0, 0]), 9, d[2]));
   /* a small isometric for reference */
   const cI = camera(VIEWS.iso.th, VIEWS.iso.ph), wI = order(items, cI), mI = fitInto(bounds(wI), R_ISO, 6);
-  drawItems(gN, wI, mI.M, 'drawing', { cam: cI, sel: st.sel }); txt(gN, R_ISO.x0, R_ISO.y1, 'Isometric, for reference', 'g-view');
+  drawItems(gN, wI, mI.M, 'drawing', { cam: cI, sel: st.sel }); txt(gN, R_ISO.x0, R_ISO.y1, '3D, for reference', 'g-view');
   /* balloons in one row above the front view, leaders down to a dot on each part */
   if (on('balloons')) {
     const yb = R_FRONT.y0 + 6, r = 3.4, ps = G.PARTS.map((p) => ({ p, a: SF(p.lab), c: [0, 0] as V2 })).sort((u, v) => u.a[0] - v.a[0]);

@@ -221,7 +221,7 @@
 .gd-tl-seg.is-on .gd-tl-fill { background: var(--primary); }
 .gd-tl-thumb { position: absolute; top: 0; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--bg-card); box-shadow: 0 0 0 1px var(--border), var(--shadow-pop); pointer-events: none; }
 .gd-tl-read { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-small); line-height: var(--text-small-lh); min-width: 0; }
-.gd-tl-read b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-tl-read b { font-weight: 600; text-wrap: balance; }
 .gd-tl-read .gd-muted { font-size: var(--text-caption); }
 .gd-time.is-off { opacity: .5; }
 .gd-scrim { display: none; }
