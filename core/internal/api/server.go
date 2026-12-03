@@ -21,6 +21,7 @@ import (
 	"github.com/mide-clp/longtail-platform/go/controls"
 
 	"github.com/mide-clp/tare/internal/app"
+	"github.com/mide-clp/tare/internal/benchmark"
 	"github.com/mide-clp/tare/internal/fixture"
 	"github.com/mide-clp/tare/internal/pipeline"
 )
@@ -418,11 +419,59 @@ func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
 		share = float64(gradeA) / float64(priced)
 	}
 	st := s.statusObj(ctx, whoOf(r))
+	rg := rangeOf(r, wl)
+	rows, err := s.swapRows(ctx, `where s.wallet_id = $1 and s.block_time between $2 and $3 order by s.block_time, s.id`, wl.ID, rg.From, rg.To)
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	var trade, next any
+	if x, found := tracedTrade(rows); found {
+		trade = map[string]any{"signature": x.Signature, "mint": x.Mint, "symbol": x.Symbol, "side": x.Side, "size_sol": *x.SizeSOL,
+			"at": x.At, "cost_bps": x.CostBps, "impact_bps": x.ImpactBps, "timing_bps": x.TimingBps, "fees_bps": x.FeesBps, "grade": x.Grade}
+		// the Guide's own estimate: not counted against the visitor's plans
+		if c, split, err := s.planCost(ctx, x.Mint, benchmark.Side(x.Side), *x.SizeSOL); err == nil {
+			next = map[string]any{"mint": x.Mint, "side": x.Side, "size_sol": *x.SizeSOL, "cost_sol": c, "split_cost_sol": split, "split_trades": 3}
+		}
+	}
 	ok(w, map[string]any{
+		"trade": trade, "cost_sol": totals(rows).CostSOL, "next": next,
 		"wallet": wl.Token, "label": wl.Label, "swaps": swaps, "swaps_priced": priced, "swaps_left_out": left, "share_grade_a": share,
 		"txs_read": wl.TxsRead, "window_from": wl.WindowFrom, "window_to": wl.WindowTo,
 		"data_label": wl.DataLabel, "practice_mode": true, "stopped": st["stopped"], "you_stopped": st["you_stopped"],
 	})
+}
+
+// tracedTrade is the swap the Guide follows: priced, sized, with impact and
+// timing apart; it prefers all three parts costs, grade A, a sell, then the
+// largest.
+func tracedTrade(rows []SwapRow) (SwapRow, bool) {
+	var best SwapRow
+	var bestKey [4]float64
+	found := false
+	for _, x := range rows {
+		if !x.priced() || x.SizeSOL == nil || x.Joined || x.CostBps == nil {
+			continue
+		}
+		b := func(v bool) float64 {
+			if v {
+				return 1
+			}
+			return 0
+		}
+		k := [4]float64{b(f0(x.ImpactBps) > 0 && f0(x.TimingBps) > 0 && f0(x.FeesBps) > 0), b(x.Grade != nil && *x.Grade == "A"), b(x.Side == "sell"), *x.SizeSOL}
+		better := !found
+		for i := 0; i < len(k) && !better; i++ {
+			if k[i] != bestKey[i] {
+				better = k[i] > bestKey[i]
+				break
+			}
+		}
+		if better {
+			best, bestKey, found = x, k, true
+		}
+	}
+	return best, found
 }
 
 func nilIfEmpty(v string) any {
