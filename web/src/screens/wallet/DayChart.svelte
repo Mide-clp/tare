@@ -8,6 +8,7 @@
   import { untrack } from 'svelte';
   import { num } from '../../lib/format';
   import { dayMonth } from '../../lib/format';
+  import ChartMark from '../../lib/components/ChartMark.svelte';
   import { firstView, ticks as tickOf } from './data';
   import { reducedMotion } from '../../lib/theme.svelte';
 
@@ -110,6 +111,8 @@
           onclick={() => onpick(i)} onkeydown={(e) => key(e, i)}><title>{dayMonth(d.day + 'T00:00:00Z')}: in {num(d.sol_in, 2)}, out {num(d.sol_out, 2)} SOL, {d.txs} transactions</title></rect>
       {/each}
     </svg>
+    <ChartMark label="In and out, SOL" x={12} y={box.y - 18} anchor="start" />
+    {#if showBal}<ChartMark label="Balance, SOL" x={w - 52} y={box.y - 18} before />{/if}
   {/if}
 </div>
 

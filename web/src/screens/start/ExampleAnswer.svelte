@@ -10,6 +10,7 @@
   import Icon from '../../lib/components/Icon.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
   import Tip from '../../lib/components/Tip.svelte';
+  import HelpMark from '../../lib/components/HelpMark.svelte';
   import { session } from '../../lib/session.svelte';
   import { router } from '../../lib/router.svelte';
   import { ApiError } from '../../lib/api';
@@ -79,7 +80,7 @@
       </div>
       <ul class="ex-legend">
         {#each parts as p (p.key)}
-          <li><span class="sw ex-{p.key}"></span><span>{p.label}</span><b class="fig">{solWords(p.value)}{THIN}SOL</b></li>
+          <li><span class="sw ex-{p.key}"></span><span>{p.label}<HelpMark label={p.label} kind="legend" screen="costs" /></span><b class="fig">{solWords(p.value)}{THIN}SOL</b></li>
         {/each}
       </ul>
       {#if tip}<Tip>{tip}</Tip>{/if}

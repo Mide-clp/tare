@@ -16,6 +16,7 @@
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
   import Fig from '../lib/components/Fig.svelte';
+  import HelpMark from '../lib/components/HelpMark.svelte';
   import Stage, { type StageTool } from '../lib/components/Stage.svelte';
   import Table from '../lib/components/Table.svelte';
   import DetailPanel from '../lib/components/DetailPanel.svelte';
@@ -334,9 +335,9 @@
       {#if !phone.current}<div class="blk">{@render controls('pl-desk')}</div>{/if}
       {#if reading}
         <dl class="rows blk">
-          <div class="rows-r"><dt>In one trade</dt><dd><span class="muted">{pct(reading.est.cost_bps)}</span><span class="fig is-tare">{num(reading.cost_sol, d(reading.cost_sol))} SOL</span></dd></div>
+          <div class="rows-r"><dt>In one trade<HelpMark label="In one trade" kind="figure" /></dt><dd><span class="muted">{pct(reading.est.cost_bps)}</span><span class="fig is-tare">{num(reading.cost_sol, d(reading.cost_sol))} SOL</span></dd></div>
           <div class="rows-r"><dt>In {reading.split.trades} trades of {sizeWords(reading.split.size_sol_each)} SOL</dt><dd><span class="muted">{pct(reading.split.cost_bps)}</span><span class="fig is-tare">{num(reading.split.cost_sol, d(reading.split.cost_sol))} SOL</span></dd></div>
-          <div class="rows-r is-total"><dt>Splitting saves</dt><dd><span class="fig">{num(Math.max(0, reading.split.saves_sol), d(Math.max(0, reading.split.saves_sol)))} SOL</span></dd></div>
+          <div class="rows-r is-total"><dt>Splitting saves<HelpMark label="Splitting saves" kind="figure" /></dt><dd><span class="fig">{num(Math.max(0, reading.split.saves_sol), d(Math.max(0, reading.split.saves_sol)))} SOL</span></dd></div>
         </dl>
         {#if reading.split.saves_sol > 0}<div class="blk"><Tip>{reading.split.note}</Tip></div>{/if}
       {:else if tooFew && plan}
@@ -346,10 +347,10 @@
         <Disclosure summary="How sure is this?">
           <p class="note">{plan.note}</p>
           <dl class="rows">
-            {#if reading}<div class="rows-r"><dt>Likely range</dt><dd><span class="fig">{pct(reading.est.low_bps)} to {pct(reading.est.high_bps)}</span></dd></div>{/if}
-            <div class="rows-r"><dt>Trades used</dt><dd><span class="fig">{num(plan.trades)} of {num(plan.trades_read)}</span></dd></div>
-            <div class="rows-r"><dt>{side === 'buy' ? 'Buys' : 'Sells'} among them</dt><dd><span class="fig">{num(plan.side_trades)}</span></dd></div>
-            {#if plan.pool}<div class="rows-r"><dt>Pool</dt><dd><span class="mono" title={plan.pool}>{short(plan.pool)}</span></dd></div>{/if}
+            {#if reading}<div class="rows-r"><dt>Likely range<HelpMark label="Likely range" kind="figure" /></dt><dd><span class="fig">{pct(reading.est.low_bps)} to {pct(reading.est.high_bps)}</span></dd></div>{/if}
+            <div class="rows-r"><dt>Trades used<HelpMark label="Trades used" kind="figure" /></dt><dd><span class="fig">{num(plan.trades)} of {num(plan.trades_read)}</span></dd></div>
+            <div class="rows-r"><dt>{side === 'buy' ? 'Buys' : 'Sells'} among them<HelpMark label="{side === 'buy' ? 'Buys' : 'Sells'} among them" kind="figure" /></dt><dd><span class="fig">{num(plan.side_trades)}</span></dd></div>
+            {#if plan.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" /></dt><dd><span class="mono" title={plan.pool}>{short(plan.pool)}</span></dd></div>{/if}
           </dl>
           {#if plan.recorded_words}<p class="note">{plan.recorded_words}</p>{/if}
           {#if plan.partial_words}<p class="note">{plan.partial_words}</p>{/if}

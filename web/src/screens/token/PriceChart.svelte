@@ -8,6 +8,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { MINUS, num, pct } from '../../lib/format';
+  import ChartMark from '../../lib/components/ChartMark.svelte';
   import type { Swap } from '../../lib/api';
   import { clock, firstView, ticks as tickOf } from '../wallet/data';
 
@@ -103,6 +104,7 @@
         <text class="lbl-m" x={box.x + 10} y={box.y + 16}>The picked trade is outside this view: {clock(sel.at)}</text>
       {/if}
     </svg>
+    <ChartMark label="Price" x={box.x - 10} y={box.y - 22} />
   {/if}
 </div>
 

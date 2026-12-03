@@ -10,6 +10,7 @@
   import Disclosure from '../../lib/components/Disclosure.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
+  import HelpMark from '../../lib/components/HelpMark.svelte';
   import { num, pct, short, MINUS } from '../../lib/format';
   import { FEE_WORDS, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
 
@@ -48,28 +49,28 @@
       {#if detail?.grade_reason}<p>{detail.grade_reason}</p>{/if}
     </section>
     <dl class="rows">
-      {#if x.size_sol != null}<div class="rows-r"><dt>Size</dt><dd><Fig value={x.size_sol} d={2} unit="SOL" /></dd></div>{/if}
-      <div class="rows-r"><dt>Network fee</dt><dd>{#if detail}<Fig value={network?.sol ?? 0} d={6} unit="SOL" />{:else}<Fig value={null} />{/if}</dd></div>
+      {#if x.size_sol != null}<div class="rows-r"><dt>Size<HelpMark label="Size" kind="figure" /></dt><dd><Fig value={x.size_sol} d={2} unit="SOL" /></dd></div>{/if}
+      <div class="rows-r"><dt>Network fee<HelpMark label="Network fee" kind="figure" /></dt><dd>{#if detail}<Fig value={network?.sol ?? 0} d={6} unit="SOL" />{:else}<Fig value={null} />{/if}</dd></div>
     </dl>
   {:else if x.status === 'pending'}
     <p class="note">Waiting for prices for this pool.</p>
   {:else}
     <div class="gtn">
-      <div class="gtn-r"><span class="gtn-l">You got</span>{#if w}<Fig value={w.net} d={amountD(w.net)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
-      <div class="gtn-r gtn-t"><span class="gtn-l">Cost</span><Fig value={x.cost_sol} d={4} unit="SOL" /></div>
-      <div class="gtn-r gtn-n"><span class="gtn-l">Of the trade</span><span class="fig">{pct(x.cost_bps)}</span></div>
+      <div class="gtn-r"><span class="gtn-l">You got<HelpMark label="You got" kind="figure" /></span>{#if w}<Fig value={w.net} d={amountD(w.net)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
+      <div class="gtn-r gtn-t"><span class="gtn-l">Cost<HelpMark label="Cost" kind="figure" /></span><Fig value={x.cost_sol} d={4} unit="SOL" /></div>
+      <div class="gtn-r gtn-n"><span class="gtn-l">Of the trade<HelpMark label="Of the trade" kind="figure" /></span><span class="fig">{pct(x.cost_bps)}</span></div>
     </div>
     <section class="blk split">
       <div class="bar"><CostBar impact={x.impact_bps} timing={x.timing_bps} fees={x.fees_bps} joined={x.impact_timing_joined} max={0} width="100%" /></div>
       <dl class="rows">
         {#if detail}
           {#each parts as [k, v] (k)}
-            <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}{#if v < 0}<span class="fav">in your favour</span>{/if}</dt><dd><span class="fig"><span class="fig-v">{signed(v, dFor(v, 4))}</span><span class="fig-u"> SOL</span></span></dd></div>
+            <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" />{#if v < 0}<span class="fav">in your favour</span>{/if}</dt><dd><span class="fig"><span class="fig-v">{signed(v, dFor(v, 4))}</span><span class="fig-u"> SOL</span></span></dd></div>
           {/each}
         {:else}
           <div class="rows-r"><dt>Working out the split</dt><dd><Fig value={null} /></dd></div>
         {/if}
-        <div class="rows-r is-total"><dt>Total cost</dt><dd class="is-tare"><Fig value={x.cost_sol} d={4} unit="SOL" /></dd></div>
+        <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={x.cost_sol} d={4} unit="SOL" /></dd></div>
       </dl>
     </section>
     <div class="btn-row">
@@ -80,16 +81,16 @@
       <Disclosure summary="How sure is this?">
         <p class="note">{detail.grade_line}</p>
         <dl class="rows">
-          <div class="rows-r"><dt>Your price</dt><dd>{price(x.swap_price)} {unitOf(x.price_unit)}</dd></div>
-          <div class="rows-r"><dt>Fair price</dt><dd>{price(x.fair_price)} {unitOf(x.price_unit)}</dd></div>
-          {#if detail.median_bps != null}<div class="rows-r"><dt>Trades your size, typical cost</dt><dd>{pct(detail.median_bps)}</dd></div>{/if}
-          <div class="rows-r"><dt>Trades your size compared</dt><dd>{num(detail.comparables.length)}</dd></div>
+          <div class="rows-r"><dt>Your price<HelpMark label="Your price" kind="figure" /></dt><dd>{price(x.swap_price)} {unitOf(x.price_unit)}</dd></div>
+          <div class="rows-r"><dt>Fair price<HelpMark label="Fair price" kind="figure" /></dt><dd>{price(x.fair_price)} {unitOf(x.price_unit)}</dd></div>
+          {#if detail.median_bps != null}<div class="rows-r"><dt>Trades your size, typical cost<HelpMark label="Trades your size, typical cost" kind="figure" /></dt><dd>{pct(detail.median_bps)}</dd></div>{/if}
+          <div class="rows-r"><dt>Trades your size compared<HelpMark label="Trades your size compared" kind="figure" /></dt><dd>{num(detail.comparables.length)}</dd></div>
         </dl>
       </Disclosure>
       <Disclosure summary="Fees and tips, line by line">
         <dl class="rows">
           {#each detail.fees as f (f.kind)}
-            <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}</dt><dd><Fig value={f.sol} d={6} unit="SOL" /></dd></div>
+            <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}<HelpMark label={FEE_WORDS[f.kind] ?? f.kind} kind="figure" /></dt><dd><Fig value={f.sol} d={6} unit="SOL" /></dd></div>
           {/each}
         </dl>
         <p class="note">{detail.pool_fee_note}</p>
@@ -108,10 +109,10 @@
       </Disclosure>
       <Disclosure summary="Proof">
         <dl class="rows">
-          {#if detail.pool}<div class="rows-r"><dt>Pool</dt><dd>{#if detail.explorer.pool}<a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noopener noreferrer" title={detail.pool.address}>{short(detail.pool.address)}</a>{:else}<span class="mono">{short(detail.pool.address)}</span>{/if}</dd></div>{/if}
-          <div class="rows-r"><dt>Trade</dt><dd><a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noopener noreferrer" title={x.signature}>{short(x.signature)}</a></dd></div>
+          {#if detail.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" /></dt><dd>{#if detail.explorer.pool}<a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noopener noreferrer" title={detail.pool.address}>{short(detail.pool.address)}</a>{:else}<span class="mono">{short(detail.pool.address)}</span>{/if}</dd></div>{/if}
+          <div class="rows-r"><dt>Trade<HelpMark label="Trade" kind="figure" /></dt><dd><a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noopener noreferrer" title={x.signature}>{short(x.signature)}</a></dd></div>
           {#each detail.snapshots.slice(0, 2) as s (s.hash)}
-            <div class="rows-r"><dt>Price record</dt><dd><span class="mono" title={s.hash}>{short(s.hash)}</span></dd></div>
+            <div class="rows-r"><dt>Price record<HelpMark label="Price record" kind="figure" /></dt><dd><span class="mono" title={s.hash}>{short(s.hash)}</span></dd></div>
           {/each}
         </dl>
         <CoinGeckoAttribution variant="compact" />

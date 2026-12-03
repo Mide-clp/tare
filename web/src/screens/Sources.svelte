@@ -20,6 +20,7 @@
   import Disclosure from '../lib/components/Disclosure.svelte';
   import Tip from '../lib/components/Tip.svelte';
   import StateChip from '../lib/components/StateChip.svelte';
+  import HelpMark from '../lib/components/HelpMark.svelte';
   import Icon from '../lib/components/Icon.svelte';
   import CheckScale from './sources/CheckScale.svelte';
   import { kindOf, plainName, readAt, type Cross, type PnlCheck, type Sources } from './sources/model';
@@ -213,21 +214,21 @@
         <h2 class="slip-t">{plainName(picked.name)}</h2>
         <p class="ink">{picked.provides}</p>
         <dl class="rows">
-          <div class="rows-r"><dt>State</dt><dd>{#if picked.ok}<StateChip tone="ok">Answering</StateChip>{:else}<StateChip tone="danger">Not answering</StateChip>{/if}</dd></div>
-          <div class="rows-r"><dt>Last read</dt><dd>{readAt(picked.last_read)}</dd></div>
-          {#if src?.data_label}<div class="rows-r"><dt>Data</dt><dd>{src.data_label}</dd></div>{/if}
+          <div class="rows-r"><dt>State<HelpMark label="State" kind="figure" /></dt><dd>{#if picked.ok}<StateChip tone="ok">Answering</StateChip>{:else}<StateChip tone="danger">Not answering</StateChip>{/if}</dd></div>
+          <div class="rows-r"><dt>Last read<HelpMark label="Last read" kind="figure" /></dt><dd>{readAt(picked.last_read)}</dd></div>
+          {#if src?.data_label}<div class="rows-r"><dt>Data<HelpMark label="Data" kind="figure" /></dt><dd>{src.data_label}</dd></div>{/if}
         </dl>
         {#if picked.kind === 'coingecko'}<p class="note">{src?.cross_check.reason} {src?.pnl_check.reason}</p>{/if}
       {:else if pick === 'check:trades'}
-        <h2 class="slip-t">Does CoinGecko see the same trades?</h2>
+        <h2 class="slip-t">Does CoinGecko see the same trades?<HelpMark label="Does CoinGecko see the same trades?" kind="heading" /></h2>
         {#if cross}
           <p class="ink">{cross.words}</p>
           {#if crossDone}
             <dl class="rows">
-              <div class="rows-r"><dt>Found by Tare</dt><dd class="fig">{num(cross.found_by_tare)}</dd></div>
-              <div class="rows-r"><dt>Found by CoinGecko</dt><dd class="fig">{num(cross.found_by_coingecko)}</dd></div>
-              <div class="rows-r"><dt>In both</dt><dd class="fig">{num(cross.both)}</dd></div>
-              <div class="rows-r is-total"><dt>Agree</dt><dd class="fig">{num(cross.agree_pct, 1)}%</dd></div>
+              <div class="rows-r"><dt>Found by Tare<HelpMark label="Found by Tare" kind="figure" /></dt><dd class="fig">{num(cross.found_by_tare)}</dd></div>
+              <div class="rows-r"><dt>Found by CoinGecko<HelpMark label="Found by CoinGecko" kind="figure" /></dt><dd class="fig">{num(cross.found_by_coingecko)}</dd></div>
+              <div class="rows-r"><dt>In both<HelpMark label="In both" kind="figure" /></dt><dd class="fig">{num(cross.both)}</dd></div>
+              <div class="rows-r is-total"><dt>Agree<HelpMark label="Agree" kind="figure" /></dt><dd class="fig">{num(cross.agree_pct, 1)}%</dd></div>
             </dl>
             {#if cross.only_tare?.length}
               <Disclosure summary="The {plural(cross.only_tare.length, 'trade')} only Tare found">
@@ -243,15 +244,15 @@
           <p class="note">{cross.note}{cross.checked_at ? ` Checked ${readAt(cross.checked_at)}.` : ''}</p>
         {/if}
       {:else if pick === 'check:profit'}
-        <h2 class="slip-t">Does CoinGecko get the same profit?</h2>
+        <h2 class="slip-t">Does CoinGecko get the same profit?<HelpMark label="Does CoinGecko get the same profit?" kind="heading" /></h2>
         {#if pnl}
           <p class="ink">{pnl.words}</p>
           {#if pnlDone && pnl.totals}
             <dl class="rows">
-              <div class="rows-r"><dt>Tokens compared</dt><dd class="fig">{num(pnl.totals.tokens)}</dd></div>
-              <div class="rows-r"><dt>Tare, realised</dt><dd class="fig">{signed(pnl.totals.tare_realised_usd)}</dd></div>
-              <div class="rows-r"><dt>CoinGecko, realised</dt><dd class="fig">{signed(pnl.totals.coingecko_realised_usd)}</dd></div>
-              <div class="rows-r is-total"><dt>Tokens worth a look</dt><dd class="fig">{num(pnl.totals.marked)}</dd></div>
+              <div class="rows-r"><dt>Tokens compared<HelpMark label="Tokens compared" kind="figure" /></dt><dd class="fig">{num(pnl.totals.tokens)}</dd></div>
+              <div class="rows-r"><dt>Tare, realised<HelpMark label="Tare, realised" kind="figure" /></dt><dd class="fig">{signed(pnl.totals.tare_realised_usd)}</dd></div>
+              <div class="rows-r"><dt>CoinGecko, realised<HelpMark label="CoinGecko, realised" kind="figure" /></dt><dd class="fig">{signed(pnl.totals.coingecko_realised_usd)}</dd></div>
+              <div class="rows-r is-total"><dt>Tokens worth a look<HelpMark label="Tokens worth a look" kind="figure" /></dt><dd class="fig">{num(pnl.totals.marked)}</dd></div>
             </dl>
             {#if pnl.tokens?.length}
               <Disclosure summary="Each token ({pnl.tokens.length})">
@@ -270,15 +271,15 @@
           <p class="note">{pnl.note}</p>
         {/if}
       {:else}
-        <h2 class="slip-t">Where your figures come from</h2>
+        <h2 class="slip-t">Where your figures come from<HelpMark label="Where your figures come from" kind="heading" /></h2>
         {#each src?.sources ?? [] as s (s.kind)}
           <div class="blk"><p class="lab"><b>{kindOf(s.kind).what}</b><span class="muted">{plainName(s.name)}</span></p><p class="ink">{s.provides}</p></div>
         {/each}
-        <div class="blk"><Tip>Tare never sees your keys and cannot move anything. It only reads what is already public.</Tip></div>
+        <div class="blk"><Tip>Tare reads what is already public. Tare never holds your key. Trades you choose to place are approved in your own wallet.</Tip></div>
         <Disclosure summary="How fresh is it?">
           <dl class="rows">
-            {#each src?.sources ?? [] as s (s.kind)}<div class="rows-r"><dt>{kindOf(s.kind).what}, last read</dt><dd>{readAt(s.last_read)}</dd></div>{/each}
-            {#if src?.data_label}<div class="rows-r"><dt>Data</dt><dd>{src.data_label}</dd></div>{/if}
+            {#each src?.sources ?? [] as s (s.kind)}<div class="rows-r"><dt>{kindOf(s.kind).what}, last read<HelpMark label="{kindOf(s.kind).what}, last read" kind="figure" /></dt><dd>{readAt(s.last_read)}</dd></div>{/each}
+            {#if src?.data_label}<div class="rows-r"><dt>Data<HelpMark label="Data" kind="figure" /></dt><dd>{src.data_label}</dd></div>{/if}
           </dl>
         </Disclosure>
       {/if}

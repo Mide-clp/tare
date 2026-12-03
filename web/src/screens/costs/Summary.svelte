@@ -9,6 +9,7 @@
   import StateChip from '../../lib/components/StateChip.svelte';
   import Tip from '../../lib/components/Tip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
+  import HelpMark from '../../lib/components/HelpMark.svelte';
   import { num, sol } from '../../lib/format';
   import { session } from '../../lib/session.svelte';
   import { shell } from '../../lib/shell/shell.svelte';
@@ -29,18 +30,18 @@
 
 <div class="rise">
   <header class="slip-head">
-    <h2 class="slip-t">Where the {sol(t.cost_sol)} went</h2>
+    <h2 class="slip-t">Where the {sol(t.cost_sol)} went<HelpMark label="Where the costs went" key="Where the costs went" /></h2>
   </header>
   <dl class="rows">
     {#each parts as [k, v] (k)}
-      <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}</dt><dd><Fig value={v} d={dFor(v)} unit="SOL" /></dd></div>
+      <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" /></dt><dd><Fig value={v} d={dFor(v)} unit="SOL" /></dd></div>
     {/each}
-    <div class="rows-r is-total"><dt>Total cost</dt><dd class="is-tare"><Fig value={t.cost_sol} d={2} unit="SOL" /></dd></div>
+    <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} d={2} unit="SOL" /></dd></div>
   </dl>
   <div class="gtn">
-    <div class="gtn-r"><span class="gtn-l">You traded</span><Fig value={t.volume_sol} d={2} unit="SOL" /></div>
-    <div class="gtn-r gtn-t"><span class="gtn-l">Lost to costs</span><Fig value={t.cost_sol} d={2} unit="SOL" /></div>
-    <div class="gtn-r gtn-n"><span class="gtn-l">Trades priced</span><span class="fig">{num(t.priced)} of {num(t.swaps)}</span></div>
+    <div class="gtn-r"><span class="gtn-l">You traded<HelpMark label="You traded" kind="figure" /></span><Fig value={t.volume_sol} d={2} unit="SOL" /></div>
+    <div class="gtn-r gtn-t"><span class="gtn-l">Lost to costs<HelpMark label="Lost to costs" kind="figure" /></span><Fig value={t.cost_sol} d={2} unit="SOL" /></div>
+    <div class="gtn-r gtn-n"><span class="gtn-l">Trades priced<HelpMark label="Trades priced" kind="figure" /></span><span class="fig">{num(t.priced)} of {num(t.swaps)}</span></div>
   </div>
   {#if tip}<div class="tipw"><Tip>{tip}</Tip></div>{/if}
   <p class="note">Pick a dot or a row to see one trade.</p>
@@ -50,8 +51,8 @@
       {#each ['A', 'B', 'C'] as const as g (g)}
         <div class="rows-r"><dt><span title={SURE[g].why}><StateChip tone={SURE[g].tone} icon={SURE[g].icon}>{SURE[g].word}</StateChip></span></dt><dd>{num(costs.grades[g])}</dd></div>
       {/each}
-      <div class="rows-r"><dt>Left out, no fair price</dt><dd>{num(t.left_out)}</dd></div>
-      {#if t.pending}<div class="rows-r"><dt>Waiting for prices</dt><dd>{num(t.pending)}</dd></div>{/if}
+      <div class="rows-r"><dt>Left out, no fair price<HelpMark label="Left out, no fair price" kind="figure" /></dt><dd>{num(t.left_out)}</dd></div>
+      {#if t.pending}<div class="rows-r"><dt>Waiting for prices<HelpMark label="Waiting for prices" kind="figure" /></dt><dd>{num(t.pending)}</dd></div>{/if}
     </dl>
     {#each costs.left_out_by_reason as r (r.reason)}
       <p class="note">{num(r.count)} left out: {r.words}.</p>

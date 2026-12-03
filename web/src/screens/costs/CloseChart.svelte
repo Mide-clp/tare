@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
   import { num, pct, MINUS } from '../../lib/format';
+  import ChartMark from '../../lib/components/ChartMark.svelte';
   import { lin, bpsStep, px, firstView, reduced } from './chart';
   import type { SwapDetail } from './data';
 
@@ -90,6 +91,9 @@
         <text class="lbl halo" x={x(0) + (right ? 14 : -14)} y={y(sv) + (below ? 22 : -14)} text-anchor={right ? 'start' : 'end'}>Your {s.side}: {pct(s.cost_bps)} worse, with fees</text>
       {/if}
     </svg>
+    <ChartMark label="From the fair price" x={12} y={box.y - 14} anchor="start" />
+    <ChartMark label="Fair price" kind="legend" x={box.x + box.w - 8} y={y(0) - 7} before />
+    {#if detail.band}<ChartMark label="Prices in your trade's block" kind="legend" x={box.x + 8} y={Math.max(y(bp(detail.band.hi)), y(bp(detail.band.lo))) + 15} anchor="start" />{/if}
   {/if}
 </div>
 

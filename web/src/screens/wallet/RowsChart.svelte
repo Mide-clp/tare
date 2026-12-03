@@ -27,6 +27,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { num } from '../../lib/format';
+  import ChartMark from '../../lib/components/ChartMark.svelte';
   import { firstView, ticks as tickOf } from './data';
   import { reducedMotion } from '../../lib/theme.svelte';
 
@@ -97,6 +98,10 @@
         {/each}
       {/if}
     </svg>
+    <!-- the column titles sit over right-aligned figures, so their marks go before them -->
+    <ChartMark label={head} x={12} y={m.t - 10} anchor="start" />
+    {#if colA && !hand}<ChartMark label={colA} x={cA} y={m.t - 10} before />{/if}
+    {#if colB}<ChartMark label={hand ? (colBShort ?? colB) : colB} x={cB} y={m.t - 10} before />{/if}
   {/if}
 </div>
 

@@ -296,7 +296,77 @@ export const HELP = {
   'Database': ['Where Tare keeps its records.', null],
 
   /* ---- Tare's own: labels on the built screens that copy.js does not have yet ---- */
-  // DRAFTS
+  // Drafts: each awaits the designer's sentence; replace it when HELP.md has one.
+  'costs:You traded': ['Everything you bought and sold in this period, in SOL.', 'trade'], // draft: awaiting designer
+  'costs:Trades priced': ['Trades Tare found a fair price for, so their cost is known.', 'fair price'], // draft: awaiting designer
+  'costs:Waiting for prices': ['Trades Tare is still finding a fair price for. They join the figures when it does.', 'fair price'], // draft: awaiting designer
+  'costs:Your typical cost': ['Half your trades of this size cost more than this, half cost less.', 'cost'], // draft: awaiting designer
+  'costs:Trades your size compared': ['How this trade’s cost compares with your other trades of about the same size.', 'cost'], // draft: awaiting designer
+  'costs:From the fair price': ['How far each price was from the fair price, in percent.', 'fair price'], // draft: awaiting designer
+  'costs:Prices in your trade\'s block': ['Other trades in the same pool and block as yours: the prices the market saw at that moment.', 'fair price'], // draft: awaiting designer
+  'wallet:SOL in': ['SOL that came into this wallet that day.', null], // draft: awaiting designer
+  'wallet:SOL out': ['SOL that left this wallet that day.', null], // draft: awaiting designer
+  'wallet:Balance at the end of each day': ['How much SOL the wallet held when each day closed.', null], // draft: awaiting designer
+  'wallet:In and out, SOL': ['How much SOL came into and went out of the wallet each day.', null], // draft: awaiting designer
+  'wallet:Balance, SOL': ['How much SOL the wallet held at the end of each day.', null], // draft: awaiting designer
+  'wallet:Still held, at today’s price': ['What the tokens you still hold are worth at the price now.', null], // draft: awaiting designer
+  'wallet:All costs on its trades': ['What your size, the wait and fees took across every trade in this token.', 'cost'], // draft: awaiting designer
+  'wallet:Came in': ['SOL that came into the wallet.', null], // draft: awaiting designer
+  'wallet:Went out': ['SOL that left the wallet.', null], // draft: awaiting designer
+  'wallet:Network fees and tips': ['What the network and the validators were paid to carry your transactions.', 'fees and tips'], // draft: awaiting designer
+  'wallet:Balance at the end of the day': ['How much SOL the wallet held when the day closed.', null], // draft: awaiting designer
+  'wallet:Each time, on average': ['The usual amount paid per transaction.', 'fees and tips'], // draft: awaiting designer
+  'wallet:Share of all fees and tips': ['This kind’s part of everything the wallet paid in fees and tips.', 'fees and tips'], // draft: awaiting designer
+  'wallet:Got from it': ['SOL this address sent to your wallet.', 'address'], // draft: awaiting designer
+  'wallet:Sent to it': ['SOL your wallet sent to this address.', 'address'], // draft: awaiting designer
+  'Transactions read': ['Transactions Tare has read from the wallet so far.', null], // draft: awaiting designer
+  'Trades found': ['Of the transactions read, the ones that were trades.', 'trade'], // draft: awaiting designer
+  'Prices checked': ['Trades Tare has found a fair price for.', 'fair price'], // draft: awaiting designer
+  'What costs took': ['What your size, the wait and fees took from these trades, in SOL.', 'cost'], // draft: awaiting designer
+  'token:Size and waiting moved the price': ['Your size and the wait both moved the price, and the data cannot tell how much each did.', 'timing'], // draft: awaiting designer
+  'token:Now': ['The token’s market price now.', null], // draft: awaiting designer
+  'token:Market price, first to last trade': ['How the market price changed between your first and last trade in this token.', null], // draft: awaiting designer
+  'token:Trades not counted': ['Trades left out of these figures because Tare could not price them.', 'left out'], // draft: awaiting designer
+  'Size and waiting, not told apart': ['Trades where your size and the wait both moved the price, and the data cannot tell how much each did.', 'timing'], // draft: awaiting designer
+  'planner:Buys among them': ['How many of the trades used were buys.', 'trade'], // draft: awaiting designer
+  'planner:Sells among them': ['How many of the trades used were sells.', 'trade'], // draft: awaiting designer
+  'planner:Within them': ['This size is inside the sizes of the trades used, so the estimate stands on what Tare has seen.', null], // draft: awaiting designer
+  'planner:Larger than any': ['This size is bigger than any trade used, so the estimate reaches past what Tare has seen.', null], // draft: awaiting designer
+  'sources:Prices, last read': ['When Tare last got prices from this source.', null], // draft: awaiting designer
+  'sources:Your trades, last read': ['When Tare last read your trades from this source.', null], // draft: awaiting designer
+  'planner:Trades used':['Your past trades in this token that the estimate is built on.', 'trade'], // draft: awaiting designer
+  'sources:State': ['Whether the source answered the last time Tare asked.', null], // draft: awaiting designer
+  'sources:Last read': ['When Tare last got data from this source.', null], // draft: awaiting designer
+  'sources:Data': ['What Tare reads from this source.', null], // draft: awaiting designer
+  'sources:Does CoinGecko see the same trades?': ['Tare’s list of your trades checked against CoinGecko’s record of the same pools.', 'trade'], // draft: awaiting designer
+  'sources:Found by Tare': ['Trades Tare found in your wallet for this check.', null], // draft: awaiting designer
+  'sources:Found by CoinGecko': ['Trades CoinGecko lists for your wallet in the same pools and time.', null], // draft: awaiting designer
+  'sources:In both': ['Trades that are on both lists.', null], // draft: awaiting designer
+  'sources:Agree': ['How closely the two lists match.', null], // draft: awaiting designer
+  'sources:Does CoinGecko get the same profit?': ['Tare’s profit on each token you sold checked against CoinGecko’s figure.', 'closed trade'], // draft: awaiting designer
+  'sources:Tokens compared': ['Tokens that both Tare and CoinGecko have a profit figure for.', null], // draft: awaiting designer
+  'sources:Tare, realised': ['Profit or loss on what you sold, as Tare counts it.', 'closed trade'], // draft: awaiting designer
+  'sources:CoinGecko, realised': ['Profit or loss on what you sold, as CoinGecko counts it.', 'closed trade'], // draft: awaiting designer
+  'sources:Tokens worth a look': ['Tokens where the two profit figures differ by more than a little.', null], // draft: awaiting designer
+  'account:Report': ['Whether this wallet’s report is ready, being read or stuck.', null], // draft: awaiting designer
+  'account:Saved': ['When you saved this wallet to your account.', null], // draft: awaiting designer
+  'account:Wallets you checked': ['Wallets you have looked up from this browser.', null], // draft: awaiting designer
+  'account:Wallets you can still check this hour': ['How many more wallets you can look up before the hour is out.', 'limit'], // draft: awaiting designer
+  'account:Wallets you can still check today': ['How many more wallets you can look up before the day is out.', 'limit'], // draft: awaiting designer
+  'admin:Calls today': ['Requests sent to this source since the start of today.', null], // draft: awaiting designer
+  'admin:Share of all calls today': ['This caller’s part of every call made today.', null], // draft: awaiting designer
+  'admin:Source': ['The service this call goes to.', null], // draft: awaiting designer
+  'admin:Calls': ['How many times this path was called today.', null], // draft: awaiting designer
+  'admin:Errors': ['Calls to this path that failed today.', null], // draft: awaiting designer
+  'admin:Last call': ['When this path was last called.', null], // draft: awaiting designer
+  'admin:Users': ['Accounts that have signed in at least once.', null], // draft: awaiting designer
+  'admin:Signed in now': ['Sessions open right now.', null], // draft: awaiting designer
+  'admin:Reports': ['Wallet reports Tare holds.', null], // draft: awaiting designer
+  'admin:Reads in progress': ['Wallets Tare is reading at this moment.', null], // draft: awaiting designer
+  'admin:Calls today, all sources': ['Every call Tare made today, to all sources together.', null], // draft: awaiting designer
+  'admin:Pool trade history': ['Whether the CoinGecko plan includes past trades for each pool. Tare needs them to find the fair price.', 'fair price'], // draft: awaiting designer
+  'admin:Last error': ['The most recent error this source returned.', null], // draft: awaiting designer
+  'admin:Node': ['The Solana node Tare reads the chain from.', null], // draft: awaiting designer
 } as const satisfies Record<string, readonly [string, string | null]>;
 
 export type HelpKey = keyof typeof HELP;

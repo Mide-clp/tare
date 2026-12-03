@@ -8,6 +8,7 @@
 <script lang="ts">
   import { num } from '../../lib/format';
   import { pct } from '../../lib/format';
+  import ChartMark from '../../lib/components/ChartMark.svelte';
   import { lin, log, logTicks, ladderBelow, ladderAbove, bpsStep, px, firstView, reduced } from './chart';
   import type { SizeBand } from './data';
 
@@ -129,6 +130,9 @@
       {/if}
       {#if pendingNote}<text class="lbl-m" x={box.x + box.w - 8} y={box.y + 18} text-anchor="end">{pendingNote}</text>{/if}
     </svg>
+    <ChartMark label="Trade size, SOL" x={box.x + box.w} y={h - 4} before side="bottom" />
+    <ChartMark label="Cost" x={box.x - 10} y={box.y - 10} />
+    {#if showLine && line.first}<ChartMark label="Your typical cost" kind="legend" x={line.first.x + 8} y={line.first.y - 10} anchor="start" />{/if}
   {/if}
 </div>
 

@@ -8,6 +8,7 @@
   import Disclosure from '../../lib/components/Disclosure.svelte';
   import Tip from '../../lib/components/Tip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
+  import HelpMark from '../../lib/components/HelpMark.svelte';
   import Result from './Result.svelte';
   import { dateLong, num, plural, signed, THIN, usd } from '../../lib/format';
   import type { Costs, Summary, Wallet } from '../../lib/api';
@@ -46,13 +47,13 @@
   {@const held = heldUsd(t)}
   {@render title(t.name && t.name !== t.label ? `${t.label}, ${t.name}` : t.label, t.counted ? null : t.why_not_counted)}
   <dl class="rows blk">
-    <div class="rows-r"><dt>Paid</dt><dd>{#if t.counted}<Fig value={t.bought_sol} unit="SOL" />{:else}<span class="muted">not known</span>{/if}</dd></div>
-    <div class="rows-r"><dt>Sold for</dt><dd><Fig value={t.sold_sol} unit="SOL" /></dd></div>
-    {#if held != null && t.state === 'open'}<div class="rows-r"><dt>Still held, at today’s price</dt><dd><Fig>{usd(held, held < 10 ? 2 : 0)}</Fig></dd></div>{/if}
-    <div class="rows-r is-total"><dt>{t.counted ? (t.result_sol < 0 ? 'Lost' : 'Made') : 'Result'}</dt><dd><Result value={t.counted ? t.result_sol : null} none="not counted" /></dd></div>
+    <div class="rows-r"><dt>Paid<HelpMark label="Paid" kind="figure" /></dt><dd>{#if t.counted}<Fig value={t.bought_sol} unit="SOL" />{:else}<span class="muted">not known</span>{/if}</dd></div>
+    <div class="rows-r"><dt>Sold for<HelpMark label="Sold for" kind="figure" /></dt><dd><Fig value={t.sold_sol} unit="SOL" /></dd></div>
+    {#if held != null && t.state === 'open'}<div class="rows-r"><dt>Still held, at today’s price<HelpMark label="Still held, at today’s price" kind="figure" /></dt><dd><Fig>{usd(held, held < 10 ? 2 : 0)}</Fig></dd></div>{/if}
+    <div class="rows-r is-total"><dt>{t.counted ? (t.result_sol < 0 ? 'Lost' : 'Made') : 'Result'}<HelpMark label={t.counted ? (t.result_sol < 0 ? 'Lost' : 'Made') : 'Result'} kind="figure" /></dt><dd><Result value={t.counted ? t.result_sol : null} none="not counted" /></dd></div>
   </dl>
   <dl class="rows blk">
-    <div class="rows-r"><dt><span class="sw sw-impact"></span>All costs on its trades</dt><dd class="is-tare"><Fig value={t.cost_sol ?? null} d={3} unit="SOL" /></dd></div>
+    <div class="rows-r"><dt><span class="sw sw-impact"></span>All costs on its trades<HelpMark label="All costs on its trades" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol ?? null} d={3} unit="SOL" /></dd></div>
   </dl>
   <div class="acts"><Button variant="primary" glyph="arrow-right" href={t.href} title="Open the token (Enter)">Open {t.label}</Button></div>
   {#if held != null && t.state === 'open' && t.marked_at}
@@ -70,10 +71,10 @@
 {:else if view === 'loading'}
   {@render title(wallet?.label ?? 'This wallet', wallet && wallet.status !== 'ready' ? 'This takes about a minute.' : null)}
   <dl class="rows blk">
-    <div class="rows-r"><dt>Transactions read</dt><dd>{#if wallet && wallet.txs_total}<Fig value={wallet.txs_read} d={0} /><span class="muted">of {num(wallet.txs_total)}</span>{:else}<Fig value={null} />{/if}</dd></div>
-    <div class="rows-r"><dt>Trades found</dt><dd><Fig value={wallet && wallet.status !== 'ready' ? wallet.swaps_found : null} d={0} /></dd></div>
-    <div class="rows-r"><dt>Prices checked</dt><dd><Fig value={null} /></dd></div>
-    <div class="rows-r"><dt>What costs took</dt><dd><Fig value={null} /></dd></div>
+    <div class="rows-r"><dt>Transactions read<HelpMark label="Transactions read" kind="figure" /></dt><dd>{#if wallet && wallet.txs_total}<Fig value={wallet.txs_read} d={0} /><span class="muted">of {num(wallet.txs_total)}</span>{:else}<Fig value={null} />{/if}</dd></div>
+    <div class="rows-r"><dt>Trades found<HelpMark label="Trades found" kind="figure" /></dt><dd><Fig value={wallet && wallet.status !== 'ready' ? wallet.swaps_found : null} d={0} /></dd></div>
+    <div class="rows-r"><dt>Prices checked<HelpMark label="Prices checked" kind="figure" /></dt><dd><Fig value={null} /></dd></div>
+    <div class="rows-r"><dt>What costs took<HelpMark label="What costs took" kind="figure" /></dt><dd><Fig value={null} /></dd></div>
   </dl>
   <p class="note">You can open any page now. A spinning figure is still being worked out; it is not zero.</p>
 {:else if view === 'error'}
@@ -85,9 +86,9 @@
     {#if day < 0 || !sum.by_day[day]}
       {@render title('Money in and out', 'Pick a day to see it.')}
       <dl class="rows blk">
-        <div class="rows-r"><dt>Came in</dt><dd><Fig value={sum.totals.sol_in} unit="SOL" /></dd></div>
-        <div class="rows-r"><dt>Went out</dt><dd><Fig value={sum.totals.sol_out} unit="SOL" /></dd></div>
-        <div class="rows-r"><dt>Network fees and tips</dt><dd><Fig value={sum.totals.fees_sol + sum.totals.tips_sol} d={dOf(sum.totals.fees_sol + sum.totals.tips_sol)} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt>Came in<HelpMark label="Came in" kind="figure" /></dt><dd><Fig value={sum.totals.sol_in} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt>Went out<HelpMark label="Went out" kind="figure" /></dt><dd><Fig value={sum.totals.sol_out} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt>Network fees and tips<HelpMark label="Network fees and tips" kind="figure" /></dt><dd><Fig value={sum.totals.fees_sol + sum.totals.tips_sol} d={dOf(sum.totals.fees_sol + sum.totals.tips_sol)} unit="SOL" /></dd></div>
         {#if sum.balance.length}<div class="rows-r is-total"><dt>Balance on {dateLong(sum.balance[sum.balance.length - 1].day + 'T00:00:00Z').replace(/ \d{4}$/, '')}</dt><dd><Fig value={sum.balance[sum.balance.length - 1].sol} unit="SOL" /></dd></div>{/if}
       </dl>
       {#if sum.largest.length}
@@ -102,9 +103,9 @@
       {@const moves = sum.largest.filter((l) => dayOf(l.at) === d.day)}
       {@render title(dateLong(d.day + 'T00:00:00Z'), plural(d.txs, 'transaction'))}
       <dl class="rows blk">
-        <div class="rows-r"><dt>Came in</dt><dd><Fig value={d.sol_in} d={dOf(d.sol_in)} unit="SOL" /></dd></div>
-        <div class="rows-r"><dt>Went out</dt><dd><Fig value={d.sol_out} d={dOf(d.sol_out)} unit="SOL" /></dd></div>
-        {#if bal}<div class="rows-r is-total"><dt>Balance at the end of the day</dt><dd><Fig value={bal.sol} unit="SOL" /></dd></div>{/if}
+        <div class="rows-r"><dt>Came in<HelpMark label="Came in" kind="figure" /></dt><dd><Fig value={d.sol_in} d={dOf(d.sol_in)} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt>Went out<HelpMark label="Went out" kind="figure" /></dt><dd><Fig value={d.sol_out} d={dOf(d.sol_out)} unit="SOL" /></dd></div>
+        {#if bal}<div class="rows-r is-total"><dt>Balance at the end of the day<HelpMark label="Balance at the end of the day" kind="figure" /></dt><dd><Fig value={bal.sol} unit="SOL" /></dd></div>{/if}
       </dl>
       {#if moves.length}
         <Disclosure summary="Biggest moves that day">
@@ -118,9 +119,9 @@
       {@const fw = feeWord(fee.kind)}
       {@render title(fw.name, `${plural(fee.count, 'time')} ${when}`)}
       <dl class="rows blk">
-        <div class="rows-r"><dt>Paid</dt><dd class="is-tare"><Fig value={fee.sol} d={dOf(fee.sol)} unit="SOL" /></dd></div>
-        {#if fee.count}<div class="rows-r"><dt>Each time, on average</dt><dd><Fig value={fee.sol / fee.count} d={6} unit="SOL" /></dd></div>{/if}
-        {#if feeSum > 0}<div class="rows-r"><dt>Share of all fees and tips</dt><dd><Fig>{num((fee.sol / feeSum) * 100, 1)}%</Fig></dd></div>{/if}
+        <div class="rows-r"><dt>Paid<HelpMark label="Paid" kind="figure" /></dt><dd class="is-tare"><Fig value={fee.sol} d={dOf(fee.sol)} unit="SOL" /></dd></div>
+        {#if fee.count}<div class="rows-r"><dt>Each time, on average<HelpMark label="Each time, on average" kind="figure" /></dt><dd><Fig value={fee.sol / fee.count} d={6} unit="SOL" /></dd></div>{/if}
+        {#if feeSum > 0}<div class="rows-r"><dt>Share of all fees and tips<HelpMark label="Share of all fees and tips" kind="figure" /></dt><dd><Fig>{num((fee.sol / feeSum) * 100, 1)}%</Fig></dd></div>{/if}
       </dl>
       <p class="note">{fw.about}</p>
     {:else}
@@ -133,9 +134,9 @@
       <h2 class="slip-t"><span class="mono">{who.counterparty}</span></h2>
       <p class="slip-s">{who.label ?? 'Tare does not know what this wallet is.'}</p>
       <dl class="rows blk">
-        <div class="rows-r"><dt>Times</dt><dd><Fig value={who.count} d={0} /></dd></div>
-        <div class="rows-r"><dt>Got from it</dt><dd><Fig value={who.sol_in} d={dOf(who.sol_in)} unit="SOL" /></dd></div>
-        <div class="rows-r"><dt>Sent to it</dt><dd><Fig value={who.sol_out} d={dOf(who.sol_out)} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt>Times<HelpMark label="Times" kind="figure" /></dt><dd><Fig value={who.count} d={0} /></dd></div>
+        <div class="rows-r"><dt>Got from it<HelpMark label="Got from it" kind="figure" /></dt><dd><Fig value={who.sol_in} d={dOf(who.sol_in)} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt>Sent to it<HelpMark label="Sent to it" kind="figure" /></dt><dd><Fig value={who.sol_out} d={dOf(who.sol_out)} unit="SOL" /></dd></div>
       </dl>
       <p class="note">The address itself is never kept or shown, only this code.</p>
     {:else}
@@ -148,9 +149,9 @@
   {:else if closed}
     {@render title(`${closed.net_sol < 0 ? 'Lost' : 'Made'} ${num(Math.abs(closed.net_sol), 2)} SOL`, `After ${num(closed.cost_sol, 2)} SOL of costs, on ${plural(closed.tokens, 'token')} sold out.`)}
     <dl class="rows blk">
-      <div class="rows-r"><dt>Before costs</dt><dd><Fig>{signed(closed.before_costs_sol, 2)}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
-      <div class="rows-r"><dt><span class="sw sw-impact"></span>Costs on closed trades</dt><dd class="is-tare"><Fig>{signed(-closed.cost_sol, 2)}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
-      <div class="rows-r is-total"><dt>{closed.net_sol < 0 ? 'Lost' : 'Kept'}</dt><dd><Fig>{signed(closed.net_sol, 2)}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
+      <div class="rows-r"><dt>Before costs<HelpMark label="Before costs" kind="figure" /></dt><dd><Fig>{signed(closed.before_costs_sol, 2)}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
+      <div class="rows-r"><dt><span class="sw sw-impact"></span>Costs on closed trades<HelpMark label="Costs on closed trades" kind="figure" /></dt><dd class="is-tare"><Fig>{signed(-closed.cost_sol, 2)}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
+      <div class="rows-r is-total"><dt>{closed.net_sol < 0 ? 'Lost' : 'Kept'}<HelpMark label={closed.net_sol < 0 ? 'Lost' : 'Kept'} kind="figure" /></dt><dd><Fig>{signed(closed.net_sol, 2)}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
     </dl>
     {#if share}<div class="blk"><Tip>{share} of the costs came from trades too big for their pool. Smaller trades would have kept more.</Tip></div>{/if}
     <p class="note pick">Pick a token to see how it did.</p>

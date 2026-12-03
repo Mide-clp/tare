@@ -5,8 +5,8 @@
   Help (HANDOFF section 4): the chip reads its own word and, when lib/copy/help.ts has a sentence for it (kind badge,
   on the page in view: Very sure, Rough, Sample data, Answering...), the word becomes a dotted word that opens it, so
   the chip keeps its shape, colour and glyph and every page gets the meaning of its status words. Pass help to name
-  another key, or help={null} for none. Inside a Table's cells the word stays plain: a row is one tab stop and the
-  column head explains it.
+  another key, or help={null} for none. Inside a Table's cells the word stays plain (a row is one tab stop and the
+  column head explains it), and so it does inside a button or a link (a control in a control).
   <StateChip tone="warning">Rough</StateChip>
 -->
 <script lang="ts">
@@ -26,8 +26,11 @@
   // The chip's own word, read from what it prints (the words are the page's; the chip only looks them up).
   let el = $state<HTMLElement | null>(null);
   let word = $state('');
+  let inControl = $state(false);
   $effect(() => {
     if (!el || inTable || help === null) return;
+    // Inside a button or a link the chip stays plain: a control inside a control breaks the keyboard.
+    if (el.parentElement?.closest('button, a, [role="tab"], [role="button"]')) { inControl = true; return; }
     // Only the words on show: the tip's own sentence (kept for screen readers) is not the chip's word.
     const read = () => {
       let t = '';
@@ -41,7 +44,7 @@
     mo.observe(el, { childList: true, characterData: true, subtree: true });
     return () => mo.disconnect();
   });
-  const key = $derived(inTable || help === null ? undefined : (help ?? helpKey(word, router.route.id, 'badge')));
+  const key = $derived(inTable || inControl || help === null || !el ? undefined : (help ?? helpKey(word, router.route.id, 'badge')));
 </script>
 
 <span class="state" data-tone={tone} bind:this={el}><Chip tone={chipTone}><Icon name={glyph} size={12} />{#if key}<InfoTip helpKey={key} label={word}>{@render children()}</InfoTip>{:else}{@render children()}{/if}</Chip></span>

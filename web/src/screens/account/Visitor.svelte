@@ -13,6 +13,7 @@
   import { shell } from '../../lib/shell/shell.svelte';
   import { router } from '../../lib/router.svelte';
   import { num, plural } from '../../lib/format';
+  import HelpMark from '../../lib/components/HelpMark.svelte';
   import { left } from '../start/reports';
 
   let { shared = false }: { shared?: boolean } = $props();
@@ -53,9 +54,9 @@
       <section class="card kept" aria-label="What this browser keeps for now">
         <Disclosure summary="What this browser keeps for now">
           <dl class="rows">
-            <div class="rows-r"><dt>Wallets you checked</dt><dd class="fig">{num(reports)}</dd></div>
-            {#if hour}<div class="rows-r"><dt>Wallets you can still check this hour</dt><dd><span class="fig">{num(left(hour))}</span><span class="muted">of {num(hour.limit)}</span></dd></div>{/if}
-            {#if day}<div class="rows-r"><dt>Wallets you can still check today</dt><dd><span class="fig">{num(left(day))}</span><span class="muted">of {num(day.limit)}</span></dd></div>{/if}
+            <div class="rows-r"><dt>Wallets you checked<HelpMark label="Wallets you checked" kind="figure" /></dt><dd class="fig">{num(reports)}</dd></div>
+            {#if hour}<div class="rows-r"><dt>Wallets you can still check this hour<HelpMark label="Wallets you can still check this hour" kind="figure" /></dt><dd><span class="fig">{num(left(hour))}</span><span class="muted">of {num(hour.limit)}</span></dd></div>{/if}
+            {#if day}<div class="rows-r"><dt>Wallets you can still check today<HelpMark label="Wallets you can still check today" kind="figure" /></dt><dd><span class="fig">{num(left(day))}</span><span class="muted">of {num(day.limit)}</span></dd></div>{/if}
           </dl>
           <p class="note">When you sign in, the wallets you checked move into your account.</p>
         </Disclosure>

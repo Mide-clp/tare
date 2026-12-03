@@ -11,6 +11,7 @@
   import { untrack } from 'svelte';
   import { at, curve as curveOf, STEPS, sizeWords, type Band, type Split } from './model';
   import { pct, num } from '../../lib/format';
+  import ChartMark from '../../lib/components/ChartMark.svelte';
   import { reducedMotion } from '../../lib/theme.svelte';
 
   let { bands, size, split, showSplit = false, label, onsize, oncommit, hand = false }: {
@@ -176,6 +177,8 @@
         <text class="cc-weight-t" x={Math.round(wx) + ww / 2} y={by + 31} text-anchor="middle">{weightText}</text>
       </g>
     </svg>
+    <ChartMark label="Cost" x={box.x - 10} y={box.y - 10} />
+    <ChartMark label="Trade size, SOL" x={box.x + box.w} y={by - 12} before />
   {/if}
 </div>
 

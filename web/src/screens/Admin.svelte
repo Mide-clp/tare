@@ -30,6 +30,7 @@
   import { router } from '../lib/router.svelte';
   import { toast } from '../lib/toast.svelte';
   import { num, short } from '../lib/format';
+  import HelpMark from '../lib/components/HelpMark.svelte';
 
   const phone = new MediaQuery('(width < 1024px)', false);
 
@@ -245,50 +246,50 @@
         {#if pickedOwner}
           <h2 class="slip-t"><span class:mono={pickedOwner.mono}>{pickedOwner.who}</span></h2>
           <dl class="rows">
-            <div class="rows-r"><dt>Kind</dt><dd>{pickedOwner.kind}</dd></div>
-            <div class="rows-r"><dt>Calls today</dt><dd class="fig">{num(pickedOwner.calls)}</dd></div>
-            <div class="rows-r"><dt>Share of all calls today</dt><dd class="fig">{num(pickedOwner.share, 1)}%</dd></div>
+            <div class="rows-r"><dt>Kind<HelpMark label="Kind" kind="figure" /></dt><dd>{pickedOwner.kind}</dd></div>
+            <div class="rows-r"><dt>Calls today<HelpMark label="Calls today" kind="figure" /></dt><dd class="fig">{num(pickedOwner.calls)}</dd></div>
+            <div class="rows-r"><dt>Share of all calls today<HelpMark label="Share of all calls today" kind="figure" /></dt><dd class="fig">{num(pickedOwner.share, 1)}%</dd></div>
           </dl>
           <p class="note">To block someone, use their wallet address in Block a user below: the usage list never holds addresses.</p>
         {:else if pickedCall}
           <h2 class="slip-t path">{pickedCall.path}</h2>
           <dl class="rows">
-            <div class="rows-r"><dt>Source</dt><dd>{pickedCall.source}</dd></div>
-            <div class="rows-r"><dt>Calls</dt><dd class="fig">{num(pickedCall.calls)}</dd></div>
-            <div class="rows-r"><dt>Errors</dt><dd class="fig">{#if pickedCall.errors}<StateChip tone="warning">{num(pickedCall.errors)}</StateChip>{:else}0{/if}</dd></div>
-            <div class="rows-r"><dt>Last call</dt><dd>{readAt(pickedCall.last)}</dd></div>
+            <div class="rows-r"><dt>Source<HelpMark label="Source" kind="figure" /></dt><dd>{pickedCall.source}</dd></div>
+            <div class="rows-r"><dt>Calls<HelpMark label="Calls" kind="figure" /></dt><dd class="fig">{num(pickedCall.calls)}</dd></div>
+            <div class="rows-r"><dt>Errors<HelpMark label="Errors" kind="figure" /></dt><dd class="fig">{#if pickedCall.errors}<StateChip tone="warning">{num(pickedCall.errors)}</StateChip>{:else}0{/if}</dd></div>
+            <div class="rows-r"><dt>Last call<HelpMark label="Last call" kind="figure" /></dt><dd>{readAt(pickedCall.last)}</dd></div>
           </dl>
         {:else if svc}
           <h2 class="slip-t">Tare {svc.version}</h2>
           <p class="note sub">{recorded ? 'Running on recorded data.' : 'Shared by every user of this service.'}</p>
           {#if use}
             <dl class="rows">
-              <div class="rows-r"><dt>Users</dt><dd class="fig">{num(use.users)}</dd></div>
-              <div class="rows-r"><dt>Signed in now</dt><dd class="fig">{num(use.sessions)}</dd></div>
-              <div class="rows-r"><dt>Reports</dt><dd class="fig">{num(use.reports)}</dd></div>
-              <div class="rows-r"><dt>Reads in progress</dt><dd class="fig">{num(use.working)}</dd></div>
-              <div class="rows-r"><dt>Calls today, all sources</dt><dd class="fig">{num(use.calls_today)}</dd></div>
+              <div class="rows-r"><dt>Users<HelpMark label="Users" kind="figure" /></dt><dd class="fig">{num(use.users)}</dd></div>
+              <div class="rows-r"><dt>Signed in now<HelpMark label="Signed in now" kind="figure" /></dt><dd class="fig">{num(use.sessions)}</dd></div>
+              <div class="rows-r"><dt>Reports<HelpMark label="Reports" kind="figure" /></dt><dd class="fig">{num(use.reports)}</dd></div>
+              <div class="rows-r"><dt>Reads in progress<HelpMark label="Reads in progress" kind="figure" /></dt><dd class="fig">{num(use.working)}</dd></div>
+              <div class="rows-r"><dt>Calls today, all sources<HelpMark label="Calls today, all sources" kind="figure" /></dt><dd class="fig">{num(use.calls_today)}</dd></div>
             </dl>
           {/if}
         {/if}
         {#if svc}
           <Disclosure summary="CoinGecko">
             <dl class="rows">
-              <div class="rows-r"><dt>Plan</dt><dd>{svc.cg.plan ?? 'Not known'}</dd></div>
-              <div class="rows-r"><dt>This month</dt><dd class="fig">{svc.cg.used == null ? 'Not known' : `${num(svc.cg.used)} of ${num(svc.cg.monthly_limit)}`}</dd></div>
-              <div class="rows-r"><dt>Left this month</dt><dd class="fig">{svc.cg.remaining == null ? 'Not known' : num(svc.cg.remaining)}</dd></div>
-              <div class="rows-r"><dt>Today</dt><dd class="fig">{num(svc.cg.credits_today)} credits</dd></div>
-              <div class="rows-r"><dt>Pool trade history</dt><dd>{#if svc.cg.analyst}<StateChip tone="ok">In the plan</StateChip>{:else}<StateChip tone="warning">Not in the plan</StateChip>{/if}</dd></div>
-              {#if cgUse?.last_error}<div class="rows-r"><dt>Last error</dt><dd>{cgUse.last_error}</dd></div>{/if}
+              <div class="rows-r"><dt>Plan<HelpMark label="Plan" kind="figure" /></dt><dd>{svc.cg.plan ?? 'Not known'}</dd></div>
+              <div class="rows-r"><dt>This month<HelpMark label="This month" kind="figure" /></dt><dd class="fig">{svc.cg.used == null ? 'Not known' : `${num(svc.cg.used)} of ${num(svc.cg.monthly_limit)}`}</dd></div>
+              <div class="rows-r"><dt>Left this month<HelpMark label="Left this month" kind="figure" /></dt><dd class="fig">{svc.cg.remaining == null ? 'Not known' : num(svc.cg.remaining)}</dd></div>
+              <div class="rows-r"><dt>Today<HelpMark label="Today" kind="figure" /></dt><dd class="fig">{num(svc.cg.credits_today)} credits</dd></div>
+              <div class="rows-r"><dt>Pool trade history<HelpMark label="Pool trade history" kind="figure" /></dt><dd>{#if svc.cg.analyst}<StateChip tone="ok">In the plan</StateChip>{:else}<StateChip tone="warning">Not in the plan</StateChip>{/if}</dd></div>
+              {#if cgUse?.last_error}<div class="rows-r"><dt>Last error<HelpMark label="Last error" kind="figure" /></dt><dd>{cgUse.last_error}</dd></div>{/if}
             </dl>
             <p class="note"><CoinGeckoAttribution variant="compact" /></p>
           </Disclosure>
           <Disclosure summary="Solana node">
             <dl class="rows">
-              <div class="rows-r"><dt>Node</dt><dd>{svc.rpc_host}</dd></div>
-              <div class="rows-r"><dt>State</dt><dd>{#if svc.rpc_ok}<StateChip tone="ok">Answering</StateChip>{:else}<StateChip tone="danger">Not answering</StateChip>{/if}</dd></div>
-              {#if rpcUse}<div class="rows-r"><dt>Calls today</dt><dd class="fig">{num(rpcUse.calls_today)}, {rpcUse.errors_today === 1 ? '1 error' : `${num(rpcUse.errors_today)} errors`}</dd></div>{/if}
-              {#if rpcUse?.last_error}<div class="rows-r"><dt>Last error</dt><dd>{rpcUse.last_error}</dd></div>{/if}
+              <div class="rows-r"><dt>Node<HelpMark label="Node" kind="figure" /></dt><dd>{svc.rpc_host}</dd></div>
+              <div class="rows-r"><dt>State<HelpMark label="State" kind="figure" /></dt><dd>{#if svc.rpc_ok}<StateChip tone="ok">Answering</StateChip>{:else}<StateChip tone="danger">Not answering</StateChip>{/if}</dd></div>
+              {#if rpcUse}<div class="rows-r"><dt>Calls today<HelpMark label="Calls today" kind="figure" /></dt><dd class="fig">{num(rpcUse.calls_today)}, {rpcUse.errors_today === 1 ? '1 error' : `${num(rpcUse.errors_today)} errors`}</dd></div>{/if}
+              {#if rpcUse?.last_error}<div class="rows-r"><dt>Last error<HelpMark label="Last error" kind="figure" /></dt><dd>{rpcUse.last_error}</dd></div>{/if}
             </dl>
           </Disclosure>
           <Disclosure summary="Saved answers ({svc.snapshots.length})">

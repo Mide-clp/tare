@@ -29,6 +29,7 @@
   import { router } from '../lib/router.svelte';
   import { addCommands } from '../lib/commands.svelte';
   import { addKeys } from '../lib/keys.svelte';
+  import HelpMark from '../lib/components/HelpMark.svelte';
   import { MINUS, dayMonth, num, plural, signed, windowWords } from '../lib/format';
   import {
     dOf, feeWord, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
@@ -266,7 +267,7 @@
 
   {#snippet top()}
     <CostCard label="What this wallet made, and what costs took" signed value={view === 'ready' && closed ? closed.net_sol : view === 'empty' ? 0 : null}
-      sub={cardSub} parts={cardParts} subject={wallet?.id}>
+      sub={cardSub} parts={cardParts} subject={wallet?.id} help="wallet:Made">
       {#snippet action()}
         {#if view === 'ready'}<Button variant="primary" glyph="arrow-right" href="#/costs">See where the costs came from</Button>
         {:else if view === 'empty' || view === 'none'}<Button variant="primary" href="#/start">{view === 'none' ? 'Check a wallet' : 'Check another wallet'}</Button>
@@ -302,7 +303,7 @@
       {#if view === 'loading'}Days fill in as their transactions are read.
       {:else if view === 'empty' || view === 'none'}When this wallet trades, each token shows here with what it made or lost.
       {:else if view === 'error'}Nothing is guessed in place of what is missing.
-      {:else if tab === 'flow'}<span class="lg"><i class="sw" style:background="var(--border-strong)"></i>SOL in</span><span class="lg"><i class="sw" style:background="var(--border)"></i>SOL out</span>{#if showBal}<span class="lg"><i class="sw" style:background="var(--fg)"></i>Balance at the end of each day</span>{/if}
+      {:else if tab === 'flow'}<span class="lg"><i class="sw" style:background="var(--border-strong)"></i>SOL in<HelpMark label="SOL in" kind="legend" /></span><span class="lg"><i class="sw" style:background="var(--border)"></i>SOL out<HelpMark label="SOL out" kind="legend" /></span>{#if showBal}<span class="lg"><i class="sw" style:background="var(--fg)"></i>Balance at the end of each day<HelpMark label="Balance at the end of each day" kind="legend" /></span>{/if}
       {:else if tab === 'token'}What each token’s sales made or lost after costs, in SOL. They add up to the figure above. Trades and costs count every trade of the token, sold or not. <CoinGeckoAttribution variant="compact" />
       {:else if tab === 'fees'}Every fee and tip this wallet paid, in SOL, by kind. Together <Fig value={fees.reduce((a, f) => a + f.sol, 0)} d={dOf(fees.reduce((a, f) => a + f.sol, 0))} unit="SOL" />.
       {:else}SOL this wallet sent to the left, SOL it got to the right, outside of trades. Tare keeps a scrambled code for each, never the address.{/if}

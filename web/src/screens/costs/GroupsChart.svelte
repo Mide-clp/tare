@@ -7,6 +7,7 @@
 <script lang="ts">
   import { num, pct } from '../../lib/format';
   import { lin, px } from './chart';
+  import ChartMark from '../../lib/components/ChartMark.svelte';
   import { unescape, type Group } from './data';
 
   let { rows, picked = null, typical = null, label = unescape, onpick }: { rows: Group[]; picked?: string | null; typical?: number | null; label?: (key: string) => string; onpick: (key: string | null) => void } = $props();
@@ -58,6 +59,10 @@
         <text class="lbl-m" x={mx + 5} y={box.y + rh * rows.length + 18}>Your typical trade, {pct(typical)}</text>
       {/if}
     </svg>
+    <!-- the titles sit over right-aligned figure columns, so each mark goes before its title -->
+    {#if !narrow}<ChartMark label="Trades" x={cN} y={box.y - 14} before />{/if}
+    <ChartMark label="Cost, SOL" x={cS} y={box.y - 14} before />
+    {#if !narrow}<ChartMark label="Cost, %" x={cB} y={box.y - 14} before />{/if}
   {/if}
 </div>
 

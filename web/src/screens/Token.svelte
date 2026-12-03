@@ -13,6 +13,7 @@
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
   import Fig from '../lib/components/Fig.svelte';
+  import HelpMark from '../lib/components/HelpMark.svelte';
   import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
   import Stage, { type StageTool } from '../lib/components/Stage.svelte';
   import Table from '../lib/components/Table.svelte';
@@ -241,11 +242,11 @@
       {#if view === 'empty'}When this wallet trades {sym}, each trade shows on the chart at the moment it was made.
       {:else if view === 'error'}Nothing is guessed in place of what did not arrive.
       {:else if view === 'loading'}Your trades show on the chart once they are checked.
-      {:else}<span class="lg"><i class="is-buy"></i>Your buys</span><span class="lg"><i class="is-sell"></i>Your sells</span><span class="no-hand">Each dot is a trade at the price it got, against the first one in view. </span><CoinGeckoAttribution variant="compact" />{/if}
+      {:else}<span class="lg"><i class="is-buy"></i>Your buys<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>Your sells<HelpMark label="Your sells" kind="legend" /></span><span class="no-hand">Each dot is a trade at the price it got, against the first one in view. </span><CoinGeckoAttribution variant="compact" />{/if}
     {/snippet}
   </Stage>
 
-  <Table title="Your {sym} trades" meta="Newest first" label="Your trades of this token" columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
+  <Table title="Your {sym} trades" help="Your token trades" meta="Newest first" label="Your trades of this token" columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
     hideOnPhone={['size', 'cost', 'gap', 'sure']} attribution={view === 'ready'}
     empty={view === 'loading' ? 'Checking the trades.' : view === 'error' ? 'The trades did not arrive.' : `No ${sym} trades ${when}.`}
     onselect={(r, via) => pick(r.signature, via)} onopen={(r) => { pick(r.signature); moment(); }}>

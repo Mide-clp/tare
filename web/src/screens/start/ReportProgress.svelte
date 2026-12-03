@@ -13,6 +13,7 @@
   import { router } from '../../lib/router.svelte';
   import { toast } from '../../lib/toast.svelte';
   import { num, plural, short } from '../../lib/format';
+  import HelpMark from '../../lib/components/HelpMark.svelte';
   import { statusLook, working } from './reports';
 
   let { id, initial = null, onclose }: { id: string; initial?: Wallet | null; onclose?: () => void } = $props();
@@ -108,9 +109,9 @@
         <span style:width={frac == null ? undefined : `${frac * 100}%`}></span>
       </div>
       <dl class="rows">
-        <div class="rows-r"><dt>Transactions read</dt><dd><span class="fig">{num(w.txs_read)}</span>{#if w.txs_total}<span class="muted">of {num(w.txs_total)}</span>{/if}</dd></div>
-        <div class="rows-r"><dt>Trades found</dt><dd class="fig">{num(w.swaps_found)}</dd></div>
-        <div class="rows-r"><dt>Prices checked</dt><dd><span class="fig">{num(w.swaps_priced)}</span>{#if w.swaps_found}<span class="muted">of {num(w.swaps_found)}</span>{/if}</dd></div>
+        <div class="rows-r"><dt>Transactions read<HelpMark label="Transactions read" kind="figure" /></dt><dd><span class="fig">{num(w.txs_read)}</span>{#if w.txs_total}<span class="muted">of {num(w.txs_total)}</span>{/if}</dd></div>
+        <div class="rows-r"><dt>Trades found<HelpMark label="Trades found" kind="figure" /></dt><dd class="fig">{num(w.swaps_found)}</dd></div>
+        <div class="rows-r"><dt>Prices checked<HelpMark label="Prices checked" kind="figure" /></dt><dd><span class="fig">{num(w.swaps_priced)}</span>{#if w.swaps_found}<span class="muted">of {num(w.swaps_found)}</span>{/if}</dd></div>
       </dl>
       {#if w.max_txs && w.txs_total >= w.max_txs}
         <p class="note">Tare reads the latest {num(w.max_txs)} transactions of a wallet.</p>

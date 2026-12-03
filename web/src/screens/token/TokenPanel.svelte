@@ -7,6 +7,7 @@
   import Disclosure from '../../lib/components/Disclosure.svelte';
   import Tip from '../../lib/components/Tip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
+  import HelpMark from '../../lib/components/HelpMark.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
   import { num, pct, plural, short, sure, usd } from '../../lib/format';
   import type { Swap, SwapDetail, TokenView } from '../../lib/api';
@@ -40,34 +41,34 @@
   <h2 class="slip-t">{name}</h2>
   <p class="slip-s">{#if tok}{plural(tok.buys, 'buy')} and {plural(tok.sells, 'sell')} {when}{:else}Checking its trades{/if}</p>
   <dl class="rows blk">
-    <div class="rows-r"><dt>Traded</dt><dd><Fig value={t?.volume_sol ?? null} unit="SOL" /></dd></div>
+    <div class="rows-r"><dt>Traded<HelpMark label="Traded" kind="figure" /></dt><dd><Fig value={t?.volume_sol ?? null} unit="SOL" /></dd></div>
     {#if view === 'ready' && t}
-      <div class="rows-r"><dt>A typical trade cost</dt><dd><Fig>{t.median_bps == null ? '' : pct(t.median_bps)}</Fig></dd></div>
+      <div class="rows-r"><dt>A typical trade cost<HelpMark label="A typical trade cost" kind="figure" /></dt><dd><Fig>{t.median_bps == null ? '' : pct(t.median_bps)}</Fig></dd></div>
     {/if}
   </dl>
   {#if view === 'ready' && t}
     <dl class="rows">
       {#if joined}
-        <div class="rows-r"><dt><span class="sw sw-joined"></span>Size and waiting moved the price</dt><dd><Fig value={t.impact_sol + t.timing_sol + t.impact_timing_joined_sol} d={3} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-joined"></span>Size and waiting moved the price<HelpMark label="Size and waiting moved the price" kind="figure" /></dt><dd><Fig value={t.impact_sol + t.timing_sol + t.impact_timing_joined_sol} d={3} unit="SOL" /></dd></div>
       {:else}
-        <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price</dt><dd><Fig value={t.impact_sol} d={3} unit="SOL" /></dd></div>
-        <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting</dt><dd><Fig value={t.timing_sol} d={3} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price<HelpMark label="Your size moved the price" kind="figure" /></dt><dd><Fig value={t.impact_sol} d={3} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting<HelpMark label="Price moved while waiting" kind="figure" /></dt><dd><Fig value={t.timing_sol} d={3} unit="SOL" /></dd></div>
       {/if}
-      <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips</dt><dd><Fig value={t.fees_sol} d={dOf(t.fees_sol) < 3 ? 3 : dOf(t.fees_sol)} unit="SOL" /></dd></div>
-      <div class="rows-r is-total"><dt>Total cost</dt><dd class="is-tare"><Fig value={t.cost_sol} d={3} unit="SOL" /></dd></div>
+      <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></dt><dd><Fig value={t.fees_sol} d={dOf(t.fees_sol) < 3 ? 3 : dOf(t.fees_sol)} unit="SOL" /></dd></div>
+      <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} d={3} unit="SOL" /></dd></div>
     </dl>
     {#if tip}<div class="blk"><Tip>{tip}</Tip></div>{/if}
   {:else}
-    <dl class="rows"><div class="rows-r is-total"><dt>Total cost</dt><dd><Fig value={null} /></dd></div></dl>
+    <dl class="rows"><div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd><Fig value={null} /></dd></div></dl>
   {/if}
   <p class="note pick">Pick a dot or a row to see one trade.</p>
   {#if tok}
     <Disclosure summary="About this token">
       <dl class="rows">
-        {#if tok.position}<div class="rows-r"><dt>Now</dt><dd>{stateWord(tok.position.state)}</dd></div>{/if}
-        {#if tok.price_move}<div class="rows-r"><dt>Market price, first to last trade</dt><dd><Fig>{tok.price_move.pct >= 0 ? '+' : ''}{num(tok.price_move.pct, 0)}%</Fig></dd></div>{/if}
-        {#if t && t.left_out}<div class="rows-r"><dt>Trades not counted</dt><dd><Fig value={t.left_out} d={0} /></dd></div>{/if}
-        <div class="rows-r"><dt>Token address</dt><dd><span class="mono">{short(tok.mint)}</span></dd></div>
+        {#if tok.position}<div class="rows-r"><dt>Now<HelpMark label="Now" kind="figure" /></dt><dd>{stateWord(tok.position.state)}</dd></div>{/if}
+        {#if tok.price_move}<div class="rows-r"><dt>Market price, first to last trade<HelpMark label="Market price, first to last trade" kind="figure" /></dt><dd><Fig>{tok.price_move.pct >= 0 ? '+' : ''}{num(tok.price_move.pct, 0)}%</Fig></dd></div>{/if}
+        {#if t && t.left_out}<div class="rows-r"><dt>Trades not counted<HelpMark label="Trades not counted" kind="figure" /></dt><dd><Fig value={t.left_out} d={0} /></dd></div>{/if}
+        <div class="rows-r"><dt>Token address<HelpMark label="Token address" kind="figure" /></dt><dd><span class="mono">{short(tok.mint)}</span></dd></div>
       </dl>
       <p class="note"><CoinGeckoAttribution variant="compact" /></p>
     </Disclosure>
@@ -82,21 +83,21 @@
     </div>
   {:else}
     <dl class="rows blk">
-      <div class="rows-r is-head"><dt>Cost, {pct(sel.cost_bps)} of the trade</dt><dd class="is-tare"><Fig value={sel.cost_sol} d={4} unit="SOL" /></dd></div>
+      <div class="rows-r is-head"><dt>Cost, {pct(sel.cost_bps)} of the trade<HelpMark label="Cost" kind="figure" /></dt><dd class="is-tare"><Fig value={sel.cost_sol} d={4} unit="SOL" /></dd></div>
     </dl>
     <dl class="rows">
       {#if detail?.split}
         {#if detail.split.joined}
-          <div class="rows-r"><dt><span class="sw sw-joined"></span>Size and waiting moved the price</dt><dd><Fig value={detail.split.impact_sol + detail.split.timing_sol} d={4} unit="SOL" /></dd></div>
+          <div class="rows-r"><dt><span class="sw sw-joined"></span>Size and waiting moved the price<HelpMark label="Size and waiting moved the price" kind="figure" /></dt><dd><Fig value={detail.split.impact_sol + detail.split.timing_sol} d={4} unit="SOL" /></dd></div>
         {:else}
-          <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price</dt><dd><Fig value={detail.split.impact_sol} d={4} unit="SOL" /></dd></div>
-          <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting</dt><dd><Fig value={detail.split.timing_sol} d={4} unit="SOL" /></dd></div>
+          <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price<HelpMark label="Your size moved the price" kind="figure" /></dt><dd><Fig value={detail.split.impact_sol} d={4} unit="SOL" /></dd></div>
+          <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting<HelpMark label="Price moved while waiting" kind="figure" /></dt><dd><Fig value={detail.split.timing_sol} d={4} unit="SOL" /></dd></div>
         {/if}
-        <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips</dt><dd><Fig value={detail.split.fees_sol} d={6} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></dt><dd><Fig value={detail.split.fees_sol} d={6} unit="SOL" /></dd></div>
       {:else}
-        <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price</dt><dd><Fig>{sel.impact_bps == null ? '' : pct(sel.impact_bps)}</Fig></dd></div>
-        <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting</dt><dd><Fig>{sel.timing_bps == null ? '' : pct(sel.timing_bps)}</Fig></dd></div>
-        <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips</dt><dd><Fig>{sel.fees_bps == null ? '' : pct(sel.fees_bps, 3)}</Fig></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price<HelpMark label="Your size moved the price" kind="figure" /></dt><dd><Fig>{sel.impact_bps == null ? '' : pct(sel.impact_bps)}</Fig></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting<HelpMark label="Price moved while waiting" kind="figure" /></dt><dd><Fig>{sel.timing_bps == null ? '' : pct(sel.timing_bps)}</Fig></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></dt><dd><Fig>{sel.fees_bps == null ? '' : pct(sel.fees_bps, 3)}</Fig></dd></div>
       {/if}
     </dl>
     {#if sel.size_usd != null}<p class="note">The trade was worth about {usd(sel.size_usd)}.</p>{/if}
@@ -113,8 +114,8 @@
   {/if}
   <Disclosure summary="Proof">
     <dl class="rows">
-      {#if detail?.pool}<div class="rows-r"><dt>Pool{detail.pool.name ? `, ${detail.pool.name}` : ''}</dt><dd>{#if detail.explorer?.pool}<a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noreferrer noopener">{short(detail.pool.address)}</a>{:else}<span class="mono">{short(detail.pool.address)}</span>{/if}</dd></div>{/if}
-      <div class="rows-r"><dt>Trade</dt><dd>{#if detail?.explorer?.tx}<a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noreferrer noopener">{short(sel.signature)}</a>{:else}<span class="mono">{short(sel.signature)}</span>{/if}</dd></div>
+      {#if detail?.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" />{detail.pool.name ? `, ${detail.pool.name}` : ''}</dt><dd>{#if detail.explorer?.pool}<a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noreferrer noopener">{short(detail.pool.address)}</a>{:else}<span class="mono">{short(detail.pool.address)}</span>{/if}</dd></div>{/if}
+      <div class="rows-r"><dt>Trade<HelpMark label="Trade" kind="figure" /></dt><dd>{#if detail?.explorer?.tx}<a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noreferrer noopener">{short(sel.signature)}</a>{:else}<span class="mono">{short(sel.signature)}</span>{/if}</dd></div>
     </dl>
     <p class="note"><CoinGeckoAttribution variant="compact" /></p>
   </Disclosure>

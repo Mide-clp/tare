@@ -15,6 +15,7 @@
   import { router } from '../../lib/router.svelte';
   import { toast } from '../../lib/toast.svelte';
   import { dateLong, num, pct, short, THIN } from '../../lib/format';
+  import HelpMark from '../../lib/components/HelpMark.svelte';
   import { nameOf, standing, statusLook, type Costs } from '../start/reports';
   import { copy, shares, type ShareLink } from './shares.svelte';
 
@@ -57,16 +58,16 @@
   <p class="note wp-sub">{st.title}.</p>
 
   <dl class="rows">
-    <div class="rows-r"><dt>Who can see it</dt><dd><StateChip tone={st.tone} icon={st.icon}>{st.word}</StateChip></dd></div>
-    <div class="rows-r"><dt>Report</dt><dd><StateChip tone={look.tone} icon={look.icon}>{look.word}</StateChip></dd></div>
-    <div class="rows-r"><dt>Trades found</dt><dd class="fig">{num(w.swaps_found)}</dd></div>
-    <div class="rows-r"><dt>Prices checked</dt><dd><span class="fig">{num(w.swaps_priced)}</span>{#if w.swaps_found}<span class="muted">of {num(w.swaps_found)}</span>{/if}</dd></div>
-    <div class="rows-r"><dt>What costs took</dt><dd>
+    <div class="rows-r"><dt>Who can see it<HelpMark label="Who can see it" kind="figure" /></dt><dd><StateChip tone={st.tone} icon={st.icon}>{st.word}</StateChip></dd></div>
+    <div class="rows-r"><dt>Report<HelpMark label="Report" kind="figure" /></dt><dd><StateChip tone={look.tone} icon={look.icon}>{look.word}</StateChip></dd></div>
+    <div class="rows-r"><dt>Trades found<HelpMark label="Trades found" kind="figure" /></dt><dd class="fig">{num(w.swaps_found)}</dd></div>
+    <div class="rows-r"><dt>Prices checked<HelpMark label="Prices checked" kind="figure" /></dt><dd><span class="fig">{num(w.swaps_priced)}</span>{#if w.swaps_found}<span class="muted">of {num(w.swaps_found)}</span>{/if}</dd></div>
+    <div class="rows-r"><dt>What costs took<HelpMark label="What costs took" kind="figure" /></dt><dd>
       {#if t?.cost_sol != null}<span class="fig is-tare">{num(t.cost_sol, 2)}{THIN}SOL</span><span class="muted">{pct(t.cost_bps)}</span>
       {:else if w.status === 'ready'}<span class="ring" role="img" aria-label="Loading"></span>
       {:else}<span class="muted">When the report is ready</span>{/if}
     </dd></div>
-    <div class="rows-r"><dt>Saved</dt><dd>{dateLong(w.created_at)}</dd></div>
+    <div class="rows-r"><dt>Saved<HelpMark label="Saved" kind="figure" /></dt><dd>{dateLong(w.created_at)}</dd></div>
   </dl>
   {#if t?.cost_sol != null}<p class="cg"><CoinGeckoAttribution variant="compact" /></p>{/if}
   {#if w.status === 'error' && w.status_note}<p class="note wp-err"><Icon name="triangle-alert" size={14} />{w.status_note}</p>{/if}
