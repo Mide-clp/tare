@@ -216,7 +216,7 @@ func serve(ctx context.Context) error {
 		default:
 		}
 	}
-	loops.Supervise(ctx, "pipeline", func(ctx context.Context) {
+	loops.Go(ctx, "pipeline", func(ctx context.Context) {
 		t := time.NewTicker(30 * time.Second)
 		defer t.Stop()
 		for {
@@ -234,7 +234,7 @@ func serve(ctx context.Context) error {
 		}
 	})
 	if cfg.Mode == "live" {
-		loops.Supervise(ctx, "cg-usage", func(ctx context.Context) {
+		loops.Go(ctx, "cg-usage", func(ctx context.Context) {
 			for {
 				if u, err := c.KeyUsage(ctx); err == nil {
 					_ = sources.SaveUsage(ctx, db, &u, time.Now())
@@ -249,7 +249,7 @@ func serve(ctx context.Context) error {
 	}
 
 	acc := &accounts.Service{DB: db, Salt: salt, Secure: cfg.SecureCookies, TrustProxy: cfg.TrustProxy}
-	loops.Supervise(ctx, "retention", func(ctx context.Context) {
+	loops.Go(ctx, "retention", func(ctx context.Context) {
 		for {
 			if n, err := acc.Cleanup(ctx, Retention); err != nil {
 				log.Printf("retention: %v", err)

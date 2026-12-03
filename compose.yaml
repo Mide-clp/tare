@@ -1,0 +1,44 @@
+# docker compose up: Postgres (never published to the host) and Tare on
+# 127.0.0.1:8801. Keys are read-only files from TARE_KEYS_DIR; with none,
+# Tare replays the recorded or synthetic set.
+name: ${TARE_COMPOSE_PROJECT:-tare}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tare
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: tare
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tare -d tare"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build: .
+    image: ${TARE_IMAGE:-tare:local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://tare:${POSTGRES_PASSWORD}@postgres:5432/tare?sslmode=disable
+      TARE_MODE: ${TARE_MODE:-auto}
+      TARE_PUBLIC_MODE: ${TARE_PUBLIC_MODE:-false}
+      TARE_SECURE_COOKIES: ${TARE_SECURE_COOKIES:-false}
+      TARE_TRUST_PROXY: ${TARE_TRUST_PROXY:-false}
+      COINGECKO_API_KEY_FILE: /run/keys/coingecko_api_key
+      SOLANA_RPC_URL_FILE: /run/keys/solana_rpc_url
+      TARE_ADMIN_TOKEN_FILE: /run/keys/tare_admin_token
+    volumes:
+      - ${TARE_KEYS_DIR:-./keys}:/run/keys:ro
+    ports:
+      - "127.0.0.1:${TARE_PORT:-8801}:8801"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

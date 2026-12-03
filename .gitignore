@@ -33,3 +33,7 @@ __pycache__/
 *.pyc
 .venv/
 .DS_Store
+
+# Local key folder for docker compose: never commit a key
+/keys/*
+!/keys/.gitkeep
