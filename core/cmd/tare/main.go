@@ -4,6 +4,7 @@
 //	tare serve
 //	tare record-synthetic   make fixtures/synthetic from the synthetic world
 //	tare record             record a dated set from CoinGecko and the node
+//	tare record-token-checks add Check a token's replies to a recorded set
 //
 // Configuration comes from the environment; see .env.example.
 package main
@@ -138,6 +139,8 @@ func main() {
 		err = recordSynthetic(ctx, os.Args[2:])
 	case "record":
 		err = recordLive(ctx, os.Args[2:])
+	case "record-token-checks":
+		err = recordTokenChecks(ctx, os.Args[2:])
 	case "version":
 		fmt.Println(app.DisplayName, app.Version)
 	default:

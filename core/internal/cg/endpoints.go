@@ -255,6 +255,14 @@ type Pool struct {
 	QuotePriceUSD float64
 	Hash          string
 	FetchedAt     time.Time
+
+	// The pool's last day, as CoinGecko sums it (Check a token reads these).
+	VolumeH1USD float64
+	// PriceChange is the base token's price change in percent over m5, h1,
+	// h6 and h24.
+	PriceChange map[string]float64
+	Trades24    int // buys and sells in the last 24 hours
+	Traders24   int // distinct traders in the last 24 hours
 }
 
 type poolData struct {
@@ -267,8 +275,19 @@ type poolData struct {
 		BasePriceUSD  num    `json:"base_token_price_usd"`
 		QuotePriceUSD num    `json:"quote_token_price_usd"`
 		VolumeUSD     struct {
+			H1  num `json:"h1"`
 			H24 num `json:"h24"`
 		} `json:"volume_usd"`
+		PriceChange  map[string]num `json:"price_change_percentage"`
+		Transactions struct {
+			H24 struct {
+				Buys          int `json:"buys"`
+				Sells         int `json:"sells"`
+				Buyers        int `json:"buyers"`
+				Sellers       int `json:"sellers"`
+				UniqueTraders int `json:"unique_traders"`
+			} `json:"h24"`
+		} `json:"transactions"`
 	} `json:"attributes"`
 	Relationships struct {
 		BaseToken struct {
@@ -292,6 +311,18 @@ type poolData struct {
 func (p poolData) pool(hash string, at time.Time) Pool {
 	a := p.Attributes
 	created, _ := time.Parse(time.RFC3339, a.CreatedAt)
+	var pc map[string]float64
+	if len(a.PriceChange) > 0 {
+		pc = map[string]float64{}
+		for k, v := range a.PriceChange {
+			pc[k] = float64(v)
+		}
+	}
+	tx := a.Transactions.H24
+	traders := tx.UniqueTraders
+	if traders == 0 {
+		traders = tx.Buyers + tx.Sellers // an upper bound when the reply has no distinct count
+	}
 	addr := a.Address
 	if addr == "" {
 		addr = stripPrefix(p.ID)
@@ -299,7 +330,8 @@ func (p poolData) pool(hash string, at time.Time) Pool {
 	return Pool{Address: addr, Name: a.Name, Dex: p.Relationships.Dex.Data.ID,
 		BaseMint: stripPrefix(p.Relationships.BaseToken.Data.ID), QuoteMint: stripPrefix(p.Relationships.QuoteToken.Data.ID),
 		ReserveUSD: float64(a.ReserveUSD), Volume24USD: float64(a.VolumeUSD.H24), CreatedAt: created.UTC(),
-		BasePriceUSD: float64(a.BasePriceUSD), QuotePriceUSD: float64(a.QuotePriceUSD), Hash: hash, FetchedAt: at}
+		BasePriceUSD: float64(a.BasePriceUSD), QuotePriceUSD: float64(a.QuotePriceUSD), Hash: hash, FetchedAt: at,
+		VolumeH1USD: float64(a.VolumeUSD.H1), PriceChange: pc, Trades24: tx.Buys + tx.Sells, Traders24: traders}
 }
 
 // TokenPools lists the pools that trade a token, in CoinGecko's order.

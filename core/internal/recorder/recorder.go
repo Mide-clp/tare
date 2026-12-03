@@ -24,7 +24,26 @@ import (
 	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/sources"
 	"github.com/mide-clp/tare/internal/store"
+	"github.com/mide-clp/tare/internal/tokencheck"
 )
+
+// TradedMints are the tokens a wallet traded.
+func TradedMints(ctx context.Context, db *pgxpool.Pool, wallet int64) ([]string, error) {
+	rows, err := db.Query(ctx, `select distinct mint from swaps where wallet_id = $1 order by mint`, wallet)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ms []string
+	for rows.Next() {
+		var m string
+		if err := rows.Scan(&m); err != nil {
+			return nil, err
+		}
+		ms = append(ms, m)
+	}
+	return ms, rows.Err()
+}
 
 // Result is what a recording made.
 type Result struct {
@@ -124,6 +143,13 @@ func Run(ctx context.Context, db *pgxpool.Pool, c *cg.Client, r *chain.Reader, o
 			n = *note
 		}
 		return res, fmt.Errorf("the wallet ended %s: %s", status, n)
+	}
+	// Check a token answers for the tokens the wallet traded from the set
+	if mints, err := TradedMints(ctx, db, id); err == nil {
+		now := m.Now
+		n := tokencheck.RecordAll(ctx, tokencheck.Sources{CG: c, Chain: r, Now: func() time.Time { return now }}, mints,
+			func(f string, a ...any) { log.Printf("recording: "+f, a...) })
+		log.Printf("recording: token checks for %d of %d traded tokens", n, len(mints))
 	}
 	if err := w.Err(); err != nil {
 		return res, err

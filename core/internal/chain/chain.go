@@ -44,6 +44,7 @@ type Reader struct {
 	OnCall func(Call)
 	// Recorder, when set, is given every live reply to save.
 	Recorder func(name string, body []byte)
+	scrub    recordScrub
 }
 
 // ErrNoFixture is returned in replay mode for a call with no fixture.
@@ -102,8 +103,9 @@ func (r *Reader) call(ctx context.Context, method string, params any, out any) e
 		return err
 	}
 	if r.Recorder != nil && !r.replay {
-		if name, nerr := FixtureName(method, params); nerr == nil {
-			r.Recorder(name, raw)
+		named, body := r.scrub.recordForm(method, params, raw)
+		if name, nerr := FixtureName(method, named); nerr == nil {
+			r.Recorder(name, body)
 		}
 	}
 	if out == nil {

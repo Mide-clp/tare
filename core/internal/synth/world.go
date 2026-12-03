@@ -105,6 +105,8 @@ type World struct {
 	ties map[string][]Trade
 	// extraRPC answers node methods added by later features (accounts, holders)
 	extraRPC map[string]func(params []json.RawMessage) (any, error)
+	// Mints are the tokens' own accounts on Solana (Check a token).
+	Mints map[string]*MintSpec
 }
 
 // Trade is one trade in a pool, as CoinGecko would report it.
@@ -195,6 +197,7 @@ func New() *World {
 
 	w.buildWallet(map[string]*Pool{"MOSS": pMoss, "MOSSU": pMossU, "KELP": pKelp, "TARN": pTarn, "WREN": pWren,
 		"DUNE": pDune, "FERN": pFern, "FERNX": pFernX, "LARK": pLark})
+	w.addMints()
 	return w
 }
 

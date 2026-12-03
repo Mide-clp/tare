@@ -44,14 +44,36 @@ func (w *World) tokenPools(mint string) []*Pool {
 
 func (w *World) poolJSON(p *Pool, at time.Time) map[string]any {
 	base := p.Token.Mint
+	// the last day: pump.fun's curve pools are traded by a few wallets,
+	// PumpSwap's came in one burst in the last hour
+	vol24 := p.Rate * 1440 * 1.2 * w.SOLUSD(at)
+	h1Share := 1.1 / 24
+	if p.Dex == "pumpswap" {
+		h1Share = 0.7
+	}
+	trades := int(math.Round(p.Rate * 1440))
+	traders := max(1, trades/4)
+	if p.Dex == "pump-fun" {
+		traders = max(1, trades/25)
+	}
+	change := func(d time.Duration) string {
+		then := w.Mid(p, at.Add(-d))
+		if then <= 0 {
+			return "0"
+		}
+		return fmt.Sprintf("%.2f", 100*(w.Mid(p, at)/then-1))
+	}
 	return map[string]any{
 		"id": "solana_" + p.Address, "type": "pool",
 		"attributes": map[string]any{
 			"address": p.Address, "name": p.Name, "pool_created_at": p.Created.Format(time.RFC3339),
-			"reserve_in_usd":        fmt.Sprintf("%.2f", p.DepthSOL*2*w.SOLUSD(at)),
-			"base_token_price_usd":  fmt.Sprintf("%.12g", w.Mid(p, at)*w.QuoteUSD(p, at)),
-			"quote_token_price_usd": fmt.Sprintf("%.6g", w.QuoteUSD(p, at)),
-			"volume_usd":            map[string]any{"h24": fmt.Sprintf("%.2f", p.Rate*1440*1.2*w.SOLUSD(at))},
+			"reserve_in_usd":          fmt.Sprintf("%.2f", p.DepthSOL*2*w.SOLUSD(at)),
+			"base_token_price_usd":    fmt.Sprintf("%.12g", w.Mid(p, at)*w.QuoteUSD(p, at)),
+			"quote_token_price_usd":   fmt.Sprintf("%.6g", w.QuoteUSD(p, at)),
+			"volume_usd":              map[string]any{"h24": fmt.Sprintf("%.2f", vol24), "h1": fmt.Sprintf("%.2f", vol24*h1Share)},
+			"price_change_percentage": map[string]any{"h1": change(time.Hour), "h24": change(24 * time.Hour)},
+			"transactions": map[string]any{"h24": map[string]any{"buys": trades / 2, "sells": trades - trades/2,
+				"buyers": traders / 2, "sellers": traders - traders/2, "unique_traders": traders}},
 		},
 		"relationships": map[string]any{
 			"base_token":  map[string]any{"data": map[string]any{"id": "solana_" + base, "type": "token"}},

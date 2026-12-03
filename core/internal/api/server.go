@@ -76,6 +76,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/admin/block", s.admin(s.adminBlock))
 
 	m.HandleFunc("POST /api/plan/estimate", s.planEstimate)
+	m.HandleFunc("GET /api/token-check/{mint}", s.tokenCheck)
 	m.HandleFunc("GET /api/wallets", s.listWallets)
 	m.HandleFunc("POST /api/wallets", s.addWallet)
 	m.HandleFunc("GET /api/wallets/{id}", s.getWallet)
