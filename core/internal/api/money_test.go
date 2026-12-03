@@ -94,6 +94,9 @@ func TestSummaryCountsAgree(t *testing.T) {
 	a.get(w+"/costs", &costs)
 	near := func(x, y float64) bool { return math.Abs(x-y) < 1e-6 }
 	tt := sum.Totals
+	if ct := costs.Totals; ct.PricedVolumeSOL <= 0 || ct.PricedVolumeSOL > ct.VolumeSOL+1e-9 {
+		t.Errorf("priced volume %v of %v", ct.PricedVolumeSOL, ct.VolumeSOL)
+	}
 	if tt.VolumeSOL <= 0 || !near(tt.VolumeSOL, costs.Totals.VolumeSOL) || !near(tt.ImpactSOL, costs.Totals.ImpactSOL) {
 		t.Errorf("volume %v impact %v; costs %v %v", tt.VolumeSOL, tt.ImpactSOL, costs.Totals.VolumeSOL, costs.Totals.ImpactSOL)
 	}

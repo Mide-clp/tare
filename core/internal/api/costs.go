@@ -167,15 +167,18 @@ func (s *Server) swapRows(ctx context.Context, where string, args ...any) ([]Swa
 // --- costs
 
 type costTotals struct {
-	Swaps                 int      `json:"swaps"`
-	Priced                int      `json:"priced"`
-	LeftOut               int      `json:"left_out"`
-	Pending               int      `json:"pending"`
-	CostSOL               float64  `json:"cost_sol"`
-	CostUSD               float64  `json:"cost_usd"`
-	CostBps               *float64 `json:"cost_bps"`
-	MedianBps             *float64 `json:"median_bps"`
-	VolumeSOL             float64  `json:"volume_sol"`
+	Swaps     int      `json:"swaps"`
+	Priced    int      `json:"priced"`
+	LeftOut   int      `json:"left_out"`
+	Pending   int      `json:"pending"`
+	CostSOL   float64  `json:"cost_sol"`
+	CostUSD   float64  `json:"cost_usd"`
+	CostBps   *float64 `json:"cost_bps"`
+	MedianBps *float64 `json:"median_bps"`
+	VolumeSOL float64  `json:"volume_sol"`
+	// PricedVolumeSOL is the SOL traded in the priced swaps only: the base the
+	// cost and its percent are measured on ("from 61 of 151 trades").
+	PricedVolumeSOL       float64  `json:"priced_volume_sol"`
 	ImpactSOL             float64  `json:"impact_sol"`
 	ImpactBps             *float64 `json:"impact_bps"`
 	TimingSOL             float64  `json:"timing_sol"`
@@ -274,6 +277,9 @@ func totals(rows []SwapRow) costTotals {
 			continue
 		}
 		t.Priced++
+		if x.SizeSOL != nil {
+			t.PricedVolumeSOL += *x.SizeSOL
+		}
 		sol := *x.SolUSD
 		notional += *x.notionalUSD
 		costUSD += *x.CostUSD
