@@ -35,8 +35,8 @@
 
 /* Banner as Tare's Notice: one quiet card line above the page, never a bar. */
 :root .banner[data-component="Banner"].inset { min-height: 40px; margin: 0 0 4px; padding: 6px 8px 6px 14px; gap: 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-card); box-shadow: var(--shadow-card); }
-:root .banner[data-component="Banner"].inset[data-banner="stopped"] { background: var(--danger-soft); border-color: transparent; box-shadow: none; }
-:root .banner[data-component="Banner"].inset[data-banner="stopped"] .text { color: var(--danger); }
+:root .banner[data-component="Banner"].inset:is([data-banner="stopped"], [data-banner="unavailable"]) { background: var(--danger-soft); border-color: transparent; box-shadow: none; }
+:root .banner[data-component="Banner"].inset:is([data-banner="stopped"], [data-banner="unavailable"]) .text { color: var(--danger); }
 :root .banner[data-component="Banner"].inset[data-banner="paused"] { background: var(--bg-card); }
 :root .banner[data-component="Banner"] .h { font-weight: 600; color: var(--fg); }
 :root .banner[data-component="Banner"] .words { color: var(--fg-muted); }

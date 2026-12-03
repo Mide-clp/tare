@@ -1,6 +1,6 @@
 <!--
   Notice (HANDOFF section 3): the platform Banner as one card line above the page, never a bar. At most one of:
-  the user's own stop ("Signing is stopped.", with Resume), the operator's pause for everyone, or today's allowance
+  Tare's server not answering (GET /api/status failed, with Try again), the user's own stop ("Signing is stopped.", with Resume), the operator's pause for everyone, or today's allowance
   of new wallets used up. Reads GET /api/status and GET /api/me.
 -->
 <script lang="ts">
@@ -14,7 +14,10 @@
   });
 </script>
 
-{#if session.signedIn && session.stopped}
+{#if session.loaded && !session.status}
+  <Banner kind="unavailable" inset heading="Tare cannot reach its server." text="The pages fill in once it answers."
+    action={{ label: 'Try again', onclick: () => void session.refresh() }} />
+{:else if session.signedIn && session.stopped}
   <Banner kind="stopped" inset heading="Signing is stopped." text="Tare will not build orders for you. Reading and pricing carry on."
     action={{ label: 'Resume', onclick: () => (shell.resume = true) }} />
 {:else if session.status?.stopped}
