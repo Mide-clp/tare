@@ -10,7 +10,8 @@
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
   import { num, plural, short, sure, usd } from '../../lib/format';
-  import { pct } from '../figures';
+  import { pct, solD } from '../figures';
+  import { PART_WORDS, dFor } from '../costs/data';
   import type { Swap, SwapDetail, TokenView } from '../../lib/api';
   import { dOf, stateWord } from '../wallet/data';
 
@@ -42,21 +43,21 @@
   <h2 class="slip-t">{name}</h2>
   <p class="slip-s">{#if tok}{plural(tok.buys, 'buy')} and {plural(tok.sells, 'sell')} {when}{:else}Checking its trades{/if}</p>
   <dl class="rows blk">
-    <div class="rows-r"><dt>Traded<HelpMark label="Traded" kind="figure" /></dt><dd><Fig value={t?.volume_sol ?? null} unit="SOL" /></dd></div>
+    <div class="rows-r"><dt>Traded<HelpMark label="Traded" kind="figure" /></dt><dd><Fig value={t?.volume_sol ?? null} d={solD(t?.volume_sol)} unit="SOL" /></dd></div>
     {#if view === 'ready' && t}
-      <div class="rows-r"><dt>A typical trade cost<HelpMark label="A typical trade cost" kind="figure" /></dt><dd><Fig>{t.median_bps == null ? '' : pct(t.median_bps)}</Fig></dd></div>
+      <div class="rows-r"><dt>A trade in the middle cost<HelpMark label="A trade in the middle cost" kind="figure" /></dt><dd><Fig>{t.median_bps == null ? '' : pct(t.median_bps)}</Fig></dd></div>
     {/if}
   </dl>
   {#if view === 'ready' && t}
     <dl class="rows">
       {#if joined}
-        <div class="rows-r"><dt><span class="sw sw-joined"></span>Size and waiting moved the price<HelpMark label="Size and waiting moved the price" kind="figure" /></dt><dd><Fig value={t.impact_sol + t.timing_sol + t.impact_timing_joined_sol} d={3} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-joined"></span>{PART_WORDS.joined}<HelpMark label={PART_WORDS.joined} kind="figure" key="token:Size and waiting moved the price" /></dt><dd><Fig value={t.impact_sol + t.timing_sol + t.impact_timing_joined_sol} d={dFor(t.impact_sol + t.timing_sol + t.impact_timing_joined_sol, solD(t.cost_sol))} unit="SOL" /></dd></div>
       {:else}
-        <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price<HelpMark label="Your size moved the price" kind="figure" /></dt><dd><Fig value={t.impact_sol} d={3} unit="SOL" /></dd></div>
-        <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting<HelpMark label="Price moved while waiting" kind="figure" /></dt><dd><Fig value={t.timing_sol} d={3} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-impact"></span>{PART_WORDS.impact}<HelpMark label={PART_WORDS.impact} kind="figure" key="Your size moved the price" /></dt><dd><Fig value={t.impact_sol} d={dFor(t.impact_sol, solD(t.cost_sol))} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-timing"></span>{PART_WORDS.timing}<HelpMark label={PART_WORDS.timing} kind="figure" key="Price moved while waiting" /></dt><dd><Fig value={t.timing_sol} d={dFor(t.timing_sol, solD(t.cost_sol))} unit="SOL" /></dd></div>
       {/if}
-      <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></dt><dd><Fig value={t.fees_sol} d={dOf(t.fees_sol) < 3 ? 3 : dOf(t.fees_sol)} unit="SOL" /></dd></div>
-      <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} d={3} unit="SOL" /></dd></div>
+      <div class="rows-r"><dt><span class="sw sw-fees"></span>{PART_WORDS.fees}<HelpMark label={PART_WORDS.fees} kind="figure" key="Fees and tips" /></dt><dd><Fig value={t.fees_sol} d={dFor(t.fees_sol, solD(t.cost_sol))} unit="SOL" /></dd></div>
+      <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} d={solD(t.cost_sol)} unit="SOL" /></dd></div>
     </dl>
     {#if tip}<div class="blk"><Tip>{tip}</Tip></div>{/if}
   {:else}
@@ -79,33 +80,33 @@
   <p class="slip-s">{num(sel.size_sol, 2)} SOL{sel.route_label ? `, ${sel.route_label}` : ''}</p>
   {#if sel.status !== 'priced'}
     <div class="blk">
-      <p><b>Not counted{sel.left_out_words ? `: ${sel.left_out_words}` : ''}.</b></p>
+      <p><b>Could not be priced{sel.left_out_words ? `: ${sel.left_out_words}` : ''}.</b></p>
       <p class="note">There was no fair price to compare this trade with, so it is left out of the cost.</p>
     </div>
   {:else}
     <dl class="rows blk">
-      <div class="rows-r is-head"><dt>Cost, {pct(sel.cost_bps)} of the trade<HelpMark label="Cost" kind="figure" /></dt><dd class="is-tare"><Fig value={sel.cost_sol} d={4} unit="SOL" /></dd></div>
+      <div class="rows-r is-head"><dt>Cost, {pct(sel.cost_bps)} of the trade<HelpMark label="Cost" kind="figure" /></dt><dd class="is-tare"><Fig value={sel.cost_sol} d={solD(sel.cost_sol)} unit="SOL" /></dd></div>
     </dl>
     <dl class="rows">
       {#if detail?.split}
         {#if detail.split.joined}
-          <div class="rows-r"><dt><span class="sw sw-joined"></span>Size and waiting moved the price<HelpMark label="Size and waiting moved the price" kind="figure" /></dt><dd><Fig value={detail.split.impact_sol + detail.split.timing_sol} d={4} unit="SOL" /></dd></div>
+          <div class="rows-r"><dt><span class="sw sw-joined"></span>{PART_WORDS.joined}<HelpMark label={PART_WORDS.joined} kind="figure" key="token:Size and waiting moved the price" /></dt><dd><Fig value={detail.split.impact_sol + detail.split.timing_sol} d={dFor(detail.split.impact_sol + detail.split.timing_sol, solD(sel.cost_sol))} unit="SOL" /></dd></div>
         {:else}
-          <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price<HelpMark label="Your size moved the price" kind="figure" /></dt><dd><Fig value={detail.split.impact_sol} d={4} unit="SOL" /></dd></div>
-          <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting<HelpMark label="Price moved while waiting" kind="figure" /></dt><dd><Fig value={detail.split.timing_sol} d={4} unit="SOL" /></dd></div>
+          <div class="rows-r"><dt><span class="sw sw-impact"></span>{PART_WORDS.impact}<HelpMark label={PART_WORDS.impact} kind="figure" key="Your size moved the price" /></dt><dd><Fig value={detail.split.impact_sol} d={dFor(detail.split.impact_sol, solD(sel.cost_sol))} unit="SOL" /></dd></div>
+          <div class="rows-r"><dt><span class="sw sw-timing"></span>{PART_WORDS.timing}<HelpMark label={PART_WORDS.timing} kind="figure" key="Price moved while waiting" /></dt><dd><Fig value={detail.split.timing_sol} d={dFor(detail.split.timing_sol, solD(sel.cost_sol))} unit="SOL" /></dd></div>
         {/if}
-        <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></dt><dd><Fig value={detail.split.fees_sol} d={6} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-fees"></span>{PART_WORDS.fees}<HelpMark label={PART_WORDS.fees} kind="figure" key="Fees and tips" /></dt><dd><Fig value={detail.split.fees_sol} d={dFor(detail.split.fees_sol, solD(sel.cost_sol))} unit="SOL" /></dd></div>
       {:else}
-        <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price<HelpMark label="Your size moved the price" kind="figure" /></dt><dd><Fig>{sel.impact_bps == null ? '' : pct(sel.impact_bps)}</Fig></dd></div>
-        <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting<HelpMark label="Price moved while waiting" kind="figure" /></dt><dd><Fig>{sel.timing_bps == null ? '' : pct(sel.timing_bps)}</Fig></dd></div>
-        <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></dt><dd><Fig>{sel.fees_bps == null ? '' : pct(sel.fees_bps)}</Fig></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-impact"></span>{PART_WORDS.impact}<HelpMark label={PART_WORDS.impact} kind="figure" key="Your size moved the price" /></dt><dd><Fig>{sel.impact_bps == null ? '' : pct(sel.impact_bps)}</Fig></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-timing"></span>{PART_WORDS.timing}<HelpMark label={PART_WORDS.timing} kind="figure" key="Price moved while waiting" /></dt><dd><Fig>{sel.timing_bps == null ? '' : pct(sel.timing_bps)}</Fig></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-fees"></span>{PART_WORDS.fees}<HelpMark label={PART_WORDS.fees} kind="figure" key="Fees and tips" /></dt><dd><Fig>{sel.fees_bps == null ? '' : pct(sel.fees_bps)}</Fig></dd></div>
       {/if}
     </dl>
     {#if sel.size_usd != null}<p class="note">The trade was worth about {usd(sel.size_usd)}.</p>{/if}
   {/if}
   <div class="acts">
-    <Button variant="neutral" glyph="zoom-in" onclick={onmoment} disabled={sel.status !== 'priced'} title="Other trades in the pool around yours (C)">See the moment</Button>
-    <Button variant="neutral" glyph="arrow-right" href="#/planner?token={encodeURIComponent(sel.mint)}{sel.size_sol ? `&size=${num(sel.size_sol, 2).replace(/,/g, '')}` : ''}&side={sel.side}">Plan this size</Button>
+    <Button variant="neutral" glyph="zoom-in" onclick={onmoment} disabled={sel.status !== 'priced'} title="Other trades in the pool around yours (C)">See the price around this trade</Button>
+    <Button variant="neutral" glyph="arrow-right" href="#/planner?token={encodeURIComponent(sel.mint)}{sel.size_sol ? `&size=${num(sel.size_sol, 2).replace(/,/g, '')}` : ''}&side={sel.side}">Plan a trade this size</Button>
   </div>
   {#if sel.grade}
     <Disclosure summary="How sure is this?">

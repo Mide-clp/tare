@@ -28,7 +28,9 @@
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { num, plural, sure, windowWords } from '../lib/format';
-  import { pct } from './figures';
+  import { pct, solD, periodRange } from './figures';
+  import { PART_WORDS, dFor, periodWords } from './costs/data';
+  import type { HelpKey } from '../lib/copy/help';
   import {
     clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, tokenHref, whenWords,
   } from './wallet/data';
@@ -88,7 +90,7 @@
   const sym = $derived(tok ? symOf(tok) : row ? symOf(row) : arg && !looksLikeMint(arg) ? arg : 'this token');
   const when = $derived(whenWords(sum?.range ?? null));
   const wallet = $derived(session.wallet);
-  const kicker = $derived([wallet?.label ?? null, wallet ? windowWords(wallet.window_from, wallet.window_to) : null, sym]);
+  const kicker = $derived([wallet?.label ?? null, sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null, sym]);
   const planHref = $derived(mint ? `#/planner?token=${encodeURIComponent(mint)}` : '#/planner');
 
   // ---- the picked trade, its range and its detail ---------------------------------------------------------------
@@ -139,22 +141,26 @@
 
   // ---- the verdict and the card --------------------------------------------------------------------------------
   const t = $derived(tok?.totals ?? null);
-  const moveWords = $derived.by(() => {
-    const mv = tok?.price_move;
-    if (!mv) return null;
-    if (Math.abs(mv.pct) < 1) return 'Its price hardly moved between your first and last trade of it.';
-    return `Its price ${mv.pct > 0 ? 'rose' : 'fell'} ${num(Math.abs(mv.pct), 0)}% between your first and last trade of it.`;
+  // What the user saw, from their own SOL in and out (product review 13): "You bought AMD for 20.00 SOL and sold it
+  // for 17.36 SOL. Costs were 2.22 SOL of that." Bought only, or sold only, says that much.
+  const said = $derived.by(() => {
+    if (!row || !t) return null;
+    const b = row.bought_sol, s = row.sold_sol;
+    if (b > 0 && s > 0) return { lead: `You bought ${sym} for`, a: b, mid: row.state === 'closed' ? ' and sold it for ' : ' and sold part of it for ', b: s, loss: s < b };
+    if (b > 0) return { lead: `You bought ${sym} for`, a: b, mid: '', b: null, loss: false };
+    if (s > 0) return { lead: `You sold ${sym} for`, a: s, mid: '', b: null, loss: false };
+    return null;
   });
   const parts = $derived.by<CostPart[]>(() => {
     if (!t || view !== 'ready' || !t.priced) return [];
-    const d = t.cost_sol < 1 ? 3 : 2;
+    // The total's decimals for every part (a part smaller than they show keeps two figures until CostCard can say
+    // "under 0.01"); the names are What it cost's, the help the copy file's until it has the new names.
+    const d = solD(t.cost_sol), pd = (v: number) => dFor(v, d);
+    const help: Record<string, HelpKey> = { impact: 'Your size moved the price', timing: 'Price moved while waiting', joined: 'token:Size and waiting moved the price', fees: 'Fees and tips' };
+    const part = (key: 'impact' | 'timing' | 'joined' | 'fees', value: number): CostPart => ({ key, label: PART_WORDS[key], value, d: pd(value), help: help[key] });
     if (t.impact_timing_joined_sol > 0)
-      return [{ key: 'joined', label: 'Size and waiting moved the price', value: t.impact_sol + t.timing_sol + t.impact_timing_joined_sol, d }, { key: 'fees', label: 'Fees and tips', value: t.fees_sol, d: Math.max(d, 4) }];
-    return [
-      { key: 'impact', label: 'Your size moved the price', value: t.impact_sol, d },
-      { key: 'timing', label: 'Price moved while waiting', value: t.timing_sol, d },
-      { key: 'fees', label: 'Fees and tips', value: t.fees_sol, d: t.fees_sol < 0.001 ? 5 : d },
-    ];
+      return [part('joined', t.impact_sol + t.timing_sol + t.impact_timing_joined_sol), part('fees', t.fees_sol)];
+    return [part('impact', t.impact_sol), part('timing', t.timing_sol), part('fees', t.fees_sol)];
   });
   const cardSub = $derived(view === 'ready' && t ? [t.cost_bps == null ? 'Not priced' : `${pct(t.cost_bps)} of what you traded`, plural(t.swaps, 'trade')]
     : view === 'empty' ? [`No ${sym} trades ${when}`] : view === 'loading' ? ['Still checking'] : ['Not added up']);
@@ -183,7 +189,7 @@
   const tone = (g: string | null) => (g === 'A' ? 'ok' : g === 'B' ? 'muted' : 'warning') as 'ok' | 'muted' | 'warning';
 
   // ---- keys (in the tooltips, and in the keys sheet while this page is open) ----------------------------------
-  $effect(() => addKeys('One token', [
+  $effect(() => addKeys('Your trades in one token', [
     { label: 'Older or newer trade', keys: ['←', '→'] },
     { label: 'Shorter or longer view', keys: ['[', ']'] },
     { label: 'See the moment of the picked trade', keys: ['c', 'enter'] },
@@ -204,30 +210,45 @@
 
 <svelte:window onkeydown={onkey} />
 
-<Page>
+{#snippet panel()}
+  <DetailPanel kind={sel ? `${clock(sel.at)} UTC` : `Your ${sym} trades`} bind:open={sheet} onclose={() => (sheet = false)}>
+    <TokenPanel {view} {tok} {sym} {sel} {detail} {detailBusy} {when} error={err ?? sumErr} onretry={() => (reload += 1)} onmoment={moment} />
+  </DetailPanel>
+{/snippet}
+
+<Page aside={view === 'empty' ? undefined : panel}>
   {#snippet lede()}
     <Lede {kicker}>
       {#if view === 'loading'}Checking your {sym} trades.{#if swaps.length}{' '}<span class="plain"><Fig value={swaps.length} d={0} /></span> are found; their costs are still being worked out.{/if}
-      {:else if view === 'empty'}This wallet made no {sym} trades {when}.
+      {:else if view === 'empty'}No {sym} trades {shell.period === 'month' ? when : periodWords(shell.period)}.
       {:else if view === 'error'}{err ?? sumErr}
-      {:else if t}Your {num(t.swaps)} {sym} trades cost you <Fig>{num(t.cost_sol, 2)} SOL</Fig>{#if t.cost_bps != null}, {pct(t.cost_bps)} of what you traded{/if}.{#if moveWords}{' '}<span class="soft">{moveWords}</span>{/if}
+      {:else if t && said}{said.lead} <span class="plain"><Fig>{num(said.a, solD(said.a))} SOL</Fig></span>{#if said.b != null}{said.mid}<span class="plain"><Fig>{num(said.b, solD(said.b))} SOL</Fig></span>{/if}. Costs {said.loss ? 'were' : 'took'} <Fig>{num(t.cost_sol, solD(t.cost_sol))} SOL</Fig>{said.loss ? ' of that' : ''}.
+      {:else if t}Your {plural(t.priced, `${sym} trade`)} cost you <Fig>{num(t.cost_sol, solD(t.cost_sol))} SOL</Fig>{#if t.cost_bps != null}, {pct(t.cost_bps, true)} of what you traded{/if}.
       {/if}
     </Lede>
   {/snippet}
 
   {#snippet top()}
-    <CostCard label="What these trades cost" value={view === 'ready' && t ? t.cost_sol : view === 'empty' ? 0 : null} d={2} sub={cardSub} {parts} subject={mint}>
+    {#if view === 'empty'}
+      <!-- nothing traded in the period: no figure and no chart, one action (product review 10) -->
+      <section class="card card-pad none-card" aria-label="What to do next">
+        {#if shell.period !== 'month'}<p>The last month may have {sym} trades to show.</p><Button variant="primary" onclick={() => (shell.period = 'month')}>See the last month</Button>
+        {:else}<p>Pick another token, or see every token this wallet traded.</p><Button variant="primary" glyph="arrow-right" href="#/wallet">See all your tokens</Button>{/if}
+      </section>
+    {:else}
+    <CostCard label="What these trades cost" value={view === 'ready' && t ? t.cost_sol : null} none={view === 'empty' ? 'No trades' : undefined} d={solD(t?.cost_sol)} sub={cardSub} {parts} subject={mint}>
       {#snippet action()}
         {#if view === 'ready'}<Button variant="primary" glyph="arrow-right" href={planHref}>Plan your next {sym} trade</Button>
-        {:else if view === 'empty'}<Button variant="primary" href="#/wallet">See all your tokens</Button>
         {:else if view === 'error'}<Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button>{/if}
       {/snippet}
     </CostCard>
+    {/if}
   {/snippet}
 
+  {#if view !== 'empty'}
   <Stage label="Your trades of the token at the price each got" tabs={tabs} bind:tab={() => mint ?? '', setTab} {tools}
     hint={view === 'ready' && !picked ? 'Click a dot to see that trade' : undefined}
-    step={{ label: sel ? `${swaps.length - swaps.indexOf(sel)} of ${swaps.length}` : 'Trades', prev: () => step(1), next: () => step(-1) }}>
+    step={{ label: view !== 'ready' || !swaps.length ? null : sel ? `Trade ${swaps.length - swaps.indexOf(sel)} of ${swaps.length}` : plural(swaps.length, 'trade'), noun: 'trade', prev: () => step(1), next: () => step(-1) }}>
     {#snippet children()}
       {#if view === 'error'}
         <div class="pad"><div class="err"><p class="err-t"><Icon name="circle-alert" size={16} />The trades did not arrive</p><p>{err ?? sumErr}</p><Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button></div></div>
@@ -255,18 +276,14 @@
       {#if c.key === 'when'}{clock(r.at)}
       {:else if c.key === 'side'}{r.side === 'buy' ? 'Buy' : 'Sell'}
       {:else if c.key === 'size'}{r.size_sol == null ? '' : `${num(r.size_sol, 2)} SOL`}
-      {:else if c.key === 'cost'}{#if r.status !== 'priced'}<span class="muted">Not counted</span>{:else}<span class="is-tare">{num(r.cost_sol, 3)} SOL</span>{/if}
+      {:else if c.key === 'cost'}{#if r.status !== 'priced'}<span class="muted">Could not be priced</span>{:else}<span class="is-tare">{num(r.cost_sol, solD(r.cost_sol))} SOL</span>{/if}
       {:else if c.key === 'pct'}{r.status === 'priced' && r.cost_bps != null ? pct(r.cost_bps) : ''}
       {:else if c.key === 'sure'}{#if r.status === 'priced' && r.grade}<StateChip tone={tone(r.grade)}>{sure(r.grade)}</StateChip>{/if}{/if}
     {/snippet}
-    {#snippet foot()}{view === 'ready' ? 'Click a row to see a trade. Double-click to see the moment of it.' : ''}{/snippet}
+    {#snippet foot()}{view === 'ready' ? 'Click a row to see that trade.' : ''}{/snippet}
   </Table>
+  {/if}
 
-  {#snippet aside()}
-    <DetailPanel kind={sel ? `${clock(sel.at)} UTC` : `Your ${sym} trades`} bind:open={sheet} onclose={() => (sheet = false)}>
-      <TokenPanel {view} {tok} {sym} {sel} {detail} {detailBusy} {when} error={err ?? sumErr} onretry={() => (reload += 1)} onmoment={moment} />
-    </DetailPanel>
-  {/snippet}
 </Page>
 
 <style>
@@ -274,6 +291,9 @@
   .soft { font-weight: 600; }
   .wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 24px; text-align: center; font-size: var(--text-small); color: var(--fg-muted); }
   .pad { padding: 24px; }
+  .none-card { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+  .none-card p { margin: 0; }
+  @media (width < 1024px) { .none-card :global(.btn-wrap), .none-card :global(.btn) { width: 100%; } }
   .lg { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; white-space: nowrap; }
   .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
   .lg .is-buy { background: var(--fg); }

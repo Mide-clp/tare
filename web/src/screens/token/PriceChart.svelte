@@ -18,6 +18,7 @@
   } = $props();
 
   let w = $state(0), h = $state(0);
+  const AXIS = 'Price, % from your first trade in view';
   const hand = $derived(w > 0 && w < 600);
   const m = $derived({ l: hand ? 48 : 60, r: hand ? 56 : 64, t: 44, b: 32 });
   const box = $derived({ x: m.l, y: m.t, w: Math.max(40, w - m.l - m.r), h: Math.max(40, h - m.t - m.b) });
@@ -72,7 +73,8 @@
         <line class={v === 0 ? 'zero' : 'grid-line'} x1={box.x} x2={box.x + box.w} y1={px(y(v))} y2={px(y(v))} />
         <text x={box.x - 10} y={y(v) + 4} text-anchor="end">{yl(v)}</text>
       {/each}
-      <text class="ax-unit" x={box.x - 10} y={box.y - 22} text-anchor="end">Price</text>
+      <!-- the dots are each trade's price against the first in view, so the title says so (copy's token:Price says SOL) -->
+      <text class="ax-unit" x={12} y={box.y - 22} text-anchor="start">{AXIS}</text>
       {#each xticks.filter((k) => !(sel && selIn && Math.abs(x(k.t) - x(+new Date(sel.at))) < 60)) as k (k.t)}<text x={x(k.t)} y={box.y + box.h + 20} text-anchor="middle">{k.l}</text>{/each}
       {#if !shown.length}
         <text class="lbl-m" x={box.x + 10} y={box.y + 16}>{swaps.length ? 'No trade in this view. Try a longer one.' : `No ${sym} trades yet.`}</text>
@@ -104,7 +106,7 @@
         <text class="lbl-m" x={box.x + 10} y={box.y + 16}>The picked trade is outside this view: {clock(sel.at)}</text>
       {/if}
     </svg>
-    <ChartMark label="Price" x={box.x - 10} y={box.y - 22} />
+    <ChartMark label={AXIS} x={12} y={box.y - 22} anchor="start" />
   {/if}
 </div>
 
