@@ -51,14 +51,20 @@ type pendingSwap struct {
 	Raw       []byte
 }
 
-// PriceWallet prices at most PriceBatch pending swaps of a wallet, oldest
-// first, and reports whether none is left (the wallet is ready).
+// PriceWallet prices at most PriceBatch pending swaps of a wallet and
+// reports whether none is left (the wallet is ready). A report with a call
+// cap goes newest first, so what the cap leaves out is the oldest trading;
+// one without (the demo, recordings) goes oldest first, the order its replay
+// set was recorded in (the order decides which candles are fetched).
 func (e *Engine) PriceWallet(ctx context.Context, id int64) (bool, error) {
 	ctx = callctx.WithWallet(ctx, id)
 	rows, err := e.DB.Query(ctx, `select s.id, s.signature, s.mint, s.side, s.token_raw::text, s.token_decimals, s.quote_mint,
 		s.quote_raw::text, s.quote_decimals, s.slot, s.block_time, s.fee_base + s.fee_priority + s.tip + s.front_end_fee, s.multi_pool, t.raw
 		from swaps s join txs t on t.wallet_id = s.wallet_id and t.signature = s.signature
-		where s.wallet_id = $1 and s.status = 'pending' order by s.block_time, s.id limit $2`, id, e.Cfg.PriceBatch)
+		join wallets w on w.id = s.wallet_id
+		where s.wallet_id = $1 and s.status = 'pending'
+		order by case when w.max_cg_calls > 0 then -extract(epoch from s.block_time) else extract(epoch from s.block_time) end,
+			case when w.max_cg_calls > 0 then -s.id else s.id end limit $2`, id, e.Cfg.PriceBatch)
 	if err != nil {
 		return false, err
 	}

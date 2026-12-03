@@ -77,3 +77,41 @@ func TestCallCapLeavesTheRestOut(t *testing.T) {
 		t.Errorf("refresh kept %d spent calls", spent)
 	}
 }
+
+// With a cap the newest swaps are the ones priced.
+func TestCallCapPricesNewestFirst(t *testing.T) {
+	db := testdb.Open(t)
+	w := synth.New()
+	srv := httptest.NewServer(w.Server())
+	t.Cleanup(srv.Close)
+	hc := clients.New("")
+	hc.SetRate(srv.Listener.Addr().String(), time.Millisecond)
+	c := cg.NewLive(hc, secret.Static("test-key-not-real"))
+	c.SetBase(srv.URL)
+	r := chain.NewLive(srv.URL + "/rpc")
+	sources.Counter{DB: db}.Hook(c, r)
+	e := New(db, c, r, store.Hasher{Salt: "test"}, Config{SOLUSDPool: w.SOLPool.Address, Now: func() time.Time { return synth.Now }})
+	e.Logf = t.Logf
+	ctx := context.Background()
+	from, to := synth.Start, synth.End
+	id, err := e.AddWallet(ctx, w.Wallet, "Synthetic wallet", true, &from, &to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `update wallets set max_cg_calls = 20 where id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.RunUntilIdle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var newestCapped, oldestDone time.Time
+	if err := db.QueryRow(ctx, `select max(block_time) from swaps where wallet_id = $1 and left_out_reason = 'call_budget'`, id).Scan(&newestCapped); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `select min(block_time) from swaps where wallet_id = $1 and (status = 'priced' or left_out_reason in ('pool_not_found','no_benchmark'))`, id).Scan(&oldestDone); err != nil {
+		t.Fatal(err)
+	}
+	if newestCapped.After(oldestDone) {
+		t.Errorf("a swap at %s was left at the cap while one at %s was priced", newestCapped, oldestDone)
+	}
+}
