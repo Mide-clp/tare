@@ -50,7 +50,7 @@
     <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} {d} unit="SOL" /></dd></div>
   </dl>
   <div class="gtn">
-    <div class="gtn-r"><span class="gtn-l">You traded<HelpMark label="You traded" kind="figure" /></span><Fig value={t.volume_sol} d={solD(t.volume_sol)} unit="SOL" /></div>
+    <div class="gtn-r"><span class="gtn-l">You traded<HelpMark label="You traded" kind="figure" /></span><Fig value={t.priced_volume_sol} d={solD(t.priced_volume_sol)} unit="SOL" /></div>
     <div class="gtn-r gtn-t"><span class="gtn-l">Lost to costs<HelpMark label="Lost to costs" kind="figure" /></span><Fig value={t.cost_sol} {d} unit="SOL" /></div>
     <div class="gtn-r gtn-n"><span class="gtn-l">Trades priced<HelpMark label="Trades priced" kind="figure" /></span><span class="fig">{num(t.priced)} of {num(t.swaps)}</span></div>
   </div>

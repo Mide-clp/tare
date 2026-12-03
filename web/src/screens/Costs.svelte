@@ -247,6 +247,15 @@
   /** What Plan a trade reads as the token: the symbol when it has one, else the token's address. */
   const tokenParam = (x: Swap) => (x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
   const share = $derived(t && t.cost_bps ? (t.impact_bps ?? 0) / t.cost_bps : 0);
+  // The lede names the largest price part: size alone, the wait, or the two not told apart.
+  const leadWords = $derived.by(() => {
+    if (!t || !t.cost_sol) return '';
+    const parts = [['size', t.impact_sol], ['wait', t.timing_sol], ['joined', t.impact_timing_joined_sol]] as const;
+    const [top, v] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
+    if (top === 'size') return `${shareWords(share)} was your trade size moving the price.`;
+    const lead = v / t.cost_sol > 0.5 ? 'Most of it' : 'The largest part';
+    return top === 'wait' ? `${lead} was the price moving before your trade landed.` : `${lead} was size or waiting, and Tare can't tell which.`;
+  });
 
   // ---- behaviour ---------------------------------------------------------------------------------------------------
   const desk = () => matchMedia('(width >= 1024px)').matches;
@@ -417,7 +426,7 @@
       {:else if empty}No trades {periodWords(shell.period)}.
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
       {:else if noPrices && t}Prices did not arrive for <Fig>{num(t.pending)}</Fig> trades. The <Fig>{num(t.priced)}</Fig> already checked are below.
-      {:else if t}Your {plural(t.priced, 'trade')} lost <Fig>{sol(t.cost_sol, solD(t.cost_sol))}</Fig> to costs. {shareWords(share)} was your trade size moving the price.{/if}
+      {:else if t}Your {plural(t.priced, 'trade')} lost <Fig>{sol(t.cost_sol, solD(t.cost_sol))}</Fig> to costs. {leadWords}{/if}
     </Lede>
   {/snippet}
 

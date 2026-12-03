@@ -275,7 +275,7 @@ export const HELP = {
 
   /* ---- Tare's own: labels on the built screens that copy.js does not have yet ---- */
   // Drafts: each awaits the designer's sentence; replace it when HELP.md has one.
-  'costs:You traded': ['Everything you bought and sold in this period, in SOL.', 'trade'], // draft: awaiting designer
+  'costs:You traded': ['Everything you bought and sold in this period that Tare could price, in SOL. The percentages are of this.', 'trade'], // draft: awaiting designer
   'costs:Trades priced': ['Trades Tare found a fair price for, so their cost is known.', 'fair price'], // draft: awaiting designer
   'costs:Waiting for prices': ['Trades Tare is still finding a fair price for. They join the figures when it does.', 'fair price'], // draft: awaiting designer
   'costs:Your typical cost': ['Half your trades of this size cost more than this, half cost less.', 'cost'], // draft: awaiting designer
