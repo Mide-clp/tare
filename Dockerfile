@@ -1,4 +1,17 @@
-# Tare: one Go binary, the replay sets, and (when built) the web.
+# Tare: one Go binary, the replay sets, and the web.
+
+# The web (web/, Svelte and Vite): it imports @platform/ui from platform/ui/src and builds its tokens with
+# platform/design's builder from brand/brand.tokens.json, so those three come into the stage as well.
+FROM node:22-alpine AS web
+WORKDIR /src
+COPY web/package.json web/package-lock.json web/
+RUN cd web && npm ci --no-audit --no-fund
+COPY platform/ui/src/ platform/ui/src/
+COPY platform/design/ platform/design/
+COPY brand/ brand/
+COPY web/ web/
+RUN cd web && npm run build
+
 FROM golang:1.25-alpine AS build
 WORKDIR /src
 COPY platform/go.mod platform/go.sum platform/
@@ -13,6 +26,7 @@ RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app
 COPY --from=build /out/tare /usr/local/bin/tare
 COPY fixtures/ /app/fixtures/
+COPY --from=web /src/web/build/ /app/web/
 # Runs as root inside the container so it can read key files and write
 # DATA_DIR bind mounts whatever their owner on the host is.
 ENV TARE_FIXTURES=/app/fixtures TARE_DATA=/data TARE_WEB_DIR=/app/web TARE_ADDR=:8801

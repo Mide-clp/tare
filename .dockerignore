@@ -6,3 +6,6 @@ data/
 docs/
 assets/
 **/node_modules
+web/build
+web/src/generated
+web/public/fonts
