@@ -334,7 +334,12 @@ func (s *Server) costs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rg := rangeOf(r, wl)
-	rows, err := s.swapRows(r.Context(), `where s.wallet_id = $1 and s.block_time between $2 and $3 order by s.block_time, s.id`, wl.ID, rg.From, rg.To)
+	cond, args := `where s.wallet_id = $1 and s.block_time between $2 and $3`, []any{wl.ID, rg.From, rg.To}
+	if m := r.URL.Query().Get("mint"); m != "" {
+		cond += ` and s.mint = $4`
+		args = append(args, m)
+	}
+	rows, err := s.swapRows(r.Context(), cond+` order by s.block_time, s.id`, args...)
 	if err != nil {
 		s.dbFail(w, err)
 		return
