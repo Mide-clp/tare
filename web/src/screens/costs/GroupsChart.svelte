@@ -48,7 +48,7 @@
           {#if r.median_bps != null}
             <line class="ln-thin" x1={x(0)} x2={x(r.median_bps)} y1={cy} y2={cy} />
             <circle class={on ? 'dot is-cost' : 'mk'} cx={x(r.median_bps)} cy={cy} r="4.5" />
-          {:else}<text class="lbl-m" x={x(0)} y={cy + 4}>Not priced</text>{/if}
+          {:else}<text class="lbl-m" x={x(0)} y={cy + 4}>Could not be priced</text>{/if}
           {#if !narrow}<text class="num" x={cN} y={cy + 4} text-anchor="end">{num(r.priced)}</text>{/if}
           <text class="num" x={cS} y={cy + 4} text-anchor="end">{num(r.cost_sol, 2)}</text>
           {#if !narrow}<text class="num cost" x={cB} y={cy + 4} text-anchor="end">{pct(r.cost_bps)}</text>{/if}

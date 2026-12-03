@@ -6,7 +6,7 @@
   /api/admin/block, all with the operator's token (kept for this tab only). Anyone else sees "This page is for the
   service operator." and a field for the operator's token. The design's jobs list (GET /api/admin/jobs) has no route
   yet, so it is left out.
-  States: checking, not the operator, loading, running, paused for everyone, recorded data, a source not answering,
+  States: checking, not the operator, loading, running, paused for everyone, sample data, a source not answering,
   error. Keys: 1 and 2 the views, J and K the rows (in the table), Esc clears the pick.
 -->
 <script lang="ts">
@@ -171,7 +171,7 @@
         {:else if !svc}Reading the service.
         {:else if svc.stopped}New reads are paused for everyone. Reports already made stay open.
         {:else if down.length}Tare is running, but {sourceName(down[0].kind)} is not answering. Its last error is in the panel.
-        {:else if recorded}Tare is running on recorded data: CoinGecko and Solana answers come from the recording.
+        {:else if recorded}Tare is showing sample data: no CoinGecko or Solana calls are made.
         {:else}Tare is running. CoinGecko and the Solana node are answering{use?.working ? `, and ${use.working === 1 ? '1 read is' : `${num(use.working)} reads are`} in progress` : ''}.{/if}
       </Lede>
     {/snippet}
@@ -267,7 +267,7 @@
           </dl>
         {:else if svc}
           <h2 class="slip-t">Tare {svc.version}</h2>
-          <p class="note sub">{recorded ? 'Running on recorded data.' : 'Shared by every user of this service.'}</p>
+          <p class="note sub">{recorded ? 'Showing sample data. Nothing is called.' : 'Shared by every user of this service.'}</p>
           {#if use}
             <dl class="rows">
               <div class="rows-r"><dt>Users<HelpMark label="Users" kind="figure" /></dt><dd class="fig">{num(use.users)}</dd></div>

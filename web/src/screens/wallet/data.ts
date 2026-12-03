@@ -4,7 +4,7 @@
  * The shapes themselves are shared (lib/types.ts, re-exported by lib/api.ts).
  */
 import { api, seg, type Range, type Summary, type Costs, type TokenView, type Swap, type SwapDetail, type TokenResult, type Wallet } from '../../lib/api';
-import { dayMonth, short } from '../../lib/format';
+import { MINUS, dayMonth, num, partsAt, short, solD } from '../../lib/format';
 
 /** The period switch (Day, Week, Month) as from= and to= on the report's window; Month is the whole window. */
 export function periodQuery(w: Wallet | null, period: 'day' | 'week' | 'month'): string {
@@ -109,3 +109,21 @@ export function tokenHref(t: { symbol?: string | null; mint?: string | null }, a
   const plain = /^[A-Za-z0-9]{1,16}$/.test(s) && all.filter((x) => x.symbol === s).length === 1;
   return '#/token/' + encodeURIComponent(plain ? s : (t.mint ?? s));
 }
+
+/**
+ * The closed trades' figures as printed, one rounding for the sentence, the card and the panel (review finding 2).
+ * When the card's two parts add up to the result (lost before costs plus costs), they are rounded as one set so they
+ * add up as printed; otherwise each prints at the result's decimals. Words are magnitudes; sign() gives the minus.
+ */
+export function closedWords(c: { net_sol: number; before_costs_sol: number; cost_sol: number }) {
+  const d = solD(c.net_sol);
+  const adds = c.net_sol < 0 && c.before_costs_sol <= 0;
+  const r = adds ? partsAt([-c.before_costs_sol, c.cost_sol], -c.net_sol, d) : null;
+  return {
+    d, adds,
+    net: num(Math.abs(c.net_sol), d),
+    before: r ? r.parts[0] : num(Math.abs(c.before_costs_sol), d),
+    cost: r ? r.parts[1] : num(c.cost_sol, d),
+  };
+}
+export const sign = (v: number, plus = true) => (v < 0 ? MINUS : plus ? '+' : '');

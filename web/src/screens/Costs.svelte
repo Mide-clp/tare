@@ -40,7 +40,7 @@
   import Trade from './costs/Trade.svelte';
   import NoTrades from './start/NoTrades.svelte';
   import {
-    PART_HELP, PART_ORDER, PART_WORDS, csvHref, dFor, getAllSwaps, getCosts, getSwap, hourOf, periodWords, rangeQuery, shareWords,
+    PART_ORDER, csvHref, dFor, getAllSwaps, getCosts, getSwap, hourOf, periodWords, rangeQuery, shareWords,
     sideWord, symbolOf, venueOf, when, exchangeOf, price, unescape, type Costs, type Group, type Swap, type SwapDetail, type Tab,
   } from './costs/data';
   import './costs/costs.css';
@@ -207,7 +207,7 @@
   function splitParts(s: { impact: number; joined: number; timing: number; fees: number }, base: number): CostPart[] {
     return PART_ORDER.map((k) => [k, s[k]] as const)
       .filter(([k, v]) => (k !== 'joined' || Math.abs(v) > 0) && !(k === 'timing' && v < 0))
-      .map(([k, v]) => ({ key: k, label: PART_WORDS[k], value: v, help: PART_HELP[k] })); // CostCard prints them at the hero's decimals (base)
+      .map(([k, v]) => ({ key: k, value: v })); // CostCard names them and prints them at the hero's decimals
   }
   const card = $derived.by(() => {
     if (close && sel) {
@@ -401,7 +401,7 @@
 <svelte:window onkeydown={onkey} />
 
 {#snippet weighFoot()}
-  {#if card && card.yourWay > 0}<span class="way">The price moved {sol(card.yourWay, card.d)} your way before {card.kind === 'swap' ? 'your trade' : 'some trades'} landed.</span>{/if}
+  {#if card && card.yourWay > 0}<span class="way">The price moved {sol(card.yourWay, card.d)} your way before {card.kind === 'swap' ? 'your trade' : 'some trades'} landed, so the cost is that much lower.</span>{/if}
   {#if close && sel && sel.fair_price != null}
     <span>Fair price<span class="fig">{price(sel.fair_price)} {sel.price_unit}</span></span>
     <span>Your price<span class="fig">{price(sel.swap_price)} {sel.price_unit}</span></span>

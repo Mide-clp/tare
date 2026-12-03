@@ -30,7 +30,7 @@
   import { addKeys } from '../lib/keys.svelte';
   import { num, plural, sure, windowWords } from '../lib/format';
   import { periodRange } from './figures';
-  import { PART_HELP, PART_WORDS, periodWords } from './costs/data';
+  import { periodWords } from './costs/data';
   import {
     clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, tokenHref, whenWords,
   } from './wallet/data';
@@ -153,13 +153,13 @@
   });
   const parts = $derived.by<CostPart[]>(() => {
     if (!t || view !== 'ready' || !t.priced) return [];
-    // CostCard prints the parts at the total's decimals ("under 0.01" for a trace); the names are What it cost's.
-    const part = (key: 'impact' | 'timing' | 'joined' | 'fees', value: number): CostPart => ({ key, label: PART_WORDS[key], value, help: PART_HELP[key] });
+    // CostCard names the parts and prints them at the total's decimals ("under 0.01" for a trace).
+    const part = (key: 'impact' | 'timing' | 'joined' | 'fees', value: number): CostPart => ({ key, value });
     if (t.impact_timing_joined_sol > 0)
       return [part('joined', t.impact_sol + t.timing_sol + t.impact_timing_joined_sol), part('fees', t.fees_sol)];
     return [part('impact', t.impact_sol), part('timing', t.timing_sol), part('fees', t.fees_sol)];
   });
-  const cardSub = $derived(view === 'ready' && t ? [t.cost_bps == null ? 'Not priced' : `${pct(t.cost_bps)} of what you traded`, plural(t.swaps, 'trade')]
+  const cardSub = $derived(view === 'ready' && t ? [t.cost_bps == null ? 'Could not be priced' : `${pct(t.cost_bps)} of what you traded`, plural(t.swaps, 'trade')]
     : view === 'empty' ? [`No ${sym} trades ${when}`] : view === 'loading' ? ['Still checking'] : ['Not added up']);
 
   // ---- tabs: the most traded tokens (1 to 8), and this one ------------------------------------------------------

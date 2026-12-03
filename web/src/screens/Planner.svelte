@@ -265,7 +265,7 @@
 
 <Page>
   {#snippet lede()}
-    <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', session.replay ? (window24 ? `Sample data, pool trades up to ${window24}` : 'Sample data') : 'Pool trades, last 24 hours']}
+    <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', session.replay ? 'Sample data, prices from the last 24 hours' : 'Prices from the last 24 hours']}
       meta={reading ? 'An estimate only. Nothing is sent.' : undefined}>
       {#if !mint && tokensDone}Pick a token to see what a trade of it would cost.
       {:else if err}There is no estimate for <span class:mono={monoOf(mint)}>{sym}</span> yet.

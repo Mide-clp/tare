@@ -27,7 +27,7 @@
   import { api, ApiError, seg } from '../lib/api';
   import { session } from '../lib/session.svelte';
   import { router } from '../lib/router.svelte';
-  import { dayMonth, num, plural, short, THIN, usd } from '../lib/format';
+  import { dayMonth, num, plural, short, usd } from '../lib/format';
 
   const phone = new MediaQuery('(width < 1024px)', false);
 
@@ -144,8 +144,8 @@
       <section class="hero card" aria-label="How well Tare and CoinGecko agree">
         <div class="hero-read">
           {#if crossDone && cross}
-            <span class="hero-fig"><span class="fig-v">{num(cross.both)}</span><span class="fig-u">{THIN}of the {num(cross.found_by_coingecko ?? cross.found_by_tare)}</span></span>
-            <span class="hero-sub">trades CoinGecko lists for this wallet match Tare's</span>
+            <span class="hero-fig"><span class="fig-v">{num(cross.both)}</span></span>
+            <span class="hero-sub">of the {num(cross.found_by_tare)} trades Tare found match CoinGecko's</span>
             <span class="hero-cg"><CoinGeckoAttribution variant="compact" /></span>
           {:else if cross}
             <span class="hero-fig none">Not checked</span>
@@ -298,7 +298,6 @@
   .hero { padding: var(--space-card); display: flex; align-items: center; gap: 16px; }
   .hero-read { display: flex; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; flex: 1; min-width: 0; }
   .hero-fig { font: 600 var(--text-hero)/var(--text-hero-lh) var(--font-sans); letter-spacing: var(--tracking-hero); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .hero-fig .fig-u { font-size: 18px; letter-spacing: 0; font-weight: 500; margin-left: 4px; }
   .hero-fig.none { color: var(--fg-muted); font-size: var(--text-title); line-height: var(--text-title-lh); }
   .ring.big { width: 24px; height: 24px; border-width: 3px; }
   .hero-sub { font-size: var(--text-small); color: var(--fg-muted); }

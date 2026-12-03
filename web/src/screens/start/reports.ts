@@ -13,10 +13,7 @@ const B58 = /^[1-9A-HJ-NP-Za-km-z]+$/;
 export function checkAddress(raw: string): { ok: boolean | null; words: string } {
   const v = raw.trim();
   if (!v) return { ok: null, words: '' };
-  if (!B58.test(v)) {
-    const bad = [...v].find((c) => !B58.test(c));
-    return { ok: false, words: `A Solana address has no ${bad === ' ' ? 'spaces' : `"${bad}"`}. Check it was copied whole.` };
-  }
+  if (!B58.test(v)) return { ok: false, words: 'That does not look like a Solana address. Check it was copied whole.' };
   if (v.length < 32) return { ok: false, words: `${v.length} characters so far. A Solana address has 32 to 44.` };
   if (v.length > 44) return { ok: false, words: `${v.length} characters. A Solana address has 32 to 44, so this may be a signature, not an address.` };
   return { ok: true, words: 'Looks like a wallet address.' };

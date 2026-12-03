@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { pct } from '../../lib/format';
-  import { num, MINUS } from '../../lib/format';
+  import { num, plural, MINUS } from '../../lib/format';
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { lin, bpsStep, px, firstView, reduced } from './chart';
   import type { SwapDetail } from './data';
@@ -83,7 +83,7 @@
         {@const b0 = y(bp(detail.band.hi))}
         {@const b1 = y(bp(detail.band.lo))}
         <rect class="range" x={box.x} y={Math.min(b0, b1)} width={box.w} height={Math.max(3, Math.abs(b1 - b0))} />
-        <text class="lbl-m halo" x={box.x + 8} y={Math.max(b0, b1) + 15}>Prices at the moment of your trade</text>
+        <text class="lbl-m halo" x={box.x + 8} y={Math.max(b0, b1) + 15}>Where {plural(detail.comparables.length, 'other trade')} of about your size landed</text>
       {/if}
 
       {#if path}<path class="ln" class:trace d={path} pathLength="1" />{/if}

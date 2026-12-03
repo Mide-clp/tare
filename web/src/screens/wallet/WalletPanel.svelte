@@ -12,7 +12,7 @@
   import Result from './Result.svelte';
   import { dateLong, num, plural, signed, THIN, usd } from '../../lib/format';
   import type { Costs, Summary, Wallet } from '../../lib/api';
-  import { clock, dOf, feeWord, KIND_WORDS, stateWord, type TokenRow } from './data';
+  import { clock, closedWords, dOf, feeWord, KIND_WORDS, sign, stateWord, type TokenRow } from './data';
 
   type Who = Summary['by_counterparty'][number];
   type Fee = Summary['fees'][number];
@@ -147,11 +147,12 @@
   {:else if token}
     {@render tokenSlip(token)}
   {:else if closed}
-    {@render title(`${closed.net_sol < 0 ? 'Lost' : 'Made'} ${num(Math.abs(closed.net_sol), 2)} SOL`, `After ${num(closed.cost_sol, 2)} SOL of costs, on ${plural(closed.tokens, 'token')} sold in full.`)}
+    {@const cw = closedWords(closed)}
+    {@render title(`${closed.net_sol < 0 ? 'Lost' : 'Made'} ${cw.net} SOL`, `After ${cw.cost} SOL of costs, on ${plural(closed.tokens, 'token')} sold in full.`)}
     <dl class="rows blk">
-      <div class="rows-r"><dt>Before costs<HelpMark label="Before costs" kind="figure" /></dt><dd><Fig>{signed(closed.before_costs_sol, 2)}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
-      <div class="rows-r"><dt><span class="sw sw-impact"></span>Costs on closed trades<HelpMark label="Costs on closed trades" kind="figure" /></dt><dd class="is-tare"><Fig>{signed(-closed.cost_sol, 2)}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
-      <div class="rows-r is-total"><dt>{closed.net_sol < 0 ? 'Lost' : 'Kept'}<HelpMark label={closed.net_sol < 0 ? 'Lost' : 'Kept'} kind="figure" /></dt><dd><Fig>{signed(closed.net_sol, 2)}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
+      <div class="rows-r"><dt>Before costs<HelpMark label="Before costs" kind="figure" /></dt><dd><Fig>{sign(closed.before_costs_sol)}{cw.before}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
+      <div class="rows-r"><dt><span class="sw sw-impact"></span>Costs on closed trades<HelpMark label="Costs on closed trades" kind="figure" /></dt><dd class="is-tare"><Fig>{sign(-closed.cost_sol)}{cw.cost}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
+      <div class="rows-r is-total"><dt>{closed.net_sol < 0 ? 'Lost' : 'Kept'}<HelpMark label={closed.net_sol < 0 ? 'Lost' : 'Kept'} kind="figure" /></dt><dd><Fig>{sign(closed.net_sol)}{cw.net}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
     </dl>
     {#if share}<div class="blk"><Tip>{share} of the costs came from trades too big for their pool. Smaller trades would have kept more.</Tip></div>{/if}
     <p class="note pick">Pick a token to see how it did.</p>

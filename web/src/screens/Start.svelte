@@ -115,7 +115,7 @@
     {:else}
       <ExampleAnswer link={mode !== 'sample' && mode !== 'closed'} />
     {/if}
-    {#if mine.length}<YourWallets wallets={mine} />{/if}
+    {#if mine.length && !sampleOnly}<YourWallets wallets={mine} />{/if}
   </div>
 </Page>
 

@@ -29,10 +29,12 @@
     Math.abs(vs.reduce((a, v) => a + v, 0) - total) < 10 ** -d ? partsAt(vs, total, d).parts : vs.map((v) => partWords(v, d));
   const pw = $derived(partsWords(parts.map(([, v]) => v), t.cost_sol, d));
   const biggest = $derived([...parts].sort((a, b) => b[1] - a[1])[0]?.[0]);
+  // "Most of it" only when that part is over half the cost; otherwise it is the largest part.
+  const lead = $derived(t.cost_sol > 0 && (parts.find(([k]) => k === biggest)?.[1] ?? 0) / t.cost_sol > 0.5 ? 'Most of it' : 'The largest part');
   const tip = $derived(
-    biggest === 'impact' ? 'Most of it came from trade size. Smaller trades, or bigger pools, would have cost less.'
-    : biggest === 'timing' ? 'Most of it came from the price moving before your trades landed. A tighter slippage limit or a faster send would have cost less.'
-    : biggest === 'fees' ? 'Most of it was network fees and tips. A lower priority fee or tip would have cost less.'
+    biggest === 'impact' ? `${lead} came from trade size. Smaller trades, or bigger pools, would have cost less.`
+    : biggest === 'timing' ? `${lead} came from the price moving before your trades landed. A tighter slippage limit or a faster send would have cost less.`
+    : biggest === 'fees' ? `${lead} was network fees and tips. A lower priority fee or tip would have cost less.`
     : null);
 </script>
 
@@ -44,7 +46,7 @@
     {#each parts as [k], i (k)}
       <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" key={PART_HELP[k]} /></dt><dd><span class="fig"><span class="fig-v">{pw[i]}</span><span class="fig-u">{THIN}SOL</span></span></dd></div>
     {/each}
-    {#if yourWay > 0}<p class="note">The price moved {sol(yourWay, d)} your way before some trades landed.</p>{/if}
+    {#if yourWay > 0}<p class="note">The price moved {sol(yourWay, d)} your way before some trades landed, so the cost is that much lower.</p>{/if}
     <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} {d} unit="SOL" /></dd></div>
   </dl>
   <div class="gtn">

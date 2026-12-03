@@ -36,7 +36,7 @@
   import HelpMark from '../lib/components/HelpMark.svelte';
   import { MINUS, dayMonth, num, plural, signed, windowWords } from '../lib/format';
   import {
-    dOf, feeWord, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
+    closedWords, dOf, feeWord, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
     whenWords, type TokenRow,
   } from './wallet/data';
 
@@ -114,21 +114,19 @@
   // ---- the verdict ---------------------------------------------------------------------------------------------
   // One result on this page: the closed trades' (money.closed), in the sentence and on the card (product review 4).
   const closed = $derived(sum?.money.closed ?? null);
-  const tookWords = $derived.by(() => {
-    if (!closed) return '.';
-    if (closed.net_sol < 0) return ' of that.';
-    const before = closed.before_costs_sol;
-    return before > 0 && closed.cost_sol <= before ? `, ${Math.round((closed.cost_sol / before) * 100)}% of what they made before costs.` : '.';
-  });
+  const cw = $derived(closed ? closedWords(closed) : null);
   /** The empty sentence, one per period: "No trades in the last day." */
   const noneWords = $derived(`No trades ${shell.period === 'month' ? (when || periodWords('month')) : periodWords(shell.period)}.`);
 
   // ---- the card: closed trades, made after costs against costs on closed trades ---------------------------------
   const cardParts = $derived.by<CostPart[]>(() => {
     if (!closed || view !== 'ready' || !closed.trades) return [];
-    const c: CostPart = { key: 'impact', label: 'Costs on closed trades', value: closed.cost_sol };
-    if (closed.net_sol >= 0) return [{ key: 'ink', label: 'Kept', value: closed.net_sol }, c];
-    if (closed.before_costs_sol > 0) return [{ key: 'ink', label: 'Made before costs', value: closed.before_costs_sol }, c];
+    // The same rounding as the sentence (closedWords): when the two parts add up to the figure they are rounded
+    // together; otherwise each keeps the figure's decimals on its own.
+    const d = cw?.adds ? undefined : cw?.d;
+    const c: CostPart = { key: 'impact', label: 'Costs on closed trades', value: closed.cost_sol, d };
+    if (closed.net_sol >= 0) return [{ key: 'ink', label: 'Kept', value: closed.net_sol, d }, c];
+    if (closed.before_costs_sol > 0) return [{ key: 'ink', label: 'Made before costs', value: closed.before_costs_sol, d }, c];
     return [{ key: 'ink', label: 'Lost before costs', value: -closed.before_costs_sol }, c];
   });
   const cardSub = $derived(
@@ -276,7 +274,8 @@
       {:else if sum && closed}
         {#if partial}Tare stopped reading after <span class="plain"><Fig value={wallet?.txs_read ?? null} d={0} /></span> of <span class="plain"><Fig value={wallet?.txs_total ?? null} d={0} /></span> transactions. What was read is below.
         {:else if !closed.trades}This wallet sold no token in full {when}, so it has no closed trades yet. Costs on all its trades were <Fig>{num(sum.money.all.cost_sol_all, solD(sum.money.all.cost_sol_all))} SOL</Fig>.
-        {:else}This wallet's {num(closed.trades)} closed trades {closed.net_sol < 0 ? 'lost' : 'made'} <span class="plain"><Fig>{num(Math.abs(closed.net_sol), solD(closed.net_sol))} SOL</Fig></span> {when}. Costs {closed.net_sol < 0 ? 'were' : 'took'} <Fig>{num(closed.cost_sol, solD(closed.cost_sol))} SOL</Fig>{tookWords}{/if}
+        {:else if closed.net_sol < 0}This wallet's {num(closed.trades)} closed trades lost <span class="plain"><Fig>{cw?.net} SOL</Fig></span> {when}. Costs were <Fig>{cw?.cost} SOL</Fig> of that.
+        {:else}This wallet's {num(closed.trades)} closed trades made <span class="plain"><Fig>{cw?.net} SOL</Fig></span> {when}, after <Fig>{cw?.cost} SOL</Fig> of costs.{/if}
       {/if}
     </Lede>
   {/snippet}

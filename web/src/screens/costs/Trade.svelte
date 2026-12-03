@@ -12,7 +12,7 @@
   import StateChip from '../../lib/components/StateChip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
-  import { num, plural, short, usd } from '../../lib/format';
+  import { num, plural, short, usd, THIN } from '../../lib/format';
   import { FEE_WORDS, PART_HELP, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
 
   let { swap, detail, error = null, onclose: onmoment }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void } = $props();
@@ -80,12 +80,13 @@
           {#each parts as [k, v], i (k)}
             <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" key={PART_HELP[k]} />{#if v < 0}<span class="fav">in your favour</span>{/if}</dt><dd><span class="fig"><span class="fig-v">{pw[i]}</span><span class="fig-u"> SOL</span></span></dd></div>
           {/each}
-          {#if yourWay > 0}<div class="rows-r way"><dt>The price moved <span class="fig">{num(yourWay, d)} SOL</span> your way before your trade landed.</dt><dd></dd></div>{/if}
         {:else}
           <div class="rows-r"><dt>Working out the split</dt><dd><Fig value={null} /></dd></div>
         {/if}
         <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={x.cost_sol} {d} unit="SOL" /></dd></div>
       </dl>
+      <!-- A price move in the trade's favour is said under the rows, never as a row with a minus (HANDOFF, cost breakdown) -->
+      {#if detail && yourWay > 0}<p class="note way">The price moved <span class="fig">{partWords(yourWay, d)}{THIN}SOL</span> your way before your trade landed, so the cost is that much lower.</p>{/if}
     </section>
     <div class="btn-row">
       <Button glyph="scan-search" onclick={onmoment}>See the price around this trade</Button>
@@ -137,7 +138,7 @@
   .split { margin-top: 16px; }
   .bar { padding: 0 0 8px; display: flex; }
   .bar :global(.cbar) { flex: 1; }
-  .way dt { color: var(--fg-muted); white-space: normal; }
+  .way { margin: 10px 0 0; }
   .fav { font-size: var(--text-caption); color: var(--fg-faint); margin-left: 4px; }
   .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
   .err-line { color: var(--danger); font-size: var(--text-small); }
