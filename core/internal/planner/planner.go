@@ -100,16 +100,9 @@ func Fit(ps []Point) (Model, error) {
 	}
 	ps = append([]Point(nil), ps...)
 	sort.Slice(ps, func(i, j int) bool { return ps[i].SizeSOL < ps[j].SizeSOL })
-	nb := len(ps) / 5
-	if nb > 8 {
-		nb = 8
-	}
-	if nb < 2 {
-		nb = 2
-	}
 	var bands []Band
-	for b := 0; b < nb; b++ {
-		part := ps[b*len(ps)/nb : (b+1)*len(ps)/nb]
+	for _, cut := range bandCuts(len(ps)) {
+		part := ps[cut[0]:cut[1]]
 		sizes := make([]float64, len(part))
 		costs := make([]float64, len(part))
 		for i, p := range part {
@@ -131,6 +124,28 @@ func Fit(ps []Point) (Model, error) {
 		bands[i].HighBps = math.Max(high[i], mid[i])
 	}
 	return Model{Bands: bands, Trades: len(ps)}, nil
+}
+
+// MinBand is the fewest trades in one band.
+const MinBand = 5
+
+// bandCuts splits n trades sorted by size into bands that halve towards the
+// large end (the smaller half, then the next quarter, and so on), since
+// trade sizes are heavy-tailed and the large trades are the ones a plan is
+// about. The last band takes what is left once a half would be too small.
+func bandCuts(n int) [][2]int {
+	var cuts [][2]int
+	lo := 0
+	for {
+		rest := n - lo
+		half := rest / 2
+		if half < MinBand || rest-half < MinBand || len(cuts) == 9 {
+			cuts = append(cuts, [2]int{lo, n})
+			return cuts
+		}
+		cuts = append(cuts, [2]int{lo, lo + half})
+		lo += half
+	}
 }
 
 // Estimate is the cost of a size, read off the fit.

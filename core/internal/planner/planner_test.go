@@ -82,3 +82,20 @@ func TestIsotonic(t *testing.T) {
 		}
 	}
 }
+
+func TestBandsHalveTowardsLargeTrades(t *testing.T) {
+	for _, n := range []int{10, 11, 37, 120, 1500} {
+		cuts := bandCuts(n)
+		if cuts[0][0] != 0 || cuts[len(cuts)-1][1] != n {
+			t.Fatalf("n %d: %v", n, cuts)
+		}
+		for i, c := range cuts {
+			if c[1]-c[0] < MinBand || (i > 0 && c[0] != cuts[i-1][1]) {
+				t.Fatalf("n %d: %v", n, cuts)
+			}
+		}
+		if n >= 120 && len(cuts) < 4 {
+			t.Fatalf("n %d: only %d bands", n, len(cuts))
+		}
+	}
+}
