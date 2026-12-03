@@ -2,6 +2,7 @@ package fixture
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/mide-clp/tare/internal/planner"
 	"github.com/mide-clp/tare/internal/store"
 	"github.com/mide-clp/tare/internal/testdb"
+	"github.com/mide-clp/tare/internal/tokencheck"
 )
 
 // The newest committed replay set replays offline to a ready wallet, with no
@@ -95,5 +97,33 @@ func TestNewestSetReplays(t *testing.T) {
 	t.Logf("planner: %d of %d traded tokens have enough recorded trades", enough, len(ms))
 	if enough == 0 {
 		t.Error("the planner can answer for no token in the recording")
+	}
+
+	// Check a token answers for every token the wallet traded, and says
+	// sample only for any other
+	src := tokencheck.Sources{CG: c, Chain: r, Now: func() time.Time { return now }}
+	all, _ := db.Query(ctx, `select distinct mint from swaps where wallet_id = $1`, id)
+	var traded []string
+	for all.Next() {
+		var m string
+		_ = all.Scan(&m)
+		traded = append(traded, m)
+	}
+	all.Close()
+	verdicts := map[string]int{}
+	for _, mint := range traded {
+		rep, err := tokencheck.Run(ctx, src, mint)
+		if err != nil {
+			if !m.Synthetic {
+				t.Errorf("token check %s: %v", mint, err)
+			}
+			continue
+		}
+		verdicts[rep.Verdict]++
+		t.Logf("  %-12s %s | %s", rep.Symbol, rep.Sentence, rep.Tally)
+	}
+	t.Logf("token checks: %v of %d traded tokens", verdicts, len(traded))
+	if _, err := tokencheck.Run(ctx, src, "7777777777777777777777777777777777777777777"); !errors.Is(err, tokencheck.ErrSampleOnly) {
+		t.Errorf("a token outside the sample: %v", err)
 	}
 }
