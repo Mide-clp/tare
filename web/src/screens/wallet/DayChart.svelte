@@ -35,6 +35,18 @@
   const px = (v: number) => Math.round(v) + 0.5;
   const bw = $derived(Math.max(3, Math.floor((box.w / n) * 0.5)));
   const every = $derived(hand ? 10 : 5);
+  /** day labels on the 1st and every 5th (10th on the phone), never closer than 44 px (28 on the phone) */
+  const dayTicks = $derived.by(() => {
+    const out: number[] = [];
+    days.forEach((d, i) => {
+      const dd = new Date(d.day + 'T00:00:00Z').getUTCDate();
+      if (!(dd === 1 || dd % every === 0)) return;
+      const prev = out[out.length - 1];
+      if (prev != null && x(i) - x(prev) < (hand ? 28 : 44)) { if (dd === 1) out[out.length - 1] = i; return; }
+      out.push(i);
+    });
+    return out;
+  });
   const line = $derived(bal.map((v, i) => (v == null ? null : [x(i), yb(v)] as const)).filter((p): p is readonly [number, number] => !!p));
   const path = $derived(line.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(''));
   const ink = firstView(untrack(() => inkKey));
@@ -57,14 +69,12 @@
       {/each}
       {#if showBal}
         {#each B.list as v (v)}<text x={box.x + box.w + 10} y={yb(v) + 4}>{num(v, B.step < 1 ? 1 : 0)}</text>{/each}
-        <text class="ax-unit" x={w - 8} y={box.y - 18} text-anchor="end">Balance, SOL</text>
+        <text class="ax-unit" x={w - 52} y={box.y - 18} text-anchor="end">Balance, SOL</text>
       {/if}
       <text class="ax-unit" x="12" y={box.y - 18}>In and out, SOL</text>
-      {#each days as d, i (d.day)}
-        {@const dd = new Date(d.day + 'T00:00:00Z').getUTCDate()}
-        {#if i === 0 || dd === 1 || dd % every === 0}
-          <text x={x(i)} y={box.y + box.h + 20} text-anchor="middle">{hand ? String(dd) : dayMonth(d.day + 'T00:00:00Z')}</text>
-        {/if}
+      {#each dayTicks as i (i)}
+        {@const dd = new Date(days[i].day + 'T00:00:00Z').getUTCDate()}
+        <text x={x(i)} y={box.y + box.h + 20} text-anchor="middle">{hand ? String(dd) : dayMonth(days[i].day + 'T00:00:00Z')}</text>
       {/each}
       {#if picked >= 0 && picked < days.length}
         <rect class="wl-daybg" x={x(picked) - bw / 2 - 5} y={box.y} width={bw + 10} height={box.h} rx="6" />

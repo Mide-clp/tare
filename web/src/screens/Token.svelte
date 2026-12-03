@@ -116,7 +116,7 @@
   $effect(() => { const q = { swap: picked, range: rangeSet }; untrack(() => router.setQuery(q)); });
   // a new token clears the picked trade
   let lastMint: string | null | undefined = undefined;
-  $effect(() => { const m = mint; untrack(() => { if (lastMint !== undefined && m !== lastMint) { picked = null; rangeSet = null; } lastMint = m; }); });
+  $effect(() => { const m = mint; untrack(() => { if (lastMint && m && m !== lastMint) { picked = null; rangeSet = null; } if (m) lastMint = m; }); });
 
   function pick(sig: string | null, via: 'pointer' | 'key' = 'pointer') { picked = sig; if (sig && via === 'pointer') sheet = true; }
   function moment() { if (sel && sel.status === 'priced') router.go(`#/costs?swap=${encodeURIComponent(sel.signature)}&close=1`); }

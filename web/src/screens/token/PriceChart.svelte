@@ -74,7 +74,7 @@
         <text x={box.x - 10} y={y(v) + 4} text-anchor="end">{yl(v)}</text>
       {/each}
       <text class="ax-unit" x={box.x - 10} y={box.y - 22} text-anchor="end">Price</text>
-      {#each xticks as k (k.t)}<text x={x(k.t)} y={box.y + box.h + 20} text-anchor="middle">{k.l}</text>{/each}
+      {#each xticks.filter((k) => !(sel && selIn && Math.abs(x(k.t) - x(+new Date(sel.at))) < 60)) as k (k.t)}<text x={x(k.t)} y={box.y + box.h + 20} text-anchor="middle">{k.l}</text>{/each}
       {#if !shown.length}
         <text class="lbl-m" x={box.x + 10} y={box.y + 16}>{swaps.length ? 'No trade in this view. Try a longer one.' : `No ${sym} trades yet.`}</text>
       {/if}
