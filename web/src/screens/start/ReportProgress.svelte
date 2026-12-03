@@ -1,0 +1,148 @@
+<!--
+  The report the user just asked for, while Tare makes it (HANDOFF section 5, Check a wallet: queued, reading, error).
+  Polls GET /api/wallets/{id} every 2 s until it is ready or failed: status, queue_position, txs_read, txs_total,
+  swaps_found, swaps_priced, max_txs, status_note. "Try now" on a failed read is POST /api/wallets/{id}/refresh.
+  Ready: "Open the report" picks it for the wallet pages and goes to What it cost.
+-->
+<script lang="ts">
+  import { Button } from '@platform/ui/components';
+  import Icon from '../../lib/components/Icon.svelte';
+  import StateChip from '../../lib/components/StateChip.svelte';
+  import { api, ApiError, getWallet, seg, type Wallet } from '../../lib/api';
+  import { session } from '../../lib/session.svelte';
+  import { router } from '../../lib/router.svelte';
+  import { toast } from '../../lib/toast.svelte';
+  import { num, plural, short } from '../../lib/format';
+  import { statusLook, working } from './reports';
+
+  let { id, initial = null, onclose }: { id: string; initial?: Wallet | null; onclose?: () => void } = $props();
+
+  let w = $state<Wallet | null>(null);
+  let error = $state<string | null>(null);
+  let retrying = $state(false);
+  let tick = $state(0);
+  $effect(() => { if (initial && initial.id === id && !w) w = initial; });
+
+  $effect(() => {
+    const rid = id;
+    void tick;
+    let live = true;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const ctl = new AbortController();
+    async function poll() {
+      try {
+        const next = await getWallet(rid, { signal: ctl.signal });
+        if (!live) return;
+        const was = w?.status;
+        w = next; error = null;
+        if (was && was !== next.status && next.status === 'ready') void session.refresh();
+        if (working(next)) t = setTimeout(poll, 2000);
+      } catch (e) {
+        if (!live || (e as Error).name === 'AbortError') return;
+        error = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.';
+        if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) t = setTimeout(poll, 5000);
+      }
+    }
+    void poll();
+    return () => { live = false; clearTimeout(t); ctl.abort(); };
+  });
+
+  const look = $derived(w ? statusLook(w) : null);
+  const name = $derived(w ? w.label || short(w.address) : '');
+  const frac = $derived.by(() => {
+    if (!w) return null;
+    if (w.status === 'reading') return w.txs_total > 0 ? Math.min(1, w.txs_read / w.txs_total) : null;
+    if (w.status === 'pricing') return w.swaps_found > 0 ? Math.min(1, w.swaps_priced / w.swaps_found) : null;
+    if (w.status === 'ready') return 1;
+    return null;
+  });
+  const title = $derived(!w ? 'Checking this wallet'
+    : w.status === 'queued' ? 'In line'
+    : w.status === 'reading' ? 'Reading this wallet'
+    : w.status === 'pricing' ? 'Checking prices'
+    : w.status === 'ready' ? 'This wallet is ready'
+    : w.status === 'error' ? 'This wallet could not be read just now'
+    : 'Checking this wallet');
+
+  function open() {
+    if (!w) return;
+    session.useWallet(w.id);
+    router.go('#/costs');
+  }
+  async function retry() {
+    if (!w) return;
+    retrying = true;
+    try {
+      w = await api.post<Wallet>(`/api/wallets/${seg(w.id)}/refresh`);
+      toast('Trying again.');
+      tick += 1;
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : 'That did not work. Try again.');
+    } finally { retrying = false; }
+  }
+</script>
+
+<section class="card prog-card" aria-label="The wallet you asked for" data-status={w?.status ?? 'loading'}>
+  {#if w?.status === 'error'}
+    <div class="err" role="alert">
+      <p class="err-t"><Icon name="triangle-alert" size={16} />{title}</p>
+      <p>{w.status_note || 'Tare could not read its transactions.'}</p>
+      <Button variant="neutral" glyph="rotate-cw" pending={retrying} pendingLabel="Trying" onclick={retry}>Try now</Button>
+    </div>
+  {:else}
+    <div class="pc-head">
+      <div>
+        <p class="pc-k"><span class:mono={!w?.label}>{name}</span></p>
+        <h2 class="card-t" aria-live="polite">{title}</h2>
+      </div>
+      {#if look}<StateChip tone={look.tone} icon={look.icon}>{look.word}</StateChip>{/if}
+    </div>
+
+    {#if !w}
+      <p class="note">{#if error}{error}{:else}<span class="ring" role="img" aria-label="Loading"></span> Asking Tare{/if}</p>
+    {:else if w.status === 'queued'}
+      <p class="note">{w.queue_position ? `${plural(w.queue_position, 'wallet')} ${w.queue_position === 1 ? 'is' : 'are'} being checked before yours.` : 'Yours is next.'} You can leave this page; the report keeps going.</p>
+    {:else}
+      {#if w.status !== 'ready'}<p class="note">You can leave this page; the report keeps going.</p>{/if}
+      <div class="bar" class:busy={frac == null} role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={frac == null ? undefined : Math.round(frac * 100)}>
+        <span style:width={frac == null ? undefined : `${frac * 100}%`}></span>
+      </div>
+      <dl class="rows">
+        <div class="rows-r"><dt>Transactions read</dt><dd><span class="fig">{num(w.txs_read)}</span>{#if w.txs_total}<span class="muted">of {num(w.txs_total)}</span>{/if}</dd></div>
+        <div class="rows-r"><dt>Trades found</dt><dd class="fig">{num(w.swaps_found)}</dd></div>
+        <div class="rows-r"><dt>Prices checked</dt><dd><span class="fig">{num(w.swaps_priced)}</span>{#if w.swaps_found}<span class="muted">of {num(w.swaps_found)}</span>{/if}</dd></div>
+      </dl>
+      {#if w.max_txs && w.txs_total >= w.max_txs}
+        <p class="note">Tare reads the latest {num(w.max_txs)} transactions of a wallet.</p>
+      {/if}
+      {#if w.status === 'ready'}
+        <div class="pc-act">
+          <Button variant="primary" glyph="arrow-right" onclick={open}>Open the report</Button>
+          {#if onclose}<Button variant="ghost" onclick={onclose}>Check another wallet</Button>{/if}
+        </div>
+      {/if}
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .prog-card { padding: var(--space-card); }
+  .prog-card[data-status="error"] { padding: 0; border: 0; background: none; box-shadow: none; }
+  .prog-card .err { max-width: none; }
+  .pc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .pc-k { margin: 0 0 2px; font-size: var(--text-small); color: var(--fg-muted); }
+  .note { margin: 0; display: flex; gap: 8px; align-items: center; }
+  .bar { height: 8px; border-radius: 4px; background: var(--bg-sunk); margin: 14px 0 8px; overflow: hidden; position: relative; }
+  .bar span { display: block; height: 100%; background: var(--primary); border-radius: 4px; }
+  .bar.busy span { width: 30%; }
+  @media (prefers-reduced-motion: no-preference) {
+    .bar span { transition: width 320ms var(--ease-in-place, ease); }
+    .bar.busy span { animation: pc-slide 1.4s ease-in-out infinite; }
+  }
+  @keyframes pc-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  .pc-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  @media (width < 1024px) {
+    .pc-act { flex-direction: column; }
+    .pc-act :global(.btn-wrap), .pc-act :global(.btn) { width: 100%; }
+  }
+</style>
