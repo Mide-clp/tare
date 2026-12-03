@@ -36,7 +36,7 @@
   import HelpMark from '../lib/components/HelpMark.svelte';
   import { MINUS, dayMonth, num, plural, signed, short, windowWords } from '../lib/format';
   import {
-    closedWords, dOf, feeWord, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
+    closedWords, dOf, feeWord, feesTogether, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
     whenWords, type TokenRow,
   } from './wallet/data';
 
@@ -333,7 +333,7 @@
       {:else if view === 'error'}Nothing is guessed in place of what is missing.
       {:else if tab === 'flow'}<span class="lg"><i class="sw" style:background="var(--border-strong)"></i>SOL in<HelpMark label="SOL in" kind="legend" /></span><span class="lg"><i class="sw" style:background="var(--border)"></i>SOL out<HelpMark label="SOL out" kind="legend" /></span>{#if showBal}<span class="lg"><i class="sw" style:background="var(--fg)"></i>Balance at the end of each day<HelpMark label="Balance at the end of each day" kind="legend" /></span>{/if}
       {:else if tab === 'token'}What each token’s sales made or lost after costs, in SOL. They add up to the figure above. Trades and costs count every trade of the token, sold or not. <CoinGeckoAttribution variant="compact" />
-      {:else if tab === 'fees'}{@const all = fees.reduce((a, f) => a + f.sol, 0)}Every network fee and tip this wallet paid, by kind. Together <Fig>{sol(all)}</Fig>.
+      {:else if tab === 'fees'}Every network fee and tip this wallet paid, by kind. Together <Fig>{feesTogether(sum, costs)}</Fig>.
       {:else}SOL this wallet sent to the left, SOL it got to the right, outside of trades. Tare keeps a scrambled code for each, never the address.{/if}
     {/snippet}
   </Stage>

@@ -4,7 +4,14 @@
  * The shapes themselves are shared (lib/types.ts, re-exported by lib/api.ts).
  */
 import { api, seg, type Range, type Summary, type Costs, type TokenView, type Swap, type SwapDetail, type TokenResult, type Wallet } from '../../lib/api';
-import { MINUS, dayMonth, num, partsAt, short, solD } from '../../lib/format';
+import { MINUS, THIN, dayMonth, num, partWords, partsAt, short, sol, solD } from '../../lib/format';
+
+/** The network fees and tips together, at the decimals of What it cost's card for the same period (its parts follow
+ *  its total), so the same total reads the same on both pages: "under 0.01 SOL" beside a 16.18 SOL card. */
+export function feesTogether(sum: Summary | null, costs: Costs | null): string {
+  const all = (sum?.fees ?? []).reduce((a, f) => a + f.sol, 0), card = costs?.totals?.cost_sol;
+  return all === 0 || !card ? sol(all) : `${partWords(all, solD(card))}${THIN}SOL`;
+}
 
 /** The period switch (Day, Week, Month) as from= and to= on the report's window; Month is the whole window. */
 export function periodQuery(w: Wallet | null, period: 'day' | 'week' | 'month'): string {

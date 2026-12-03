@@ -12,7 +12,7 @@
   import Result from './Result.svelte';
   import { dateLong, num, plural, signed, sol, THIN, usd } from '../../lib/format';
   import type { Costs, Summary, Wallet } from '../../lib/api';
-  import { clock, closedWords, dOf, feeWord, KIND_WORDS, sign, stateWord, type TokenRow } from './data';
+  import { clock, closedWords, dOf, feeWord, feesTogether, KIND_WORDS, sign, stateWord, type TokenRow } from './data';
 
   type Who = Summary['by_counterparty'][number];
   type Fee = Summary['fees'][number];
@@ -125,7 +125,7 @@
       </dl>
       <p class="note">{fw.about}</p>
     {:else}
-      {@render title(sol(feeSum), `Paid ${when}, all kinds together.`)}
+      {@render title(feesTogether(sum, costs), `Paid ${when}, all kinds together.`)}
       <p class="note">Network fees and tips are paid on every transaction. Pool fees are paid inside each trade, so they are part of what costs took.</p>
       <p class="note">Pick a row to see one kind.</p>
     {/if}
