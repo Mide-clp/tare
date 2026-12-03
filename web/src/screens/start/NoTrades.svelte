@@ -1,29 +1,34 @@
 <!--
   NoTrades: the empty state of a wallet page (What it cost, Your wallet) when the wallet made no trades in the period
-  (review finding 15). No zero figure and no chart: one card with the next step (Check another wallet, once; See the
-  last month when a shorter period is on), then the sample wallet's answer as Start shows it.
+  (design review finding 15, product review finding 10). The page's verdict says what did not happen ("No trades in
+  the last day."); this adds no zero figure and no chart: one card with one action (See the last month when a
+  shorter period is on, else Check another wallet when Tare can read new wallets), then the sample wallet's answer as
+  Start shows it, unless the page is already on the sample wallet. Props: sample (the page shows the sample wallet).
 -->
 <script lang="ts">
   import { Button } from '@platform/ui/components';
+  import { session } from '../../lib/session.svelte';
   import { shell } from '../../lib/shell/shell.svelte';
   import ExampleAnswer from './ExampleAnswer.svelte';
+
+  let { sample = false }: { sample?: boolean } = $props();
+  const action = $derived(shell.period !== 'month' ? 'month' : session.status?.can_add_wallet ? 'another' : null);
 </script>
 
 <div class="nt">
-  <section class="card card-pad nt-card" aria-label="No trades">
-    <p class="nt-t">Paste another address to see what its trades cost, or look at the sample wallet below.</p>
-    <div class="nt-act">
-      <Button variant="primary" glyph="arrow-right" href="#/start">Check another wallet</Button>
-      {#if shell.period !== 'month'}<Button variant="neutral" onclick={() => (shell.period = 'month')}>See the last month</Button>{/if}
-    </div>
-  </section>
-  <ExampleAnswer />
+  {#if action}
+    <section class="card card-pad nt-card" aria-label="What to do next">
+      <p class="nt-t">{action === 'month' ? 'The last month may have trades to show.' : 'Paste another address to see what its trades cost.'}</p>
+      {#if action === 'month'}<Button variant="primary" onclick={() => (shell.period = 'month')}>See the last month</Button>
+      {:else}<Button variant="primary" glyph="arrow-right" href="#/start">Check another wallet</Button>{/if}
+    </section>
+  {/if}
+  {#if !sample}<ExampleAnswer />{/if}
 </div>
 
 <style>
   .nt { display: flex; flex-direction: column; gap: 20px; max-width: 760px; }
   .nt-card { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
   .nt-t { margin: 0; max-width: 46ch; }
-  .nt-act { display: flex; gap: 8px; flex-wrap: wrap; }
-  @media (width < 1024px) { .nt { gap: 16px; } .nt-act, .nt-act :global(.btn-wrap), .nt-act :global(.btn) { width: 100%; } }
+  @media (width < 1024px) { .nt { gap: 16px; } .nt-card :global(.btn-wrap), .nt-card :global(.btn) { width: 100%; } }
 </style>
