@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"os"
 	"strings"
 	"testing"
@@ -44,6 +45,20 @@ func TestPnLCheckOnTheSyntheticWallet(t *testing.T) {
 	e := setup(t)
 	a := e.person(t)
 	wl := a.add(e.world.Wallet)
+	// read again without the visitor's lookup cap: the refresh retries the
+	// swaps the cap left out, so some positions have a complete basis
+	ctx := context.Background()
+	if _, err := e.engine.DB.Exec(ctx, `update wallets set max_cg_calls = 0 where token = $1`, wl.Token); err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	_ = e.engine.DB.QueryRow(ctx, `select id from wallets where token = $1`, wl.Token).Scan(&id)
+	if err := e.engine.Refresh(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.engine.RunUntilIdle(ctx); err != nil {
+		t.Fatal(err)
+	}
 	var out struct {
 		Status string    `json:"status"`
 		Words  string    `json:"words"`
@@ -67,8 +82,8 @@ func TestPnLCheckOnTheSyntheticWallet(t *testing.T) {
 			t.Errorf("%s not compared and no reason", r.Mint)
 		}
 	}
-	if found == 0 {
-		t.Fatal("nothing matched CoinGecko's list")
+	if found == 0 || out.Totals.Tokens == 0 {
+		t.Fatalf("nothing compared: %s", out.Words)
 	}
 }
 

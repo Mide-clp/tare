@@ -76,6 +76,22 @@ func TestCallCapLeavesTheRestOut(t *testing.T) {
 	if spent != 0 {
 		t.Errorf("refresh kept %d spent calls", spent)
 	}
+	// with the cap lifted, the refresh prices what the cap left out, and the
+	// cost-basis rows get their dollar values
+	if _, err := db.Exec(ctx, `update wallets set max_cg_calls = 0 where id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.RunUntilIdle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var stillCapped, nullBasis, pricedAfter int
+	_ = db.QueryRow(ctx, `select (select count(*) from swaps where wallet_id = $1 and left_out_reason = 'call_budget'),
+		(select count(*) from position_log p join swaps s on s.wallet_id = p.wallet_id and s.signature = p.signature and s.mint = p.mint
+			where p.wallet_id = $1 and s.status = 'priced' and p.usd is null),
+		(select count(*) from swaps where wallet_id = $1 and status = 'priced')`, id).Scan(&stillCapped, &nullBasis, &pricedAfter)
+	if stillCapped != 0 || nullBasis != 0 || pricedAfter <= priced {
+		t.Errorf("after refresh: %d still capped, %d priced swaps with no basis value, %d priced (was %d)", stillCapped, nullBasis, pricedAfter, priced)
+	}
 }
 
 // With a cap the newest swaps are the ones priced.

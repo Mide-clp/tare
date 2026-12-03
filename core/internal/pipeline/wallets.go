@@ -66,6 +66,27 @@ func (e *Engine) AddWallet(ctx context.Context, address, label string, demo bool
 
 // Refresh queues a read of what is new.
 func (e *Engine) Refresh(ctx context.Context, id int64) error {
-	_, err := e.DB.Exec(ctx, `update wallets set status = 'queued', status_note = null, cg_calls_this_read = 0, cross_check = null, pnl_check = null, updated_at = now() where id = $1 and status in ('ready','error')`, id)
-	return err
+	tx, err := e.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `update wallets set status = 'queued', status_note = null, cg_calls_this_read = 0, cross_check = null, pnl_check = null, updated_at = now() where id = $1 and status in ('ready','error')`, id)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	// A fresh allowance retries the swaps the last read's cap left out: their
+	// placeholder cost-basis rows (no dollar value) and empty benchmarks go,
+	// and pricing writes them again.
+	if _, err := tx.Exec(ctx, `delete from position_log p using swaps s where s.wallet_id = $1 and s.left_out_reason = 'call_budget'
+		and p.wallet_id = $1 and p.signature = s.signature and p.mint = s.mint`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `delete from benchmarks b using swaps s where s.wallet_id = $1 and s.left_out_reason = 'call_budget' and b.swap_id = s.id`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `update swaps set status = 'pending', left_out_reason = null where wallet_id = $1 and left_out_reason = 'call_budget'`, id); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
