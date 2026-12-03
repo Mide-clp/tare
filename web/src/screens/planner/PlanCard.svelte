@@ -13,10 +13,12 @@
   import HelpMark from '../../lib/components/HelpMark.svelte';
 
   type Way = { label: string; value: number | null; on: boolean };
-  let { value, none, d = 3, sub = [], ways = [], saves, action, notes, subject }: {
-    value: number | null; none?: string; d?: number; sub?: string[]; ways?: Way[]; saves?: { label: string; value: number } | null;
+  let { value, none, d = 3, fmt, sub = [], ways = [], saves, action, notes, subject }: {
+    value: number | null; none?: string; d?: number; fmt?: (v: number) => string; sub?: string[]; ways?: Way[]; saves?: { label: string; value: number } | null;
     action?: Snippet; notes?: Snippet; subject?: string;
   } = $props();
+  /** A figure without its unit: the screen's precision rule when given, else d decimals. */
+  const f = (v: number) => (fmt ? fmt(v) : num(v, d));
 
   const max = $derived(Math.max(...ways.map((w) => w.value ?? 0), 1e-12));
   let settling = $state(false);
@@ -33,7 +35,7 @@
     <span class="hero">
       {#if none}<span class="none">{none}</span>
       {:else if value == null}<span class="ring big" role="img" aria-label="Not known yet"></span>
-      {:else}<span class="fig-v">{num(value, d)}</span><span class="fig-u">{THIN}SOL</span>{/if}
+      {:else}<span class="fig-v">{f(value)}</span><span class="fig-u">{THIN}SOL</span>{/if}
     </span>
     {#if sub.length}<p class="sub">{#each sub as s, i (i)}<span>{s}</span>{/each}</p>{/if}
   </div>
@@ -43,14 +45,14 @@
       {#each ways as w (w.label)}
         <li class:on={w.on}>
           <span class="wl">{w.label}<HelpMark label={w.label} kind="legend" /></span>
-          <span class="track" role="img" aria-label="{w.label}: {w.value == null ? 'not known' : `${num(w.value, d)} SOL`}">
+          <span class="track" role="img" aria-label="{w.label}: {w.value == null ? 'not known' : `${f(w.value)} SOL`}">
             {#if w.value != null}<span class="bar" style:width="{Math.max(1.5, (Math.max(0, w.value) / max) * 100)}%"></span>{/if}
           </span>
-          <span class="fig wv">{#if w.value == null}<span class="ring" role="img" aria-label="Not known yet"></span>{:else}<span class="fig-v">{num(w.value, d)}</span><span class="fig-u">{THIN}SOL</span>{/if}</span>
+          <span class="fig wv">{#if w.value == null}<span class="ring" role="img" aria-label="Not known yet"></span>{:else}<span class="fig-v">{f(w.value)}</span><span class="fig-u">{THIN}SOL</span>{/if}</span>
         </li>
       {/each}
       {#if saves}
-        <li class="total"><span class="wl">{saves.label}<HelpMark label={saves.label} kind="legend" /></span><span></span><span class="fig wv"><span class="fig-v">{num(saves.value, d)}</span><span class="fig-u">{THIN}SOL</span></span></li>
+        <li class="total"><span class="wl">{saves.label}<HelpMark label={saves.label} kind="legend" /></span><span></span><span class="fig wv"><span class="fig-v">{f(saves.value)}</span><span class="fig-u">{THIN}SOL</span></span></li>
       {/if}
     </ul>
   {/if}

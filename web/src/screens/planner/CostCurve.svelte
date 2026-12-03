@@ -1,7 +1,7 @@
 <!--
   Plan a trade's chart (prototype planner.js drawCurve): what each size would cost, as a share of the trade, over a
   size beam with a weight you slide. The line and its shaded band (how far it may be off) come from the API's model;
-  past the largest recent trade the line is dashed (a floor, not a forecast). The reading at the chosen size sits on
+  past the largest recent trade the line is dashed (the real cost is likely higher). The reading at the chosen size sits on
   the line with its value at the axis; with `split` on, the size of each of the smaller trades sits on the same line.
   Pointer: press and drag anywhere in the well, the weight follows and settles where you let go (520 ms spring; at
   once under reduced motion). Keys: the weight is a slider (Left and Right, or [ and ], step through sizes; Home and
@@ -10,7 +10,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { at, curve as curveOf, STEPS, sizeWords, type Band, type Split } from './model';
-  import { pct, num } from '../../lib/format';
+  import { pct as pctTick, num } from '../../lib/format';
+  import { pct } from '../figures';
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { reducedMotion } from '../../lib/theme.svelte';
 
@@ -88,11 +89,11 @@
   const weightText = $derived(`${sizeWords(size)} SOL`);
   const ww = $derived(Math.ceil(weightText.length * 6.6) + 22);
   const tw = (t: string) => Math.ceil(t.length * 6.3) + 18;
-  const readText = $derived(pct(reading.cost_bps));
+  const readText = $derived(reading.cost_bps <= 0 ? 'Fair price or better' : pct(reading.cost_bps));
   const readW = $derived(tw(readText) - 4);
   const splitX = $derived(split ? x(Math.max(split.size_sol_each, X0)) : 0);
   const splitY = $derived(split ? y(split.cost_bps) : 0);
-  const splitText = $derived(split ? `Each of ${split.trades}: ${pct(split.cost_bps)}` : '');
+  const splitText = $derived(split ? `Each of ${split.trades}: ${split.cost_bps <= 0 ? 'fair price or better' : pct(split.cost_bps)}` : '');
   const splitW = $derived(tw(splitText));
   const wx = $derived(Math.min(Math.max(pX - ww / 2, 4), w - ww - 4));
 
@@ -135,7 +136,7 @@
       <defs><clipPath id="cc-clip"><rect x={box.x} y={box.y - 2} width={box.w} height={box.h + 4} /></clipPath></defs>
       {#each yTicks as v (v)}
         <line class="grid-line" x1={box.x} x2={box.x + box.w} y1={px(y(v))} y2={px(y(v))} />
-        {#if Math.abs(y(v) - pY) > 14}<text x={box.x - 10} y={y(v) + 4} text-anchor="end">{pct(v, 0)}</text>{/if}
+        {#if Math.abs(y(v) - pY) > 14}<text x={box.x - 10} y={y(v) + 4} text-anchor="end">{pctTick(v, 0)}</text>{/if}
       {/each}
       <text class="ax-unit" x={box.x - 10} y={box.y - 10} text-anchor="end">Cost</text>
       <g clip-path="url(#cc-clip)">
@@ -145,7 +146,7 @@
       </g>
       {#if lastBand < X1 && x(lastBand) < box.x + box.w - 40}
         <line class="cc-edge" x1={px(x(lastBand))} x2={px(x(lastBand))} y1={box.y} y2={by - 10} />
-        {#if !hand}<text class="lbl-m" x={x(lastBand) + 8} y={box.y + 12}>Beyond recent trades</text>{/if}
+        {#if !hand}<text class="lbl-m" x={x(lastBand) + 8} y={box.y + 12}>Bigger than any recent trade</text>{/if}
       {/if}
       <!-- the reading: two soft guides to the point, its value at the axis -->
       <line class="cc-guide" x1={px(pX)} x2={px(pX)} y1={pY + 8} y2={by - 10} />
@@ -170,7 +171,7 @@
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <rect class="hit" x={box.x - 12} y={box.y} width={box.w + 24} height={h - box.y} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} />
       <g class="cc-poise" role="slider" tabindex="0" aria-label="Trade size" aria-valuemin={X0} aria-valuemax={X1} aria-valuenow={size}
-        aria-valuetext="{weightText}, would cost {pct(at(bands, size).cost_bps)} of the trade" onkeydown={key}>
+        aria-valuetext="{weightText}, would cost {at(bands, size).cost_bps <= 0 ? 'nothing, the fair price or better' : `${pct(at(bands, size).cost_bps)} of what you would trade`}" onkeydown={key}>
         <circle class="cc-knob" cx={pX} cy={by} r="8" />
         <line class="cc-hook" x1={px(pX)} x2={px(pX)} y1={by + 8} y2={by + 14} />
         <rect class="cc-weight" x={Math.round(wx)} y={by + 14} width={ww} height="26" rx="8" />
