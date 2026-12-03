@@ -1,0 +1,207 @@
+<!--
+  Plan a trade's chart (prototype planner.js drawCurve): what each size would cost, as a share of the trade, over a
+  size beam with a weight you slide. The line and its shaded band (how far it may be off) come from the API's model;
+  past the largest recent trade the line is dashed (a floor, not a forecast). The reading at the chosen size sits on
+  the line with its value at the axis; with `split` on, the size of each of the smaller trades sits on the same line.
+  Pointer: press and drag anywhere in the well, the weight follows and settles where you let go (520 ms spring; at
+  once under reduced motion). Keys: the weight is a slider (Left and Right, or [ and ], step through sizes; Home and
+  End go to the ends). The line traces once per session (400 ms), drawn at once under reduced motion.
+-->
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { at, curve as curveOf, STEPS, sizeWords, type Band, type Split } from './model';
+  import { pct, num } from '../../lib/format';
+  import { reducedMotion } from '../../lib/theme.svelte';
+
+  let { bands, size, split, showSplit = false, label, onsize, oncommit, hand = false }: {
+    bands: Band[]; size: number; split: Split | null; showSplit?: boolean; label: string;
+    /** The size while dragging (live) */
+    onsize: (v: number) => void;
+    /** The size where the pointer let go, or a key step */
+    oncommit: (v: number) => void;
+    hand?: boolean;
+  } = $props();
+
+  let w = $state(0), h = $state(0);
+  // Where the weight is drawn; it springs to `size` when the size changes from outside a drag.
+  let shown = $state(untrack(() => size));
+  let dragging = $state(false);
+  let raf = 0;
+  $effect(() => {
+    const to = size;
+    if (dragging || reducedMotion()) { shown = to; return; }
+    if (Math.abs(Math.log(shown) - Math.log(to)) < 1e-9) return;
+    cancelAnimationFrame(raf);
+    const a = Math.log(shown), b = Math.log(to), t0 = performance.now(), dur = 520;
+    const spring = (t: number) => { const c1 = 1.56, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / dur);
+      shown = Math.exp(a + (b - a) * spring(t));
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  });
+
+  const lastBand = $derived(bands[bands.length - 1]?.size_sol ?? 1);
+  // The beam runs from a quarter of the smallest of (the first band, the size) to four times the largest.
+  const X0 = $derived(Math.max(0.001, Math.min(bands[0]?.size_sol ?? 0.1, size) / 2));
+  const X1 = $derived(Math.max(lastBand, size) * 4);
+  const m = $derived({ l: hand ? 44 : 60, r: hand ? 16 : 24, t: 36, b: 66 });
+  const box = $derived({ x: m.l, y: m.t, w: Math.max(10, w - m.l - m.r), h: Math.max(10, h - m.t - m.b) });
+  const lx0 = $derived(Math.log(X0)), lx1 = $derived(Math.log(X1));
+  const x = (v: number) => box.x + ((Math.log(v) - lx0) / (lx1 - lx0)) * box.w;
+  const xInv = (px: number) => Math.exp(lx0 + ((px - box.x) / box.w) * (lx1 - lx0));
+
+  const line = $derived(curveOf(bands, X1, 48).filter((e) => e.size_sol >= X0));
+  const yTop = $derived.by(() => {
+    const hi = Math.max(...line.map((e) => e.high_bps), at(bands, size).cost_bps, 1);
+    const step = hi > 1200 ? 400 : hi > 600 ? 200 : hi > 200 ? 100 : hi > 80 ? 50 : 25;
+    return Math.ceil((hi * 1.08) / step) * step;
+  });
+  const yBottom = $derived(Math.min(0, Math.floor(Math.min(...line.map((e) => e.low_bps), 0) / 25) * 25));
+  const y = (bps: number) => box.y + box.h - ((bps - yBottom) / (yTop - yBottom)) * box.h;
+  const yTicks = $derived.by(() => {
+    const span = yTop - yBottom, step = span > 1200 ? 400 : span > 600 ? 200 : span > 200 ? 100 : span > 80 ? 50 : 25;
+    const out: number[] = [];
+    for (let v = Math.ceil(yBottom / step) * step; v <= yTop + 1e-9; v += step) out.push(v);
+    return out;
+  });
+  const px = (v: number) => Math.round(v) + 0.5;
+  const path = (pts: [number, number][]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
+  const known = $derived(line.filter((e) => !e.beyond_data || e.size_sol <= lastBand * 1.0001));
+  const past = $derived([at(bands, lastBand), ...line.filter((e) => e.size_sol > lastBand * 1.0001)]);
+  const bandPath = $derived(path([...line.map((e) => [x(e.size_sol), y(e.high_bps)] as [number, number]), ...line.slice().reverse().map((e) => [x(e.size_sol), y(e.low_bps)] as [number, number])]) + 'Z');
+
+  const reading = $derived(at(bands, shown));
+  const pX = $derived(x(Math.min(Math.max(shown, X0), X1)));
+  const pY = $derived(y(reading.cost_bps));
+  const by = $derived(Math.round(box.y + box.h + 22));
+  const xTicks = $derived.by(() => {
+    const out: number[] = [];
+    const mults = hand ? [1] : [1, 2, 5];
+    for (let e = Math.floor(Math.log10(X0)); e <= Math.ceil(Math.log10(X1)); e++) for (const k of mults) { const v = k * 10 ** e; if (v >= X0 && v <= X1) out.push(v); }
+    return out;
+  });
+  const tick = (v: number) => (v >= 1 ? num(v, 0) : v.toLocaleString('en-US', { maximumSignificantDigits: 1 }));
+  const weightText = $derived(`${sizeWords(size)} SOL`);
+  const ww = $derived(Math.ceil(weightText.length * 6.6) + 22);
+  const tw = (t: string) => Math.ceil(t.length * 6.3) + 18;
+  const readText = $derived(pct(reading.cost_bps));
+  const readW = $derived(tw(readText) - 4);
+  const splitX = $derived(split ? x(Math.max(split.size_sol_each, X0)) : 0);
+  const splitY = $derived(split ? y(split.cost_bps) : 0);
+  const splitText = $derived(split ? `Each of ${split.trades}: ${pct(split.cost_bps)}` : '');
+  const splitW = $derived(tw(splitText));
+  const wx = $derived(Math.min(Math.max(pX - ww / 2, 4), w - ww - 4));
+
+  // The line traces once per session per token (HANDOFF 6, Trace).
+  let traced = $state(true);
+  const traceKey = $derived(`tare.trace.planner.${bands.length}.${bands[0]?.size_sol}`);
+  $effect(() => {
+    let seen = true;
+    try { seen = sessionStorage.getItem(traceKey) === '1'; sessionStorage.setItem(traceKey, '1'); } catch { /* not kept */ }
+    traced = seen || reducedMotion();
+  });
+
+  let svg = $state<SVGSVGElement | null>(null);
+  const snap = (v: number) => Math.min(X1, Math.max(X0, +v.toPrecision(2)));
+  function fromPointer(e: PointerEvent) { const r = svg!.getBoundingClientRect(); return snap(xInv(e.clientX - r.left)); }
+  function down(e: PointerEvent) {
+    if (e.button !== 0) return;
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    dragging = true;
+    onsize(fromPointer(e));
+  }
+  function move(e: PointerEvent) { if (dragging) onsize(fromPointer(e)); }
+  function up(e: PointerEvent) { if (!dragging) return; dragging = false; oncommit(fromPointer(e)); }
+
+  export function nudge(d: number) {
+    const v = d > 0 ? STEPS.find((s) => s > size * 1.0001) : STEPS.slice().reverse().find((s) => s < size * 0.9999);
+    if (v != null) oncommit(v);
+  }
+  function key(e: KeyboardEvent) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === ']') { nudge(1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === '[') { nudge(-1); e.preventDefault(); }
+    else if (e.key === 'Home') { oncommit(snap(X0)); e.preventDefault(); }
+    else if (e.key === 'End') { oncommit(snap(X1)); e.preventDefault(); }
+  }
+</script>
+
+<div class="cc" bind:clientWidth={w} bind:clientHeight={h}>
+  {#if w > 0 && h > 0}
+    <svg class="chart" bind:this={svg} width={w} height={h} role="img" aria-label={label}>
+      <defs><clipPath id="cc-clip"><rect x={box.x} y={box.y - 2} width={box.w} height={box.h + 4} /></clipPath></defs>
+      {#each yTicks as v (v)}
+        <line class="grid-line" x1={box.x} x2={box.x + box.w} y1={px(y(v))} y2={px(y(v))} />
+        {#if Math.abs(y(v) - pY) > 14}<text x={box.x - 10} y={y(v) + 4} text-anchor="end">{pct(v, 0)}</text>{/if}
+      {/each}
+      <text class="ax-unit" x={box.x - 10} y={box.y - 10} text-anchor="end">Cost</text>
+      <g clip-path="url(#cc-clip)">
+        <path class="range-tare" d={bandPath} />
+        <path class="ln-tare" class:trace={!traced} pathLength="1" d={path(known.map((e) => [x(e.size_sol), y(e.cost_bps)]))} />
+        {#if past.length > 1}<path class="ln-tare beyond" d={path(past.map((e) => [x(e.size_sol), y(e.cost_bps)]))} />{/if}
+      </g>
+      {#if lastBand < X1 && x(lastBand) < box.x + box.w - 40}
+        <line class="cc-edge" x1={px(x(lastBand))} x2={px(x(lastBand))} y1={box.y} y2={by - 10} />
+        {#if !hand}<text class="lbl-m" x={x(lastBand) + 8} y={box.y + 12}>Beyond recent trades</text>{/if}
+      {/if}
+      <!-- the reading: two soft guides to the point, its value at the axis -->
+      <line class="cc-guide" x1={px(pX)} x2={px(pX)} y1={pY + 8} y2={by - 10} />
+      <line class="cc-guide" x1={box.x} x2={pX - 8} y1={px(pY)} y2={px(pY)} />
+      <g class="cc-read" transform="translate({Math.round(box.x - readW - 4)} {Math.round(pY - 11)})">
+        <rect width={readW} height="22" rx="6" /><text x={readW / 2} y="15" text-anchor="middle">{readText}</text>
+      </g>
+      {#if showSplit && split && split.trades > 1}
+        <circle class="cc-part" cx={splitX} cy={splitY} r="6" />
+        <g class="cc-pill" transform="translate({Math.round(Math.min(Math.max(splitX - splitW / 2, box.x + 4), box.x + box.w - splitW - 4))} {Math.round(Math.max(box.y + 2, splitY - 34))})">
+          <rect width={splitW} height="22" rx="11" /><text x={splitW / 2} y="15" text-anchor="middle">{splitText}</text>
+        </g>
+      {/if}
+      <circle class="cc-point" cx={pX} cy={pY} r="6.5" />
+      <!-- the beam: a rounded track, the weight hangs from where you are -->
+      <rect class="cc-track" x={box.x} y={by - 3} width={box.w} height="6" rx="3" />
+      <rect class="cc-fill" x={box.x} y={by - 3} width={Math.max(6, pX - box.x)} height="6" rx="3" />
+      {#each xTicks as v (v)}
+        {#if Math.abs(x(v) - pX) > ww / 2 + 12}<text x={x(v)} y={by + 22} text-anchor="middle">{tick(v)}</text>{/if}
+      {/each}
+      <text class="ax-unit" x={box.x + box.w} y={by - 12} text-anchor="end">Trade size, SOL</text>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <rect class="hit" x={box.x - 12} y={box.y} width={box.w + 24} height={h - box.y} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} />
+      <g class="cc-poise" role="slider" tabindex="0" aria-label="Trade size" aria-valuemin={X0} aria-valuemax={X1} aria-valuenow={size}
+        aria-valuetext="{weightText}, would cost {pct(at(bands, size).cost_bps)} of the trade" onkeydown={key}>
+        <circle class="cc-knob" cx={pX} cy={by} r="8" />
+        <line class="cc-hook" x1={px(pX)} x2={px(pX)} y1={by + 8} y2={by + 14} />
+        <rect class="cc-weight" x={Math.round(wx)} y={by + 14} width={ww} height="26" rx="8" />
+        <text class="cc-weight-t" x={Math.round(wx) + ww / 2} y={by + 31} text-anchor="middle">{weightText}</text>
+      </g>
+    </svg>
+  {/if}
+</div>
+
+<style>
+  .cc { position: absolute; inset: 0; right: 52px; }
+  .hit { fill: transparent; cursor: ew-resize; touch-action: none; }
+  .beyond { stroke-dasharray: 5 5; opacity: .8; }
+  .cc-edge { stroke: var(--border); stroke-dasharray: 3 3; }
+  .cc-guide { stroke: var(--fg-faint); stroke-width: 1; stroke-dasharray: 3 3; }
+  .cc-read rect { fill: var(--tare); }
+  .chart .cc-read text { fill: var(--bg-card); font-weight: 500; }
+  .cc-point { fill: var(--tare); stroke: var(--bg-sunk); stroke-width: 3; }
+  .cc-part { fill: var(--bg-card); stroke: var(--tare); stroke-width: 2.5; }
+  .cc-pill rect { fill: var(--tare-soft); }
+  .chart .cc-pill text { fill: var(--tare-ink); font-weight: 500; }
+  .cc-track { fill: var(--border-subtle); }
+  .cc-fill { fill: var(--border-strong); }
+  .cc-knob { fill: var(--bg-card); stroke: var(--fg); stroke-width: 2; }
+  .cc-hook { stroke: var(--fg); stroke-width: 1.5; }
+  .cc-weight { fill: var(--primary); }
+  .chart .cc-weight-t { fill: var(--on-primary); font-weight: 500; }
+  .cc-poise { outline: none; cursor: grab; }
+  .cc-poise:focus-visible .cc-knob { stroke: var(--ring); stroke-width: 3; }
+  .cc-poise:focus-visible .cc-weight { stroke: var(--ring); stroke-width: 2; }
+  .trace { stroke-dasharray: 1; stroke-dashoffset: 1; animation: cc-trace 400ms var(--ease-enter, ease-out) forwards; }
+  @keyframes cc-trace { to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) { .trace { animation: none; stroke-dashoffset: 0; } }
+  @media (width < 1024px) { .cc { right: 48px; } }
+</style>
