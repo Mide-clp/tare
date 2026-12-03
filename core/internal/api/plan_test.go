@@ -1,8 +1,11 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/mide-clp/tare/internal/synth"
 )
@@ -73,4 +76,54 @@ func TestSizePlanner(t *testing.T) {
 		t.Errorf("bad size: %d", c)
 	}
 	// replay mode answers from recorded trades: see fixture's TestNewestSetReplays
+}
+
+func TestPlanLimitHasItsOwnWords(t *testing.T) {
+	e := setup(t)
+	p := e.person(t)
+	var mint string
+	for _, pl := range e.world.Pools {
+		if pl.Quote == synth.WSOL && pl.Rate >= 1 {
+			mint = pl.Token.Mint
+			break
+		}
+	}
+	body := map[string]any{"mint": mint, "side": "buy", "size_sol": 1}
+	for i := 0; i < VisitorPlanLimits[0].N; i++ {
+		if c := p.do("POST", "/api/plan/estimate", body, nil); c != http.StatusOK {
+			t.Fatalf("plan %d: %d", i, c)
+		}
+	}
+	req, _ := http.NewRequest("POST", e.srv.URL+"/api/plan/estimate", strings.NewReader(`{"mint":"`+mint+`","side":"buy","size_sol":1}`))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := p.c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var out struct {
+		Error      string `json:"error"`
+		Code       string `json:"code"`
+		RetryAfter int    `json:"retry_after_s"`
+	}
+	_ = json.NewDecoder(res.Body).Decode(&out)
+	if res.StatusCode != http.StatusTooManyRequests || out.Code != "rate_limited" || out.RetryAfter <= 0 {
+		t.Fatalf("%d %+v", res.StatusCode, out)
+	}
+	if !strings.HasPrefix(out.Error, "You have planned as many trades as this hour allows. Try again in ") || strings.Contains(out.Error, "report") {
+		t.Fatalf("words %q", out.Error)
+	}
+}
+
+func TestPlanRetryWords(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		30 * time.Second:                "You have planned as many trades as this hour allows. Try again in 1 minute.",
+		10 * time.Minute:                "You have planned as many trades as this hour allows. Try again in 10 minutes.",
+		59*time.Minute + 30*time.Second: "You have planned as many trades as this hour allows. Try again in 60 minutes.",
+		5 * time.Hour:                   "You have planned as many trades as today allows. Try again in 5 hours.",
+	} {
+		if got := planRetryWords(d); got != want {
+			t.Errorf("%v: %q", d, got)
+		}
+	}
 }

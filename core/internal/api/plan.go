@@ -3,6 +3,8 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"math"
 	"net/http"
 	"time"
 
@@ -19,6 +21,24 @@ var (
 	UserPlanLimits    = []accounts.Limit{{Kind: "plan_hour", N: 60, Window: time.Hour}}
 	IPPlanLimits      = []accounts.Limit{{Kind: "plan_day", N: 200, Window: 24 * time.Hour}}
 )
+
+// planRetryWords says when the planner may be asked again.
+func planRetryWords(d time.Duration) string {
+	m := int(math.Ceil(d.Minutes()))
+	if m < 1 {
+		m = 1
+	}
+	unit := func(n int, one string) string {
+		if n == 1 {
+			return "1 " + one
+		}
+		return fmt.Sprintf("%d %ss", n, one)
+	}
+	if m <= 60 {
+		return "You have planned as many trades as this hour allows. Try again in " + unit(m, "minute") + "."
+	}
+	return "You have planned as many trades as today allows. Try again in " + unit(int(math.Ceil(float64(m)/60)), "hour") + "."
+}
 
 // MaxPlanSOL is the largest size the planner takes.
 const MaxPlanSOL = 100000
@@ -64,7 +84,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !good {
-		send(w, http.StatusTooManyRequests, map[string]any{"error": retryWords(after), "code": "rate_limited",
+		send(w, http.StatusTooManyRequests, map[string]any{"error": planRetryWords(after), "code": "rate_limited",
 			"retry_after_s": int(after.Seconds()) + 1, "signed_in": who.SignedIn()})
 		return
 	}
