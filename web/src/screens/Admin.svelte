@@ -208,7 +208,7 @@
     {/snippet}
 
     <Stage label="The service" tabs={[{ key: 'usage', label: 'Usage today', n: owners.length }, { key: 'calls', label: 'Calls by endpoint', n: calls.length }]} bind:tab
-      step={{ label: barStep, prev: () => { const i = bars.findIndex((b) => b.key === pick); if (bars.length) pick = bars[Math.max(0, i - 1)].key; }, next: () => { const i = bars.findIndex((b) => b.key === pick); if (bars.length) pick = bars[Math.min(bars.length - 1, i + 1)].key; } }}>
+      step={{ label: barStep, noun: tab === 'usage' ? 'user' : 'endpoint', prev: () => { const i = bars.findIndex((b) => b.key === pick); if (bars.length) pick = bars[Math.max(0, i - 1)].key; }, next: () => { const i = bars.findIndex((b) => b.key === pick); if (bars.length) pick = bars[Math.min(bars.length - 1, i + 1)].key; } }}>
       {#snippet children({ tab: t })}
         <Bars rows={bars} picked={pick} onpick={choose} label={t === 'usage' ? 'Calls today by user' : 'Calls by endpoint'}
           empty={!svc ? 'Reading the service.' : t === 'usage' ? 'Nobody has used the service today.' : 'No calls yet.'} />

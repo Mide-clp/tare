@@ -168,7 +168,7 @@
   <Stage label="Where the data comes from" tabs={[{ key: 'sources', label: 'Where each figure comes from' }, { key: 'checks', label: 'Checked against CoinGecko' }]}
     bind:tab height={phone.current ? (tab === 'sources' ? '470px' : '640px') : '330px'}
     tools={[{ key: 'x', label: tab === 'sources' ? 'Show the checks' : 'Show the sources', icon: 'git-compare', keys: '1 2', onclick: () => (tab = tab === 'sources' ? 'checks' : 'sources') }]}
-    step={{ label: stepLabel, prev: () => move(-1), next: () => move(1) }}>
+    step={{ label: stepLabel, noun: 'source or check', prev: () => move(-1), next: () => move(1) }}>
     {#snippet children({ tab: t })}
       <div class="sv">
         {#if t === 'sources'}
