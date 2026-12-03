@@ -1,7 +1,7 @@
 <!--
   The report the user just asked for, while Tare makes it (HANDOFF section 5, Check a wallet: queued, reading, error).
   Polls GET /api/wallets/{id} every 2 s until it is ready or failed: status, queue_position, txs_read, txs_total,
-  swaps_found, swaps_priced, max_txs, status_note. "Try now" on a failed read is POST /api/wallets/{id}/refresh.
+  swaps_found, swaps_priced, max_txs, status_note. "Try again" on a failed read is POST /api/wallets/{id}/refresh.
   Ready: "Open the report" picks it for the wallet pages and goes to What it cost.
 -->
 <script lang="ts">
@@ -65,9 +65,22 @@
     : w.status === 'error' ? 'This wallet could not be read just now'
     : 'Checking this wallet');
 
+  // About 0.3 s a transaction on the node Tare uses (1,000 took 5 minutes
+  // on 3 Dec), plus about a second a trade for prices once reading is done.
+  function etaWords(x: Wallet): string {
+    const total = x.txs_total || x.max_txs || 1000;
+    const txLeft = x.status === 'queued' ? total : Math.max(0, total - x.txs_read);
+    const priceLeft = Math.max(0, (x.swaps_found || 0) - (x.swaps_priced || 0));
+    const secs = txLeft * 0.3 + (x.status === 'pricing' ? priceLeft : 0);
+    const mins = Math.max(1, Math.round(secs / 60));
+    if (x.status === 'pricing') return `Checking prices takes about ${mins === 1 ? 'a minute' : `${mins} minutes`} more.`;
+    if (x.status === 'reading' && x.txs_read > 0) return `About ${mins === 1 ? 'a minute' : `${mins} minutes`} left to read.`;
+    return `Reading ${num(total)} transactions takes about ${mins === 1 ? 'a minute' : `${mins} minutes`}.`;
+  }
+
   function open() {
     if (!w) return;
-    session.useWallet(w.id);
+    session.useWallet(w.id, w);
     router.go('#/costs');
   }
   async function retry() {
@@ -88,7 +101,7 @@
     <div class="err" role="alert">
       <p class="err-t"><Icon name="triangle-alert" size={16} />{title}</p>
       <p>{w.status_note || 'Tare could not read its transactions.'}</p>
-      <Button variant="neutral" glyph="rotate-cw" pending={retrying} pendingLabel="Trying" onclick={retry}>Try now</Button>
+      <Button variant="neutral" glyph="rotate-cw" pending={retrying} pendingLabel="Trying" onclick={retry}>Try again</Button>
     </div>
   {:else}
     <div class="pc-head">
@@ -102,9 +115,9 @@
     {#if !w}
       <p class="note">{#if error}{error}{:else}<span class="ring" role="img" aria-label="Loading"></span> Asking Tare{/if}</p>
     {:else if w.status === 'queued'}
-      <p class="note">{w.queue_position ? `${plural(w.queue_position, 'wallet')} ${w.queue_position === 1 ? 'is' : 'are'} being checked before yours.` : 'Yours is next.'} You can leave this page; the report keeps going.</p>
+      <p class="note">{w.queue_position ? `${plural(w.queue_position, 'wallet')} ${w.queue_position === 1 ? 'is' : 'are'} being checked before yours.` : 'Yours is next.'} {etaWords(w)} You can leave this page.</p>
     {:else}
-      {#if w.status !== 'ready'}<p class="note">You can leave this page; the report keeps going.</p>{/if}
+      {#if w.status !== 'ready'}<p class="note">{etaWords(w)} You can leave this page.</p>{/if}
       <div class="bar" class:busy={frac == null} role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={frac == null ? undefined : Math.round(frac * 100)}>
         <span style:width={frac == null ? undefined : `${frac * 100}%`}></span>
       </div>
@@ -115,6 +128,11 @@
       </dl>
       {#if w.max_txs && w.txs_total >= w.max_txs}
         <p class="note">Tare reads the latest {num(w.max_txs)} transactions of a wallet.</p>
+      {/if}
+      {#if w.status !== 'ready' && w.swaps_priced > 0}
+        <div class="pc-act">
+          <Button variant="neutral" glyph="arrow-right" onclick={open}>Open the {plural(w.swaps_priced, 'trade')} checked so far</Button>
+        </div>
       {/if}
       {#if w.status === 'ready'}
         <div class="pc-act">

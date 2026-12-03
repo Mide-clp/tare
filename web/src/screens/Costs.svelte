@@ -254,7 +254,9 @@
     const [top, v] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
     if (top === 'size') return `${shareWords(share)} was your trade size moving the price.`;
     const lead = v / t.cost_sol > 0.5 ? 'Most of it' : 'The largest part';
-    return top === 'wait' ? `${lead} was the price moving before your trade landed.` : `${lead} was size or waiting, and Tare can't tell which.`;
+    // "can't tell which" never leads the verdict (product review 2, N1): the share of what was traded does
+    if (top === 'joined') return '';
+    return `${lead} was the price moving before your trade landed.`;
   });
 
   // ---- behaviour ---------------------------------------------------------------------------------------------------
@@ -421,12 +423,13 @@
   {#snippet lede()}
     <Lede {kicker} meta={!failed && !first && !isReading && !empty && !close && t && t.left_out > 0 ? `${plural(t.left_out, 'more trade')} could not be priced.` : undefined}>
       {#if failed}Tare could not add up this wallet's costs.
+      {:else if wallet?.status === 'error' && t && !t.priced}{wallet.status_note || 'Tare could not get prices for this wallet just now.'}
       {:else if first || (isReading && !t?.priced)}{#if live && reading(live)}Reading this wallet. <Fig>{num(live.swaps_priced)}</Fig> of <Fig>{num(live.swaps_found)}</Fig> trades are checked so far.{:else}Adding up what this wallet's trades cost.{/if}
-      {:else if isReading && live}Reading this wallet. <Fig>{num(live.swaps_priced)}</Fig> of <Fig>{num(live.swaps_found)}</Fig> trades are checked so far.
+      {:else if isReading && live && t}Still reading this wallet. The <Fig>{num(t.priced)}</Fig> {t.priced === 1 ? 'trade' : 'trades'} checked so far lost <Fig>{sol(t.cost_sol, solD(t.cost_sol))}</Fig> to costs.
       {:else if empty}No trades {periodWords(shell.period)}.
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
       {:else if noPrices && t}Prices did not arrive for <Fig>{num(t.pending)}</Fig> trades. The <Fig>{num(t.priced)}</Fig> already checked are below.
-      {:else if t}Your {plural(t.priced, 'trade')} lost <Fig>{sol(t.cost_sol, solD(t.cost_sol))}</Fig> to costs. {leadWords}{/if}
+      {:else if t}Your {plural(t.priced, 'trade')} lost <Fig>{sol(t.cost_sol, solD(t.cost_sol))}</Fig> to costs{#if leadWords}. {leadWords}{:else if t.cost_bps != null}, {pct(t.cost_bps, true)} of what you traded.{:else}.{/if}{/if}
     </Lede>
   {/snippet}
 
@@ -470,7 +473,7 @@
             <div class="err" role="alert">
               <p class="err-t"><Icon name="triangle-alert" size={16} />Prices did not arrive</p>
               <p>{plural(t.pending, 'trade')} {t.pending === 1 ? 'is' : 'are'} waiting for prices from CoinGecko. Nothing is guessed in their place. The {num(t.priced)} already checked are in the total.</p>
-              <Button glyph="rotate-cw" onclick={retry}>Try now</Button>
+              <Button glyph="rotate-cw" onclick={retry}>Try again</Button>
             </div>
           </div>
         {:else if close && sel}

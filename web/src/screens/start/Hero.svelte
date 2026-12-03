@@ -21,6 +21,7 @@
   import { Button } from '@platform/ui/components';
   import Icon from '../../lib/components/Icon.svelte';
   import { checkAddress } from './reports';
+  import { short } from '../../lib/format';
 
   let { value = $bindable(''), mode = 'open', reading = null, words = '', reassure = '', error = $bindable(null), busy = false, action, onsubmit, field = $bindable(null) }: {
     value?: string; mode?: 'open' | 'sample' | 'closed' | 'capped'; reading?: string | null; words?: string; reassure?: string; error?: string | null; busy?: boolean;
@@ -50,7 +51,7 @@
     {#if locked}
       <label class="field field-lg is-off is-reading">
         <Icon name="lock" size={18} />
-        <span class="sr">The wallet address being read</span>
+        <span class="sr">Reading</span>
         <input type="text" id="start-in" class="mono" value={reading} readonly aria-readonly="true" aria-describedby="start-msg" />
       </label>
     {:else if mode !== 'sample'}
@@ -72,7 +73,7 @@
     {/if}
   </form>
   <p class="field-msg" id="start-msg" role="status" class:is-danger={bad} class:is-ok={mode === 'open' && !error && shown && check.ok === true}>
-    {#if locked}Tare is reading this address.
+    {#if locked}Reading {short(reading ?? "")}
     {:else if mode !== 'open'}{words}
     {:else if error}<Icon name="triangle-alert" size={12} />{error}
     {:else if shown && check.ok === false}<Icon name="triangle-alert" size={12} />{check.words}

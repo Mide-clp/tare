@@ -42,11 +42,22 @@ class Session {
   private pick(): Wallet | null {
     const all = this.wallets;
     if (!all.length) return null;
-    return all.find((w) => w.id === this.walletId) ?? all.find((w) => w.yours) ?? all.find((w) => w.demo) ?? all[0];
+    const id = this.walletId;
+    const asked = id ? all.find((w) => w.id === id) : undefined;
+    if (asked) return asked;
+    // A wallet just asked for may not be in the list yet: never show another wallet's figures in its place. The list
+    // is read again once; only a wallet still missing after that (removed, or a stale link) falls back.
+    if (id && !this.lookedFor.has(id)) {
+      queueMicrotask(() => { this.lookedFor.add(id); void this.refresh(); });
+      return null;
+    }
+    return all.find((w) => w.yours) ?? all.find((w) => w.demo) ?? all[0];
   }
+  private lookedFor = new Set<string>();
 
   /** Switches the report wallet pages show; kept on this browser (not when looking through a share link). */
-  useWallet(id: string) {
+  useWallet(id: string, known?: Wallet) {
+    if (known && !this.wallets.some((w) => w.id === known.id)) this.wallets = [named(known), ...this.wallets];
     if (!this.shared) { this.stored = id; write(WALLET_KEY, id); }
     router.setCarry('wallet', id);
   }
