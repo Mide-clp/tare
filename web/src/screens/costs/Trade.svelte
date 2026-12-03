@@ -39,6 +39,8 @@
   const partsWords = (vs: number[], total: number, d: number) =>
     Math.abs(vs.reduce((a, v) => a + v, 0) - total) < 10 ** -d ? partsAt(vs, total, d).parts : vs.map((v) => partWords(v, d));
   const pw = $derived(partsWords(parts.map(([, v]) => v), x.cost_sol ?? 0, d));
+  /** The rows listed: a part that rounds to zero at the shown decimals is not listed (as on the cost card). */
+  const rows = $derived(parts.map(([k, v], i) => ({ k, v, w: pw[i] })).filter((p) => Math.round(Math.abs(p.v) * 10 ** d) !== 0 && !/^[0.,]+$/.test(p.w)));
   const tokenParam = $derived(x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
   const planHref = $derived(`#/planner?token=${encodeURIComponent(tokenParam)}&size=${x.size_sol == null ? '' : +x.size_sol.toPrecision(3)}&side=${x.side}`);
   const network = $derived(detail?.fees.find((f) => f.kind === 'network'));
@@ -77,8 +79,8 @@
       <div class="bar"><CostBar impact={x.impact_bps} timing={x.timing_bps} fees={x.fees_bps} joined={x.impact_timing_joined} max={0} width="100%" /></div>
       <dl class="rows">
         {#if detail}
-          {#each parts as [k, v], i (k)}
-            <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" key={PART_HELP[k]} />{#if v < 0}<span class="fav">in your favour</span>{/if}</dt><dd><span class="fig"><span class="fig-v">{pw[i]}</span><span class="fig-u"> SOL</span></span></dd></div>
+          {#each rows as { k, v, w } (k)}
+            <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" key={PART_HELP[k]} />{#if v < 0}<span class="fav">in your favour</span>{/if}</dt><dd><span class="fig"><span class="fig-v">{w}</span><span class="fig-u"> SOL</span></span></dd></div>
           {/each}
         {:else}
           <div class="rows-r"><dt>Working out the split</dt><dd><Fig value={null} /></dd></div>
