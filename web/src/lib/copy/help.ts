@@ -97,7 +97,8 @@ export const HELP = {
   'Price': ['The token’s price over the month, in SOL.', null],
   'token:Price': ['The token’s price over the month, in SOL, with your trades on it.', null],
   'Traded': ['How much of this token you traded this month, in SOL.', null],
-  'A typical trade cost': ['The middle cost of your trades in this token: half cost more, half less.', 'cost'],
+  'A trade in the middle cost': ['Half your trades in this token cost more than this, half less. The card’s percent is of everything traded.', 'cost'],
+  'A typical trade cost': ['The middle cost of your trades in this token: half cost more, half less.', 'cost'], // kept: One token's panel still prints this label; copy.js now calls it "A trade in the middle cost"
   '5 min later, typically': ['How the price usually moved in the 5 minutes after your trades.', null],
   '1 hour later, typically': ['How the price usually moved in the hour after your trades.', null],
   '2 hours later, typically': ['How the price usually moved in the 2 hours after your trades.', null],
@@ -131,6 +132,8 @@ export const HELP = {
   'Difference': ['You minus the rule. Above zero, you did better.', null],
   'Small sample': ['Too few buys to be sure. Read the result as a sign, not proof.', null],
   'What you made': ['What your own selling made, after costs.', null],
+  'On the buys compared, you made': ['What your own selling made on the buys the rule is compared with, after costs.', null],
+  'The rule would have made': ['What selling 2 hours after each of the same buys would have made.', 'simple rule'],
   'What the rule would have made': ['What the simple rule would have made from the same buys.', 'simple rule'],
   'You did better by': ['How much more you made than the simple rule.', 'simple rule'],
   'Buys left out': ['Buys Tare could not price, so they are not compared.', 'left out'],
@@ -224,7 +227,11 @@ export const HELP = {
   'The trade': ['What the trade came to.', null],
   'Limit was': ['What your limit was at the time.', 'limit'],
   'Over': ['This trade went over a limit.', 'limit'],
-  'Practice and stop': ['Practice mode means Plan a trade only estimates. Stop signing blocks every trade at once.', 'practice mode'],
+  'Practice mode': ['While it is on, Plan a trade builds and checks each order but does not open your wallet.', 'practice mode'],
+  'Place this trade': ['Tare checks the order, then opens it in your own wallet, where you approve it. One trade at a time.', 'place a trade'],
+  'The order': ['What would go to your wallet: the side, the token, the size and the pools it goes through.', null],
+  'Inside your limits': ['Whether this trade stays inside every limit you set.', 'limit'],
+  'Trial run': ['A test of the order on Solana that changes nothing, run before your wallet opens.', 'trial run'],
 
   /* ---- Ready for bigger trades? ---- */
   'All eight': ['The eight things Tare looks for before it calls you ready for a bigger size.', null],
@@ -238,9 +245,9 @@ export const HELP = {
   'At least 100 trades with a fair price': ['Enough priced trades for the figures to mean something.', 'fair price'],
   'Your usual trades cost under 1.5%': ['Your trades at your usual size cost little.', 'cost'],
   '10 SOL trades cost under 2%': ['A trade of the bigger size would cost little in the pools you use.', 'cost'],
-  'A planned trade lands near its estimate': ['A trade you planned here landed close to Tare’s estimate.', null],
+  'Placed one planned trade and it landed near its estimate': ['A trade you planned here and placed from your wallet cost close to the estimate. Placing trades from Tare is coming soon.', 'place a trade'],
   'No trades over your limits for 14 days': ['You kept to your own limits for two weeks.', 'limit'],
-  'Try Stop signing once': ['You have used Stop signing once, so you know it works.', null],
+  'Tried practice mode': ['You have planned a trade in practice mode, so you know what Tare checks before your wallet opens.', 'practice mode'],
   'No unexpected moves left open': ['Nothing in Unexpected moves still needs you.', null],
 
   /* ---- Where the data comes from ---- */
@@ -384,6 +391,7 @@ const PATTERN_SRC: [string, HelpKey][] = [
   ['^Ended ', 'Ended'],
   ['^Answering', 'Answering'],
   ['^Sell .* at [\\d.]+×$', 'Exit step'],
+  ['^On the \\d+ buys compared, you made$', 'On the buys compared, you made'],
 ];
 export const PATTERNS: [RegExp, HelpKey][] = PATTERN_SRC.map(([p, k]) => [new RegExp(p), k]);
 /** Labels that are data, not labels: deliberately no mark. */

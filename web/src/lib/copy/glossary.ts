@@ -22,7 +22,7 @@ export const WORDS = {
   'Your record': [
     ['closed trade', 'A buy you have since sold.'], ['profit and loss', 'What you made or lost, after costs.'],
     ['simple rule', '"Sell everything 2 hours after each buy." A yardstick for your own selling.'], ['exit plan', 'Your own list of steps for selling a token. Tare never acts on it.'],
-    ['limit', 'A number you set: largest size, share of a pool, daily loss or price impact.'], ['practice mode', 'Plan a trade estimates and never sends. On from the start.']
+    ['limit', 'A number you set: largest size, share of a pool, daily loss or price impact.'], ['practice mode', 'Plan a trade builds and checks each order but does not open your wallet. On from the start.'], ['place a trade', 'Open a checked order in your own wallet, which asks you to approve it. One trade at a time. Coming soon.'], ['trial run', 'A test of an order on Solana that changes nothing, run before your wallet opens.']
   ],
   'Your account': [
     ['address', 'A wallet’s public name on Solana. Anyone can read what it did. It is not a key.'],
