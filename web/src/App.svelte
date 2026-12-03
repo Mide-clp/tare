@@ -1,6 +1,6 @@
 <!--
   Tare's shell (HANDOFF section 3): the floating sidebar, the top bar, the notice line, the page, and on the phone the
-  tab bar; the dialogs that belong to no page (sign in, stop and resume, search, the keys sheet, the More sheet) and
+  tab bar; the dialogs that belong to no page (sign in, stop and resume, search, the keys sheet, the More sheet, All terms) and
   the toast. Routes come from lib/pages.ts. Keys: / or Cmd K search, ? keys, T light or dark, G then a letter jumps.
 -->
 <script lang="ts">
@@ -16,6 +16,7 @@
   import SigningDialogs from './lib/shell/SigningDialogs.svelte';
   import Search from './lib/shell/Search.svelte';
   import Keys from './lib/shell/Keys.svelte';
+  import Terms from './lib/shell/Terms.svelte';
   import Toast from './lib/shell/Toast.svelte';
   import Page from './lib/components/Page.svelte';
   import Lede from './lib/components/Lede.svelte';
@@ -60,7 +61,7 @@
   }
   function onkey(e: KeyboardEvent) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); shell.search = true; return; }
-    if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || ui.blocking > 0 || shell.signIn || shell.more) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || ui.blocking > 0 || shell.signIn || shell.more || shell.terms != null) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (performance.now() - gAt < 1200) {
       gAt = 0;
@@ -100,5 +101,6 @@
   <SigningDialogs />
   <Search />
   <Keys />
+  <Terms />
   <Toast />
 </UiProvider>

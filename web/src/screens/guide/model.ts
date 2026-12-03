@@ -12,6 +12,7 @@
  * x runs with the trade (left to right), y is depth (0 at the front), z is up. Units are arbitrary.
  */
 import { num, pct as pctBps, sol, sure } from '../../lib/format';
+import { GROUPS, termsIn } from '../../lib/copy/glossary';
 
 export type V3 = [number, number, number];
 export type V2 = [number, number];
@@ -374,31 +375,6 @@ export const LAYERS: Layer[] = [
 export const NEVER = 'Tare only reads. It never holds your key or trades for you.';
 /* the words that open in place when they show in the Guide's sentences */
 export const MARKED = ['fair price', 'pool', 'timing', 'fees and tips', 'left out', 'how sure', 'slippage', 'priority fee', 'sample wallet', 'share link'];
-export const WORDS: Record<string, [string, string][]> = {
-  'Cost words': [
-    ['cost', 'How much worse your price was than the fair price, as a percent of the trade and in SOL.'],
-    ['fair price', 'The price other people got in the same pool just before your trade, from CoinGecko.'],
-    ['your size moving the price', 'How far your own trade pushed the pool’s price. A bigger trade in a smaller pool moves it more.'],
-    ['timing', 'How far the price moved between the fair price and the moment your trade landed.'],
-    ['fees and tips', 'The pool’s fee, Solana’s fee, any priority fee and any tip. Read exactly from your trade.'],
-    ['how sure', 'Very sure: other trades landed within seconds of yours. Fairly sure: within a minute. Rough: from the minute’s average price.'],
-    ['left out', 'A trade Tare could not price. It is listed with the reason and is in no total.'],
-  ],
-  'Market words': [
-    ['trade', 'One swap of one token for another, in one transaction.'], ['pool', 'One market where two tokens trade against each other.'],
-    ['exchange', 'The program that ran your trade, such as Raydium, Orca or pump.fun.'], ['slippage', 'The worst price you agree to accept when you send a trade.'],
-    ['priority fee', 'An extra fee you pay Solana to have a trade included sooner.'], ['tip', 'A payment to a block builder for faster inclusion.'],
-  ],
-  'Your record': [
-    ['closed trade', 'A buy you have since sold.'], ['profit and loss', 'What you made or lost, after costs.'],
-    ['simple rule', '"Sell everything 2 hours after each buy." A yardstick for your own selling.'], ['exit plan', 'Your own list of steps for selling a token. Tare never acts on it.'],
-    ['limit', 'A number you set: largest size, share of a pool, daily loss or price impact.'], ['practice mode', 'Plan a trade estimates and never sends. On from the start.'],
-  ],
-  'Your account': [
-    ['address', 'A wallet’s public name on Solana. Anyone can read what it did. It is not a key.'],
-    ['sign in', 'Proving a wallet is yours by signing a message in it. It is not a trade and costs nothing.'],
-    ['share link', 'A read-only link to one wallet’s report. It expires, and you can take it back.'],
-    ['sample wallet', 'A made-up wallet with a month of trades, so you can try Tare without your own.'],
-  ],
-};
+/* the glossary lives in lib/copy/glossary.ts (shared with every page's help marks); the Guide reads it as before */
+export const WORDS: Record<string, [string, string][]> = Object.fromEntries(GROUPS.map((g) => [g, termsIn(g).map((t) => [t.word, t.meaning] as [string, string])]));
 export const DEF: Record<string, string> = Object.fromEntries(Object.values(WORDS).flat().map(([w, d]) => [w, d]));

@@ -36,7 +36,6 @@
     type Label, type St, type VB, type ViewId,
   } from './guide/render';
   import Say from './guide/Say.svelte';
-  import Terms from './guide/Terms.svelte';
   import './guide/guide.css';
 
   const hand = new MediaQuery('(width < 1024px)', false);
@@ -109,7 +108,7 @@
   const partN = partQ ? (Number(partQ) || G.PART_BY[partQ]?.n || 0) : 0;
   let sel = $state<number | null>(partN >= 1 && partN <= G.PARTS.length ? partN : null);
   let playing = $state(false);
-  let partsOpen = $state(false), layersOpen = $state(false), termsOpen = $state(false);
+  let partsOpen = $state(false), layersOpen = $state(false);
   let termOpen = $state<string | null>(null);
 
   const step = $derived(G.stepAt(t));
@@ -328,7 +327,7 @@
   // ---- keys ----------------------------------------------------------------------------------------------------------
   let gAt = 0;
   function onkey(e: KeyboardEvent) {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || ui.blocking > 0 || termsOpen) return;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || ui.blocking > 0 || shell.terms != null) return;
     if (shell.signIn || shell.more || shell.search || shell.keys) return;
     const tg = e.target as HTMLElement | null;
     if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return;
@@ -565,8 +564,7 @@
   <p class="gd-foot">
     <span class="gd-shield"><Icon name="shield-check" /></span><span>{G.NEVER}</span>
     <span class="gd-sep" aria-hidden="true">·</span><CoinGeckoAttribution variant="compact" />
-    <span class="gd-sep" aria-hidden="true">·</span><button type="button" class="gd-all" onclick={() => (termsOpen = true)}>All terms</button>
+    <span class="gd-sep" aria-hidden="true">·</span><button type="button" class="gd-all" onclick={() => (shell.terms = '')}>All terms</button>
   </p>
 </Page>
 
-<Terms bind:open={termsOpen} />
