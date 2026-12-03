@@ -17,7 +17,7 @@ import (
 )
 
 // EngineVersion is stored with every benchmark row.
-const EngineVersion = "fp-bench-3"
+const EngineVersion = "fp-bench-4"
 
 // Swap is one priced leg of a wallet's transaction.
 type Swap struct {
@@ -330,18 +330,30 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	r.TotalBps = r.ShortfallBps + r.FeesBps
 	r.TotalLo = r.ShortfallLo + r.FeesBps
 	r.TotalHi = r.ShortfallHi + r.FeesBps
-	// A size part below zero means the split failed for this trade (a trade
-	// cannot push the price its own way): its cost stays as one figure. So
-	// does a size part far above the whole cost: a price move your way larger
-	// than the spread of the trades compared (2 MADs) or than half the size
-	// part (1% always allowed) says those trades do not describe this one.
-	if len(cb) >= 2 && r.MedianBps >= 0 && r.ShortfallBps-r.MedianBps >= -math.Max(100, math.Min(2*r.MADBps, r.MedianBps/2)) {
-		r.ImpactBps = r.MedianBps
-		r.TimingBps = r.ShortfallBps - r.ImpactBps
-	} else {
+	// The split by cause (product review 2, N1). Only a trade with fewer
+	// than 2 trades of about its size nearby keeps its cost as one figure,
+	// size or waiting, can't tell which. Otherwise the trades of its size
+	// say what size alone costs here:
+	//   - they did not lose to the fair price: size is not the cause, and
+	//     the whole cost is the price moving before the trade landed;
+	//   - they lost more than this trade's whole cost (beyond their spread,
+	//     2 MADs or half the size part, 1% always allowed): size explains
+	//     all of it, and the rest is the price moving this trade's way;
+	//   - else size is their median and waiting the rest.
+	switch {
+	case len(cb) < 2:
 		r.Joined = true
 		r.ImpactBps = r.ShortfallBps
 		r.TimingBps = 0
+	case r.MedianBps <= 0:
+		r.ImpactBps = 0
+		r.TimingBps = r.ShortfallBps
+	case r.ShortfallBps-r.MedianBps < -math.Max(100, math.Min(2*r.MADBps, r.MedianBps/2)):
+		r.ImpactBps = math.Max(0, r.ShortfallBps)
+		r.TimingBps = r.ShortfallBps - r.ImpactBps
+	default:
+		r.ImpactBps = r.MedianBps
+		r.TimingBps = r.ShortfallBps - r.ImpactBps
 	}
 
 	// Dollars at the swap's size.

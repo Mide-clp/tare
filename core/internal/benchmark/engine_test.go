@@ -51,16 +51,16 @@ func TestGradeTable(t *testing.T) {
 			[]Trade{tr("a", t0.Add(-40*time.Second), Sell, 0.001, 100), tr("1", t0.Add(-20*time.Minute), Buy, 0.00102, 150),
 				tr("2", t0.Add(25*time.Minute), Buy, 0.00101, 150)},
 			nil, false, GradeB, false},
-		{"A joined: trades your size got better than the fair price, so size is not split out",
+		{"A: trades your size got better than the fair price, so size is not the cause",
 			[]Trade{tr("a", t0.Add(-4*time.Second), Sell, 0.001, 100), tr("1", t0.Add(-60*time.Second), Buy, 0.00099, 150),
 				tr("2", t0.Add(-90*time.Second), Buy, 0.00098, 150), tr("3", t0.Add(30*time.Second), Buy, 0.00099, 150),
 				tr("4", t0.Add(2*time.Minute), Buy, 0.00098, 150), tr("5", t0.Add(-3*time.Minute), Buy, 0.00099, 150)},
-			nil, false, GradeA, true},
-		{"A joined: trades your size cost far more than yours did, so they do not describe it",
+			nil, false, GradeA, false},
+		{"A: trades your size cost far more than yours did, so size explains all of it",
 			[]Trade{tr("a", t0.Add(-4*time.Second), Sell, 0.001, 100), tr("1", t0.Add(-60*time.Second), Buy, 0.0013, 150),
 				tr("2", t0.Add(-90*time.Second), Buy, 0.00131, 150), tr("3", t0.Add(30*time.Second), Buy, 0.0013, 150),
 				tr("4", t0.Add(2*time.Minute), Buy, 0.00131, 150), tr("5", t0.Add(-3*time.Minute), Buy, 0.0013, 150)},
-			nil, false, GradeA, true},
+			nil, false, GradeA, false},
 		{"B joined: arrival 40 s before, too few of the same size",
 			[]Trade{tr("a", t0.Add(-40*time.Second), Sell, 0.001, 100), tr("1", t0.Add(-20*time.Minute), Buy, 0.00102, 10)},
 			nil, false, GradeB, true},
@@ -203,5 +203,31 @@ func TestNothingMeasurable(t *testing.T) {
 	sw.TokenAmt = 0
 	if r := Price(sw, nil, nil, DefaultParams); r.Grade != GradeNone || r.LeftOut != LeftNoBenchmark {
 		t.Fatalf("%+v", r)
+	}
+}
+
+// N1: no trade Tare is sure about lands in "can't tell which", and no part
+// is a size moving the price your way.
+func TestSplitByCause(t *testing.T) {
+	sw := swapAt(t0)
+	arr := tr("a", t0.Add(-4*time.Second), Sell, 0.001, 100)
+	at := func(px float64) []Trade {
+		return []Trade{arr, tr("1", t0.Add(-60*time.Second), Buy, px, 150), tr("2", t0.Add(-90*time.Second), Buy, px*1.001, 150),
+			tr("3", t0.Add(30*time.Second), Buy, px, 150), tr("4", t0.Add(2*time.Minute), Buy, px*1.001, 150)}
+	}
+	// same size did better than fair: the cost is the wait
+	r := Price(sw, at(0.00099), nil, DefaultParams)
+	if r.Joined || r.ImpactBps != 0 || !near(r.TimingBps, r.ShortfallBps) {
+		t.Fatalf("better than fair: joined %v, size %v, wait %v of %v", r.Joined, r.ImpactBps, r.TimingBps, r.ShortfallBps)
+	}
+	// same size lost far more: size explains it all, nothing is waiting
+	r = Price(sw, at(0.0013), nil, DefaultParams)
+	if r.Joined || !near(r.ImpactBps, r.ShortfallBps) || r.TimingBps != 0 {
+		t.Fatalf("lost more: joined %v, size %v, wait %v of %v", r.Joined, r.ImpactBps, r.TimingBps, r.ShortfallBps)
+	}
+	// same size lost a little less: split
+	r = Price(sw, at(0.001005), nil, DefaultParams)
+	if r.Joined || r.ImpactBps <= 0 || r.TimingBps <= 0 {
+		t.Fatalf("split: joined %v, size %v, wait %v", r.Joined, r.ImpactBps, r.TimingBps)
 	}
 }
