@@ -95,8 +95,15 @@ func (e *Engine) Rebuild(ctx context.Context, id int64) error {
 		if v, ok := marks[m]; ok && p.Qty > basis.Epsilon {
 			mark, at = &v, markedAt
 		}
+		// A complex position (a buy Tare could not price, booked at no cost) or
+		// a free one (some units arrived by transfer) has a diluted average
+		// cost: no cost and no profit figure is claimed for it (H14 check 2).
+		var cost, realised *float64
+		if p.State != basis.Complex && p.State != basis.Free {
+			cost, realised = &p.CostUSD, &p.RealisedUSD
+		}
 		if _, err := tx.Exec(ctx, `insert into positions (wallet_id, mint, state, qty_raw, decimals, cost_usd, realised_usd, mark_usd, marked_at)
-			values ($1, $2, $3, $4::numeric, $5, $6, $7, $8, $9)`, id, m, string(p.State), q.String(), dec[m], p.CostUSD, p.RealisedUSD, mark, at); err != nil {
+			values ($1, $2, $3, $4::numeric, $5, $6, $7, $8, $9)`, id, m, string(p.State), q.String(), dec[m], cost, realised, mark, at); err != nil {
 			return err
 		}
 	}
