@@ -379,3 +379,44 @@ func TestWritesAreGuardedAndAdminIsSeparate(t *testing.T) {
 		t.Fatalf("visitor stop: %d", c)
 	}
 }
+
+// The wallets list gives each ready report's cost, the same as its costs totals.
+func TestWalletListShowsCost(t *testing.T) {
+	e := setup(t)
+	a := e.person(t)
+	wl := a.add(e.world.Wallet)
+	pub, _, _ := ed25519.GenerateKey(nil)
+	empty := a.add(decode.Base58(pub)) // ready with no swaps
+	var list struct {
+		Rows []struct {
+			Token   string   `json:"id"`
+			Status  string   `json:"status"`
+			CostSOL *float64 `json:"cost_sol"`
+			CostBps *float64 `json:"cost_bps"`
+		} `json:"rows"`
+	}
+	a.get("/api/wallets", &list)
+	var costs struct {
+		Totals costTotals `json:"totals"`
+	}
+	a.get("/api/wallets/"+wl.Token+"/costs", &costs)
+	seen := 0
+	for _, x := range list.Rows {
+		switch x.Token {
+		case wl.Token:
+			seen++
+			if x.Status != "ready" || x.CostSOL == nil || x.CostBps == nil || math.Abs(*x.CostSOL-costs.Totals.CostSOL) > 1e-9 ||
+				math.Abs(*x.CostBps-*costs.Totals.CostBps) > 1e-6 {
+				t.Fatalf("list %+v, costs %v SOL %v bps", x, costs.Totals.CostSOL, *costs.Totals.CostBps)
+			}
+		case empty.Token:
+			seen++
+			if x.Status == "ready" && (x.CostSOL == nil || *x.CostSOL != 0 || x.CostBps != nil) {
+				t.Fatalf("no swaps: %+v", x)
+			}
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("saw %d of 2 reports", seen)
+	}
+}
