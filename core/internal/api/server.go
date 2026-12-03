@@ -68,8 +68,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("DELETE /api/me", s.deleteMe)
 	m.HandleFunc("GET /api/me/shares", s.myShares)
 	m.HandleFunc("DELETE /api/me/shares/{share_id}", s.turnOffShare)
-	m.HandleFunc("POST /api/me/stop", s.userStop(true))
-	m.HandleFunc("POST /api/me/resume", s.userStop(false))
+	m.HandleFunc("PUT /api/me/practice", s.practiceSet)
 	m.HandleFunc("GET /api/admin/usage", s.admin(s.adminUsage))
 	m.HandleFunc("GET /api/admin/service", s.admin(s.adminService))
 	m.HandleFunc("POST /api/admin/stop", s.admin(s.adminStop(true)))
@@ -257,8 +256,8 @@ func (s *Server) statusObj(ctx context.Context, who accounts.Who) map[string]any
 	return map[string]any{
 		"mode": s.Info.Mode, "data_label": nilIfEmpty(s.Info.DataLabel), "demo_label": nilIfEmpty(s.Info.DemoLabel),
 		"recorded_on": nilIfEmpty(s.Info.RecordedOn), "synthetic": s.Info.Synthetic,
-		"stopped": controls.Killed(ctx, s.DB), "you_stopped": who.Stopped, "signed_in": who.SignedIn(),
-		"practice": true, "public_mode": s.Info.PublicMode,
+		"stopped": controls.Killed(ctx, s.DB), "signed_in": who.SignedIn(),
+		"practice": !who.SignedIn() || who.Practice, "public_mode": s.Info.PublicMode,
 		"can_add_wallet": s.Info.Mode == "live" && !s.Info.PublicMode,
 		"last_read":      lastRead,
 	}
@@ -438,7 +437,7 @@ func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
 		"trade": trade, "cost_sol": totals(rows).CostSOL, "next": next,
 		"wallet": wl.Token, "label": wl.Label, "swaps": swaps, "swaps_priced": priced, "swaps_left_out": left, "share_grade_a": share,
 		"txs_read": wl.TxsRead, "window_from": wl.WindowFrom, "window_to": wl.WindowTo,
-		"data_label": wl.DataLabel, "practice_mode": true, "stopped": st["stopped"], "you_stopped": st["you_stopped"],
+		"data_label": wl.DataLabel, "practice_mode": st["practice"], "stopped": st["stopped"],
 	})
 }
 

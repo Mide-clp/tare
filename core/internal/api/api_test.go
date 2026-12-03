@@ -375,8 +375,8 @@ func TestWritesAreGuardedAndAdminIsSeparate(t *testing.T) {
 	if res.StatusCode != 200 {
 		t.Fatalf("admin usage: %d", res.StatusCode)
 	}
-	if c := p.do("POST", "/api/me/stop", map[string]any{}, nil); c != 403 {
-		t.Fatalf("visitor stop: %d", c)
+	if c := p.do("PUT", "/api/me/practice", map[string]any{"on": false, "confirm": true}, nil); c != 403 {
+		t.Fatalf("visitor practice: %d", c)
 	}
 }
 
@@ -418,5 +418,39 @@ func TestWalletListShowsCost(t *testing.T) {
 	}
 	if seen != 2 {
 		t.Fatalf("saw %d of 2 reports", seen)
+	}
+}
+
+// Practice mode is on for a visitor and a new user; turning it off needs a confirmation.
+func TestPracticeMode(t *testing.T) {
+	e := setup(t)
+	a := e.person(t)
+	var me struct {
+		Practice bool `json:"practice"`
+	}
+	a.get("/api/me", &me)
+	if !me.Practice {
+		t.Fatal("visitor not in practice mode")
+	}
+	a.signIn()
+	a.get("/api/me", &me)
+	if !me.Practice {
+		t.Fatal("new user not in practice mode")
+	}
+	if c := a.do("PUT", "/api/me/practice", map[string]any{"on": false}, nil); c != 400 {
+		t.Fatalf("off without confirm: %d", c)
+	}
+	if c := a.do("PUT", "/api/me/practice", map[string]any{"on": false, "confirm": true}, &me); c != 200 || me.Practice {
+		t.Fatalf("off: %d %+v", c, me)
+	}
+	var st struct {
+		Practice bool `json:"practice"`
+	}
+	a.get("/api/status", &st)
+	if st.Practice {
+		t.Fatal("status still says practice")
+	}
+	if c := a.do("PUT", "/api/me/practice", map[string]any{"on": true}, &me); c != 200 || !me.Practice {
+		t.Fatalf("back on: %d %+v", c, me)
 	}
 }
