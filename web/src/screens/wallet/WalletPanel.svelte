@@ -77,7 +77,7 @@
   </dl>
   <p class="note">You can open any page now. A spinning figure is still being worked out; it is not zero.</p>
 {:else if view === 'error'}
-  {@render title('Part of the month is missing', error ?? null)}
+  {@render title('This wallet could not be added up', error ?? null)}
   <p class="note">Nothing is guessed in its place.</p>
   {#if onretry}<div class="acts"><Button variant="neutral" glyph="rotate-cw" onclick={onretry}>Try again</Button></div>{/if}
 {:else if sum}

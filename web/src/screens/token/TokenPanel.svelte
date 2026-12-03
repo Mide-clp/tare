@@ -1,0 +1,132 @@
+<!--
+  One token's detail panel (token.js slip): with no trade picked, what the token's trades cost and how; with a trade
+  picked, that trade (GET /api/wallets/{id}/swaps/{sig} adds its split in SOL, the pool, how sure and the proof).
+-->
+<script lang="ts">
+  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import Disclosure from '../../lib/components/Disclosure.svelte';
+  import Tip from '../../lib/components/Tip.svelte';
+  import Fig from '../../lib/components/Fig.svelte';
+  import StateChip from '../../lib/components/StateChip.svelte';
+  import { num, pct, plural, short, sure, usd } from '../../lib/format';
+  import { dOf, stateWord, type Swap, type SwapDetail, type TokenView } from '../wallet/data';
+
+  let { view, tok, sym, sel = null, detail = null, detailBusy = false, when, error, onretry, onmoment }: {
+    view: 'ready' | 'loading' | 'empty' | 'error'; tok: TokenView | null; sym: string; sel?: Swap | null; detail?: SwapDetail | null; detailBusy?: boolean;
+    when: string; error?: string | null; onretry?: () => void; onmoment: () => void;
+  } = $props();
+
+  const t = $derived(tok?.totals);
+  const joined = $derived((t?.impact_timing_joined_sol ?? 0) > 0);
+  const tip = $derived(t && t.cost_sol > 0 && t.impact_sol / t.cost_sol > 0.5
+    ? 'Most of it came from your trade size moving the price. Smaller trades, or one trade split in steps, would have cost less.'
+    : t && t.cost_sol > 0 && t.timing_sol / t.cost_sol > 0.5
+      ? 'Most of it came from the price moving while your trades waited. A tighter slippage limit, or a quieter hour, would have cost less.' : null);
+  const tone = (g: string | null) => (g === 'A' ? 'ok' : g === 'B' ? 'muted' : 'warning') as 'ok' | 'muted' | 'warning';
+  const name = $derived(tok?.name && tok.name !== sym ? `${sym}, ${tok.name}` : sym);
+</script>
+
+{#if view === 'empty'}
+  <h2 class="slip-t">{sym}</h2>
+  <p class="slip-s">No trades of this token {when}.</p>
+  <p class="note">Pick another token above, or see all your tokens on Your wallet.</p>
+  <div class="acts"><Button variant="neutral" glyph="arrow-right" href="#/wallet">Your wallet</Button></div>
+{:else if view === 'error'}
+  <h2 class="slip-t">{sym}</h2>
+  <p class="slip-s">{error}</p>
+  {#if onretry}<div class="acts"><Button variant="neutral" glyph="rotate-cw" onclick={onretry}>Try again</Button></div>{/if}
+{:else if !sel}
+  <h2 class="slip-t">{name}</h2>
+  <p class="slip-s">{#if tok}{plural(tok.buys, 'buy')} and {plural(tok.sells, 'sell')} {when}{:else}Checking its trades{/if}</p>
+  <dl class="rows blk">
+    <div class="rows-r"><dt>Traded</dt><dd><Fig value={t?.volume_sol ?? null} unit="SOL" /></dd></div>
+    {#if view === 'ready' && t}
+      <div class="rows-r"><dt>A typical trade cost</dt><dd><Fig>{t.median_bps == null ? '' : pct(t.median_bps)}</Fig></dd></div>
+    {/if}
+  </dl>
+  {#if view === 'ready' && t}
+    <dl class="rows">
+      {#if joined}
+        <div class="rows-r"><dt><span class="sw sw-impact"></span>Size and waiting moved the price</dt><dd><Fig value={t.impact_sol + t.timing_sol + t.impact_timing_joined_sol} d={3} unit="SOL" /></dd></div>
+      {:else}
+        <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price</dt><dd><Fig value={t.impact_sol} d={3} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting</dt><dd><Fig value={t.timing_sol} d={3} unit="SOL" /></dd></div>
+      {/if}
+      <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips</dt><dd><Fig value={t.fees_sol} d={dOf(t.fees_sol) < 3 ? 3 : dOf(t.fees_sol)} unit="SOL" /></dd></div>
+      <div class="rows-r is-total"><dt>Total cost</dt><dd class="is-tare"><Fig value={t.cost_sol} d={3} unit="SOL" /></dd></div>
+    </dl>
+    {#if tip}<div class="blk"><Tip>{tip}</Tip></div>{/if}
+  {:else}
+    <dl class="rows"><div class="rows-r is-total"><dt>Total cost</dt><dd><Fig value={null} /></dd></div></dl>
+  {/if}
+  <p class="note pick">Pick a dot or a row to see one trade.</p>
+  {#if tok}
+    <Disclosure summary="About this token">
+      <dl class="rows">
+        {#if tok.position}<div class="rows-r"><dt>Now</dt><dd>{stateWord(tok.position.state)}</dd></div>{/if}
+        {#if tok.price_move}<div class="rows-r"><dt>Market price, first to last trade</dt><dd><Fig>{tok.price_move.pct >= 0 ? '+' : ''}{num(tok.price_move.pct, 0)}%</Fig></dd></div>{/if}
+        {#if t && t.left_out}<div class="rows-r"><dt>Trades not counted</dt><dd><Fig value={t.left_out} d={0} /></dd></div>{/if}
+        <div class="rows-r"><dt>Token address</dt><dd><span class="mono">{short(tok.mint)}</span></dd></div>
+      </dl>
+      <p class="note"><CoinGeckoAttribution variant="compact" /></p>
+    </Disclosure>
+  {/if}
+{:else}
+  <h2 class="slip-t">{sel.side === 'buy' ? 'Buy' : 'Sell'} {sym}</h2>
+  <p class="slip-s">{num(sel.size_sol, 2)} SOL{sel.route_label ? `, ${sel.route_label}` : ''}</p>
+  {#if sel.status !== 'priced'}
+    <div class="blk">
+      <p><b>Not counted{sel.left_out_words ? `: ${sel.left_out_words}` : ''}.</b></p>
+      <p class="note">There was no fair price to compare this trade with, so it is left out of the cost.</p>
+    </div>
+  {:else}
+    <dl class="rows blk">
+      <div class="rows-r is-head"><dt>Cost, {pct(sel.cost_bps)} of the trade</dt><dd class="is-tare"><Fig value={sel.cost_sol} d={4} unit="SOL" /></dd></div>
+    </dl>
+    <dl class="rows">
+      {#if detail?.split}
+        {#if detail.split.joined}
+          <div class="rows-r"><dt><span class="sw sw-impact"></span>Size and waiting moved the price</dt><dd><Fig value={detail.split.impact_sol + detail.split.timing_sol} d={4} unit="SOL" /></dd></div>
+        {:else}
+          <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price</dt><dd><Fig value={detail.split.impact_sol} d={4} unit="SOL" /></dd></div>
+          <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting</dt><dd><Fig value={detail.split.timing_sol} d={4} unit="SOL" /></dd></div>
+        {/if}
+        <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips</dt><dd><Fig value={detail.split.fees_sol} d={6} unit="SOL" /></dd></div>
+      {:else}
+        <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price</dt><dd><Fig>{sel.impact_bps == null ? '' : pct(sel.impact_bps)}</Fig></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting</dt><dd><Fig>{sel.timing_bps == null ? '' : pct(sel.timing_bps)}</Fig></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips</dt><dd><Fig>{sel.fees_bps == null ? '' : pct(sel.fees_bps, 3)}</Fig></dd></div>
+      {/if}
+    </dl>
+    {#if sel.size_usd != null}<p class="note">The trade was worth about {usd(sel.size_usd)}.</p>{/if}
+  {/if}
+  <div class="acts">
+    <Button variant="neutral" glyph="zoom-in" onclick={onmoment} disabled={sel.status !== 'priced'} title="Other trades in the pool around yours (C)">See the moment</Button>
+    <Button variant="neutral" glyph="arrow-right" href="#/planner?token={encodeURIComponent(sel.mint)}{sel.size_sol ? `&size=${num(sel.size_sol, 2).replace(/,/g, '')}` : ''}&side={sel.side}">Plan this size</Button>
+  </div>
+  {#if sel.grade}
+    <Disclosure summary="How sure is this?">
+      <div><StateChip tone={tone(sel.grade)}>{sure(sel.grade)}</StateChip></div>
+      {#if detail?.grade_line}<p class="note">{detail.grade_line}</p>{:else if detailBusy}<p class="note"><span class="ring" role="img" aria-label="Loading"></span></p>{/if}
+    </Disclosure>
+  {/if}
+  <Disclosure summary="Proof">
+    <dl class="rows">
+      {#if detail?.pool}<div class="rows-r"><dt>Pool{detail.pool.name ? `, ${detail.pool.name}` : ''}</dt><dd>{#if detail.explorer?.pool}<a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noreferrer noopener">{short(detail.pool.address)}</a>{:else}<span class="mono">{short(detail.pool.address)}</span>{/if}</dd></div>{/if}
+      <div class="rows-r"><dt>Trade</dt><dd>{#if detail?.explorer?.tx}<a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noreferrer noopener">{short(sel.signature)}</a>{:else}<span class="mono">{short(sel.signature)}</span>{/if}</dd></div>
+    </dl>
+    <p class="note"><CoinGeckoAttribution variant="compact" /></p>
+  </Disclosure>
+{/if}
+
+<style>
+  .slip-t { font: 600 var(--text-h1)/var(--text-h1-lh) var(--font-sans); margin: 0; overflow-wrap: anywhere; }
+  .slip-s { margin: 4px 0 0; font-size: var(--text-small); color: var(--fg-muted); }
+  .blk { margin-top: 16px; }
+  .blk:first-of-type { padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+  .blk p { margin: 0 0 6px; }
+  .acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 4px; }
+  .note { margin: 12px 0 0; }
+  .pick { padding-bottom: 8px; }
+  .is-head dt { color: var(--fg); font-weight: 600; }
+</style>

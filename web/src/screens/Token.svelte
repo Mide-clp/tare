@@ -1,6 +1,265 @@
-<!-- One token (#/token): placeholder until its screen is built. See web/README.md, "Adding a screen". -->
+<!--
+  One token (#/token/{symbol or mint}; swap=<signature>, range=1|7|30). HANDOFF section 5 and the prototype's
+  js/screens/token.js: one verdict (what your trades of the token cost, and how its market price moved over them),
+  the cost card with its split and "Plan your next X trade", the stage (your trades at the price each got, one tab
+  per token), the table of the token's trades and the detail panel.
+  Reads GET /api/wallets/{id}/summary (pnl_by_token: the symbol to mint, and the tabs), GET /api/wallets/{id}/tokens/
+  {mint}, GET /api/wallets/{id}/swaps?mint= and, for a picked trade, GET /api/wallets/{id}/swaps/{sig}.
+-->
 <script lang="ts">
-  import Placeholder from './Placeholder.svelte';
+  import { untrack } from 'svelte';
+  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { ui } from '@platform/ui/context';
+  import Page from '../lib/components/Page.svelte';
+  import Lede from '../lib/components/Lede.svelte';
+  import Fig from '../lib/components/Fig.svelte';
+  import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
+  import Stage from '../lib/components/Stage.svelte';
+  import Table from '../lib/components/Table.svelte';
+  import DetailPanel from '../lib/components/DetailPanel.svelte';
+  import StateChip from '../lib/components/StateChip.svelte';
+  import Icon from '../lib/components/Icon.svelte';
+  import PriceChart from './token/PriceChart.svelte';
+  import TokenPanel from './token/TokenPanel.svelte';
+  import { ApiError } from '../lib/api';
+  import { session } from '../lib/session.svelte';
+  import { shell } from '../lib/shell/shell.svelte';
+  import { router } from '../lib/router.svelte';
+  import { num, pct, plural, sure, windowWords } from '../lib/format';
+  import {
+    clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, tokenHref, whenWords,
+    type Summary, type Swap, type SwapDetail, type TokenResult, type TokenView,
+  } from './wallet/data';
+
+  // ---- which token: the route's symbol or mint, resolved through the summary's tokens --------------------------
+  let sum = $state<Summary | null>(null);
+  let sumErr = $state<string | null>(null);
+  const arg = $derived(router.route.params[0] ?? '');
+  $effect(() => {
+    const w = session.wallet, q = periodQuery(w, shell.period);
+    if (!w) return;
+    const ac = new AbortController();
+    getSummary(w.id, q, ac.signal).then((s) => { sum = s; sumErr = null; })
+      .catch((e) => { if ((e as Error).name !== 'AbortError') sumErr = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.'; });
+    return () => ac.abort();
+  });
+  /** the wallet's tokens with trades in the period, the most traded first */
+  const traded = $derived((sum?.pnl_by_token ?? []).filter((t): t is TokenResult & { mint: string } => !!t.mint && (t.bought_sol > 0 || t.sold_sol > 0))
+    .sort((a, b) => (b.bought_sol + b.sold_sol) - (a.bought_sol + a.sold_sol)));
+  const looksLikeMint = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
+  const mint = $derived.by(() => {
+    if (!arg) return traded[0]?.mint ?? null;
+    const bySym = (sum?.pnl_by_token ?? []).filter((t) => t.mint && (t.symbol === arg || symOf(t) === arg));
+    if (bySym.length) return bySym[0].mint;
+    if (looksLikeMint(arg)) return arg;
+    return sum ? '' : null; // '' = the summary has no such token
+  });
+  const row = $derived((sum?.pnl_by_token ?? []).find((t) => t.mint === mint) ?? null);
+
+  // ---- its figures ---------------------------------------------------------------------------------------------
+  let tok = $state<TokenView | null>(null);
+  let swaps = $state<Swap[]>([]);
+  let err = $state<string | null>(null);
+  let none = $state(false);
+  let busy = $state(true);
+  let reload = $state(0);
+  $effect(() => {
+    const w = session.wallet, m = mint, q = periodQuery(w, shell.period);
+    void reload;
+    if (!w || m == null) return;
+    if (m === '') { busy = false; none = true; tok = null; swaps = []; return; }
+    const ac = new AbortController();
+    busy = true; err = null; none = false;
+    Promise.all([getToken(w.id, m, q, ac.signal), getSwaps(w.id, m, q, ac.signal)])
+      .then(([t, s]) => { tok = t; swaps = s.rows; busy = false; })
+      .catch((e) => {
+        if ((e as Error).name === 'AbortError') return;
+        busy = false; tok = null; swaps = [];
+        if (e instanceof ApiError && e.status === 404) none = true;
+        else err = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.';
+      });
+    return () => ac.abort();
+  });
+
+  const view = $derived<'ready' | 'loading' | 'empty' | 'error'>(
+    err || (sumErr && !sum) ? 'error' : none ? 'empty' : busy || !tok ? 'loading' : 'ready');
+  const sym = $derived(tok ? symOf(tok) : row ? symOf(row) : arg && !looksLikeMint(arg) ? arg : 'this token');
+  const when = $derived(whenWords(sum?.range ?? null));
+  const wallet = $derived(session.wallet);
+  const kicker = $derived([wallet?.label ?? null, wallet ? windowWords(wallet.window_from, wallet.window_to) : null, sym]);
+  const planHref = $derived(mint ? `#/planner?token=${encodeURIComponent(mint)}` : '#/planner');
+
+  // ---- the picked trade, its range and its detail ---------------------------------------------------------------
+  const q0 = router.route.query;
+  let picked = $state<string | null>(q0.get('swap'));
+  let rangeSet = $state<number | null>([1, 7, 30].includes(Number(q0.get('range'))) ? Number(q0.get('range')) : null);
+  let sheet = $state(false);
+  /** the shortest view that holds every trade of the token, unless one was chosen */
+  const range = $derived.by(() => {
+    if (rangeSet) return rangeSet;
+    if (!tok) return 30;
+    const span = +new Date(tok.last_at) - +new Date(tok.first_at);
+    return span < 0.9 * 864e5 ? 1 : span < 6.5 * 864e5 ? 7 : 30;
+  });
+  const sel = $derived(swaps.find((s) => s.signature === picked) ?? null);
+  let detail = $state<SwapDetail | null>(null);
+  let detailBusy = $state(false);
+  $effect(() => {
+    const w = session.wallet, s = sel;
+    detail = null;
+    if (!w || !s) return;
+    const ac = new AbortController();
+    detailBusy = true;
+    getSwapDetail(w.id, s.signature, ac.signal).then((d) => { detail = d; detailBusy = false; }).catch(() => { detailBusy = false; });
+    return () => ac.abort();
+  });
+  $effect(() => { const q = { swap: picked, range: rangeSet }; untrack(() => router.setQuery(q)); });
+  // a new token clears the picked trade
+  let lastMint: string | null | undefined = undefined;
+  $effect(() => { const m = mint; untrack(() => { if (lastMint !== undefined && m !== lastMint) { picked = null; rangeSet = null; } lastMint = m; }); });
+
+  function pick(sig: string | null, via: 'pointer' | 'key' = 'pointer') { picked = sig; if (sig && via === 'pointer') sheet = true; }
+  function moment() { if (sel && sel.status === 'priced') router.go(`#/costs?swap=${encodeURIComponent(sel.signature)}&close=1`); }
+  /** newest first, as the table lists them: step +1 goes to an older trade */
+  function step(d: number) {
+    if (!swaps.length) return;
+    const i = sel ? swaps.indexOf(sel) : d > 0 ? -1 : swaps.length;
+    pick(swaps[Math.max(0, Math.min(swaps.length - 1, i + d))].signature, 'key');
+  }
+
+  // ---- the verdict and the card --------------------------------------------------------------------------------
+  const t = $derived(tok?.totals ?? null);
+  const moveWords = $derived.by(() => {
+    const mv = tok?.price_move;
+    if (!mv) return null;
+    if (Math.abs(mv.pct) < 1) return 'Its price hardly moved between your first and last trade of it.';
+    return `Its price ${mv.pct > 0 ? 'rose' : 'fell'} ${num(Math.abs(mv.pct), 0)}% between your first and last trade of it.`;
+  });
+  const parts = $derived.by<CostPart[]>(() => {
+    if (!t || view !== 'ready' || !t.priced) return [];
+    const d = t.cost_sol < 1 ? 3 : 2;
+    if (t.impact_timing_joined_sol > 0)
+      return [{ key: 'impact', label: 'Size and waiting moved the price', value: t.impact_sol + t.timing_sol + t.impact_timing_joined_sol, d }, { key: 'fees', label: 'Fees and tips', value: t.fees_sol, d: Math.max(d, 4) }];
+    return [
+      { key: 'impact', label: 'Your size moved the price', value: t.impact_sol, d },
+      { key: 'timing', label: 'Price moved while waiting', value: t.timing_sol, d },
+      { key: 'fees', label: 'Fees and tips', value: t.fees_sol, d: t.fees_sol < 0.001 ? 5 : d },
+    ];
+  });
+  const cardSub = $derived(view === 'ready' && t ? [t.cost_bps == null ? 'Not priced' : `${pct(t.cost_bps)} of what you traded`, plural(t.swaps, 'trade')]
+    : view === 'empty' ? [`No ${sym} trades ${when}`] : view === 'loading' ? ['Still checking'] : ['Not added up']);
+
+  // ---- tabs: the most traded tokens (1 to 8), and this one ------------------------------------------------------
+  const tabs = $derived.by(() => {
+    const top = traded.slice(0, 8);
+    if (mint && !top.some((x) => x.mint === mint) && row) top.push(row as TokenResult & { mint: string });
+    return top.map((x) => ({ key: x.mint, label: symOf(x) }));
+  });
+  function setTab(k: string) {
+    const x = (sum?.pnl_by_token ?? []).find((y) => y.mint === k);
+    if (x && k !== mint) router.go(tokenHref(x, sum!.pnl_by_token));
+  }
+
+  // ---- the table -----------------------------------------------------------------------------------------------
+  const COLS = [
+    { key: 'when', label: 'When', width: '116px' },
+    { key: 'side', label: 'Trade', width: '64px' },
+    { key: 'size', label: 'Size', align: 'right' as const, figure: true, width: '96px' },
+    { key: 'cost', label: 'Cost', align: 'right' as const, figure: true, width: '104px' },
+    { key: 'pct', label: '% of trade', align: 'right' as const, figure: true, width: '92px' },
+    { key: 'gap', label: '' },
+    { key: 'sure', label: 'How sure', width: '128px' },
+  ];
+  const tone = (g: string | null) => (g === 'A' ? 'ok' : g === 'B' ? 'muted' : 'warning') as 'ok' | 'muted' | 'warning';
+
+  // ---- keys ----------------------------------------------------------------------------------------------------
+  function onkey(e: KeyboardEvent) {
+    if (!screenKey(e, ui.blocking) || view !== 'ready') return;
+    const k = e.key;
+    if (k === 'ArrowRight') { step(-1); e.preventDefault(); }
+    else if (k === 'ArrowLeft') { step(1); e.preventDefault(); }
+    else if (k === '[') rangeSet = range === 30 ? 7 : 1;
+    else if (k === ']') rangeSet = range === 1 ? 7 : 30;
+    else if (k === 'c' || k === 'C' || (k === 'Enter' && !(e.target as HTMLElement)?.closest('a, button, [role="button"], summary'))) moment();
+    else if (k >= '1' && k <= '9' && tabs[+k - 1]) setTab(tabs[+k - 1].key);
+    else if (k === 'Escape') { picked = null; sheet = false; }
+  }
 </script>
 
-<Placeholder name="One token" />
+<svelte:window onkeydown={onkey} />
+
+<Page>
+  {#snippet lede()}
+    <Lede {kicker}>
+      {#if view === 'loading'}Checking your {sym} trades.{#if swaps.length}{' '}<span class="plain"><Fig value={swaps.length} d={0} /></span> are found; their costs are still being worked out.{/if}
+      {:else if view === 'empty'}This wallet made no {sym} trades {when}.
+      {:else if view === 'error'}{err ?? sumErr}
+      {:else if t}Your {num(t.swaps)} {sym} trades cost you <Fig>{num(t.cost_sol, 2)} SOL</Fig>{#if t.cost_bps != null}, {pct(t.cost_bps)} of what you traded{/if}.{#if moveWords}{' '}<span class="soft">{moveWords}</span>{/if}
+      {/if}
+    </Lede>
+  {/snippet}
+
+  {#snippet top()}
+    <CostCard label="What these trades cost" value={view === 'ready' && t ? t.cost_sol : view === 'empty' ? 0 : null} d={2} sub={cardSub} {parts} subject={mint}>
+      {#snippet action()}
+        {#if view === 'ready'}<Button variant="primary" glyph="arrow-right" href={planHref}>Plan your next {sym} trade</Button>
+        {:else if view === 'empty'}<Button variant="primary" href="#/wallet">See all your tokens</Button>
+        {:else if view === 'error'}<Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button>{/if}
+      {/snippet}
+    </CostCard>
+  {/snippet}
+
+  <Stage label="Your trades of the token at the price each got" tabs={tabs} bind:tab={() => mint ?? '', setTab}
+    hint={view === 'ready' && !picked ? 'Click a dot to see that trade' : undefined}
+    step={{ label: sel ? `${swaps.length - swaps.indexOf(sel)} of ${swaps.length}` : 'Trades', prev: () => step(1), next: () => step(-1) }}>
+    {#snippet children()}
+      {#if view === 'error'}
+        <div class="pad"><div class="err"><p class="err-t"><Icon name="circle-alert" size={16} />The trades did not arrive</p><p>{err ?? sumErr}</p><Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button></div></div>
+      {:else if view === 'loading'}
+        <p class="wait">Your trades show here once they are checked.<span class="ring" role="img" aria-label="Still checking"></span></p>
+      {:else if view === 'empty' || !sum}
+        <p class="wait">When this wallet trades {sym}, each trade shows here at the moment it was made.</p>
+      {:else}
+        <PriceChart {swaps} from={sum.range.from} to={sum.range.to} {range} onrange={(d) => (rangeSet = d)} {picked} onpick={(s) => pick(s)} {sym} onmoment={moment} inkKey="token" />
+      {/if}
+    {/snippet}
+    {#snippet caption()}
+      {#if view === 'empty'}When this wallet trades {sym}, each trade shows on the chart at the moment it was made.
+      {:else if view === 'error'}Nothing is guessed in place of what did not arrive.
+      {:else if view === 'loading'}Your trades show on the chart once they are checked.
+      {:else}<span class="lg"><i class="is-buy"></i>Your buys</span><span class="lg"><i class="is-sell"></i>Your sells</span><span class="no-hand">Each dot is a trade at the price it got, against the first one in view. </span><CoinGeckoAttribution variant="compact" />{/if}
+    {/snippet}
+  </Stage>
+
+  <Table title="Your {sym} trades" meta="Newest first" label="Your trades of this token" columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => r.signature}
+    hideOnPhone={['size', 'cost', 'gap', 'sure']} attribution={view === 'ready'}
+    empty={view === 'loading' ? 'Checking the trades.' : view === 'error' ? 'The trades did not arrive.' : `No ${sym} trades ${when}.`}
+    onselect={(r) => pick(r.signature)} onopen={(r) => { pick(r.signature); moment(); }}>
+    {#snippet cell(c, r)}
+      {#if c.key === 'when'}{clock(r.at)}
+      {:else if c.key === 'side'}{r.side === 'buy' ? 'Buy' : 'Sell'}
+      {:else if c.key === 'size'}{r.size_sol == null ? '' : `${num(r.size_sol, 2)} SOL`}
+      {:else if c.key === 'cost'}{#if r.status !== 'priced'}<span class="muted">Not counted</span>{:else}<span class="is-tare">{num(r.cost_sol, 3)} SOL</span>{/if}
+      {:else if c.key === 'pct'}{r.status === 'priced' && r.cost_bps != null ? pct(r.cost_bps) : ''}
+      {:else if c.key === 'sure'}{#if r.status === 'priced' && r.grade}<StateChip tone={tone(r.grade)}>{sure(r.grade)}</StateChip>{/if}{/if}
+    {/snippet}
+    {#snippet foot()}{view === 'ready' ? 'Click a row to see a trade. Double-click to see the moment of it.' : ''}{/snippet}
+  </Table>
+
+  {#snippet aside()}
+    <DetailPanel kind={sel ? `${clock(sel.at)} UTC` : `Your ${sym} trades`} bind:open={sheet} onclose={() => (sheet = false)}>
+      <TokenPanel {view} {tok} {sym} {sel} {detail} {detailBusy} {when} error={err ?? sumErr} onretry={() => (reload += 1)} onmoment={moment} />
+    </DetailPanel>
+  {/snippet}
+</Page>
+
+<style>
+  .plain :global(.fig) { color: var(--fg); }
+  .soft { font-weight: 600; }
+  .wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 24px; text-align: center; font-size: var(--text-small); color: var(--fg-muted); }
+  .pad { padding: 24px; }
+  .lg { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; white-space: nowrap; }
+  .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+  .lg .is-buy { background: var(--fg); }
+  .lg .is-sell { box-shadow: inset 0 0 0 2px var(--fg); }
+</style>
