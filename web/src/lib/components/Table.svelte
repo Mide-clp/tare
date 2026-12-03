@@ -24,6 +24,8 @@
   page (show this many rows, then "Show n more"), noun (what a row is, for that line: "trade"), fixed (fixed layout:
   the widths hold, long text ends in an ellipsis), foot (snippet), attribution (the CoinGecko line in the foot),
   hideOnPhone (column keys left out under 1024 px).
+  No cell clips without an ellipsis. On the phone a text cell wraps to two lines (the row grows) and then ends in an
+  ellipsis; figures (figure: true) never wrap; addresses (mono) stay on one line and end in an ellipsis.
 -->
 <script lang="ts" module>
   import type { SheetColumn } from '@platform/ui/components';
@@ -163,7 +165,7 @@
             <tr data-key={k} class="{rowClass?.(r) ?? ''}" class:cursor={k === selected} aria-current={k === selected ? 'true' : undefined}
               onclick={() => click(r)} ondblclick={() => onopen?.(r)}>
               {#each cols as c (c.key)}
-                <td class:mono={c.mono} class:num={c.figure} style:text-align={c.align ?? 'left'}>{#if cell}{@render cell(c, r)}{:else}{r[c.key] ?? ''}{/if}</td>
+                <td class:mono={c.mono} class:num={c.figure} style:text-align={c.align ?? 'left'}><div class="cv">{#if cell}{@render cell(c, r)}{:else}{r[c.key] ?? ''}{/if}</div></td>
               {/each}
             </tr>
           {/each}
@@ -199,7 +201,11 @@
   table.fixed { table-layout: fixed; }
   th { width: var(--w); height: var(--row-head); padding: 0 var(--space-cell); background: var(--bg-sunk); color: var(--fg-muted); font: 500 var(--text-small)/1 var(--font-sans); border-block: 1px solid var(--border-subtle); white-space: nowrap; }
   td { height: var(--row-data); padding: 0 var(--space-cell); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .fixed td { overflow: hidden; text-overflow: ellipsis; }
+  /* No cell clips without an ellipsis (review finding 4). A cell's content sits in .cv: where the layout holds the
+     widths (fixed) a text runs out in an ellipsis; a figure never wraps and never clips. */
+  .cv { min-width: 0; }
+  .fixed .cv { overflow: hidden; text-overflow: ellipsis; }
+  .fixed td.num .cv { overflow: visible; }
   td.num { font-size: var(--text-body); line-height: var(--text-body-lh); }
   td.mono { font-family: var(--font-mono); font-size: var(--text-small); }
   th:first-child, td:first-child { padding-left: var(--space-card); }
@@ -228,7 +234,13 @@
   .foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px var(--space-card); font-size: var(--text-small); color: var(--fg-muted); border-top: 1px solid var(--border-subtle); }
   @media (width < 1024px) {
     .head { padding: 0 16px; }
-    th { width: var(--pw); }
+    th { width: var(--pw); white-space: normal; line-height: var(--text-small-lh); padding-block: 6px; }
+    /* On the phone a text cell wraps to two lines and the row grows to fit; past two lines it ends in an ellipsis.
+       Figures stay on one line. */
+    td { padding-block: 8px; }
+    td:not(.num) { white-space: normal; }
+    td:not(.num) .cv { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+    td.mono .cv { display: block; white-space: nowrap; text-overflow: ellipsis; }
     th:first-child, td:first-child { padding-left: 16px; }
     th:last-child, td:last-child { padding-right: 16px; }
     .foot { padding: 10px 16px; flex-wrap: wrap; }
