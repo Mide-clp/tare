@@ -28,7 +28,7 @@
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
-  import { num, plural, sure, windowWords } from '../lib/format';
+  import { num, plural, short, sure, windowWords } from '../lib/format';
   import { periodRange } from './figures';
   import { periodWords } from './costs/data';
   import {
@@ -90,7 +90,7 @@
   const sym = $derived(tok ? symOf(tok) : row ? symOf(row) : arg && !looksLikeMint(arg) ? arg : 'this token');
   const when = $derived(whenWords(sum?.range ?? null));
   const wallet = $derived(session.wallet);
-  const kicker = $derived([wallet?.label ?? null, sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null, sym]);
+  const kicker = $derived([wallet?.label ?? (wallet ? short(wallet.address) : null), sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null, sym]);
   const planHref = $derived(mint ? `#/planner?token=${encodeURIComponent(mint)}` : '#/planner');
 
   // ---- the picked trade, its range and its detail ---------------------------------------------------------------

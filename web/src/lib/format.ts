@@ -114,11 +114,14 @@ export const monthName = (iso: string) => MONTHS[new Date(iso).getUTCMonth()];
 export const dayMonth = (iso: string) => { const d = new Date(iso); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
 export const dateLong = (iso: string) => { const d = new Date(iso); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 
-/** "November 2026" when a window sits in one month, else "3 Nov to 3 Dec". */
+/** A report's window in its own dates (UTC, like every date and time in Tare): "3 Nov to 3 Dec"; "3 Dec" when it
+ *  sits in one day (a busy wallet whose latest transactions span a few hours); "November 2026" only when it covers
+ *  that month nearly whole. */
 export function windowWords(from: string | null, to: string | null): string {
   if (!from || !to) return '';
   const a = new Date(from), b = new Date(to);
-  if (a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth()) return `${MONTHS[a.getUTCMonth()]} ${a.getUTCFullYear()}`;
+  if (dayMonth(from) === dayMonth(to) && b.getTime() - a.getTime() < 2 * 864e5) return dayMonth(from);
+  if (a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth() && b.getTime() - a.getTime() >= 27 * 864e5) return `${MONTHS[a.getUTCMonth()]} ${a.getUTCFullYear()}`;
   return `${dayMonth(from)} to ${dayMonth(to)}`;
 }
 
