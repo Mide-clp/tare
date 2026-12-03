@@ -73,7 +73,7 @@
   {#if w.status === 'error' && w.status_note}<p class="note wp-err"><Icon name="triangle-alert" size={14} />{w.status_note}</p>{/if}
 
   <div class="acts">
-    <Button variant="primary" glyph="arrow-right" onclick={open} unavailable={w.status === 'ready' ? undefined : 'The report is not ready yet'}>Open</Button>
+    <Button variant="primary" glyph="arrow-right" onclick={open} unavailable={w.status === 'ready' ? undefined : 'The report is not ready yet'}>Open its report</Button>
     <Button variant="neutral" onclick={share} pending={busy === 'share'} pendingLabel="Making a link">Share by link</Button>
   </div>
 

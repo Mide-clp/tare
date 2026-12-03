@@ -1,6 +1,6 @@
 <!--
   Save a wallet to the account: one address field and "Save this wallet" (POST /api/wallets {address, label}). The
-  check as you type is Start's; a refusal shows the API's own words under the field. When this copy cannot add a
+  check as you type is Start's; a refusal shows the API's own words under the field. When Tare cannot add a
   wallet (GET /api/status can_add_wallet false, or paused) the field is off and says why, with the sample instead.
   Props: large (the first-use card), onsaved(wallet), field (bindable, to focus it from "Add a wallet").
 -->
@@ -26,8 +26,8 @@
   const sample = $derived(session.wallets.find((w) => w.demo) ?? null);
 
   const closedWords = $derived(session.status?.mode === 'replay'
-    ? 'This copy of Tare shows recorded data only, so it cannot save a new wallet.'
-    : session.status?.stopped ? 'New wallets cannot be read for now. Wallets already saved stay open.' : 'This copy of Tare is read only, so it cannot save a new wallet.');
+    ? 'Tare is showing sample data here, so it cannot save a wallet yet.'
+    : session.status?.stopped ? 'New wallets cannot be read for now. Wallets already saved stay open.' : 'Tare cannot save a new wallet here yet. Wallets already saved stay open.');
 
   async function save(e: SubmitEvent) {
     e.preventDefault();

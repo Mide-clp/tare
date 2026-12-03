@@ -21,6 +21,8 @@
   const reports = $derived(me?.reports ?? 0);
   const hour = $derived(me?.allowances.find((a) => a.kind === 'report_hour'));
   const day = $derived(me?.allowances.find((a) => a.kind === 'report_day'));
+  // On sample data only no wallet can be checked, so the counts of what is left are not shown (product review 15).
+  const sampleOnly = $derived(session.status?.mode === 'replay' && !session.status.can_add_wallet);
   const sentence = $derived(shared ? 'You are reading a report someone shared with you. Nothing of yours is saved.'
     : reports ? `You have checked ${plural(reports, 'wallet')} as a visitor. ${reports === 1 ? 'It is' : 'They are'} kept with this browser only.`
     : 'You are using Tare as a visitor. Nothing of yours is saved yet.');
@@ -55,8 +57,8 @@
         <Disclosure summary="What this browser keeps for now">
           <dl class="rows">
             <div class="rows-r"><dt>Wallets you checked<HelpMark label="Wallets you checked" kind="figure" /></dt><dd class="fig">{num(reports)}</dd></div>
-            {#if hour}<div class="rows-r"><dt>Wallets you can still check this hour<HelpMark label="Wallets you can still check this hour" kind="figure" /></dt><dd><span class="fig">{num(left(hour))}</span><span class="muted">of {num(hour.limit)}</span></dd></div>{/if}
-            {#if day}<div class="rows-r"><dt>Wallets you can still check today<HelpMark label="Wallets you can still check today" kind="figure" /></dt><dd><span class="fig">{num(left(day))}</span><span class="muted">of {num(day.limit)}</span></dd></div>{/if}
+            {#if hour && !sampleOnly}<div class="rows-r"><dt>Wallets you can still check this hour<HelpMark label="Wallets you can still check this hour" kind="figure" /></dt><dd><span class="fig">{num(left(hour))}</span><span class="muted">of {num(hour.limit)}</span></dd></div>{/if}
+            {#if day && !sampleOnly}<div class="rows-r"><dt>Wallets you can still check today<HelpMark label="Wallets you can still check today" kind="figure" /></dt><dd><span class="fig">{num(left(day))}</span><span class="muted">of {num(day.limit)}</span></dd></div>{/if}
           </dl>
           <p class="note">When you sign in, the wallets you checked move into your account.</p>
         </Disclosure>

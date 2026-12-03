@@ -122,8 +122,10 @@
       { id: 'addresses', what: 'The wallet addresses you signed in with', now: plural(me.addresses.length, 'address', 'addresses'), how: 'Until you delete your data' },
       { id: 'practice', what: 'Practice mode', now: me.practice ? 'On' : 'Off', how: 'Until you delete your data' },
     ];
-    if (hour) rows.push({ id: 'hour', what: 'Wallets you added this hour', now: `${num(hour.used)} of ${num(hour.limit)}`, how: `Counted for ${windowWords(hour.window_s)}` });
-    if (day) rows.push({ id: 'day', what: 'Wallets you added today', now: `${num(day.used)} of ${num(day.limit)}`, how: `Counted for ${windowWords(day.window_s)}` });
+    // On sample data only no wallet can be added, so the counts of wallets added are left out (product review 15).
+    const sampleOnly = session.status?.mode === 'replay' && !session.status.can_add_wallet;
+    if (hour && !sampleOnly) rows.push({ id: 'hour', what: 'Wallets you added this hour', now: `${num(hour.used)} of ${num(hour.limit)}`, how: `Counted for ${windowWords(hour.window_s)}` });
+    if (day && !sampleOnly) rows.push({ id: 'day', what: 'Wallets you added today', now: `${num(day.used)} of ${num(day.limit)}`, how: `Counted for ${windowWords(day.window_s)}` });
     rows.push({ id: 'calls', what: 'Price lookups made for your wallets today', now: num(me.calls_today), how: 'Counted by day' });
     return rows;
   });
@@ -193,7 +195,7 @@
             {:else if c.key === 'status'}{@const l = statusLook(w)}<StateChip tone={l.tone} icon={l.icon}>{l.word}</StateChip>
             {/if}
           {/snippet}
-          {#snippet foot()}Click a wallet to change it. Double-click, or press Enter, to open it.{/snippet}
+          {#snippet foot()}Click a wallet to rename it, share it or open its report.{/snippet}
         </Table>
       {:else if tab === 'shares'}
         <Table title="Share links" label="Share links made on this visit" columns={linkCols} rows={shares.made as LinkRow[]} rowKey={(l) => l.token}
