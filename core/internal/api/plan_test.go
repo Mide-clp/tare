@@ -72,8 +72,5 @@ func TestSizePlanner(t *testing.T) {
 	if c := p.do("POST", "/api/plan/estimate", map[string]any{"mint": mint, "side": "sell", "size_sol": -1}, nil); c != http.StatusBadRequest {
 		t.Errorf("bad size: %d", c)
 	}
-	e.api.Info.Mode = "replay"
-	if c := p.do("POST", "/api/plan/estimate", map[string]any{"mint": mint, "side": "buy", "size_sol": 5}, nil); c != http.StatusConflict {
-		t.Errorf("replay: %d", c)
-	}
+	// replay mode answers from recorded trades: see fixture's TestNewestSetReplays
 }
