@@ -8,15 +8,16 @@ export const WORDS = {
   'Cost words': [
     ['cost', 'How much worse your price was than the fair price, as a percent of the trade and in SOL.'],
     ['fair price', 'The price other people got in the same pool just before your trade, from CoinGecko.'],
-    ['your size moving the price', 'How far your own trade pushed the pool’s price. A bigger trade in a smaller pool moves it more.'],
-    ['timing', 'How far the price moved between the fair price and the moment your trade landed.'],
-    ['fees and tips', 'The pool’s fee, Solana’s fee, any priority fee and any tip. Read exactly from your trade.'],
+    ['your trade size moved the price', 'The part of the cost caused by your own trade pushing the pool’s price. A bigger trade in a smaller pool moves it more.'],
+    ['the price moved before your trade landed', 'The part of the cost from the market moving between when you sent the trade and when it landed.'],
+    ['size or waiting, can\'t tell which', 'Cost on trades where too few other trades were nearby to say whether your size or the wait moved the price.'],
+    ['fees and tips', 'Solana’s fee, any priority fee and any tip. The pool’s own fee is part of the price you got.'],
     ['how sure', 'Very sure: other trades landed within seconds of yours. Fairly sure: within a minute. Rough: from the minute’s average price.'],
-    ['left out', 'A trade Tare could not price. It is listed with the reason and is in no total.']
+    ['could not be priced', 'A trade with no fair price to compare against. It is listed with the reason and is in no total.']
   ],
   'Market words': [
     ['trade', 'One swap of one token for another, in one transaction.'], ['pool', 'One market where two tokens trade against each other.'],
-    ['exchange', 'The program that ran your trade, such as Raydium, Orca or pump.fun.'], ['slippage', 'The worst price you agree to accept when you send a trade.'],
+    ['exchange', 'The program that ran your trade, such as Raydium, Orca or pump.fun.'], ['app', 'The site or wallet you sent the trade from, such as Jupiter.'], ['slippage', 'The worst price you agree to accept when you send a trade.'],
     ['priority fee', 'An extra fee you pay Solana to have a trade included sooner.'], ['tip', 'A payment to a block builder for faster inclusion.']
   ],
   'Your record': [
@@ -40,7 +41,10 @@ export type Term = { key: string; word: string; meaning: string; group: TermGrou
 export const termKey = (w: string) => w.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const TERMS: Term[] = GROUPS.flatMap((group) => WORDS[group].map(([word, meaning]) => ({ key: termKey(word), word, meaning, group })));
 const BY_KEY = new Map(TERMS.map((t) => [t.key, t]));
-/** A term by its word or its key; undefined for a word that is not in the glossary. */
+/** Old words that still reach their term (links and marks made before the term list renamed them). */
+const OLD: Record<string, string> = { timing: 'the price moved before your trade landed', 'your size moving the price': 'your trade size moved the price', 'left out': 'could not be priced' };
+for (const [old, now] of Object.entries(OLD)) { const t = BY_KEY.get(termKey(now)); if (t) BY_KEY.set(termKey(old), t); }
+/** A term by its word or its key (or an old word); undefined for a word that is not in the glossary. */
 export const termOf = (wordOrKey: string | null | undefined): Term | undefined => (wordOrKey ? BY_KEY.get(termKey(wordOrKey)) : undefined);
 /** The words of one group, in order. */
 export const termsIn = (g: TermGroup) => TERMS.filter((t) => t.group === g);
