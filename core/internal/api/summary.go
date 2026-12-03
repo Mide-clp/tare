@@ -250,6 +250,11 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 	if ct.Pending > 0 {
 		missing = append(missing, fmt.Sprintf("%d swaps are still being priced.", ct.Pending))
 	}
+	var skipped int
+	_ = s.DB.QueryRow(ctx, `select txs_skipped from wallets where id = $1`, wl.ID).Scan(&skipped)
+	if skipped > 0 {
+		missing = append(missing, fmt.Sprintf("%d transactions could not be read and are left out of every total.", skipped))
+	}
 	if wl.Status == "error" && wl.StatusNote != nil {
 		missing = append(missing, *wl.StatusNote)
 	}

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"github.com/mide-clp/tare/internal/callctx"
@@ -83,6 +84,12 @@ func (e *Engine) Read(ctx context.Context, id int64) error {
 					s.BlockTime = &bt
 				}
 				err = e.storeTx(ctx, id, addr, s, raw)
+			}
+			if errors.Is(err, errUndecodable) {
+				// one transaction Tare cannot read is left out and counted,
+				// not a reason to stop the wallet
+				e.Logf("wallet %d: left out one transaction: %v", id, err)
+				_, err = e.DB.Exec(ctx, `update wallets set txs_skipped = txs_skipped + 1 where id = $1`, id)
 			}
 			if err == nil {
 				_, err = e.DB.Exec(ctx, `delete from sig_queue where wallet_id = $1 and signature = $2`, id, q.sig)
@@ -197,7 +204,7 @@ func (e *Engine) endRun(ctx context.Context, runID int64, n int, err error) {
 func (e *Engine) storeTx(ctx context.Context, id int64, addr string, s chain.Sig, raw json.RawMessage) error {
 	f, err := swaps.Derive(raw, addr, e.Labels)
 	if err != nil {
-		return fmt.Errorf("decode: %w", err)
+		return fmt.Errorf("%w: %v", errUndecodable, err)
 	}
 	if f.BlockTime.IsZero() {
 		f.BlockTime = s.At()
@@ -266,6 +273,9 @@ func (e *Engine) storeTx(ctx context.Context, id int64, addr string, s chain.Sig
 	}
 	return tx.Commit(ctx)
 }
+
+// errUndecodable marks a transaction the decoder refused.
+var errUndecodable = errors.New("transaction could not be decoded")
 
 func nullStr(s string) *string {
 	if s == "" {

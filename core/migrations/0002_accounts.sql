@@ -54,7 +54,8 @@ alter table wallets
     add column public        boolean not null default false,  -- shown to anyone with the token, on purpose (the demo)
     add column private_owner bigint references users(id) on delete set null, -- only this user may read it
     add column max_txs       int not null default 1000,
-    add column requested_by  text;                     -- owner key of who asked first (allowance accounting)
+    add column requested_by  text,                    -- owner key of who asked first (allowance accounting)
+    add column txs_skipped   int not null default 0;  -- transactions that could not be decoded, left out
 
 create table shares (
     token_hash  bytea primary key,

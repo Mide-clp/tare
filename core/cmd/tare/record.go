@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -21,6 +22,7 @@ import (
 	"github.com/mide-clp/tare/internal/fixture"
 	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/secret"
+	"github.com/mide-clp/tare/internal/sources"
 	"github.com/mide-clp/tare/internal/store"
 	"github.com/mide-clp/tare/internal/synth"
 )
@@ -60,6 +62,7 @@ func run(ctx context.Context, db *pgxpool.Pool, c *cg.Client, r *chain.Reader, o
 	}
 	w := &fixture.Writer{Dir: out}
 	w.Hook(c, r)
+	sources.Counter{DB: db}.Hook(c, r) // counted in the scratch database, to watch progress
 	if _, err := c.KeyUsage(ctx); err != nil {
 		log.Printf("key usage: %v", err)
 	}
@@ -88,6 +91,21 @@ func run(ctx context.Context, db *pgxpool.Pool, c *cg.Client, r *chain.Reader, o
 		return err
 	}
 	log.Printf("recorded %s: %d swaps, %d priced, into %s", m.Label, swaps, priced, out)
+	rows, err := db.Query(ctx, `select coalesce(s.venue, '?'), coalesce(s.router, '-'), s.status, coalesce(b.grade, '-'), count(*)
+		from swaps s left join benchmarks b on b.swap_id = s.id group by 1, 2, 3, 4 order by 5 desc`)
+	if err == nil {
+		for rows.Next() {
+			var v, ro, st, g string
+			var n int
+			if rows.Scan(&v, &ro, &st, &g, &n) == nil {
+				log.Printf("  venue %-12s router %-8s %-9s grade %-4s %d", v, ro, st, g, n)
+			}
+		}
+		rows.Close()
+	}
+	var calls int
+	_ = db.QueryRow(ctx, `select coalesce(sum(calls), 0) from source_calls where source = 'coingecko'`).Scan(&calls)
+	log.Printf("CoinGecko calls: %d", calls)
 	return nil
 }
 
@@ -124,7 +142,7 @@ func recordLive(ctx context.Context, args []string) error {
 		fmt.Println("NEEDS OPERATOR: a CoinGecko key in COINGECKO_API_KEY_FILE to record.")
 		return errors.New("no CoinGecko key")
 	}
-	wallet := os.Getenv("TARE_DEMO_WALLET")
+	wallet := secret.Source{Env: "TARE_DEMO_WALLET"}.Get()
 	if wallet == "" {
 		fmt.Println("NEEDS OPERATOR: TARE_DEMO_WALLET, the address of our own demo wallet (one we control, with 40+ swaps in 30 days across two venues). A stranger's wallet is not recorded into the repo.")
 		return errors.New("no demo wallet")
@@ -142,9 +160,9 @@ func recordLive(ctx context.Context, args []string) error {
 		*out = filepath.Join("fixtures", "recorded", now.Format("2006-01-02"))
 	}
 	c := cg.NewLive(clients.New(""), cgKey.Get)
-	every := 120 * time.Millisecond
-	if !rpcURL.Present() {
-		every = 400 * time.Millisecond
+	every := 400 * time.Millisecond
+	if ms, err := strconv.Atoi(os.Getenv("TARE_RPC_EVERY_MS")); err == nil && ms > 0 {
+		every = time.Duration(ms) * time.Millisecond
 	}
 	r := chain.NewLiveURL(rpcNow, every)
 	pool := os.Getenv("TARE_SOLUSD_POOL")

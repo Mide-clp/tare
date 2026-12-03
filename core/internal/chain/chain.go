@@ -157,7 +157,7 @@ func (r *Reader) Signatures(ctx context.Context, addr, before, until string, lim
 func (r *Reader) Transaction(ctx context.Context, sig string) (json.RawMessage, error) {
 	var raw json.RawMessage
 	err := r.call(ctx, "getTransaction", []any{sig, map[string]any{"encoding": "base64",
-		"maxSupportedTransactionVersion": 0, "commitment": "confirmed"}}, &raw)
+		"maxSupportedTransactionVersion": 1, "commitment": "confirmed"}}, &raw)
 	if err != nil {
 		return nil, err
 	}
