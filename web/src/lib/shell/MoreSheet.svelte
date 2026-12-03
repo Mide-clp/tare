@@ -1,6 +1,6 @@
 <!--
   The phone's More sheet (HANDOFF section 3, review finding 3): only what the tab bar does not hold. The other pages,
-  then the wallet switch, Account and Light or dark. A bottom sheet on Bits Dialog (radius 20 at the top, a grab
+  then the wallet switch and Check another wallet (review 2, N4), Account and Light or dark. A bottom sheet on Bits Dialog (radius 20 at the top, a grab
   handle), up in 240 ms, at once under reduced motion. It is sized to show everything; on a short screen the list
   scrolls and fades out at the cut, so the cut reads as more. Escape or a tap outside closes it; focus returns to More.
 -->
@@ -44,6 +44,7 @@
         <div class="sep"></div>
         <p class="lab" id="more-wallet">Wallet</p>
         <div class="wallet" role="group" aria-labelledby="more-wallet"><WalletSwitch compact /></div>
+        <a class="row" href="#/start" aria-current={router.route.id === 'start' ? 'page' : undefined} onclick={close}><Icon name="plus" size={16} /><span>Check another wallet</span></a>
         <div class="sep"></div>
         <a class="row" href="#/account" aria-current={router.route.id === 'account' ? 'page' : undefined} onclick={close}><Icon name="circle-user" size={16} /><span>Account</span></a>
         <button class="row" type="button" onclick={() => { close(); theme.toggle(); }}><Icon name={theme.current === 'night' ? 'sun' : 'moon'} size={16} /><span>Light or dark</span></button>
