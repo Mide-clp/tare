@@ -6,9 +6,9 @@
   the dots fade only and the line is drawn under reduced motion.
 -->
 <script lang="ts">
+  import { pct as pctFig } from '../../lib/format';
   import { num } from '../../lib/format';
   import { pct } from '../../lib/format';
-  import { pct as pctFig } from '../figures';
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { lin, log, logTicks, ladderBelow, ladderAbove, bpsStep, px, firstView, reduced } from './chart';
   import type { SizeBand } from './data';

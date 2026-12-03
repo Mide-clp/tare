@@ -7,6 +7,7 @@
   (priced, cost_sol, cost_usd, cost_bps, impact_sol, timing_sol, impact_timing_joined_sol, fees_sol), by_size, range.
 -->
 <script lang="ts">
+  import { pct, solD, partsAt } from '../../lib/format';
   import { CoinGeckoAttribution } from '@platform/ui/components';
   import Icon from '../../lib/components/Icon.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
@@ -16,8 +17,6 @@
   import { router } from '../../lib/router.svelte';
   import { ApiError } from '../../lib/api';
   import { num, usd, windowWords, THIN } from '../../lib/format';
-  import { helpKey, type HelpKey } from '../../lib/copy/help';
-  import { pct, solD, partWords } from '../figures';
   import { PART_WORDS } from '../costs/data';
   import { bandWords, costsOf, type Costs } from './reports';
 
@@ -53,10 +52,8 @@
   const sum = $derived(parts.reduce((a, p) => a + Math.max(0, p.value), 0));
   // Parts take the total's decimals; a part too small for them reads "under 0.01".
   const d = $derived(solD(t?.cost_sol));
-  const solWords = (x: number) => partWords(x, d);
-  // The help sentence for a part: its own label, else the name the copy file still has for it.
-  const OLD: Record<string, HelpKey> = { impact: 'Your size moved the price', timing: 'Price moved while waiting', joined: 'Size and waiting, not told apart', fees: 'Fees and tips' };
-  const helpOf = (p: Part): HelpKey | undefined => (helpKey(p.label, 'costs', 'legend') ? undefined : OLD[p.key]);
+  // The parts at the total's decimals, rounded so they add up to it as printed; a trace reads "under 0.01".
+  const pw = $derived(t ? partsAt(parts.map((p) => p.value), t.cost_sol, d).parts : []);
 
   /** One sentence on how to pay less, from the sample's size bands: where most of the cost sat, and a cheaper size. */
   const tip = $derived.by(() => {
@@ -85,12 +82,12 @@
     {#if t && t.cost_sol != null}
       <p class="ex-t">{num(t.priced)} trades lost <span class="fig is-tare">{num(t.cost_sol, d)}{THIN}SOL</span> to costs</p>
       <p class="ex-sub">{usd(t.cost_usd, Math.abs(t.cost_usd ?? 0) < 100 ? 2 : 0)}, or {pct(t.cost_bps)} of what it traded</p>
-      <div class="ex-bar" role="img" aria-label={'Split: ' + parts.map((p) => `${p.label} ${solWords(p.value)} SOL`).join(', ')}>
+      <div class="ex-bar" role="img" aria-label={'Split: ' + parts.map((p, i) => `${p.label} ${pw[i]} SOL`).join(', ')}>
         {#each parts as p (p.key)}<span class="ex-p ex-{p.key}" style:flex-grow={sum > 0 ? Math.max(0, p.value) / sum : 0}></span>{/each}
       </div>
       <ul class="ex-legend">
-        {#each parts as p (p.key)}
-          <li><span class="sw ex-{p.key}"></span><span>{p.label}<HelpMark label={p.label} kind="legend" screen="costs" key={helpOf(p)} /></span><b class="fig">{solWords(p.value)}{THIN}SOL</b></li>
+        {#each parts as p, i (p.key)}
+          <li><span class="sw ex-{p.key}"></span><span>{p.label}<HelpMark label={p.label} kind="legend" screen="costs" /></span><b class="fig">{pw[i]}{THIN}SOL</b></li>
         {/each}
       </ul>
       {#if tip}<Tip>{tip}</Tip>{/if}

@@ -5,6 +5,7 @@
   Reads GET /api/wallets/{id}/swaps/{sig}; until it answers, the row's own figures show with rings for the rest.
 -->
 <script lang="ts">
+  import { partsAt, partWords, pct, solD } from '../../lib/format';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import CostBar from '../../lib/components/CostBar.svelte';
   import Disclosure from '../../lib/components/Disclosure.svelte';
@@ -12,7 +13,6 @@
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import { num, short, MINUS } from '../../lib/format';
-  import { pct, solD } from '../figures';
   import { FEE_WORDS, PART_HELP, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
 
   let { swap, detail, error = null, onclose: onmoment }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void } = $props();
@@ -33,10 +33,13 @@
   const yourWay = $derived(-(all.find(([k, v]) => k === 'timing' && v < 0)?.[1] ?? 0));
   // One rule for this trade's figures: the cost's decimals (3 under 1 SOL), its parts at the same decimals.
   const d = $derived(solD(x.cost_sol));
+  /** Parts at the total's decimals, rounded to add up to it as printed when they do; a trace reads "under 0.01". */
+  const partsWords = (vs: number[], total: number, d: number) =>
+    Math.abs(vs.reduce((a, v) => a + v, 0) - total) < 10 ** -d ? partsAt(vs, total, d).parts : vs.map((v) => partWords(v, d));
+  const pw = $derived(partsWords(parts.map(([, v]) => v), x.cost_sol ?? 0, d));
   const tokenParam = $derived(x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
   const planHref = $derived(`#/planner?token=${encodeURIComponent(tokenParam)}&size=${x.size_sol == null ? '' : +x.size_sol.toPrecision(3)}&side=${x.side}`);
   const network = $derived(detail?.fees.find((f) => f.kind === 'network'));
-  const signed = (v: number, d: number) => (v < 0 ? `${MINUS}${num(-v, d)}` : num(v, d));
 </script>
 
 <div class="rise">
@@ -72,8 +75,8 @@
       <div class="bar"><CostBar impact={x.impact_bps} timing={x.timing_bps} fees={x.fees_bps} joined={x.impact_timing_joined} max={0} width="100%" /></div>
       <dl class="rows">
         {#if detail}
-          {#each parts as [k, v] (k)}
-            <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" key={PART_HELP[k]} />{#if v < 0}<span class="fav">in your favour</span>{/if}</dt><dd><span class="fig"><span class="fig-v">{signed(v, dFor(v, d))}</span><span class="fig-u"> SOL</span></span></dd></div>
+          {#each parts as [k, v], i (k)}
+            <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" key={PART_HELP[k]} />{#if v < 0}<span class="fav">in your favour</span>{/if}</dt><dd><span class="fig"><span class="fig-v">{pw[i]}</span><span class="fig-u"> SOL</span></span></dd></div>
           {/each}
           {#if yourWay > 0}<div class="rows-r way"><dt>The price moved <span class="fig">{num(yourWay, d)} SOL</span> your way before your trade landed.</dt><dd></dd></div>{/if}
         {:else}

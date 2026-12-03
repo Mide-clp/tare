@@ -8,6 +8,7 @@
   size). While the report is still being read it polls GET /api/wallets/{id} for its progress.
 -->
 <script lang="ts">
+  import { solD, partWords } from '../lib/format';
   import { untrack } from 'svelte';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
@@ -22,7 +23,7 @@
   import RowsChart, { type ChartRow } from './wallet/RowsChart.svelte';
   import NoTrades from './start/NoTrades.svelte';
   import { periodWords } from './costs/data';
-  import { solD, partWords, periodRange } from './figures';
+  import { periodRange } from './figures';
   import DayChart from './wallet/DayChart.svelte';
   import WalletPanel from './wallet/WalletPanel.svelte';
   import Result from './wallet/Result.svelte';
@@ -283,7 +284,7 @@
   {#snippet top()}
     {#if view === 'empty'}<NoTrades sample={!!wallet?.demo} />{:else}
     <CostCard label="What this wallet made, and what costs took" value={view === 'ready' && closed ? Math.abs(closed.net_sol) : null} d={solD(closed?.net_sol)}
-      sub={cardSub} parts={cardParts.map((p) => ({ ...p, d: solD(closed?.net_sol) }))} subject={wallet?.id} help="wallet:Made">
+      sub={cardSub} parts={cardParts} subject={wallet?.id} help="wallet:Made">
       {#snippet action()}
         {#if view === 'ready'}<Button variant="primary" glyph="arrow-right" href="#/costs">See where the costs came from</Button>
         {:else if view === 'none'}<Button variant="primary" href="#/start">Check a wallet</Button>

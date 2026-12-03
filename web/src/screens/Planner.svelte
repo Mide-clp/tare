@@ -9,6 +9,7 @@
   answering, no token yet. Keys: [ and ] (or the slider's arrows) step the size, B buy or sell, X split, 1 to 7 tokens.
 -->
 <script lang="ts">
+  import { pct, solD as solDec } from '../lib/format';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
@@ -36,7 +37,6 @@
   import { addCommands } from '../lib/commands.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { dayMonth, num, plural, short } from '../lib/format';
-  import { pct, solD as solDec } from './figures';
 
   const phone = new MediaQuery('(width < 1024px)', false);
 

@@ -8,10 +8,10 @@
   End go to the ends). The line traces once per session (400 ms), drawn at once under reduced motion.
 -->
 <script lang="ts">
+  import { pct } from '../../lib/format';
   import { untrack } from 'svelte';
   import { at, curve as curveOf, STEPS, sizeWords, type Band, type Split } from './model';
   import { pct as pctTick, num } from '../../lib/format';
-  import { pct } from '../figures';
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { reducedMotion } from '../../lib/theme.svelte';
 

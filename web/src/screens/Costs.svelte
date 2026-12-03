@@ -11,6 +11,7 @@
   R the ruler, [ ] move it, + - 0 zoom, 1 to 4 the views.
 -->
 <script lang="ts">
+  import { pct, solD } from '../lib/format';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import { untrack } from 'svelte';
@@ -29,7 +30,6 @@
   import { addKeys } from '../lib/keys.svelte';
   import { reducedMotion } from '../lib/theme.svelte';
   import { dayMonth, num, plural, short, sol, usd, windowWords } from '../lib/format';
-  import { pct, solD } from './figures';
   import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
   import FieldChart, { type FieldPoint } from './costs/FieldChart.svelte';
   import CloseChart from './costs/CloseChart.svelte';
@@ -207,7 +207,7 @@
   function splitParts(s: { impact: number; joined: number; timing: number; fees: number }, base: number): CostPart[] {
     return PART_ORDER.map((k) => [k, s[k]] as const)
       .filter(([k, v]) => (k !== 'joined' || Math.abs(v) > 0) && !(k === 'timing' && v < 0))
-      .map(([k, v]) => ({ key: k, label: PART_WORDS[k], value: v, d: dFor(v, base), help: PART_HELP[k] }));
+      .map(([k, v]) => ({ key: k, label: PART_WORDS[k], value: v, help: PART_HELP[k] })); // CostCard prints them at the hero's decimals (base)
   }
   const card = $derived.by(() => {
     if (close && sel) {

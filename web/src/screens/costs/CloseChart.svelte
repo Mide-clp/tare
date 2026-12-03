@@ -5,8 +5,8 @@
   Reads the swap detail: series, band, fair_price, swap_price, arrival, split. The line traces once per session.
 -->
 <script lang="ts">
+  import { pct } from '../../lib/format';
   import { num, MINUS } from '../../lib/format';
-  import { pct } from '../figures';
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { lin, bpsStep, px, firstView, reduced } from './chart';
   import type { SwapDetail } from './data';

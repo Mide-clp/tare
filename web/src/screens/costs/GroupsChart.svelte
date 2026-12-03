@@ -5,8 +5,8 @@
   Space picks a row (the card and the table follow it); a second pick clears it.
 -->
 <script lang="ts">
+  import { pct, solD } from '../../lib/format';
   import { num, pct as pctTick } from '../../lib/format';
-  import { pct, solD } from '../figures';
   import { lin, px } from './chart';
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { unescape, type Group } from './data';

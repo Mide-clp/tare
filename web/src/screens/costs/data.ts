@@ -69,7 +69,7 @@ export const PART_ORDER = ['impact', 'timing', 'joined', 'fees'] as const;
  * that does not claim the pool's fee is in it).
  */
 export const PART_HELP: Record<keyof typeof PART_WORDS, HelpKey> = {
-  impact: 'Your size moved the price', timing: 'Price moved while waiting', joined: 'Size and waiting, not told apart', fees: 'wallet:Network fees and tips',
+  impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Size or waiting, can't tell which", fees: 'Network fees and tips',
 };
 
 export const FEE_WORDS: Record<string, string> = { network: 'Network fee', priority: 'Priority fee', tip: 'Tip', front_end: 'App fee' };

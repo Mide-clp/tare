@@ -7,6 +7,7 @@
   {mint}, GET /api/wallets/{id}/swaps?mint= and, for a picked trade, GET /api/wallets/{id}/swaps/{sig}.
 -->
 <script lang="ts">
+  import { pct, solD } from '../lib/format';
   import { untrack } from 'svelte';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
@@ -28,9 +29,8 @@
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { num, plural, sure, windowWords } from '../lib/format';
-  import { pct, solD, periodRange } from './figures';
-  import { PART_WORDS, dFor, periodWords } from './costs/data';
-  import type { HelpKey } from '../lib/copy/help';
+  import { periodRange } from './figures';
+  import { PART_HELP, PART_WORDS, periodWords } from './costs/data';
   import {
     clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, tokenHref, whenWords,
   } from './wallet/data';
@@ -153,11 +153,8 @@
   });
   const parts = $derived.by<CostPart[]>(() => {
     if (!t || view !== 'ready' || !t.priced) return [];
-    // The total's decimals for every part (a part smaller than they show keeps two figures until CostCard can say
-    // "under 0.01"); the names are What it cost's, the help the copy file's until it has the new names.
-    const d = solD(t.cost_sol), pd = (v: number) => dFor(v, d);
-    const help: Record<string, HelpKey> = { impact: 'Your size moved the price', timing: 'Price moved while waiting', joined: 'token:Size and waiting moved the price', fees: 'Fees and tips' };
-    const part = (key: 'impact' | 'timing' | 'joined' | 'fees', value: number): CostPart => ({ key, label: PART_WORDS[key], value, d: pd(value), help: help[key] });
+    // CostCard prints the parts at the total's decimals ("under 0.01" for a trace); the names are What it cost's.
+    const part = (key: 'impact' | 'timing' | 'joined' | 'fees', value: number): CostPart => ({ key, label: PART_WORDS[key], value, help: PART_HELP[key] });
     if (t.impact_timing_joined_sol > 0)
       return [part('joined', t.impact_sol + t.timing_sol + t.impact_timing_joined_sol), part('fees', t.fees_sol)];
     return [part('impact', t.impact_sol), part('timing', t.timing_sol), part('fees', t.fees_sol)];

@@ -4,6 +4,7 @@
   Reads costs.totals, grades, left_out_by_reason and priced_back_to.
 -->
 <script lang="ts">
+  import { partsAt, partWords, solD, THIN } from '../../lib/format';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import Disclosure from '../../lib/components/Disclosure.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
@@ -14,7 +15,6 @@
   import { session } from '../../lib/session.svelte';
   import { shell } from '../../lib/shell/shell.svelte';
   import { PART_HELP, PART_ORDER, PART_WORDS, SURE, dFor, dayMon, leftOutWords, type Costs } from './data';
-  import { solD } from '../figures';
 
   let { costs, csv }: { costs: Costs; csv: string } = $props();
   const t = $derived(costs.totals);
@@ -24,6 +24,10 @@
   const yourWay = $derived(t.timing_sol < 0 ? -t.timing_sol : 0);
   // The card's rule: the total's decimals, the parts at the same (CostCard prints them the same way).
   const d = $derived(solD(t.cost_sol));
+  /** Parts at the total's decimals, rounded to add up to it as printed when they do; a trace reads "under 0.01". */
+  const partsWords = (vs: number[], total: number, d: number) =>
+    Math.abs(vs.reduce((a, v) => a + v, 0) - total) < 10 ** -d ? partsAt(vs, total, d).parts : vs.map((v) => partWords(v, d));
+  const pw = $derived(partsWords(parts.map(([, v]) => v), t.cost_sol, d));
   const biggest = $derived([...parts].sort((a, b) => b[1] - a[1])[0]?.[0]);
   const tip = $derived(
     biggest === 'impact' ? 'Most of it came from trade size. Smaller trades, or bigger pools, would have cost less.'
@@ -37,8 +41,8 @@
     <h2 class="slip-t">Where the {sol(t.cost_sol, d)} went<HelpMark label="Where the costs went" key="Where the costs went" /></h2>
   </header>
   <dl class="rows">
-    {#each parts as [k, v] (k)}
-      <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" key={PART_HELP[k]} /></dt><dd><Fig value={v} d={dFor(v, d)} unit="SOL" /></dd></div>
+    {#each parts as [k], i (k)}
+      <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" key={PART_HELP[k]} /></dt><dd><span class="fig"><span class="fig-v">{pw[i]}</span><span class="fig-u">{THIN}SOL</span></span></dd></div>
     {/each}
     {#if yourWay > 0}<p class="note">The price moved {sol(yourWay, d)} your way before some trades landed.</p>{/if}
     <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} {d} unit="SOL" /></dd></div>
