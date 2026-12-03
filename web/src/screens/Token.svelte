@@ -147,7 +147,7 @@
     if (!t || view !== 'ready' || !t.priced) return [];
     const d = t.cost_sol < 1 ? 3 : 2;
     if (t.impact_timing_joined_sol > 0)
-      return [{ key: 'impact', label: 'Size and waiting moved the price', value: t.impact_sol + t.timing_sol + t.impact_timing_joined_sol, d }, { key: 'fees', label: 'Fees and tips', value: t.fees_sol, d: Math.max(d, 4) }];
+      return [{ key: 'joined', label: 'Size and waiting moved the price', value: t.impact_sol + t.timing_sol + t.impact_timing_joined_sol, d }, { key: 'fees', label: 'Fees and tips', value: t.fees_sol, d: Math.max(d, 4) }];
     return [
       { key: 'impact', label: 'Your size moved the price', value: t.impact_sol, d },
       { key: 'timing', label: 'Price moved while waiting', value: t.timing_sol, d },

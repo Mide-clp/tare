@@ -37,3 +37,5 @@
 .sw-timing { background: var(--tare-2); }
 .sw-fees { background: var(--tare-3); }
 .sw-ink { background: var(--fg); }
+/* Size and waiting the API could not tell apart: both hues, striped (CostCard's joined part). */
+.sw-joined { background: repeating-linear-gradient(135deg, var(--tare) 0 2px, var(--tare-2) 2px 4px); }

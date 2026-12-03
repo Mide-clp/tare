@@ -29,7 +29,7 @@
   import { addKeys } from '../lib/keys.svelte';
   import { reducedMotion } from '../lib/theme.svelte';
   import { num, pct, plural, short, sol, usd, windowWords } from '../lib/format';
-  import SplitCard, { type SplitPart } from './costs/SplitCard.svelte';
+  import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
   import FieldChart, { type FieldPoint } from './costs/FieldChart.svelte';
   import CloseChart from './costs/CloseChart.svelte';
   import GroupsChart from './costs/GroupsChart.svelte';
@@ -170,7 +170,7 @@
     }
     return s;
   }
-  function splitParts(s: { impact: number; joined: number; timing: number; fees: number }, base: number): SplitPart[] {
+  function splitParts(s: { impact: number; joined: number; timing: number; fees: number }, base: number): CostPart[] {
     return ([['impact', s.impact], ['joined', s.joined], ['timing', s.timing], ['fees', s.fees]] as const)
       .filter(([k, v]) => k !== 'joined' || Math.abs(v) > 0)
       .map(([k, v]) => ({ key: k, label: PART_WORDS[k], value: v, d: dFor(v, base) }));
@@ -345,14 +345,15 @@
         </div>
       </section>
     {:else if first || (isReading && !t?.priced)}
-      <SplitCard value={null} parts={[]} label="What it cost, still being read"
-        loadingNote={live && reading(live) ? `${num(live.swaps_priced)} of ${num(live.swaps_found)} checked` : 'Adding up'} />
+      <CostCard value={null} parts={[]} label="What it cost, still being read" phoneAction="above">
+        {#snippet note()}{live && reading(live) ? `${num(live.swaps_priced)} of ${num(live.swaps_found)} checked` : 'Adding up'}{/snippet}
+      </CostCard>
     {:else if empty}
-      <SplitCard value={0} sub={[`Nothing traded ${periodWords(shell.period)}`]} parts={[]}>
+      <CostCard value={0} sub={[`Nothing traded ${periodWords(shell.period)}`]} parts={[]} phoneAction="above">
         {#snippet action()}<Button variant="primary" href="#/start">Check another wallet</Button>{/snippet}
-      </SplitCard>
+      </CostCard>
     {:else if card}
-      <SplitCard value={card.value} d={card.d} sub={card.sub} parts={card.parts} subject={card.subject}
+      <CostCard value={card.value} d={card.d} sub={card.sub} parts={card.parts} subject={card.subject} phoneAction="above"
         label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={card.kind === 'swap' && sel?.fair_price != null ? weighFoot : undefined}>
         {#snippet action()}
           {#if card.kind === 'swap' && sel}
@@ -361,7 +362,7 @@
             <Button variant="primary" glyph="arrow-right" href="#/planner">Plan a cheaper trade</Button>
           {/if}
         {/snippet}
-      </SplitCard>
+      </CostCard>
     {/if}
   {/snippet}
 

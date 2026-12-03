@@ -18,7 +18,6 @@
 .cp .gtn-t .fig-v { color: var(--tare-ink); }
 .cp .gtn-n { border-bottom: 0; }
 .cp .rows { margin: 0 0 8px; }
-.cp .sw-joined { background: color-mix(in oklch, var(--tare) 50%, var(--tare-2)); }
 .cp .note { margin: 0 0 6px; }
 
 /* Panel swap (HANDOFF section 6): the first six lines rise 12 px over 320 ms (studio) and fade in over 200 ms,

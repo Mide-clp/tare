@@ -265,7 +265,7 @@
   {/snippet}
 
   {#snippet top()}
-    <CostCard label="What this wallet made, and what costs took" value={view === 'ready' && closed ? closed.net_sol : view === 'empty' ? 0 : null}
+    <CostCard label="What this wallet made, and what costs took" signed value={view === 'ready' && closed ? closed.net_sol : view === 'empty' ? 0 : null}
       sub={cardSub} parts={cardParts} subject={wallet?.id}>
       {#snippet action()}
         {#if view === 'ready'}<Button variant="primary" glyph="arrow-right" href="#/costs">See where the costs came from</Button>

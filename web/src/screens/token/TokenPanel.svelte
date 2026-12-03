@@ -48,7 +48,7 @@
   {#if view === 'ready' && t}
     <dl class="rows">
       {#if joined}
-        <div class="rows-r"><dt><span class="sw sw-impact"></span>Size and waiting moved the price</dt><dd><Fig value={t.impact_sol + t.timing_sol + t.impact_timing_joined_sol} d={3} unit="SOL" /></dd></div>
+        <div class="rows-r"><dt><span class="sw sw-joined"></span>Size and waiting moved the price</dt><dd><Fig value={t.impact_sol + t.timing_sol + t.impact_timing_joined_sol} d={3} unit="SOL" /></dd></div>
       {:else}
         <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price</dt><dd><Fig value={t.impact_sol} d={3} unit="SOL" /></dd></div>
         <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting</dt><dd><Fig value={t.timing_sol} d={3} unit="SOL" /></dd></div>
@@ -87,7 +87,7 @@
     <dl class="rows">
       {#if detail?.split}
         {#if detail.split.joined}
-          <div class="rows-r"><dt><span class="sw sw-impact"></span>Size and waiting moved the price</dt><dd><Fig value={detail.split.impact_sol + detail.split.timing_sol} d={4} unit="SOL" /></dd></div>
+          <div class="rows-r"><dt><span class="sw sw-joined"></span>Size and waiting moved the price</dt><dd><Fig value={detail.split.impact_sol + detail.split.timing_sol} d={4} unit="SOL" /></dd></div>
         {:else}
           <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price</dt><dd><Fig value={detail.split.impact_sol} d={4} unit="SOL" /></dd></div>
           <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting</dt><dd><Fig value={detail.split.timing_sol} d={4} unit="SOL" /></dd></div>

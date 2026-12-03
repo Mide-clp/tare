@@ -1,40 +1,54 @@
 <!--
   CostCard (HANDOFF section 4, was the weigh line): the page's one figure and the cost split, Tare's signature chart.
   A card, padding 20. The hero figure 44/52 (36/44 phone) with its unit at 18 muted; the sub line (dollars · percent);
-  the legend (10 px swatch r3, the part's words, its value with unit); the split bar 16 px high, r8, three parts in
+  the legend (10 px swatch r3, the part's words, its value with unit); the split bar 16 px high, r8, the parts in
   --tare, --tare-2, --tare-3 with 2 px card-coloured gaps, filling the card's width. One primary action at the top
-  right on desk, full width under the legend on the phone. When `subject` changes the parts travel to their new widths
-  and settle (420 ms, the spring); at their place under reduced motion. A null value prints the "not settled" ring.
+  right on desk, full width under the bar on the phone. When `subject` changes the parts travel to their new widths
+  and settle (420 ms, the spring); at their place under reduced motion.
 
   Props
-    value, unit ('SOL'), d (decimals)      the hero figure
+    value, unit ('SOL'), d (decimals)      the hero figure; null while it loads (the spinning ring)
+    signed                                 print the hero with its sign, + or minus (a result: +8.84, −29.64)
+    none                                   words in place of the hero when the figure is not known and is not coming
+                                           ("Not known"): still, muted, no ring; the bar is left out
     sub: string[]                          e.g. [usd(cost_usd), pct(cost_bps) + ' of what you traded']
-    parts: { key: 'impact' | 'timing' | 'fees', label, value, unit?, d? }[]
-                                           the split; labels in the user's words ("Your size moved the price")
-    ink                                    a figure that is not a cost (Your wallet's result): the bar in ink
+    parts: { key, label, value, unit?, d? }[]
+                                           the split, labels in the user's words ("Your size moved the price"). key:
+                                           impact, timing, fees, joined ("Size and waiting, not told apart": size and
+                                           waiting the API could not tell apart, striped in both hues), or ink (a
+                                           figure that is not a cost). A part below zero (the price moved in the
+                                           trade's favour) prints with its minus and "in your favour" in the legend
+                                           and takes no width in the bar. No parts: no legend and no bar.
+    ink                                    a figure that is not a cost (Your wallet's result): the impact part in ink
     subject                                what the card is about now (a trade's signature, a group); a change settles
     action                                 snippet: the one primary Button
     note                                   snippet: a quiet line at the right instead of an action
+    foot                                   snippet: a quiet line under the bar, over a hairline ("At the fair price you
+                                           would have got 2.73 SOL"); wrap figures in <span class="fig">
     phoneAction ('below' | 'above')        on the phone the action sits full width under the bar (HANDOFF, Your wallet);
                                            'above' puts it between the legend and the bar (the Costs prototype)
     label                                  the region's accessible name (default "What it cost")
 -->
 <script lang="ts" module>
-  export type CostPart = { key: 'impact' | 'timing' | 'fees' | 'ink'; label: string; value: number | null; unit?: string; d?: number };
+  export type CostPart = { key: 'impact' | 'joined' | 'timing' | 'fees' | 'ink'; label: string; value: number | null; unit?: string; d?: number };
 </script>
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { num, THIN } from '../format';
+  import { num, signed as signedNum, THIN } from '../format';
 
-  let { value, unit = 'SOL', d = 2, sub = [], parts = [], ink = false, subject, action, note, label = 'What it cost', phoneAction = 'below' }: {
-    value: number | null; unit?: string; d?: number; sub?: string[]; parts?: CostPart[]; ink?: boolean; subject?: string | number | null;
-    action?: Snippet; note?: Snippet; label?: string; phoneAction?: 'below' | 'above';
+  let { value, unit = 'SOL', d = 2, signed = false, none, sub = [], parts = [], ink = false, subject, action, note, foot, label = 'What it cost', phoneAction = 'below' }: {
+    value: number | null; unit?: string; d?: number; signed?: boolean; none?: string; sub?: string[]; parts?: CostPart[]; ink?: boolean;
+    subject?: string | number | null; action?: Snippet; note?: Snippet; foot?: Snippet; label?: string; phoneAction?: 'below' | 'above';
   } = $props();
 
   const known = $derived(value != null && parts.every((p) => p.value != null));
   const total = $derived(parts.reduce((a, p) => a + Math.max(0, p.value ?? 0), 0));
   const widths = $derived(parts.map((p) => (total > 0 ? (Math.max(0, p.value ?? 0) / total) * 100 : 0)));
+  // The first and last parts that take width get the bar's rounded ends.
+  const ends = $derived.by(() => { const on = parts.filter((_, i) => widths[i] > 0); return { first: on[0], last: on[on.length - 1] }; });
+  // The bar: drawn when there are parts; while the figure loads, an empty track holds its place.
+  const showBar = $derived(parts.length > 0 || (value == null && !none));
   // The settle runs only when the subject changes, never on first paint.
   let settling = $state(false);
   let last: unknown = undefined;
@@ -43,14 +57,16 @@
     if (last !== undefined && s !== last) { settling = true; const t = setTimeout(() => (settling = false), 460); last = s; return () => clearTimeout(t); }
     last = s;
   });
-  const srSplit = $derived(parts.map((p) => `${p.label} ${num(p.value, p.d ?? d)} ${p.unit ?? unit}`).join(', '));
+  const fav = (p: CostPart) => p.value != null && p.value < 0 && p.key !== 'ink';
+  const srSplit = $derived(parts.map((p) => `${p.label} ${num(p.value, p.d ?? d)} ${p.unit ?? unit}${fav(p) ? ', in your favour' : ''}`).join(', '));
 </script>
 
 <section class="cost card" class:ink class:act-above={phoneAction === 'above'} aria-label={label}>
   <div class="read">
     <span class="hero">
-      {#if value == null}<span class="ring big" role="img" aria-label="Not known yet"></span>
-      {:else}<span class="fig-v">{num(value, d)}</span><span class="fig-u">{THIN}{unit}</span>{/if}
+      {#if value == null && none}<span class="none">{none}</span>
+      {:else if value == null}<span class="ring big" role="img" aria-label="Not known yet"></span>
+      {:else}<span class="fig-v">{signed ? signedNum(value, d) : num(value, d)}</span><span class="fig-u">{THIN}{unit}</span>{/if}
     </span>
     {#if sub.length}<p class="sub">{#each sub as s, i (i)}<span>{s}</span>{/each}</p>{/if}
   </div>
@@ -58,22 +74,30 @@
   {#if parts.length && known}
     <ul class="legend">
       {#each parts as p (p.key)}
-        <li><span class="sw sw-{ink && p.key === 'impact' ? 'ink' : p.key}"></span><span class="pl">{p.label}</span><span class="fig"><span class="fig-v">{num(p.value, p.d ?? d)}</span><span class="fig-u">{THIN}{p.unit ?? unit}</span></span></li>
+        <li class:fav={fav(p)}>
+          <span class="sw sw-{ink && p.key === 'impact' ? 'ink' : p.key}"></span><span class="pl">{p.label}</span>
+          {#if fav(p)}<span class="fav-w">in your favour</span>{/if}
+          <span class="fig"><span class="fig-v">{num(p.value, p.d ?? d)}</span><span class="fig-u">{THIN}{p.unit ?? unit}</span></span>
+        </li>
       {/each}
     </ul>
   {/if}
-  <div class="bar" class:settling role="img" aria-label={known && parts.length ? `Split: ${srSplit}` : 'Split not known yet'}>
-    {#if known}
-      {#each parts as p, i (p.key)}<span class="part tp-{p.key}" style:width="{widths[i]}%"></span>{/each}
-    {/if}
-  </div>
+  {#if showBar}
+    <div class="bar" class:settling role="img" aria-label={known && parts.length ? `Split: ${srSplit}` : 'Split not known yet'}>
+      {#if known}
+        {#each parts as p, i (p.key)}<span class="part tp-{p.key}" class:none={widths[i] <= 0} class:first={ends.first === p} class:last={ends.last === p} style:width="{widths[i]}%"></span>{/each}
+      {/if}
+    </div>
+  {/if}
+  {#if foot}<div class="foot">{@render foot()}</div>{/if}
 </section>
 
 <style>
-  .cost { padding: var(--space-card); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "read act" "legend legend" "bar bar"; column-gap: 24px; }
+  .cost { padding: var(--space-card); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "read act" "legend legend" "bar bar" "foot foot"; column-gap: 24px; }
   .read { grid-area: read; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .hero { font: 600 var(--text-hero)/var(--text-hero-lh) var(--font-sans); letter-spacing: var(--tracking-hero); color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .hero .fig-u { font-size: 18px; letter-spacing: 0; color: var(--fg-muted); font-weight: 500; margin-left: 2px; }
+  .hero .none { color: var(--fg-muted); }
   .ring.big { width: 24px; height: 24px; border-width: 3px; }
   .sub { display: flex; gap: 12px; margin: 6px 0 0; font-size: var(--text-small); color: var(--fg-muted); white-space: nowrap; flex-wrap: wrap; align-self: center; }
   .sub span + span::before { content: "·"; margin-right: 12px; color: var(--fg-faint); }
@@ -83,20 +107,29 @@
   .legend li { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
   .pl { color: var(--fg-muted); }
   .legend .fig { font-weight: 500; }
+  /* A part in the trade's favour takes no width, so its swatch is drawn open and the words say why. */
+  .fav .sw { background: none; box-shadow: inset 0 0 0 1.5px var(--tare); }
+  .fav .sw-timing, .fav .sw-joined { box-shadow: inset 0 0 0 1.5px var(--tare-2); } .fav .sw-fees { box-shadow: inset 0 0 0 1.5px var(--tare-3); }
+  .fav-w { font-size: var(--text-caption); color: var(--fg-faint); margin-left: -2px; }
   .bar { grid-area: bar; display: flex; gap: 2px; height: 16px; margin: 20px 0 0; border-radius: 8px; overflow: hidden; background: var(--bg-sunk); }
   .part { display: block; height: 100%; min-width: 0; }
-  .part:first-child { border-radius: 8px 0 0 8px; } .part:last-child { border-radius: 0 8px 8px 0; } .part:only-child { border-radius: 8px; }
+  .part.none { display: none; }
+  .part.first { border-radius: 8px 0 0 8px; } .part.last { border-radius: 0 8px 8px 0; } .part.first.last { border-radius: 8px; }
   .tp-impact { background: var(--tare); } .tp-timing { background: var(--tare-2); } .tp-fees { background: var(--tare-3); } .tp-ink { background: var(--fg); }
+  /* Size and waiting not told apart: both hues, striped (as the Start example draws it). */
+  .tp-joined { background: repeating-linear-gradient(135deg, var(--tare) 0 3px, var(--tare-2) 3px 6px); }
   .ink .tp-impact { background: var(--fg); }
+  .foot { grid-area: foot; display: flex; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-subtle); font-size: var(--text-small); color: var(--fg-muted); }
+  .foot :global(.fig) { color: var(--fg); font-weight: 500; margin-left: 6px; }
   @media (prefers-reduced-motion: no-preference) { .settling .part { transition: width var(--motion-settle) var(--ease-spring); } }
   @media (width < 1024px) {
-    .cost { grid-template-columns: minmax(0, 1fr); grid-template-areas: "read" "legend" "bar" "act"; }
-    .cost.act-above { grid-template-areas: "read" "legend" "act" "bar"; }
+    .cost { grid-template-columns: minmax(0, 1fr); grid-template-areas: "read" "legend" "bar" "act" "foot"; }
+    .cost.act-above { grid-template-areas: "read" "legend" "act" "bar" "foot"; }
     .read { display: block; }
     .sub { margin-top: 10px; }
     .legend { flex-direction: column; gap: 8px; }
     .act { margin: 16px 0 0; width: 100%; }
-    .act :global(.btn-wrap), .act :global(.btn) { width: 100%; }
+    .act :global(.btn-wrap), .act :global(.btn), .act :global([data-component="Button"]) { width: 100%; }
     .note-r { text-align: left; margin-top: 8px; }
     .bar { margin-top: 16px; }
   }
