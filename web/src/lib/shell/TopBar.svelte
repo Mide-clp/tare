@@ -66,7 +66,7 @@
     <span class="hand-only"><AccountButton compact /></span>
   {:else if session.loaded}
     <span class="no-hand"><Button variant="primary" onclick={() => (shell.signIn = true)}>Sign in</Button></span>
-    <span class="hand-only"><AccountButton compact /></span>
+    <span class="hand-only"><Button variant="neutral" size="sm" onclick={() => (shell.signIn = true)}>Sign in</Button></span>
   {/if}
 </header>
 

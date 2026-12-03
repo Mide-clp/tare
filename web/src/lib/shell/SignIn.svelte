@@ -55,7 +55,7 @@
       <Dialog.Title class="d-title">{done ? 'Signed in' : 'Sign in with a Solana wallet'}</Dialog.Title>
       {#if wallets && !wallets.length}
         <p class="d-why" id="signin-why">No Solana wallet was found in this browser. Install one, or open Tare in your wallet's own browser. Nothing needs a sign-in to try: you can carry on as a visitor.</p>
-      {:else}
+      {:else if !done}
         <p class="d-why" id="signin-why">Signing in lets you save wallets, keep a report private, share it by link, and keep your limits and plans. Trying Tare needs none of it.</p>
       {/if}
 
@@ -64,10 +64,9 @@
           {@const n = i + 1}
           {@const state = step > n || (n === 3 && done) ? 'done' : step === n && !(n === 1 && wallets && !wallets.length) ? 'now' : 'wait'}
           <li data-state={state}>
-            <span class="dot">{#if state === 'done'}<Icon name="check" size={12} />{:else}{n}{/if}</span>
+            <span class="dot">{#if state === 'done'}<Icon name="check" size={12} />{:else if state === 'now' && n === 2}<span class="ring" role="img" aria-label="Working"></span>{:else}{n}{/if}</span>
             <span>{text}</span>
             {#if n === 1 && chosen && step > 1}<span class="muted">{chosen.name}</span>{/if}
-            {#if n === 2 && step === 2}<span class="muted">waiting for your wallet</span>{/if}
           </li>
         {/each}
       </ol>
@@ -96,7 +95,7 @@
           <WalletSignIn connect={connect} {fetchNonce} signMessage={sign} {verify}
             title="Sign in with your wallet" why="" connectLabel={`Connect ${chosen.name}`}
             assurance="Tare never asks for your key, a transaction or a fee."
-            connectingText="Waiting for your wallet" nonceText="Getting the message to sign" signingText="Sign the message in your wallet."
+            connectingText="Waiting for your wallet" nonceText="Getting the message to sign" signingText="Approve it in your wallet's window."
             verifyingText="Checking the signature" cancelledText="Nothing was signed. Try again, or carry on as a visitor."
             signedAs={(s) => `Signed in as ${s}`} />
         {/key}
@@ -123,6 +122,7 @@
   .dot { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 600 var(--text-caption)/1 var(--font-sans); background: var(--bg-sunk); color: var(--fg-muted); }
   [data-state="done"] .dot { background: var(--ok-soft); color: var(--ok); }
   [data-state="now"] .dot { background: var(--primary); color: var(--on-primary); }
+  .dot .ring { width: 10px; height: 10px; border-color: color-mix(in srgb, var(--on-primary) 35%, transparent); border-top-color: var(--on-primary); }
   .muted { font-size: var(--text-small); }
   .pick { display: grid; gap: 2px; margin: 4px 0 8px; }
   .pick-i { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: var(--radius-sm); text-align: left; color: var(--fg); background: none; cursor: pointer; }
@@ -134,5 +134,7 @@
   /* The platform's WalletSignIn sits in the dialog without its own card; the dialog's title replaces its kind line. */
   :global(.signin-dialog [data-component="WalletSignIn"]) { max-width: none; padding: 0; border: 0; background: none; box-shadow: none; gap: 10px; margin-top: 8px; }
   :global(.signin-dialog [data-component="WalletSignIn"] .kind), :global(.signin-dialog [data-component="WalletSignIn"] .why) { display: none; }
+  /* While busy the button already says the step; its status line stays for screen readers only. */
+  :global(.signin-dialog [data-component="WalletSignIn"]:not([data-phase="cancelled"]) [data-line]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
   :global(.signin-dialog [data-component="WalletSignIn"] .assure) { font-size: var(--text-small); line-height: var(--text-small-lh); padding-top: 12px; margin-top: 2px; align-items: center; }
 </style>
