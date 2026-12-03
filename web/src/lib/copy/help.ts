@@ -17,9 +17,9 @@ export const HELP = {
   /* ---- shared: the cost split, wherever it shows (product review 1, wording table rows 1 to 11). The parts, in
      their order: size, waiting, size or waiting, then fees. ---- */
   'Your trade size moved the price': ['Your own trade pushed the pool’s price against you. Smaller trades, or bigger pools, cost less.', 'your trade size moved the price'],
-  'Your trade size would move the price': ['Your own trade would push the pool’s price against you. Smaller trades, or bigger pools, cost less.', 'your trade size moved the price'],
+  'Your trade size moves the price': ['Your own trade would push the pool’s price against you. Smaller trades, or bigger pools, cost less.', 'your trade size moved the price'],
   'The price moved before your trade landed': ['The market moved between the moment you sent the trade and the moment it landed.', 'the price moved before your trade landed'],
-  'The price may move before your trade lands': ['The market can move between the moment you send the trade and the moment it lands.', 'the price moved before your trade landed'],
+  'The price moves before your trade lands': ['The market can move between the moment you send the trade and the moment it lands.', 'the price moved before your trade landed'],
   'Size or waiting, can\'t tell which': ['On some trades there were too few other trades nearby to tell whether your size or the wait moved the price. This is what those trades cost.', 'size or waiting, can\'t tell which'],
   'Network fees and tips': ['What you paid Solana and anyone you tipped. The pool’s own fee is part of the price you got, so it is counted in the rows above.', 'fees and tips'],
   // The old labels, until every screen prints the new ones.

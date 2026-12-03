@@ -28,14 +28,15 @@
 }
 @keyframes tare-breathe { 50% { opacity: .2; } }
 
-/* The cost split's three parts, as SVG fills or HTML swatches. */
+/* The cost split's parts, as SVG fills or HTML swatches, in their order: size, waiting, size or waiting, fees. */
 .tp-impact, .tp-total { fill: var(--tare); }
 .tp-timing { fill: var(--tare-2); }
 .tp-fees { fill: var(--tare-3); }
+.tp-joined, .tp-both { fill: var(--tare-4); }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .sw-impact, .sw-total { background: var(--tare); }
 .sw-timing { background: var(--tare-2); }
 .sw-fees { background: var(--tare-3); }
 .sw-ink { background: var(--fg); }
-/* Size and waiting the API could not tell apart: both hues, striped (CostCard's joined part). */
-.sw-joined { background: repeating-linear-gradient(135deg, var(--tare) 0 2px, var(--tare-2) 2px 4px); }
+/* Size or waiting, can't tell which (CostCard's joined part): the berry ramp greyed, no hatching. */
+.sw-joined, .sw-both { background: var(--tare-4); }

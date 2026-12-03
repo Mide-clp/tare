@@ -643,6 +643,11 @@
         "$type": "color",
         "$description": "Fees and tips (Tare --tare-3)."
       },
+      "4": {
+        "$value": "oklch(0.740 0.035 348)",
+        "$type": "color",
+        "$description": "Size or waiting, can't tell which: the berry ramp greyed, so it reads as neither cause (Tare --tare-4)."
+      },
       "soft": {
         "$value": "oklch(0.960 0.022 348)",
         "$type": "color",
@@ -957,6 +962,11 @@
         "$value": "oklch(0.450 0.080 348)",
         "$type": "color",
         "$description": "Fees and tips (Tare --tare-3)."
+      },
+      "4": {
+        "$value": "oklch(0.530 0.040 348)",
+        "$type": "color",
+        "$description": "Size or waiting, can't tell which: the berry ramp greyed, so it reads as neither cause (Tare --tare-4)."
       },
       "soft": {
         "$value": "oklch(0.290 0.060 348)",

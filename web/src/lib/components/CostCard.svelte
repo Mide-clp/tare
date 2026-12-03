@@ -2,12 +2,21 @@
   CostCard (HANDOFF section 4, was the weigh line): the page's one figure and the cost split, Tare's signature chart.
   A card, padding 20. The hero figure 44/52 (36/44 phone) with its unit at 18 muted; the sub line (dollars · percent);
   the legend (10 px swatch r3, the part's words, its value with unit); the split bar 16 px high, r8, the parts in
-  --tare, --tare-2, --tare-3 with 2 px card-coloured gaps, filling the card's width. One primary action at the top
+  --tare, --tare-2, --tare-4 (size or waiting: the ramp greyed, no hatching), --tare-3 with 2 px card-coloured gaps,
+  filling the card's width. One primary action at the top
   right on desk; on the phone the order is always legend, bar, then the action full width (review finding 14). When
   `subject` changes the parts travel to their new widths and settle (420 ms, the spring); at their place under reduced
-  motion. The parts always show in one order: size, waiting, size or waiting, then fees (an ink part first).
-  Figures follow precision by size (lib/format): the hero by its size unless d is given; the parts at the hero's
-  decimals, rounded so they add up to it as printed, a part too small to show reading "under 0.01".
+  motion.
+  The parts (HANDOFF section 4 and Changes since approval, product review 1 rows 1 to 7; the prototype's UI.cost):
+  - One order everywhere, in legend, bar and screen-reader label: size, waiting, size or waiting, then fees (an ink
+    part first).
+  - A part that is zero for the set is not listed.
+  - A part below zero is never a row with a minus. A negative waiting part is said under the rows: "The price moved
+    0.002 SOL your way before your trade landed, so the cost is that much lower." A negative size part (the API folds
+    these; one should not arrive) means the split failed: size and waiting together go under size or waiting,
+    can't tell which.
+  - Figures follow precision by size (lib/format): the hero by its size unless d is given; the parts at the hero's
+    decimals, rounded as one set so they add up as printed, a part too small to show reading "under 0.01".
 
   Props
     value, unit ('SOL'), d (decimals)      the hero figure; null while it loads (the spinning ring). d defaults to the
@@ -16,14 +25,14 @@
     none                                   words in place of the hero when the figure is not known and is not coming
                                            ("Not known"): still, muted, no ring; the bar is left out
     sub: string[]                          e.g. [usd(cost_usd), pct(cost_bps) + ' of what you traded']
-    parts: { key, label, value, unit?, d? }[]
-                                           the split, labels in the user's words ("Your trade size moved the price").
-                                           key: impact, timing, joined ("Size or waiting, can't tell which": size and
-                                           waiting the API could not tell apart, striped in both hues), fees, or ink
-                                           (a figure that is not a cost). A part's own d or unit prints it apart from
-                                           the total's rounding. A part below zero (the price moved in the
-                                           trade's favour) prints with its minus and "in your favour" in the legend
-                                           and takes no width in the bar. No parts: no legend and no bar.
+    parts: { key, label?, value, unit?, d? }[]
+                                           the split. key: impact, timing, joined (size and waiting the API could not
+                                           tell apart), fees, or ink (a figure that is not a cost; ink parts keep their
+                                           sign and are never folded or dropped). label defaults to the part's name in
+                                           `tense` (PART_NAMES). A part's own d or unit prints it apart from the
+                                           total's rounding. No parts: no legend and no bar.
+    tense ('past' | 'present')             the default part names: past for what a trade cost ("Your trade size moved
+                                           the price"), present for Plan a trade ("Your trade size moves the price")
     ink                                    a figure that is not a cost (Your wallet's result): the impact part in ink
     subject                                what the card is about now (a trade's signature, a group); a change settles
     action                                 snippet: the one primary Button
@@ -38,7 +47,15 @@
 -->
 <script lang="ts" module>
   import type { HelpKey } from '../copy/help';
-  export type CostPart = { key: 'impact' | 'joined' | 'timing' | 'fees' | 'ink'; label: string; value: number | null; unit?: string; d?: number; help?: HelpKey | null };
+  export type CostKey = 'impact' | 'timing' | 'joined' | 'fees';
+  export type CostPart = { key: CostKey | 'ink'; label?: string; value: number | null; unit?: string; d?: number; help?: HelpKey | null };
+  /** The parts' names from the term list (PRODUCT-VOICE section 7), in their one order. Fees are "Network fees and
+   *  tips" until the pool's fee is counted in them (HANDOFF, Changes since approval, finding 2). */
+  export const PART_ORDER: CostKey[] = ['impact', 'timing', 'joined', 'fees'];
+  export const PART_NAMES: Record<'past' | 'present', Record<CostKey, string>> = {
+    past: { impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Size or waiting, can't tell which", fees: 'Network fees and tips' },
+    present: { impact: 'Your trade size moves the price', timing: 'The price moves before your trade lands', joined: "Size or waiting, can't tell which", fees: 'Network fees and tips' },
+  };
 </script>
 
 <script lang="ts">
@@ -46,28 +63,59 @@
   import { num, partsAt, partWords, signed as signedNum, solD, THIN } from '../format';
   import HelpMark from './HelpMark.svelte';
 
-  let { value, unit = 'SOL', d, signed = false, none, sub = [], parts = [], ink = false, subject, action, note, foot, label = 'What it cost', help }: {
-    value: number | null; unit?: string; d?: number; signed?: boolean; none?: string; sub?: string[]; parts?: CostPart[]; ink?: boolean;
+  let { value, unit = 'SOL', d, signed = false, none, sub = [], parts = [], ink = false, tense = 'past', subject, action, note, foot, label = 'What it cost', help }: {
+    value: number | null; unit?: string; d?: number; signed?: boolean; none?: string; sub?: string[]; parts?: CostPart[]; ink?: boolean; tense?: 'past' | 'present';
     subject?: string | number | null; action?: Snippet; note?: Snippet; foot?: Snippet; label?: string; help?: HelpKey;
   } = $props();
 
-  // One order everywhere (product review 1, finding 1): an ink part, then size, waiting, size or waiting, fees.
-  const RANK: Record<CostPart['key'], number> = { ink: 0, impact: 1, timing: 2, joined: 3, fees: 4 };
-  const list = $derived([...parts].sort((a, b) => RANK[a.key] - RANK[b.key]));
   const known = $derived(value != null && parts.every((p) => p.value != null));
   // The hero's decimals: given, else by size (lib/format).
   const hd = $derived(d ?? (unit === 'SOL' ? solD(value) : 2));
-  // Each part's words. Parts in the hero's unit with no decimals of their own print at the hero's decimals; when they
-  // add up to the hero (a cost split), they are rounded so the printed parts sum to the printed hero.
+  const nameOf = (p: CostPart) => p.label ?? (p.key === 'ink' ? '' : PART_NAMES[tense][p.key]);
+
+  // The parts to list: a negative size part folded into size or waiting, a negative waiting part taken out to be
+  // said in words, parts that are zero left out, then one order (an ink part first).
+  const RANK: Record<CostPart['key'], number> = { ink: 0, impact: 1, timing: 2, joined: 3, fees: 4 };
+  const shaped = $derived.by(() => {
+    let rows = parts.map((p) => ({ ...p }));
+    let favour: CostPart | null = null;
+    if (!ink) {
+      // A size part below zero: the split failed, so size and waiting go together under size or waiting.
+      const size = rows.find((p) => p.key === 'impact');
+      if (size?.value != null && size.value < 0) {
+        const wait = rows.find((p) => p.key === 'timing');
+        const moved = size.value + (wait?.value ?? 0);
+        const both = rows.find((p) => p.key === 'joined');
+        if (both) both.value = (both.value ?? 0) + moved;
+        else rows.push({ key: 'joined', value: moved, unit: size.unit, d: size.d });
+        rows = rows.filter((p) => p !== size && p !== wait);
+      }
+      const wait = rows.find((p) => p.key === 'timing');
+      if (wait?.value != null && wait.value < 0) { favour = wait; rows = rows.filter((p) => p !== wait); }
+      rows = rows.filter((p) => p.key === 'ink' || p.value == null || p.value > 0);
+    }
+    return { list: rows.sort((a, b) => RANK[a.key] - RANK[b.key]), favour };
+  });
+  const list = $derived(shaped.list);
+  // Each part's words. Cost parts in the hero's unit with no decimals of their own print at the hero's decimals,
+  // rounded as one set so the printed parts add up as printed (lib/format partsAt).
   const words = $derived.by(() => {
-    const shared = list.map((p, i) => [p, i] as const).filter(([p]) => p.d == null && (p.unit ?? unit) === unit);
     const out = list.map((p) => partWords(p.value, p.d ?? hd));
-    if (!known || ink || !shared.length) return out;
-    const sum = shared.reduce((a, [p]) => a + (p.value ?? 0), 0);
-    if (Math.abs(sum - (value ?? 0)) >= 10 ** -hd) return out;
-    const r = partsAt(shared.map(([p]) => p.value), value, hd);
+    if (!known || ink) return out;
+    const shared = list.map((p, i) => [p, i] as const).filter(([p]) => p.d == null && (p.unit ?? unit) === unit);
+    if (!shared.length) return out;
+    const r = partsAt(shared.map(([p]) => p.value), undefined, hd);
     shared.forEach(([, i], k) => { out[i] = r.parts[k]; });
     return out;
+  });
+  // A waiting part that went the trade's way, in words under the rows.
+  const favourWords = $derived.by(() => {
+    const f = shaped.favour;
+    if (!known || !f || f.value == null) return null;
+    const amount = `${partWords(-f.value, f.d ?? hd)}${THIN}${f.unit ?? unit}`;
+    return tense === 'present'
+      ? `The price may move ${amount} your way before your trade lands, so the cost would be that much lower.`
+      : `The price moved ${amount} your way before your trade landed, so the cost is that much lower.`;
   });
   const total = $derived(list.reduce((a, p) => a + Math.max(0, p.value ?? 0), 0));
   const widths = $derived(list.map((p) => (total > 0 ? (Math.max(0, p.value ?? 0) / total) * 100 : 0)));
@@ -83,8 +131,7 @@
     if (last !== undefined && s !== last) { settling = true; const t = setTimeout(() => (settling = false), 460); last = s; return () => clearTimeout(t); }
     last = s;
   });
-  const fav = (p: CostPart) => p.value != null && p.value < 0 && p.key !== 'ink';
-  const srSplit = $derived(list.map((p, i) => `${p.label} ${words[i]} ${p.unit ?? unit}${fav(p) ? ', in your favour' : ''}`).join(', '));
+  const srSplit = $derived(list.map((p, i) => `${nameOf(p)} ${words[i]} ${p.unit ?? unit}`).join(', ') + (favourWords ? `. ${favourWords}` : ''));
 </script>
 
 <section class="cost card" class:ink aria-label={label}>
@@ -100,13 +147,13 @@
   {#if parts.length && known}
     <ul class="legend">
       {#each list as p, i (p.key)}
-        <li class:fav={fav(p)}>
-          <span class="sw sw-{ink && p.key === 'impact' ? 'ink' : p.key}"></span><span class="pl">{p.label}{#if p.help !== null}<HelpMark label={p.label} kind="legend" key={p.help} />{/if}</span>
-          {#if fav(p)}<span class="fav-w">in your favour</span>{/if}
+        <li>
+          <span class="sw sw-{ink && p.key === 'impact' ? 'ink' : p.key}"></span><span class="pl">{nameOf(p)}{#if p.help !== null}<HelpMark label={nameOf(p)} kind="legend" key={p.help} />{/if}</span>
           <span class="fig"><span class="fig-v">{words[i]}</span><span class="fig-u">{THIN}{p.unit ?? unit}</span></span>
         </li>
       {/each}
     </ul>
+    {#if favourWords}<p class="favour">{favourWords}</p>{/if}
   {/if}
   {#if showBar}
     <div class="bar" class:settling role="img" aria-label={known && parts.length ? `Split: ${srSplit}` : 'Split not known yet'}>
@@ -119,7 +166,8 @@
 </section>
 
 <style>
-  .cost { padding: var(--space-card); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "read act" "legend legend" "bar bar" "foot foot"; column-gap: 24px; }
+  .cost { padding: var(--space-card); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "read act" "legend legend" "favour favour" "bar bar" "foot foot"; column-gap: 24px; }
+  .favour { grid-area: favour; margin: 10px 0 0; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); }
   .read { grid-area: read; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .hero { font: 600 var(--text-hero)/var(--text-hero-lh) var(--font-sans); letter-spacing: var(--tracking-hero); color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .hero .fig-u { font-size: 18px; letter-spacing: 0; color: var(--fg-muted); font-weight: 500; margin-left: 2px; }
@@ -135,23 +183,19 @@
   .legend li { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
   .pl { color: var(--fg-muted); }
   .legend .fig { font-weight: 500; }
-  /* A part in the trade's favour takes no width, so its swatch is drawn open and the words say why. */
-  .fav .sw { background: none; box-shadow: inset 0 0 0 1.5px var(--tare); }
-  .fav .sw-timing, .fav .sw-joined { box-shadow: inset 0 0 0 1.5px var(--tare-2); } .fav .sw-fees { box-shadow: inset 0 0 0 1.5px var(--tare-3); }
-  .fav-w { font-size: var(--text-caption); color: var(--fg-faint); margin-left: -2px; }
   .bar { grid-area: bar; display: flex; gap: 2px; height: 16px; margin: 20px 0 0; border-radius: 8px; overflow: hidden; background: var(--bg-sunk); }
   .part { display: block; height: 100%; min-width: 0; }
   .part.none { display: none; }
   .part.first { border-radius: 8px 0 0 8px; } .part.last { border-radius: 0 8px 8px 0; } .part.first.last { border-radius: 8px; }
   .tp-impact { background: var(--tare); } .tp-timing { background: var(--tare-2); } .tp-fees { background: var(--tare-3); } .tp-ink { background: var(--fg); }
-  /* Size or waiting, can't tell which: both hues, striped (as the Start example draws it). */
-  .tp-joined { background: repeating-linear-gradient(135deg, var(--tare) 0 3px, var(--tare-2) 3px 6px); }
+  /* Size or waiting, can't tell which: the berry ramp greyed, no hatching. */
+  .tp-joined { background: var(--tare-4); }
   .ink .tp-impact { background: var(--fg); }
   .foot { grid-area: foot; display: flex; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-subtle); font-size: var(--text-small); color: var(--fg-muted); }
   .foot :global(.fig) { color: var(--fg); font-weight: 500; margin-left: 6px; }
   @media (prefers-reduced-motion: no-preference) { .settling .part { transition: width var(--motion-settle) var(--ease-spring); } }
   @media (width < 1024px) {
-    .cost { grid-template-columns: minmax(0, 1fr); grid-template-areas: "read" "legend" "bar" "act" "foot"; }
+    .cost { grid-template-columns: minmax(0, 1fr); grid-template-areas: "read" "legend" "favour" "bar" "act" "foot"; }
     .read { display: block; }
     .sub { margin-top: 10px; }
     .legend { flex-direction: column; gap: 8px; }
