@@ -139,7 +139,7 @@
 
   // ---- the stage -----------------------------------------------------------------------------------------------
   // Who it traded with is left out until Tare can name the other sides (product review 11).
-  const TABS = [{ key: 'token', label: 'By token' }, { key: 'flow', label: 'Day by day' }, { key: 'fees', label: 'Fees and tips' }];
+  const TABS = [{ key: 'token', label: 'By token' }, { key: 'flow', label: 'Day by day' }, { key: 'fees', label: 'Network fees and tips' }];
   const q0 = router.route.query;
   let tab = $state(TABS.some((t) => t.key === q0.get('tab')) ? q0.get('tab')! : q0.get('day') ? 'flow' : 'token');
   let pick = $state<string | null>(null);
@@ -215,7 +215,7 @@
   const panelKind = $derived(
     view === 'loading' ? 'Reading' : view !== 'ready' ? 'Your wallet'
       : tab === 'flow' ? (day >= 0 ? `Day ${day + 1} of ${days.length}` : 'This period')
-      : tab === 'fees' ? 'Fees and tips' : tab === 'who' ? 'Who it traded with'
+      : tab === 'fees' ? 'Network fees and tips' : tab === 'who' ? 'Who it traded with'
       : pickedToken ? `${stateWord(pickedToken.state)}${pickedToken.trades != null ? `, ${plural(pickedToken.trades, 'trade')}` : ''}` : 'Closed trades');
 
   // ---- the table -----------------------------------------------------------------------------------------------
@@ -234,7 +234,7 @@
     { label: 'Next or previous token, day or row', keys: ['→', '←'] },
     { label: 'By token', keys: ['1'] },
     { label: 'Day by day', keys: ['2'] },
-    { label: 'Fees and tips', keys: ['3'] },
+    { label: 'Network fees and tips', keys: ['3'] },
     { label: 'Show or hide the balance line (day by day)', keys: ['b'] },
     { label: 'Open the picked token', keys: ['enter'] },
   ]));
@@ -312,7 +312,7 @@
           picked={pick} onpick={(k) => setPick(k)} label="What each token made or lost" inkKey="wallet-token" rh={rowH(tokenRows.length)} empty="No token was bought or sold." />
       {:else if t === 'fees'}
         <RowsChart rows={feeRows} lo={0} hi={feeMax} fmtTick={(v) => num(v, feeMax < 0.01 ? 4 : 2)} head="Kind" colA="Times" colB="Paid, SOL" colBShort="SOL" zero={false}
-          picked={pick} onpick={(k) => setPick(k)} label="Fees and tips by kind" inkKey="wallet-fees" rh={rowH(feeRows.length)} empty="No fees or tips were paid." />
+          picked={pick} onpick={(k) => setPick(k)} label="Network fees and tips by kind" inkKey="wallet-fees" rh={rowH(feeRows.length)} empty="No network fees or tips were paid." />
       {:else}
         <RowsChart rows={whoRows} lo={-whoSpan} hi={whoSpan} fmtTick={(v) => num(Math.abs(v), whoSpan < 5 ? 1 : 0)} head="Wallet" colA="Times" colB="What it is"
           picked={pick} onpick={(k) => setPick(k)} label="Who this wallet traded with" inkKey="wallet-who" rh={rowH(whoRows.length)} empty="No SOL moved to or from another wallet outside of trades." />

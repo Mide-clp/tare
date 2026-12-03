@@ -310,7 +310,7 @@ const LIFE_IN: StepIn[] = [
   { id: 'compared', part: 'compare', short: 'Compared', name: 'Tare compares your price with the fair price', len: 1.7, others: 'cgTare', words: 'Tare sets it beside other people’s trades in the same pool, in the same second.' },
   { id: 'split', part: 'compare', short: 'Split', name: 'Tare splits the cost by cause', len: 1.2,
     words: (f) => (f.trade
-      ? `Your trade size moved the price ${pct(f.trade.impact_bps)}, the price moved before it landed ${pct(f.trade.timing_bps)}, network fees and tips ${pct(f.trade.fees_bps)}.`
+      ? `Your trade size moved the price ${pct(f.trade.impact_bps)}, the price moved before your trade landed ${pct(f.trade.timing_bps)}, network fees and tips ${pct(f.trade.fees_bps)}.`
       : 'The gap is split by cause: your trade size moving the price, the price moving before your trade landed, and network fees and tips.') },
   { id: 'report', part: 'report', short: 'Report', name: 'It shows in your cost report', len: 1.2, path: 'tareReport',
     words: (f) => (f.trade ? `It lands in your cost report: ${pct(f.trade.cost_bps)}, ${sureWord(f.trade.grade)}.` : 'It lands in your cost report, with how sure the number is.') },
@@ -374,7 +374,7 @@ export const LAYERS: Layer[] = [
 /* ---------- the rest, short ---------- */
 export const NEVER = 'Tare never holds your key. Trades you choose to place are approved in your own wallet.';
 /* the words that open in place when they show in the Guide's sentences */
-export const MARKED = ['fair price', 'pool', 'timing', 'fees and tips', 'left out', 'how sure', 'slippage', 'priority fee', 'sample wallet', 'share link'];
+export const MARKED = ['fair price', 'pool', 'the price moved before your trade landed', 'fees and tips', 'could not be priced', 'how sure', 'slippage', 'priority fee', 'sample wallet', 'share link'];
 /* the glossary lives in lib/copy/glossary.ts (shared with every page's help marks); the Guide reads it as before */
 export const WORDS: Record<string, [string, string][]> = Object.fromEntries(GROUPS.map((g) => [g, termsIn(g).map((t) => [t.word, t.meaning] as [string, string])]));
 export const DEF: Record<string, string> = Object.fromEntries(Object.values(WORDS).flat().map(([w, d]) => [w, d]));

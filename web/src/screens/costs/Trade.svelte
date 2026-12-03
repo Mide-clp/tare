@@ -12,7 +12,7 @@
   import StateChip from '../../lib/components/StateChip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
-  import { num, short, MINUS } from '../../lib/format';
+  import { num, plural, short, usd } from '../../lib/format';
   import { FEE_WORDS, PART_HELP, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
 
   let { swap, detail, error = null, onclose: onmoment }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void } = $props();
@@ -33,6 +33,8 @@
   const yourWay = $derived(-(all.find(([k, v]) => k === 'timing' && v < 0)?.[1] ?? 0));
   // One rule for this trade's figures: the cost's decimals (3 under 1 SOL), its parts at the same decimals.
   const d = $derived(solD(x.cost_sol));
+  /** Dollars per SOL at this trade, from its own cost in both units, for the fee lines' dollars. */
+  const solUsd = $derived(x.cost_sol && x.cost_usd ? x.cost_usd / x.cost_sol : null);
   /** Parts at the total's decimals, rounded to add up to it as printed when they do; a trace reads "under 0.01". */
   const partsWords = (vs: number[], total: number, d: number) =>
     Math.abs(vs.reduce((a, v) => a + v, 0) - total) < 10 ** -d ? partsAt(vs, total, d).parts : vs.map((v) => partWords(v, d));
@@ -95,15 +97,15 @@
         <dl class="rows">
           <div class="rows-r"><dt>Your price<HelpMark label="Your price" kind="figure" /></dt><dd>{price(x.swap_price)} {unitOf(x.price_unit)}</dd></div>
           <div class="rows-r"><dt>Fair price<HelpMark label="Fair price" kind="figure" /></dt><dd>{price(x.fair_price)} {unitOf(x.price_unit)}</dd></div>
-          {#if detail.median_bps != null && detail.median_bps >= 0}<div class="rows-r"><dt>Trades your size, typical cost<HelpMark label="Trades your size, typical cost" kind="figure" /></dt><dd>{pct(detail.median_bps)}</dd></div>
-          {:else if detail.median_bps != null}<p class="note">Trades your size usually got a better price than the fair price here.</p>{/if}
-          <div class="rows-r"><dt>Other trades of about your size<HelpMark label="Other trades of about your size" kind="figure" key="costs:Trades your size compared" /></dt><dd>{num(detail.comparables.length)}</dd></div>
+          <!-- One row for the trades of about this size (HANDOFF, cost breakdown): what they usually cost, and how many -->
+          {#if detail.median_bps != null && detail.median_bps >= 0}<div class="rows-r"><dt>Other trades of about your size<HelpMark label="Other trades of about your size" kind="figure" key="Trades your size, typical cost" /></dt><dd>{pct(detail.median_bps)}<span class="muted">, from {plural(detail.comparables.length, 'trade')}</span></dd></div>
+          {:else if detail.median_bps != null}<p class="note">Other trades of about your size usually got a better price than the fair price here ({plural(detail.comparables.length, 'trade')}).</p>{/if}
         </dl>
       </Disclosure>
       <Disclosure summary="Fees and tips, line by line">
         <dl class="rows">
           {#each detail.fees as f (f.kind)}
-            <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}<HelpMark label={FEE_WORDS[f.kind] ?? f.kind} kind="figure" /></dt><dd>{#if f.sol}<Fig value={f.sol} d={6} unit="SOL" />{:else}<span class="muted">none</span>{/if}</dd></div>
+            <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}<HelpMark label={FEE_WORDS[f.kind] ?? f.kind} kind="figure" /></dt><dd>{#if f.sol}<Fig value={f.sol} d={6} unit="SOL" />{#if solUsd}<span class="muted">, {f.sol * solUsd < 0.005 ? 'under $0.01' : usd(f.sol * solUsd, 2)}</span>{/if}{:else}<span class="muted">none</span>{/if}</dd></div>
           {/each}
         </dl>
         <p class="note">{detail.pool_fee_note}</p>
