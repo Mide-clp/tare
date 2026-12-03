@@ -52,7 +52,40 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnauthorized, "bad_signature", err.Error())
 		return
 	}
+	s.checkTheRest(r.Context(), who)
 	s.meFor(w, r.WithContext(context.WithValue(r.Context(), whoKey{}, who)))
+}
+
+// checkTheRest keeps the promise "Sign in to check the other N trades"
+// (product review 3, A1): the reports the user now follows that a visitor's
+// allowance left partly unchecked get a user's allowance and are read again,
+// which prices the trades the cap left out.
+func (s *Server) checkTheRest(ctx context.Context, who accounts.Who) {
+	if s.Engine == nil || !who.SignedIn() {
+		return
+	}
+	rows, err := s.DB.Query(ctx, `update wallets w set max_txs = greatest(max_txs, $2),
+		max_cg_calls = case when max_cg_calls = 0 then 0 else greatest(max_cg_calls, $3) end
+		where w.status in ('ready', 'error') and exists (select 1 from follows f where f.wallet_id = w.id and f.user_id = $1)
+		and exists (select 1 from swaps x where x.wallet_id = w.id and x.left_out_reason = 'call_budget') returning w.id`,
+		who.UserID, UserMaxTxs, UserMaxCGCalls)
+	if err != nil {
+		return
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	for _, id := range ids {
+		_ = s.Engine.Refresh(ctx, id)
+	}
+	if len(ids) > 0 && s.Wake != nil {
+		s.Wake()
+	}
 }
 
 func (s *Server) signOut(w http.ResponseWriter, r *http.Request) {
