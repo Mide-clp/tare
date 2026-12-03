@@ -10,8 +10,8 @@
   import Fig from '../../lib/components/Fig.svelte';
   import Result from './Result.svelte';
   import { dateLong, num, plural, signed, THIN, usd } from '../../lib/format';
-  import type { Wallet } from '../../lib/api';
-  import { clock, dOf, feeWord, KIND_WORDS, stateWord, type Costs, type Summary, type TokenRow } from './data';
+  import type { Costs, Summary, Wallet } from '../../lib/api';
+  import { clock, dOf, feeWord, KIND_WORDS, stateWord, type TokenRow } from './data';
 
   type Who = Summary['by_counterparty'][number];
   type Fee = Summary['fees'][number];

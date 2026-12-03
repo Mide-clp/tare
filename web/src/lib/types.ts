@@ -1,0 +1,121 @@
+/**
+ * The report shapes the screens read, as the Go app sends them (core/internal/api/summary.go, costs.go, detail.go,
+ * token.go). api.ts re-exports them, so import from there: `import { type Swap, type Costs } from '../lib/api'`.
+ * Every figure on a screen comes from these responses; nothing here is fixed data.
+ */
+import type { Wallet } from './api';
+
+export type Range = { from: string; to: string };
+export type Grade = 'A' | 'B' | 'C';
+
+/** One token's result in GET /api/wallets/{id}/summary (pnl_by_token). */
+export type TokenResult = {
+  mint: string | null;
+  symbol: string | null;
+  name?: string | null;
+  /** open (still held), closed (sold out), inherited (arrived by transfer), complex, other */
+  state: string;
+  bought_sol: number;
+  sold_sol: number;
+  fees_sol: number;
+  /** SOL from sells less SOL into buys and those trades' fees, in the period */
+  result_sol: number;
+  /** false for a token that arrived by transfer: its sales are not a result */
+  in_money?: boolean;
+  why_not_counted?: string | null;
+  /** costs of every priced trade of the token, sold or not */
+  cost_sol?: number;
+  qty?: string;
+  decimals?: number;
+  mark_usd?: number | null;
+  marked_at?: string | null;
+};
+
+/** GET /api/wallets/{id}/summary */
+export type Summary = {
+  wallet: Wallet;
+  range: Range;
+  totals: {
+    sol_in: number; sol_out: number; transfers_in_sol: number; transfers_out_sol: number; fees_sol: number; tips_sol: number;
+    net_sol: number; txs: number; swaps: number; cost_sol_all: number; cost_sol_closed: number; cost_usd: number;
+    cost_bps: number | null; priced: number; left_out: number;
+  };
+  money: {
+    all: { net_sol: number; bought_sol: number; sold_sol: number; fees_sol: number; cost_sol_all: number; cost_sol_closed: number };
+    closed: { net_sol: number; cost_sol: number; before_costs_sol: number; trades: number; tokens: number };
+    words: string;
+  };
+  by_day: { day: string; sol_in: number; sol_out: number; txs: number }[];
+  balance: { day: string; sol: number }[];
+  pnl_by_token: TokenResult[];
+  by_kind: { kind: string; count: number; sol: number }[];
+  by_venue: { venue: string; count: number; volume_sol: number }[];
+  by_counterparty: { counterparty: string; label: string | null; count: number; sol_in: number; sol_out: number }[];
+  fees: { kind: string; sol: number; count: number }[];
+  largest: { signature: string; at: string; kind: string; sol: number; symbol: string | null }[];
+  missing: string[];
+};
+
+/** The cost totals of a set of trades (a report, a period, a token). */
+export type CostTotals = {
+  swaps: number; priced: number; left_out: number; pending: number;
+  cost_sol: number; cost_usd: number; cost_bps: number | null; median_bps: number | null; volume_sol: number;
+  impact_sol: number; impact_bps: number | null; timing_sol: number; timing_bps: number | null;
+  fees_sol: number; fees_bps: number | null;
+  impact_timing_joined_sol: number; impact_timing_joined_bps: number | null;
+};
+export type SizeBand = { band: string; lo: number; hi: number | null; n: number; median_bps: number | null; cost_sol: number };
+export type CostGroup = { key: string; n: number; priced: number; volume_sol: number; cost_sol: number; cost_bps: number | null; median_bps: number | null };
+
+/** GET /api/wallets/{id}/costs (?group=token|venue|hour fills groups). */
+export type Costs = {
+  wallet: Wallet;
+  range: Range;
+  priced_back_to: string | null;
+  totals: CostTotals;
+  left_out_by_reason: { reason: string; words: string; count: number }[];
+  grades: { A: number; B: number; C: number; none: number };
+  by_size: SizeBand[];
+  scatter: { signature: string; size_sol: number; cost_bps: number; grade: Grade | null }[];
+  groups: CostGroup[] | null;
+};
+
+/** One row of GET /api/wallets/{id}/swaps. */
+export type Swap = {
+  id: number; signature: string; at: string; slot: number; mint: string; symbol: string | null; side: 'buy' | 'sell';
+  size_sol: number | null; size_usd: number | null; token_amount: number; quote: string; price_unit: string;
+  venue: string | null; router: string | null; route_label: string | null;
+  swap_price: number | null; fair_price: number | null;
+  cost_bps: number | null; cost_bps_lo: number | null; cost_bps_hi: number | null; cost_sol: number | null; cost_usd: number | null;
+  impact_bps: number | null; timing_bps: number | null; fees_bps: number | null; impact_timing_joined: boolean;
+  grade: Grade | 'none' | null; status: 'priced' | 'left_out' | 'pending' | string;
+  left_out_reason: string | null; left_out_words: string | null; estimated_bps: number | null;
+};
+
+export type TradePoint = { trade_id: string; at: string; block_number: number; side: string; size_sol: number | null; price: number; cost_bps?: number; tx_hash_short: string };
+
+/** GET /api/wallets/{id}/swaps/{sig}: one trade, how it was priced and what it is weighed against. */
+export type SwapDetail = {
+  swap: Swap;
+  pool: { address: string; name: string | null; dex: string | null; reserve_usd: number | null; source: string | null; multi_pool: boolean } | null;
+  grade_line: string; grade_reason: string; method: string | null;
+  arrival: { trade_id: string; at: string; price: number; gap_s: number | null; block_number: number } | null;
+  split: { impact_bps: number | null; timing_bps: number | null; fees_bps: number | null; total_bps: number | null; impact_sol: number; timing_sol: number; fees_sol: number; total_sol: number; joined: boolean } | null;
+  fees: { kind: 'network' | 'priority' | 'tip' | 'front_end' | string; lamports: number; sol: number; bps: number | null }[];
+  pool_fee_note: string;
+  comparables: TradePoint[]; median_bps: number | null; mad_bps: number | null;
+  series: TradePoint[]; band: { lo: number; hi: number } | null;
+  other_pools: { address: string; name: string | null; dex: string | null; cost_bps: number; trades_in_minute: number }[];
+  other_pools_note: string;
+  snapshots: { hash: string; url: string; fetched_at: string; source: string }[];
+  explorer: { tx: string; token: string; pool?: string };
+};
+
+/** GET /api/wallets/{id}/tokens/{mint}: one token's trades and costs in the period. */
+export type TokenView = {
+  mint: string; symbol: string | null; name: string | null; trades: number; buys: number; sells: number; first_at: string; last_at: string;
+  totals: CostTotals;
+  position: { state: string; qty: number; cost_usd: number | null; realised_usd: number | null; mark_usd: number | null } | null;
+  price_move: { from: string; to: string; price_from_usd: number; price_to_usd: number; pct: number; words: string } | null;
+  data_source: string;
+};

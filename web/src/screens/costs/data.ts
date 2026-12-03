@@ -2,59 +2,12 @@
  * What it cost (#/costs): the API shapes this screen reads and the small helpers it shares between its parts.
  * Shapes follow core/internal/api/costs.go and detail.go. Every figure on the screen comes from these responses.
  */
-import { api, seg, type Wallet } from '../../lib/api';
+import { api, seg, type CostGroup, type CostTotals, type Costs, type Grade, type Swap, type SwapDetail, type Wallet } from '../../lib/api';
 import { num, short } from '../../lib/format';
 
-export type Grade = 'A' | 'B' | 'C';
-
-export type Totals = {
-  swaps: number; priced: number; left_out: number; pending: number;
-  cost_sol: number; cost_usd: number; cost_bps: number | null; median_bps: number | null; volume_sol: number;
-  impact_sol: number; impact_bps: number | null; timing_sol: number; timing_bps: number | null;
-  fees_sol: number; fees_bps: number | null;
-  impact_timing_joined_sol: number; impact_timing_joined_bps: number | null;
-};
-export type SizeBand = { band: string; lo: number; hi: number | null; n: number; median_bps: number | null; cost_sol: number };
-export type Group = { key: string; n: number; priced: number; volume_sol: number; cost_sol: number; cost_bps: number | null; median_bps: number | null };
-export type Costs = {
-  wallet: Wallet;
-  range: { from: string; to: string };
-  priced_back_to: string | null;
-  totals: Totals;
-  left_out_by_reason: { reason: string; words: string; count: number }[];
-  grades: { A: number; B: number; C: number; none: number };
-  by_size: SizeBand[];
-  scatter: { signature: string; size_sol: number; cost_bps: number; grade: Grade | null }[];
-  groups: Group[] | null;
-};
-
-export type Swap = {
-  id: number; signature: string; at: string; slot: number; mint: string; symbol: string | null; side: 'buy' | 'sell';
-  size_sol: number | null; size_usd: number | null; token_amount: number; quote: string; price_unit: string;
-  venue: string | null; router: string | null; route_label: string | null;
-  swap_price: number | null; fair_price: number | null;
-  cost_bps: number | null; cost_bps_lo: number | null; cost_bps_hi: number | null; cost_sol: number | null; cost_usd: number | null;
-  impact_bps: number | null; timing_bps: number | null; fees_bps: number | null; impact_timing_joined: boolean;
-  grade: Grade | 'none' | null; status: 'priced' | 'left_out' | 'pending' | string;
-  left_out_reason: string | null; left_out_words: string | null; estimated_bps: number | null;
-};
-
-export type TradePoint = { trade_id: string; at: string; block_number: number; side: string; size_sol: number | null; price: number; cost_bps?: number; tx_hash_short: string };
-export type SwapDetail = {
-  swap: Swap;
-  pool: { address: string; name: string | null; dex: string | null; reserve_usd: number | null; source: string | null; multi_pool: boolean } | null;
-  grade_line: string; grade_reason: string; method: string | null;
-  arrival: { trade_id: string; at: string; price: number; gap_s: number | null; block_number: number } | null;
-  split: { impact_bps: number | null; timing_bps: number | null; fees_bps: number | null; total_bps: number | null; impact_sol: number; timing_sol: number; fees_sol: number; total_sol: number; joined: boolean } | null;
-  fees: { kind: 'network' | 'priority' | 'tip' | 'front_end' | string; lamports: number; sol: number; bps: number | null }[];
-  pool_fee_note: string;
-  comparables: TradePoint[]; median_bps: number | null; mad_bps: number | null;
-  series: TradePoint[]; band: { lo: number; hi: number } | null;
-  other_pools: { address: string; name: string | null; dex: string | null; cost_bps: number; trades_in_minute: number }[];
-  other_pools_note: string;
-  snapshots: { hash: string; url: string; fetched_at: string; source: string }[];
-  explorer: { tx: string; token: string; pool?: string };
-};
+export type { Grade, SizeBand, Costs, Swap, SwapDetail, TradePoint } from '../../lib/api';
+export type Totals = CostTotals;
+export type Group = CostGroup;
 
 export type Tab = 'all' | 'token' | 'venue' | 'hour';
 export type Period = 'day' | 'week' | 'month';

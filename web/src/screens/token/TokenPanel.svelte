@@ -9,7 +9,8 @@
   import Fig from '../../lib/components/Fig.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
   import { num, pct, plural, short, sure, usd } from '../../lib/format';
-  import { dOf, stateWord, type Swap, type SwapDetail, type TokenView } from '../wallet/data';
+  import type { Swap, SwapDetail, TokenView } from '../../lib/api';
+  import { dOf, stateWord } from '../wallet/data';
 
   let { view, tok, sym, sel = null, detail = null, detailBusy = false, when, error, onretry, onmoment }: {
     view: 'ready' | 'loading' | 'empty' | 'error'; tok: TokenView | null; sym: string; sel?: Swap | null; detail?: SwapDetail | null; detailBusy?: boolean;

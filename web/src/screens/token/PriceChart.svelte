@@ -10,7 +10,8 @@
   import { Tip } from '@platform/ui/components';
   import { MINUS, num, pct } from '../../lib/format';
   import Icon from '../../lib/components/Icon.svelte';
-  import { clock, firstView, ticks as tickOf, type Swap } from '../wallet/data';
+  import type { Swap } from '../../lib/api';
+  import { clock, firstView, ticks as tickOf } from '../wallet/data';
 
   let { swaps, from, to, range, onrange, picked = null, onpick, sym, onmoment, inkKey }: {
     swaps: Swap[]; from: string; to: string; range: number; onrange: (d: number) => void; picked?: string | null;

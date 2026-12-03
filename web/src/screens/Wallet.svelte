@@ -23,7 +23,7 @@
   import DayChart from './wallet/DayChart.svelte';
   import WalletPanel from './wallet/WalletPanel.svelte';
   import Result from './wallet/Result.svelte';
-  import { ApiError, getWallet, seg, type Wallet } from '../lib/api';
+  import { ApiError, getWallet, seg, type Costs, type Summary, type Wallet } from '../lib/api';
   import { session } from '../lib/session.svelte';
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
@@ -31,7 +31,7 @@
   import { MINUS, dayMonth, num, plural, signed, windowWords } from '../lib/format';
   import {
     dOf, feeWord, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
-    whenWords, type Costs, type Summary, type TokenRow,
+    whenWords, type TokenRow,
   } from './wallet/data';
 
   // ---- data ------------------------------------------------------------------------------------------------------

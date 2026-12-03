@@ -137,6 +137,9 @@ export type Wallet = {
 
 export type Rows<T> = { rows: T[]; total: number };
 
+// The report shapes (summary, costs, swaps, one swap, one token) live in types.ts.
+export type * from './types';
+
 // ---- shell calls ----------------------------------------------------------------------------------------------
 
 export const getStatus = (o?: RequestOptions) => api.get<Status>('/api/status', o);

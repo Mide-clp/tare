@@ -21,14 +21,13 @@
   import Icon from '../lib/components/Icon.svelte';
   import PriceChart from './token/PriceChart.svelte';
   import TokenPanel from './token/TokenPanel.svelte';
-  import { ApiError } from '../lib/api';
+  import { ApiError, type Summary, type Swap, type SwapDetail, type TokenResult, type TokenView } from '../lib/api';
   import { session } from '../lib/session.svelte';
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import { num, pct, plural, sure, windowWords } from '../lib/format';
   import {
     clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, tokenHref, whenWords,
-    type Summary, type Swap, type SwapDetail, type TokenResult, type TokenView,
   } from './wallet/data';
 
   // ---- which token: the route's symbol or mint, resolved through the summary's tokens --------------------------

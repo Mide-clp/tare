@@ -1,88 +1,10 @@
 /**
  * Your wallet and One token: the API shapes these two screens read (core/internal/api/summary.go, token.go,
  * costs.go) and the small word helpers they share. Every figure comes from the API; nothing here is fixed data.
- * Local to the screens until api.ts carries these types (see the screens' report).
+ * The shapes themselves are shared (lib/types.ts, re-exported by lib/api.ts).
  */
-import { api, seg, type Wallet } from '../../lib/api';
+import { api, seg, type Range, type Summary, type Costs, type TokenView, type Swap, type SwapDetail, type TokenResult, type Wallet } from '../../lib/api';
 import { dayMonth, short } from '../../lib/format';
-
-export type Range = { from: string; to: string };
-
-export type TokenResult = {
-  mint: string | null;
-  symbol: string | null;
-  name?: string | null;
-  /** open (still held), closed (sold out), inherited (arrived by transfer), complex, other */
-  state: string;
-  bought_sol: number;
-  sold_sol: number;
-  fees_sol: number;
-  /** SOL from sells less SOL into buys and those trades' fees, in the period */
-  result_sol: number;
-  /** false for a token that arrived by transfer: its sales are not a result */
-  in_money?: boolean;
-  why_not_counted?: string | null;
-  /** costs of every priced trade of the token, sold or not */
-  cost_sol?: number;
-  qty?: string;
-  decimals?: number;
-  mark_usd?: number | null;
-  marked_at?: string | null;
-};
-
-export type Summary = {
-  wallet: Wallet;
-  range: Range;
-  totals: {
-    sol_in: number; sol_out: number; transfers_in_sol: number; transfers_out_sol: number; fees_sol: number; tips_sol: number;
-    net_sol: number; txs: number; swaps: number; cost_sol_all: number; cost_sol_closed: number; cost_usd: number;
-    cost_bps: number | null; priced: number; left_out: number;
-  };
-  money: {
-    all: { net_sol: number; bought_sol: number; sold_sol: number; fees_sol: number; cost_sol_all: number; cost_sol_closed: number };
-    closed: { net_sol: number; cost_sol: number; before_costs_sol: number; trades: number; tokens: number };
-    words: string;
-  };
-  by_day: { day: string; sol_in: number; sol_out: number; txs: number }[];
-  balance: { day: string; sol: number }[];
-  pnl_by_token: TokenResult[];
-  by_kind: { kind: string; count: number; sol: number }[];
-  by_venue: { venue: string; count: number; volume_sol: number }[];
-  by_counterparty: { counterparty: string; label: string | null; count: number; sol_in: number; sol_out: number }[];
-  fees: { kind: string; sol: number; count: number }[];
-  largest: { signature: string; at: string; kind: string; sol: number; symbol: string | null }[];
-  missing: string[];
-};
-
-export type CostTotals = {
-  swaps: number; priced: number; left_out: number; pending: number; cost_sol: number; cost_usd: number; cost_bps: number | null;
-  median_bps: number | null; volume_sol: number; impact_sol: number; impact_bps: number | null; timing_sol: number;
-  timing_bps: number | null; fees_sol: number; fees_bps: number | null; impact_timing_joined_sol: number; impact_timing_joined_bps: number | null;
-};
-export type CostGroup = { key: string; n: number; priced: number; volume_sol: number; cost_sol: number; cost_bps: number | null; median_bps: number | null };
-export type Costs = { range: Range; totals: CostTotals; groups: CostGroup[] | null; left_out_by_reason: { reason: string; words: string; count: number }[]; grades: Record<string, number> };
-
-export type Swap = {
-  signature: string; at: string; mint: string; symbol: string | null; side: 'buy' | 'sell'; size_sol: number | null; size_usd: number | null;
-  quote: string; price_unit: string; venue: string | null; route_label: string | null; swap_price: number | null; fair_price: number | null;
-  cost_bps: number | null; cost_sol: number | null; cost_usd: number | null; impact_bps: number | null; timing_bps: number | null; fees_bps: number | null;
-  impact_timing_joined: boolean; grade: string | null; status: string; left_out_reason: string | null; left_out_words: string | null;
-};
-
-export type TokenView = {
-  mint: string; symbol: string | null; name: string | null; trades: number; buys: number; sells: number; first_at: string; last_at: string;
-  totals: CostTotals;
-  position: { state: string; qty: number; cost_usd: number | null; realised_usd: number | null; mark_usd: number | null } | null;
-  price_move: { from: string; to: string; price_from_usd: number; price_to_usd: number; pct: number; words: string } | null;
-  data_source: string;
-};
-
-export type SwapDetail = {
-  pool: { address: string; name: string | null; dex: string | null; reserve_usd: number | null; multi_pool: boolean } | null;
-  grade_line: string | null;
-  split: { impact_sol: number; timing_sol: number; fees_sol: number; total_sol: number; joined: boolean } | null;
-  explorer: { pool?: string; token?: string; tx?: string } | null;
-};
 
 /** The period switch (Day, Week, Month) as from= and to= on the report's window; Month is the whole window. */
 export function periodQuery(w: Wallet | null, period: 'day' | 'week' | 'month'): string {
