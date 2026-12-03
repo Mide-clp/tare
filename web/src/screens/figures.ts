@@ -3,7 +3,7 @@
  * costs: a small number never looks more exact than a large one beside it, and the same figure has the same
  * decimals on the card and in the panel. Kept here until lib/format takes it.
  */
-import { MINUS, THIN, num } from '../lib/format';
+import { MINUS, THIN, dayMonth, num, windowWords } from '../lib/format';
 
 /** Decimals for an amount of SOL: none from 1,000, 2 from 1, else 3. */
 export const solD = (v: number | null | undefined): number => {
@@ -39,3 +39,10 @@ export function pct(bps: number | null | undefined, sentence = false): string {
 
 /** A likely range of a cost, never with a negative low end: "0% to 1.5%" (a trade can land better than fair). */
 export const pctRange = (lo: number, hi: number): string => `${pct(Math.max(0, lo))} to ${pct(Math.max(0, hi))}`;
+
+/** The period in view for a kicker: the month's window as words; a day or a week as its dates ("2 Dec to 3 Dec"). */
+export function periodRange(period: 'day' | 'week' | 'month', from: string | null, to: string | null): string {
+  if (period === 'month' || !from || !to) return windowWords(from, to);
+  const a = dayMonth(from), b = dayMonth(to);
+  return a === b ? a : `${a} to ${b}`;
+}

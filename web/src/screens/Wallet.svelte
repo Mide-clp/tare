@@ -22,7 +22,7 @@
   import RowsChart, { type ChartRow } from './wallet/RowsChart.svelte';
   import NoTrades from './start/NoTrades.svelte';
   import { periodWords } from './costs/data';
-  import { solD, partWords } from './figures';
+  import { solD, partWords, periodRange } from './figures';
   import DayChart from './wallet/DayChart.svelte';
   import WalletPanel from './wallet/WalletPanel.svelte';
   import Result from './wallet/Result.svelte';
@@ -87,7 +87,7 @@
   const partial = $derived(view === 'ready' && wallet?.status === 'error');
 
   const when = $derived(whenWords(sum?.range ?? (wallet?.window_from && wallet?.window_to ? { from: wallet.window_from, to: wallet.window_to } : null)));
-  const kicker = $derived([wallet?.label ?? (wallet?.demo ? 'Sample wallet' : null), sum?.range ? windowWords(sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
+  const kicker = $derived([wallet?.label ?? (wallet?.demo ? 'Sample wallet' : null), sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
   const exportHref = $derived(wallet ? withShare(`/api/wallets/${seg(wallet.id)}/export.csv`) : '#/wallet');
 
   // ---- tokens: one row each, the way the API counts them --------------------------------------------------------
