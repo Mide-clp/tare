@@ -22,6 +22,7 @@ var LeftOutWords = map[string]string{
 	"no_benchmark":   "no other trade in its pool was close enough in time to compare with",
 	"failed_tx":      "the trade failed on Solana, so nothing was swapped",
 	"call_budget":    "this report used up its price checks for now; signed-in reports get more",
+	"no_prices":      "CoinGecko did not give prices for its pool just now",
 }
 
 // SwapRow is one swap as the blotter shows it.

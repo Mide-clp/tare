@@ -7,8 +7,10 @@ package pipeline
 
 import (
 	"context"
+	"fmt"
 	"github.com/mide-clp/tare/internal/callctx"
 	"log"
+	"strconv"
 	"sync"
 	"time"
 
@@ -135,10 +137,21 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 					e.fail(ctx, x.id, "The Solana node did not answer. Reading stopped; try again.", err)
 					return
 				}
+				// price the trades found so far between reads, so the report
+				// opens at the first priced trade; a failure here is tried
+				// again once reading is done
+				// (not in replay: a recording was priced after its whole read,
+				// and the order decides which candles it holds)
+				if e.CG.Replaying() {
+					break
+				}
+				if _, err := e.PriceWallet(ctx, x.id); err != nil && ctx.Err() == nil {
+					e.Logf("wallet %d: pricing while reading: %v", x.id, err)
+				}
 			case "pricing":
 				ready, err := e.PriceWallet(ctx, x.id)
 				if err != nil {
-					e.fail(ctx, x.id, "Pricing stopped: CoinGecko did not answer. Swaps read so far are kept.", err)
+					e.failPricing(ctx, x.id, err)
 					return
 				}
 				if ready {
@@ -157,6 +170,51 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 		}()
 	}
 	return did, nil
+}
+
+// failPricing stops a wallet whose prices did not come. With nothing
+// priced the report check is given back to whoever asked for it, so the
+// words can say nothing was counted; with some priced, the report opens on
+// those.
+func (e *Engine) failPricing(ctx context.Context, id int64, err error) {
+	var found, priced int
+	var by *string
+	var at time.Time
+	if qerr := e.DB.QueryRow(ctx, `select (select count(*) from swaps where wallet_id = $1),
+		(select count(*) from swaps where wallet_id = $1 and status = 'priced'), requested_by, created_at from wallets where id = $1`, id).
+		Scan(&found, &priced, &by, &at); qerr != nil {
+		e.fail(ctx, id, "Tare could not get prices for this wallet's trades just now. Try again.", err)
+		return
+	}
+	if priced > 0 {
+		e.fail(ctx, id, fmt.Sprintf("Tare read this wallet's %s and priced %s, then CoinGecko stopped giving prices. The report shows the priced ones. Try again for the rest.",
+			countWords(found, "trade"), countWords(priced, "")), err)
+		return
+	}
+	words := fmt.Sprintf("Tare read this wallet's %s but could not get prices for them just now.", countWords(found, "trade"))
+	if by != nil && *by != "" {
+		// give back the report check this read took
+		_, _ = e.DB.Exec(ctx, `update allowances set n = greatest(n - 1, 0) where owner = $1 and
+			((kind = 'report_hour' and window_start = date_trunc('hour', $2::timestamptz)) or (kind = 'report_day' and window_start = $3))`,
+			*by, at, at.UTC().Truncate(24*time.Hour))
+		words += " Nothing was counted against your daily limit."
+	}
+	e.fail(ctx, id, words, err)
+}
+
+// countWords is "773 trades", or "1 trade"; with no noun, the number alone.
+func countWords(n int, noun string) string {
+	s := strconv.Itoa(n)
+	if n >= 1000 {
+		s = fmt.Sprintf("%d,%03d", n/1000, n%1000)
+	}
+	if noun == "" {
+		return s
+	}
+	if n == 1 {
+		return s + " " + noun
+	}
+	return s + " " + noun + "s"
 }
 
 func (e *Engine) fail(ctx context.Context, id int64, words string, err error) {

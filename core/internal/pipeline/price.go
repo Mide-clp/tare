@@ -79,6 +79,10 @@ func (e *Engine) PriceWallet(ctx context.Context, id int64) (bool, error) {
 		ps = append(ps, p)
 	}
 	rows.Close()
+	// One trade CoinGecko will not price is left out with its reason and the
+	// rest go on; three failures in a row mean CoinGecko itself is not
+	// answering, and pricing stops with the trades still waiting.
+	failed := 0
 	for _, p := range ps {
 		if over, err := e.overBudget(ctx, id); err != nil {
 			return false, err
@@ -89,21 +93,35 @@ func (e *Engine) PriceWallet(ctx context.Context, id int64) (bool, error) {
 			break
 		}
 		if err := e.priceOne(ctx, id, p); err != nil {
-			if errors.Is(err, cg.ErrNoAnalyst) {
+			switch {
+			case errors.Is(err, cg.ErrNoAnalyst):
 				// fall through to candles: price what can be priced
 				e.Logf("no Analyst access: pricing from candles")
-			} else {
-				return false, fmt.Errorf("price %s: %w", short(p.Sig), err)
+			case ctx.Err() != nil:
+				return false, ctx.Err()
+			default:
+				failed++
+				e.Logf("wallet %d: price %s: %v", id, short(p.Sig), err)
+				if failed >= 3 {
+					return false, fmt.Errorf("price %s: %w", short(p.Sig), err)
+				}
+				if err := e.leaveOut(ctx, id, p, "no_prices", 0, 0, "Could not be priced: CoinGecko did not give prices for its pool just now."); err != nil {
+					return false, err
+				}
 			}
+			continue
 		}
+		failed = 0
 	}
 	// Left-out swaps (token-to-token) still get their size and their cost-basis row.
 	if err := e.sizeLeftOut(ctx, id); err != nil {
 		return false, err
 	}
 	var status string
-	err = e.DB.QueryRow(ctx, `update wallets set status = case when exists (select 1 from swaps where wallet_id = $1 and status = 'pending')
-		then 'pricing' else 'ready' end, swaps_found = (select count(*) from swaps where wallet_id = $1), updated_at = now() where id = $1
+	// while the wallet is still being read it stays 'reading': the trades
+	// priced so far open as a report marked still reading
+	err = e.DB.QueryRow(ctx, `update wallets set status = case when status in ('queued', 'reading') then status
+		when exists (select 1 from swaps where wallet_id = $1 and status = 'pending') then 'pricing' else 'ready' end, swaps_found = (select count(*) from swaps where wallet_id = $1), updated_at = now() where id = $1
 		returning status`, id).Scan(&status)
 	return status == "ready", err
 }
@@ -301,8 +319,16 @@ func (e *Engine) loadTrades(ctx context.Context, pool string, from, to time.Time
 // EnsureTrades fetches every whole hour of the pool's trades that covers
 // [from, to) and is not stored yet.
 func (e *Engine) EnsureTrades(ctx context.Context, pool string, from, to time.Time) error {
-	for h := from.Truncate(tradeBlock); h.Before(to); h = h.Add(tradeBlock) {
+	// CoinGecko refuses a range that ends in the future (400 "to/from cannot
+	// be in the future"): the hour still running is read up to now and kept
+	// as not complete, so a later trade reads it again.
+	now := e.Cfg.Now().Add(-5 * time.Second)
+	for h := from.Truncate(tradeBlock); h.Before(to) && h.Before(now); h = h.Add(tradeBlock) {
 		end := h.Add(tradeBlock)
+		upTo, whole := end, true
+		if end.After(now) {
+			upTo, whole = now, false
+		}
 		var done bool
 		err := e.DB.QueryRow(ctx, `select complete from cg_windows where pool_address = $1 and from_ts = $2 and to_ts = $3`, pool, h, end).Scan(&done)
 		if err == nil && done {
@@ -311,18 +337,18 @@ func (e *Engine) EnsureTrades(ctx context.Context, pool string, from, to time.Ti
 		if err != nil && err != pgx.ErrNoRows {
 			return err
 		}
-		ts, pages, err := e.CG.TradesWindow(ctx, pool, h, end)
+		ts, pages, err := e.CG.TradesWindow(ctx, pool, h, upTo)
 		if err != nil {
 			return err
 		}
-		if err := e.saveTrades(ctx, pool, h, end, ts, pages); err != nil {
+		if err := e.saveTrades(ctx, pool, h, end, ts, pages, whole); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (e *Engine) saveTrades(ctx context.Context, pool string, from, to time.Time, ts []cg.Trade, pages int) error {
+func (e *Engine) saveTrades(ctx context.Context, pool string, from, to time.Time, ts []cg.Trade, pages int, whole bool) error {
 	tx, err := e.DB.Begin(ctx)
 	if err != nil {
 		return err
@@ -345,9 +371,9 @@ func (e *Engine) saveTrades(ctx context.Context, pool string, from, to time.Time
 	if err := tx.SendBatch(ctx, b).Close(); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `insert into cg_windows (pool_address, from_ts, to_ts, complete, pages, trades) values ($1, $2, $3, true, $4, $5)
-		on conflict (pool_address, from_ts, to_ts) do update set complete = true, pages = excluded.pages, trades = excluded.trades, fetched_at = now()`,
-		pool, from, to, pages, len(ts)); err != nil {
+	if _, err := tx.Exec(ctx, `insert into cg_windows (pool_address, from_ts, to_ts, complete, pages, trades) values ($1, $2, $3, $6, $4, $5)
+		on conflict (pool_address, from_ts, to_ts) do update set complete = excluded.complete, pages = excluded.pages, trades = excluded.trades, fetched_at = now()`,
+		pool, from, to, pages, len(ts), whole); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
