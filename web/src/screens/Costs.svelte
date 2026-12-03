@@ -160,13 +160,13 @@
 
   // ---- the table ---------------------------------------------------------------------------------------------------
   const TRADE_COLS: TableColumn<Swap>[] = [
-    { key: 'when', label: 'When', width: '104px' },
-    { key: 'trade', label: 'Trade', width: '18%', phoneWidth: 'auto' },
-    { key: 'size', label: 'Size', align: 'right', figure: true, width: '92px' },
+    { key: 'when', label: 'When', width: '120px' },
+    { key: 'trade', label: 'Trade', width: 'auto', phoneWidth: 'auto' },
+    { key: 'size', label: 'Size', align: 'right', figure: true, width: '88px' },
     { key: 'ex', label: 'Exchange', width: 'auto' },
-    { key: 'bar', label: 'Where the cost went', width: '100px' },
-    { key: 'cost', label: 'Cost', align: 'right', figure: true, width: '88px', phoneWidth: '84px' },
-    { key: 'pct', label: '% of trade', align: 'right', figure: true, width: '86px', phoneWidth: '80px' },
+    { key: 'bar', label: 'Where the cost went', width: '136px' },
+    { key: 'cost', label: 'Cost', align: 'right', figure: true, width: '100px', phoneWidth: '84px' },
+    { key: 'pct', label: '% of trade', align: 'right', figure: true, width: '84px', phoneWidth: '80px' },
   ];
   // The bars share one scale so they compare: the 95th percentile of costs, so one outlier does not flatten the rest.
   const maxBps = $derived.by(() => {
