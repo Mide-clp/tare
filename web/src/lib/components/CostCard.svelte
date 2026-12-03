@@ -15,6 +15,8 @@
     subject                                what the card is about now (a trade's signature, a group); a change settles
     action                                 snippet: the one primary Button
     note                                   snippet: a quiet line at the right instead of an action
+    phoneAction ('below' | 'above')        on the phone the action sits full width under the bar (HANDOFF, Your wallet);
+                                           'above' puts it between the legend and the bar (the Costs prototype)
     label                                  the region's accessible name (default "What it cost")
 -->
 <script lang="ts" module>
@@ -25,9 +27,9 @@
   import type { Snippet } from 'svelte';
   import { num, THIN } from '../format';
 
-  let { value, unit = 'SOL', d = 2, sub = [], parts = [], ink = false, subject, action, note, label = 'What it cost' }: {
+  let { value, unit = 'SOL', d = 2, sub = [], parts = [], ink = false, subject, action, note, label = 'What it cost', phoneAction = 'below' }: {
     value: number | null; unit?: string; d?: number; sub?: string[]; parts?: CostPart[]; ink?: boolean; subject?: string | number | null;
-    action?: Snippet; note?: Snippet; label?: string;
+    action?: Snippet; note?: Snippet; label?: string; phoneAction?: 'below' | 'above';
   } = $props();
 
   const known = $derived(value != null && parts.every((p) => p.value != null));
@@ -44,7 +46,7 @@
   const srSplit = $derived(parts.map((p) => `${p.label} ${num(p.value, p.d ?? d)} ${p.unit ?? unit}`).join(', '));
 </script>
 
-<section class="cost card" class:ink aria-label={label}>
+<section class="cost card" class:ink class:act-above={phoneAction === 'above'} aria-label={label}>
   <div class="read">
     <span class="hero">
       {#if value == null}<span class="ring big" role="img" aria-label="Not known yet"></span>
@@ -88,7 +90,8 @@
   .ink .tp-impact { background: var(--fg); }
   @media (prefers-reduced-motion: no-preference) { .settling .part { transition: width var(--motion-settle) var(--ease-spring); } }
   @media (width < 1024px) {
-    .cost { grid-template-columns: minmax(0, 1fr); grid-template-areas: "read" "legend" "act" "bar"; }
+    .cost { grid-template-columns: minmax(0, 1fr); grid-template-areas: "read" "legend" "bar" "act"; }
+    .cost.act-above { grid-template-areas: "read" "legend" "act" "bar"; }
     .read { display: block; }
     .sub { margin-top: 10px; }
     .legend { flex-direction: column; gap: 8px; }
