@@ -185,7 +185,9 @@ func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, curs
 	}
 	_, err := e.DB.Exec(ctx, `update wallets set status = 'reading', status_note = null,
 		cursor_sig = coalesce(nullif($2, ''), cursor_sig), oldest_sig = coalesce(oldest_sig, nullif($3, '')),
-		window_to = greatest(window_to, $4), updated_at = now() where id = $1`, id, newest, oldest, now)
+		window_to = greatest(window_to, $4), updated_at = now(),
+		txs_total = (select count(*) from txs where wallet_id = $1) + (select count(*) from sig_queue where wallet_id = $1)
+		where id = $1`, id, newest, oldest, now)
 	e.endRun(ctx, runID, len(sigs), err)
 	return err
 }

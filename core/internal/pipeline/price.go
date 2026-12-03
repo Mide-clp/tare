@@ -27,8 +27,14 @@ const candleBlock = 1000 * time.Minute
 
 // Around a swap: trades from 30 minutes before to 5 minutes after.
 const (
-	lookBack  = 30 * time.Minute
-	lookAhead = 30 * time.Minute
+	// narrow is the first look around a swap, in blocks of narrowBlock;
+	// busyTrades in it are enough to skip the hours (grade A needs 5 of
+	// about the swap's size within 5 minutes and a trade within 10 s)
+	narrow      = 5 * time.Minute
+	narrowBlock = 10 * time.Minute
+	busyTrades  = 40
+	lookBack    = 30 * time.Minute
+	lookAhead   = 30 * time.Minute
 )
 
 // TokenPoolsTTL is how long a token's pool list is kept.
@@ -57,6 +63,14 @@ type pendingSwap struct {
 // one without (the demo, recordings) goes oldest first, the order its replay
 // set was recorded in (the order decides which candles are fetched).
 func (e *Engine) PriceWallet(ctx context.Context, id int64) (bool, error) {
+	return e.priceWallet(ctx, id, e.Cfg.PriceBatch)
+}
+
+// readingBatch is how many trades are priced between two read batches: a
+// few, so the report opens early and reading is not held up.
+const readingBatch = 5
+
+func (e *Engine) priceWallet(ctx context.Context, id int64, batch int) (bool, error) {
 	ctx = callctx.WithWallet(ctx, id)
 	rows, err := e.DB.Query(ctx, `select s.id, s.signature, s.mint, s.side, s.token_raw::text, s.token_decimals, s.quote_mint,
 		s.quote_raw::text, s.quote_decimals, s.slot, s.block_time, s.fee_base + s.fee_priority + s.tip + s.front_end_fee, s.multi_pool, t.raw
@@ -64,7 +78,7 @@ func (e *Engine) PriceWallet(ctx context.Context, id int64) (bool, error) {
 		join wallets w on w.id = s.wallet_id
 		where s.wallet_id = $1 and s.status = 'pending'
 		order by case when w.max_cg_calls > 0 then -extract(epoch from s.block_time) else extract(epoch from s.block_time) end,
-			case when w.max_cg_calls > 0 then -s.id else s.id end limit $2`, id, e.Cfg.PriceBatch)
+			case when w.max_cg_calls > 0 then -s.id else s.id end limit $2`, id, batch)
 	if err != nil {
 		return false, err
 	}
@@ -161,14 +175,35 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 	pool := m.Pool.Address
 	multi := p.Multi || m.Multi
 
-	// F1: the pool's trades around the swap
+	// F1: the pool's trades around the swap. A busy pool trades thousands
+	// of times an hour, and its whole hours cost CoinGecko 20 or more pages a
+	// trade (the preview, 3 Dec 2026: 8 s a trade). So the 10 minutes
+	// around the swap come first; when they hold enough trades to be very
+	// sure, the hours are not read. Recordings hold the hours only.
 	from, to := p.At.Add(-lookBack), p.At.Add(lookAhead)
-	if err := e.EnsureTrades(ctx, pool, from, to); err != nil && !errors.Is(err, cg.ErrNoAnalyst) {
-		return err
+	var cgts []storedTrade
+	if !e.CG.Replaying() {
+		nf, nt := p.At.Add(-narrow), p.At.Add(narrow)
+		if err := e.ensureTrades(ctx, pool, nf, nt, narrowBlock); err != nil && !errors.Is(err, cg.ErrNoAnalyst) {
+			return err
+		}
+		near, err := e.loadTrades(ctx, pool, nf, nt)
+		if err != nil {
+			return err
+		}
+		if len(near) >= busyTrades {
+			cgts = near
+		}
 	}
-	cgts, err := e.loadTrades(ctx, pool, from, to)
-	if err != nil {
-		return err
+	if cgts == nil {
+		if err := e.EnsureTrades(ctx, pool, from, to); err != nil && !errors.Is(err, cg.ErrNoAnalyst) {
+			return err
+		}
+		var err error
+		cgts, err = e.loadTrades(ctx, pool, from, to)
+		if err != nil {
+			return err
+		}
 	}
 	bts := toBench(cgts, p.Mint, p.QuoteMint)
 
@@ -319,23 +354,30 @@ func (e *Engine) loadTrades(ctx context.Context, pool string, from, to time.Time
 // EnsureTrades fetches every whole hour of the pool's trades that covers
 // [from, to) and is not stored yet.
 func (e *Engine) EnsureTrades(ctx context.Context, pool string, from, to time.Time) error {
+	return e.ensureTrades(ctx, pool, from, to, tradeBlock)
+}
+
+func (e *Engine) ensureTrades(ctx context.Context, pool string, from, to time.Time, block time.Duration) error {
 	// CoinGecko refuses a range that ends in the future (400 "to/from cannot
 	// be in the future"): the hour still running is read up to now and kept
 	// as not complete, so a later trade reads it again.
 	now := e.Cfg.Now().Add(-5 * time.Second)
-	for h := from.Truncate(tradeBlock); h.Before(to) && h.Before(now); h = h.Add(tradeBlock) {
-		end := h.Add(tradeBlock)
+	for h := from.Truncate(block); h.Before(to) && h.Before(now); h = h.Add(block) {
+		end := h.Add(block)
 		upTo, whole := end, true
 		if end.After(now) {
 			upTo, whole = now, false
 		}
 		var done bool
-		err := e.DB.QueryRow(ctx, `select complete from cg_windows where pool_address = $1 and from_ts = $2 and to_ts = $3`, pool, h, end).Scan(&done)
-		if err == nil && done {
-			continue
-		}
-		if err != nil && err != pgx.ErrNoRows {
+		// any complete window that covers this block will do (an hour
+		// covers its 10-minute blocks)
+		err := e.DB.QueryRow(ctx, `select exists (select 1 from cg_windows where pool_address = $1 and from_ts <= $2 and to_ts >= $3 and complete)`,
+			pool, h, end).Scan(&done)
+		if err != nil {
 			return err
+		}
+		if done {
+			continue
 		}
 		ts, pages, err := e.CG.TradesWindow(ctx, pool, h, upTo)
 		if err != nil {

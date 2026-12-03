@@ -145,7 +145,7 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 				if e.CG.Replaying() {
 					break
 				}
-				if _, err := e.PriceWallet(ctx, x.id); err != nil && ctx.Err() == nil {
+				if _, err := e.priceWallet(ctx, x.id, readingBatch); err != nil && ctx.Err() == nil {
 					e.Logf("wallet %d: pricing while reading: %v", x.id, err)
 				}
 			case "pricing":
