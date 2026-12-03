@@ -3,7 +3,8 @@
  * the operator's token works. Read it anywhere (`session.status`, `session.me`, `session.wallet`); call
  * `session.refresh()` after anything that changes who is signed in or which reports they hold.
  */
-import { admin, ApiError, getMe, getStatus, getWallets, type Me, type Status, type Wallet } from './api';
+import { admin, ApiError, getMe, getStatus, getWallet, getWallets, type Me, type Status, type Wallet } from './api';
+import { router } from './router.svelte';
 
 const WALLET_KEY = 'tare.wallet';
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -19,8 +20,12 @@ class Session {
   error = $state<string | null>(null);
   /** The operator's token works (GET /api/admin/service answered). */
   isAdmin = $state(false);
-  /** The report wallet pages show: a report id ("demo" is the sample). */
-  walletId = $state<string | null>(read(WALLET_KEY));
+  /** The report wallet pages show: a report id ("demo" is the sample). A share link opens on its report. */
+  walletId = $state<string | null>(router.share?.wallet ?? read(WALLET_KEY));
+  /** The person opened a share link (/r/<report>?share=<token>): that report is read only, nothing of theirs is shown. */
+  readonly shared = !!router.share;
+  /** The API's words when the share link's report did not open (turned off, or never made); null when it did. */
+  shareError = $state<string | null>(null);
 
   /** Recorded data: the "Sample data" chip shows. */
   readonly replay = $derived(this.status?.mode === 'replay');
@@ -36,17 +41,28 @@ class Session {
     return all.find((w) => w.id === this.walletId) ?? all.find((w) => w.yours) ?? all.find((w) => w.demo) ?? all[0];
   }
 
-  /** Switches the report wallet pages show; kept on this browser. */
+  /** Switches the report wallet pages show; kept on this browser (not when looking through a share link). */
   useWallet(id: string) {
     this.walletId = id;
-    write(WALLET_KEY, id);
+    if (!this.shared) write(WALLET_KEY, id);
   }
 
   async refresh(): Promise<void> {
-    const [st, me, ws] = await Promise.allSettled([getStatus(), getMe(), getWallets()]);
+    const sh = router.share;
+    const [st, me, ws, one] = await Promise.allSettled([getStatus(), getMe(), getWallets(), sh ? getWallet(sh.wallet) : Promise.resolve(null)]);
     if (st.status === 'fulfilled') this.status = st.value;
     if (me.status === 'fulfilled') this.me = me.value;
     if (ws.status === 'fulfilled') this.wallets = ws.value.rows;
+    // The shared report is not in the visitor's list: add it, so the wallet pages and the switcher show it.
+    if (sh) {
+      if (one.status === 'fulfilled' && one.value) {
+        const w = one.value;
+        this.wallets = [w, ...this.wallets.filter((x) => x.id !== w.id)];
+        this.shareError = null;
+      } else if (one.status === 'rejected') {
+        this.shareError = one.reason instanceof ApiError ? one.reason.message : 'This share link did not open.';
+      }
+    }
     const bad = [st, me, ws].find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
     this.error = bad ? (bad.reason instanceof ApiError ? bad.reason.message : 'Tare did not answer. Try again.') : null;
     this.loaded = true;

@@ -2,7 +2,7 @@
  * What it cost (#/costs): the API shapes this screen reads and the small helpers it shares between its parts.
  * Shapes follow core/internal/api/costs.go and detail.go. Every figure on the screen comes from these responses.
  */
-import { api, seg, type CostGroup, type CostTotals, type Costs, type Grade, type Swap, type SwapDetail, type Wallet } from '../../lib/api';
+import { api, seg, withShare, type CostGroup, type CostTotals, type Costs, type Grade, type Swap, type SwapDetail, type Wallet } from '../../lib/api';
 import { num, short } from '../../lib/format';
 
 export type { Grade, SizeBand, Costs, Swap, SwapDetail, TradePoint } from '../../lib/api';
@@ -43,7 +43,7 @@ export async function getAllSwaps(id: string, range: string, signal?: AbortSigna
 export const getSwap = (id: string, sig: string, signal?: AbortSignal) =>
   api.get<SwapDetail>(`/api/wallets/${seg(id)}/swaps/${seg(sig)}`, { signal });
 
-export const csvHref = (id: string, range: string) => `/api/wallets/${seg(id)}/costs.csv${q(range)}`;
+export const csvHref = (id: string, range: string) => withShare(`/api/wallets/${seg(id)}/costs.csv${q(range)}`);
 
 // ---- words -------------------------------------------------------------------------------------------------------
 

@@ -23,7 +23,7 @@
   import DayChart from './wallet/DayChart.svelte';
   import WalletPanel from './wallet/WalletPanel.svelte';
   import Result from './wallet/Result.svelte';
-  import { ApiError, getWallet, seg, type Costs, type Summary, type Wallet } from '../lib/api';
+  import { ApiError, getWallet, seg, withShare, type Costs, type Summary, type Wallet } from '../lib/api';
   import { session } from '../lib/session.svelte';
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
@@ -84,7 +84,7 @@
 
   const when = $derived(whenWords(sum?.range ?? (wallet?.window_from && wallet?.window_to ? { from: wallet.window_from, to: wallet.window_to } : null)));
   const kicker = $derived([wallet?.label ?? (wallet?.demo ? 'Sample wallet' : null), wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
-  const exportHref = $derived(wallet ? `/api/wallets/${seg(wallet.id)}/export.csv` : '#/wallet');
+  const exportHref = $derived(wallet ? withShare(`/api/wallets/${seg(wallet.id)}/export.csv`) : '#/wallet');
 
   // ---- tokens: one row each, the way the API counts them --------------------------------------------------------
   const tokens = $derived.by<TokenRow[]>(() => {

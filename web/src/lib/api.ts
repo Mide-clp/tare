@@ -8,6 +8,9 @@
  *   plain sentence for the status (401, 403, 404, 409, 429, 5xx, no answer). Show err.message to the user as is.
  *
  * Screens call the typed helpers below (getStatus, getWallets...) or api.get<T>(path) for routes not wrapped yet.
+ * - Opened through a share link (/r/<report>?share=<token>), every call for that report carries share=<token>, so
+ *   the API lets someone without an account read it (setShare, called once by the router; withShare for plain links
+ *   such as a CSV download).
  */
 
 export class ApiError extends Error {
@@ -37,6 +40,23 @@ const WORDS: Record<number, string> = {
 };
 const wordsFor = (status: number) => WORDS[status] ?? (status >= 500 ? 'Tare had a problem answering. Try again.' : 'That did not work. Try again.');
 
+// ---- share links -----------------------------------------------------------------------------------------------
+
+export type ShareLink = { wallet: string; token: string };
+let share: ShareLink | null = null;
+/** The share link this page was opened through (the router calls it once, at load). */
+export function setShare(s: ShareLink | null) { share = s; }
+/** A path with share=<token> added when it is about the shared report (/api/wallets/<that id>...); else as given. */
+export function withShare(path: string): string {
+  if (!share) return path;
+  const m = /^\/api\/wallets\/([^/?#]+)(?=[/?#]|$)/.exec(path);
+  if (!m) return path;
+  let id = m[1];
+  try { id = decodeURIComponent(id); } catch { /* as written */ }
+  if (id !== share.wallet || /[?&]share=/.test(path)) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}share=${encodeURIComponent(share.token)}`;
+}
+
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 export type RequestOptions = { signal?: AbortSignal; headers?: Record<string, string> };
 
@@ -45,7 +65,7 @@ async function request<T>(method: Method, path: string, body?: unknown, opt: Req
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await fetch(withShare(path), {
       method, headers, credentials: 'same-origin', signal: opt.signal,
       body: body === undefined ? undefined : JSON.stringify(body),
     });

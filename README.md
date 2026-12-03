@@ -91,13 +91,13 @@ The frames are generated: `python3 docs/frames/tools/draw.py` from the repo root
 ```sh
 cd web
 npm ci
-npm run dev      # http://127.0.0.1:5801, /api goes to the Go app on 127.0.0.1:8801
+npm run dev      # http://127.0.0.1:5801, /api goes to the Go app on 127.0.0.1:18801 (TARE_DEV_API to change)
 npm run check    # svelte-check, 0 problems in web/ required
 npm run check:dashes
 npm run build    # writes build/, which the Go app serves from TARE_WEB_DIR
 ```
 
-Run the Go app in replay mode on 8801 alongside the dev server, or use `docker compose up --build` from the repo
+Run the Go app in replay mode on 18801 (TARE_ADDR=127.0.0.1:18801) alongside the dev server, or use `docker compose up --build` from the repo
 root. The Dockerfile builds this folder in a node stage and copies `web/build/` to `/app/web`.
 
 ### Tokens

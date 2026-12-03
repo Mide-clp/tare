@@ -21,7 +21,8 @@ export default defineConfig({
     strictPort: true,
     host: '127.0.0.1',
     fs: { allow: ['..'] },
-    proxy: { '/api': { target: 'http://127.0.0.1:8801', changeOrigin: false } },
+    // the dev API binary, never the docker preview's 8801: TARE_DEV_API=http://127.0.0.1:18801 by default
+    proxy: { '/api': { target: process.env.TARE_DEV_API ?? 'http://127.0.0.1:18801', changeOrigin: false } },
   },
   preview: { port: 5801, strictPort: true, host: '127.0.0.1' },
   build: { outDir: 'build', emptyOutDir: true, target: 'es2022', sourcemap: false },

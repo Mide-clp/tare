@@ -38,7 +38,7 @@
   type Tab = 'wallets' | 'shares' | 'data';
   const TABS: { id: Tab; label: string }[] = [{ id: 'wallets', label: 'Your wallets' }, { id: 'shares', label: 'Share links' }, { id: 'data', label: 'Your data' }];
 
-  const shared = $derived(!!(router.route.query.get('share') || (typeof location !== 'undefined' && new URLSearchParams(location.search).get('share'))));
+  const shared = session.shared;
   const tab = $derived<Tab>((['shares', 'data'] as const).find((t) => t === router.route.query.get('tab')) ?? 'wallets');
   const mine = $derived(session.wallets.filter((w) => w.yours));
   const me = $derived(session.me);
