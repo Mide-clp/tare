@@ -194,6 +194,8 @@ type group struct {
 	CostSOL   float64  `json:"cost_sol"`
 	CostBps   *float64 `json:"cost_bps"`
 	MedianBps *float64 `json:"median_bps"`
+	Q1Bps     *float64 `json:"q1_bps"`
+	Q3Bps     *float64 `json:"q3_bps"`
 	bps       []float64
 	notional  float64
 	costUSD   float64
@@ -213,6 +215,29 @@ func medianOf(v []float64) *float64 {
 	}
 	m := benchmark.Median(v)
 	return &m
+}
+
+// MinSpread is the fewest priced swaps that get a spread (q1 and q3).
+const MinSpread = 4
+
+// quartiles are the 25th and 75th percentiles (linear between the two
+// nearest ranks), nil with fewer than MinSpread values.
+func quartiles(v []float64) (q1, q3 *float64) {
+	if len(v) < MinSpread {
+		return nil, nil
+	}
+	s := append([]float64(nil), v...)
+	sort.Float64s(s)
+	at := func(p float64) *float64 {
+		h := p * float64(len(s)-1)
+		lo := int(math.Floor(h))
+		x := s[lo]
+		if lo+1 < len(s) {
+			x += (h - float64(lo)) * (s[lo+1] - s[lo])
+		}
+		return &x
+	}
+	return at(0.25), at(0.75)
 }
 
 func f0(p *float64) float64 {
@@ -311,6 +336,7 @@ func groupBy(rows []SwapRow, key func(SwapRow) string) []group {
 		g := m[k]
 		g.CostBps = bpsOf(g.costUSD, g.notional)
 		g.MedianBps = medianOf(g.bps)
+		g.Q1Bps, g.Q3Bps = quartiles(g.bps)
 		out = append(out, *g)
 	}
 	return out
@@ -388,11 +414,19 @@ func (s *Server) costs(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		bt := totals(in)
+		var bps []float64
+		for _, x := range in {
+			if x.priced() {
+				bps = append(bps, *x.CostBps)
+			}
+		}
+		q1, q3 := quartiles(bps)
 		hi := any(b.Hi)
 		if math.IsInf(b.Hi, 1) {
 			hi = nil
 		}
-		bands = append(bands, map[string]any{"band": b.Label, "lo": b.Lo, "hi": hi, "n": bt.Priced, "median_bps": bt.MedianBps, "cost_sol": bt.CostSOL})
+		bands = append(bands, map[string]any{"band": b.Label, "lo": b.Lo, "hi": hi, "n": bt.Priced, "median_bps": bt.MedianBps,
+			"q1_bps": q1, "q3_bps": q3, "cost_sol": bt.CostSOL})
 	}
 	var groups []group
 	switch r.URL.Query().Get("group") {
