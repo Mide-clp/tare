@@ -59,6 +59,10 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Flag from '@lucide/svelte/icons/flag';
+  import Expand from '@lucide/svelte/icons/expand';
+  import Shrink from '@lucide/svelte/icons/shrink';
+  import Layers from '@lucide/svelte/icons/layers';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
 
   export const icons = {
     'scale': Scale,
@@ -114,7 +118,11 @@
     'scissors': Scissors,
     'arrow-left': ArrowLeft,
     'refresh-cw': RefreshCw,
-    'flag': Flag
+    'flag': Flag,
+    'expand': Expand,
+    'shrink': Shrink,
+    'layers': Layers,
+    'eye-off': EyeOff
   } as const;
   export type IconName = keyof typeof icons;
 </script>
