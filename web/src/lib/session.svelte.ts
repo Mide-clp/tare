@@ -56,11 +56,11 @@ class Session {
     const [st, me, ws, one] = await Promise.allSettled([getStatus(), getMe(), getWallets(), sh ? getWallet(sh.wallet) : Promise.resolve(null)]);
     if (st.status === 'fulfilled') this.status = st.value;
     if (me.status === 'fulfilled') this.me = me.value;
-    if (ws.status === 'fulfilled') this.wallets = ws.value.rows;
+    if (ws.status === 'fulfilled') this.wallets = ws.value.rows.map(named);
     // The shared report is not in the visitor's list: add it, so the wallet pages and the switcher show it.
     if (sh) {
       if (one.status === 'fulfilled' && one.value) {
-        const w = one.value;
+        const w = named(one.value);
         this.wallets = [w, ...this.wallets.filter((x) => x.id !== w.id)];
         this.shareError = null;
       } else if (one.status === 'rejected') {
@@ -91,3 +91,8 @@ class Session {
 }
 
 export const session = new Session();
+
+/** The sample wallet has one name everywhere a person reads it: "Sample wallet" (PRODUCT-VOICE section 7; the API's
+ *  label for it is the operator's). */
+export const SAMPLE_WALLET = 'Sample wallet';
+function named(w: Wallet): Wallet { return w.demo ? { ...w, label: SAMPLE_WALLET } : w; }

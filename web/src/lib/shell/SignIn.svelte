@@ -1,7 +1,8 @@
 <!--
   Sign in with a Solana wallet (HANDOFF section 3): three numbered steps that settle (Pick a wallet, Sign the
   message, Signed in), the message printed in full once the API has written it, and "Tare never asks for your key,
-  a transaction or a fee." The connect, sign and verify run in the platform's WalletSignIn (its button, its pending,
+  a transaction or a fee." With no wallet in the browser the steps are hidden (none of them can start): the dialog
+  says so and offers to carry on as a visitor (product review 1, States checked). The connect, sign and verify run in the platform's WalletSignIn (its button, its pending,
   cancelled and error lines); this dialog draws the steps around it from the same callbacks.
   POST /api/auth/nonce {address} gives the message; POST /api/auth/verify {address, message, signature (base58)}
   starts the session and answers with /api/me.
@@ -59,17 +60,17 @@
         <p class="d-why" id="signin-why">Signing in lets you save wallets, keep a report private, share it by link, and keep your limits and plans. Trying Tare needs none of it.</p>
       {/if}
 
-      <ol class="steps">
+      {#if !(wallets && !wallets.length)}<ol class="steps">
         {#each steps as [text], i (text)}
           {@const n = i + 1}
-          {@const state = step > n || (n === 3 && done) ? 'done' : step === n && !(n === 1 && wallets && !wallets.length) ? 'now' : 'wait'}
+          {@const state = step > n || (n === 3 && done) ? 'done' : step === n ? 'now' : 'wait'}
           <li data-state={state}>
             <span class="dot">{#if state === 'done'}<Icon name="check" size={12} />{:else if state === 'now' && n === 2}<span class="ring" role="img" aria-label="Working"></span>{:else}{n}{/if}</span>
             <span>{text}</span>
             {#if n === 1 && chosen && step > 1}<span class="muted">{chosen.name}</span>{/if}
           </li>
         {/each}
-      </ol>
+      </ol>{/if}
 
       {#if wallets === null}
         <p class="d-note"><span class="ring" role="img" aria-label="Looking for wallets"></span> Looking for wallets in this browser</p>
