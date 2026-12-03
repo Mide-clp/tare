@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
   import { Button, ConfirmDialog } from '@platform/ui/components';
+  import { MediaQuery } from 'svelte/reactivity';
   import { ui } from '@platform/ui/context';
   import type { SheetColumn } from '@platform/ui/components';
   import Page from '../lib/components/Page.svelte';
@@ -33,6 +34,7 @@
   import DeleteData from './account/DeleteData.svelte';
   import { copy, shares, type ShareLink } from './account/shares.svelte';
 
+  const phone = new MediaQuery('(width < 1024px)', false);
   type Tab = 'wallets' | 'shares' | 'data';
   const TABS: { id: Tab; label: string }[] = [{ id: 'wallets', label: 'Your wallets' }, { id: 'shares', label: 'Share links' }, { id: 'data', label: 'Your data' }];
 
@@ -184,7 +186,7 @@
             {:else if c.key === 'who'}{@const s = standing(w)}<span title={s.title}><StateChip tone={s.tone} icon={s.icon}>{s.word}</StateChip></span>
             {:else if c.key === 'trades'}{num(w.swaps_found)}
             {:else if c.key === 'cost'}
-              {#if w.status !== 'ready'}<span class="muted">Not yet</span>
+              {#if w.status !== 'ready'}<span class="muted">{phone.current ? statusLook(w).word : 'Not yet'}</span>
               {:else if costs[w.id] === undefined}<span class="ring" role="img" aria-label="Loading"></span>
               {:else if costs[w.id]?.totals.cost_bps != null}<span class="is-tare">{pct(costs[w.id]!.totals.cost_bps)}</span>
               {:else}<span class="muted">None priced</span>{/if}
