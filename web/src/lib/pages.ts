@@ -8,16 +8,18 @@
  *   place     'main' (the five places), 'more' (under More), 'admin' (operator only), 'none' (routed, not in the
  *             sidebar list: Start and Account are reached from the wallet switcher, the account button and menus)
  *   tab       the phone tab bar's short word, for the four tabs before More
+ *   tabIcon   the tab's icon, when not the page's own (Add, the plus, opens Check a wallet)
  *   href      where the nav links (default #/<id>); pages with a parameter link to their picker
  *   wallet    a wallet page: it shows one report (session.wallet), the period switch and the "Sample data" chip
  *   sample    shows the "Sample data" chip in replay (default: same as wallet, plus planner and sources)
  *   keys      the letter after G that jumps here (listed in the keys sheet)
- *   soon      not built yet: its screen is ComingSoon
+ *   soon      not built yet: its screen is ComingSoon, reached only by a direct link; it is in no list a person
+ *             picks pages from (sidebar, tab bar, More sheet, search, keys sheet). Use navPages() for those lists.
  *   screen    the screen component, loaded when first opened
  *
- * Pages not built in the API yet stay out of this list (Check a token, Your limits, Your exits, Unexpected moves,
- * Ready for bigger trades?, Profit and loss, You against a simple rule). Add each here when its screen lands; the
- * Check tab moves to Check a token then.
+ * Pages not built yet carry soon: true (their address opens ComingSoon) and are left out of every list. When a
+ * screen lands, drop soon and point screen at it. The phone's fourth tab is Add (Check a wallet) until Check a token
+ * ships as a main place.
  */
 import { router } from './router.svelte';
 import type { Component } from 'svelte';
@@ -31,6 +33,7 @@ export type PageDef = {
   /** not built yet: the page shows Coming soon */
   soon?: boolean;
   tab?: string;
+  tabIcon?: IconName;
   href?: string;
   wallet?: boolean;
   sample?: boolean;
@@ -52,12 +55,14 @@ export const PAGES: PageDef[] = [
   { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'more', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
   { id: 'ready', name: 'Ready for bigger trades?', icon: 'weight', place: 'more', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
   { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'more', sample: true, keys: 'o', screen: () => import('../screens/Sources.svelte') },
-  { id: 'start', name: 'Check a wallet', icon: 'shield-check', place: 'none', tab: 'Check', keys: 's', screen: () => import('../screens/Start.svelte') },
+  { id: 'start', name: 'Check a wallet', icon: 'plus', place: 'none', tab: 'Add', tabIcon: 'plus', keys: 's', screen: () => import('../screens/Start.svelte') },
   { id: 'account', name: 'Account', icon: 'circle-user', place: 'none', keys: 'a', screen: () => import('../screens/Account.svelte') },
   { id: 'admin', name: 'Admin', icon: 'lock', place: 'admin', screen: () => import('../screens/Admin.svelte') },
 ];
 
 export const pageById = (id: string) => PAGES.find((p) => p.id === id);
+/** The pages a person can pick from a list: built ones only (a page not ready is in no list; review finding 5). */
+export const navPages = () => PAGES.filter((p) => !p.soon);
 /** A page's link: its last address on this visit (its tab and pick come back), with the wallet and period in view. */
 export const hrefOf = (p: PageDef) => router.withCarry(router.last[p.id] ?? p.href ?? `#/${p.id}`, true);
 export const showsSample = (p: PageDef | undefined) => !!p && (p.sample ?? p.wallet ?? false);

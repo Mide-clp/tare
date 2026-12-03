@@ -1,6 +1,6 @@
 <!--
   Tare's shell (HANDOFF section 3): the floating sidebar, the top bar, the notice line, the page, and on the phone the
-  tab bar; the dialogs that belong to no page (sign in, stop and resume, search, the keys sheet, the More sheet, All terms) and
+  tab bar and, on wallet pages, the period switch at the head of the page; the dialogs that belong to no page (sign in, search, the keys sheet, the More sheet, All terms) and
   the toast. Routes come from lib/pages.ts. Keys: / or Cmd K search, ? keys, T light or dark, G then a letter jumps.
 -->
 <script lang="ts">
@@ -19,6 +19,7 @@
   import Keys from './lib/shell/Keys.svelte';
   import Terms from './lib/shell/Terms.svelte';
   import Toast from './lib/shell/Toast.svelte';
+  import Period from './lib/shell/Period.svelte';
   import Page from './lib/components/Page.svelte';
   import Lede from './lib/components/Lede.svelte';
   import { shell } from './lib/shell/shell.svelte';
@@ -105,7 +106,7 @@
   <div class="app">
     <Sidebar />
     <TopBar />
-    <div class="band-slot"><Notice /></div>
+    <div class="band-slot">{#if page?.wallet}<div class="hand-only period-hand"><Period wide /></div>{/if}<Notice /></div>
     <main class="main" id="main" tabindex="-1" bind:this={main}>
       {#if missing}
         <Page>

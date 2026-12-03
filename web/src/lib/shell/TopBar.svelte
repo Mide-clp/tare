@@ -1,6 +1,6 @@
 <!--
-  Top bar (HANDOFF section 3): the page name, and the "Sample data" chip when the API's status says replay (desk
-  only, on pages that show the sample's data); the period switch on wallet pages; light or dark; then Sign in (or, signed in,
+  Top bar (HANDOFF section 3): the page name (not a heading: the page's one h1 is its verdict, the Lede), and the "Sample data" chip when the API's status says replay (desk
+  only, on pages that show the sample's data); the period switch on wallet pages (desk; on the phone it heads the page, App.svelte); light or dark; then Sign in (or, signed in,
   the account menu on the phone; the sidebar holds it on desk). On the phone: the mark, the page name, and Sign in or the account menu.
   No status line: service figures live on Admin only.
 -->
@@ -14,35 +14,26 @@
   import { theme } from '../theme.svelte';
   import { router } from '../router.svelte';
   import { pageById, showsSample } from '../pages';
-  import { toast } from '../toast.svelte';
+  import Period from './Period.svelte';
 
   const page = $derived(pageById(router.route.id));
   const name = $derived(page?.name ?? 'Tare');
   const sample = $derived(session.replay && showsSample(page));
-  const periods = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']] as const;
-  function setPeriod(p: 'day' | 'week' | 'month') {
-    shell.period = p;
-    if (session.wallet?.demo && p !== 'month') toast('The sample wallet has one month of trades.');
-  }
 </script>
 
 <header class="topbar">
   <a class="mark hand-only" href="#/start" aria-label="Tare, check a wallet"><Icon name="scale" size={16} /></a>
-  <h1 class="tb-title">
+  <div class="tb-title">
     <span class="tb-name">{name}</span>
     {#if sample}
-      <span class="no-hand" title="These pages show recorded trades so you can look around. Paste a wallet to see your own.">
+      <span class="no-hand">
         <StateChip tone="muted" icon="box">Sample data</StateChip>
       </span>
     {/if}
-  </h1>
+  </div>
   <div class="tb-grow"></div>
   {#if page?.wallet}
-    <div class="seg no-hand" role="group" aria-label="Period">
-      {#each periods as [k, w] (k)}
-        <button type="button" aria-pressed={shell.period === k} onclick={() => setPeriod(k)}>{w}</button>
-      {/each}
-    </div>
+    <span class="no-hand"><Period /></span>
   {/if}
   <span class="no-hand">
     <Tip text="Light or dark" keys="t">

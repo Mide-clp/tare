@@ -7,14 +7,14 @@
   import { CommandBar, type CommandGroup, type CommandItem } from '@platform/ui/shell';
   import { shell } from './shell.svelte';
   import { commands } from '../commands.svelte';
-  import { PAGES, hrefOf } from '../pages';
+  import { PAGES, navPages, hrefOf } from '../pages';
   import { router } from '../router.svelte';
   import { session } from '../session.svelte';
   import { theme } from '../theme.svelte';
   import { short } from '../format';
 
   const groups = $derived.by<CommandGroup[]>(() => {
-    const pages: CommandItem[] = PAGES.filter((p) => p.place !== 'admin' || session.isAdmin).map((p) => ({
+    const pages: CommandItem[] = navPages().filter((p) => p.place !== 'admin' || session.isAdmin).map((p) => ({
       value: `page:${p.id}`, trail: [p.name], keywords: ['page'], kbd: p.keys ? `g ${p.keys}` : undefined, run: () => router.go(hrefOf(p)),
     }));
     const wallets: CommandItem[] = session.wallets.map((w) => ({

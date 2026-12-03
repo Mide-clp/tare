@@ -1,21 +1,22 @@
 <!--
   Phone tab bar (under 1024 px; HANDOFF section 3): the pages with a tab word in the page config (Cost, Wallet, Plan,
-  Check), then More, which opens the More sheet. The current tab's glyph is berry.
+  and Add, which opens Check a wallet), then More, which opens the More sheet with every other page. The current
+  tab's glyph is berry. Each tab is the full height of the bar (64 px).
 -->
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
-  import { PAGES, hrefOf } from '../pages';
+  import { navPages, hrefOf } from '../pages';
   import { router } from '../router.svelte';
   import { shell } from './shell.svelte';
 
-  const tabs = PAGES.filter((p) => p.tab);
+  const tabs = navPages().filter((p) => p.tab);
   const cur = $derived(router.route.id);
   const inMore = $derived(!tabs.some((t) => t.id === cur));
 </script>
 
 <nav class="tabbar hand-only" aria-label="Pages" style:--tabs={tabs.length + 1}>
   {#each tabs as t (t.id)}
-    <a href={hrefOf(t)} aria-current={cur === t.id ? 'page' : undefined}><Icon name={t.icon} size={20} /><span>{t.tab}</span></a>
+    <a href={hrefOf(t)} aria-current={cur === t.id ? 'page' : undefined}><Icon name={t.tabIcon ?? t.icon} size={20} /><span>{t.tab}</span></a>
   {/each}
   <button type="button" aria-current={inMore ? 'page' : undefined} aria-haspopup="dialog" aria-expanded={shell.more} onclick={() => (shell.more = true)}>
     <Icon name="menu" size={20} /><span>More</span>

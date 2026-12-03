@@ -9,14 +9,14 @@
   import Icon from '../components/Icon.svelte';
   import WalletSwitch from './WalletSwitch.svelte';
   import AccountButton from './AccountButton.svelte';
-  import { PAGES, hrefOf, type PageDef } from '../pages';
+  import { navPages, hrefOf, type PageDef } from '../pages';
   import { router } from '../router.svelte';
   import { session } from '../session.svelte';
   import { shell } from './shell.svelte';
 
-  const main = PAGES.filter((p) => p.place === 'main');
-  const more = PAGES.filter((p) => p.place === 'more');
-  const adminPage = PAGES.find((p) => p.place === 'admin');
+  const main = navPages().filter((p) => p.place === 'main');
+  const more = navPages().filter((p) => p.place === 'more');
+  const adminPage = navPages().find((p) => p.place === 'admin');
   const cur = $derived(router.route.id);
   const inMore = $derived(more.some((p) => p.id === cur));
   let opened = $state<boolean | null>(null);
@@ -26,7 +26,7 @@
 
 {#snippet item(p: PageDef)}
   <a class="nav-i" href={hrefOf(p)} aria-current={cur === p.id ? 'page' : undefined} title={tipOf(p)}>
-    <Icon name={p.icon} size={18} /><span>{p.name}</span>{#if p.soon}<span class="soon">Soon</span>{/if}
+    <Icon name={p.icon} size={18} /><span class="nav-l">{p.name}</span>
   </a>
 {/snippet}
 
@@ -67,15 +67,16 @@
   .side-search { margin: 0 12px 8px; display: flex; align-items: center; gap: 8px; height: var(--control-md); padding: 0 10px; border-radius: var(--radius-md); background: var(--bg-sunk); color: var(--fg-muted); width: calc(100% - 24px); text-align: left; cursor: pointer; }
   .side-search:hover { background: var(--bg-hover); color: var(--fg); }
   .side-nav { flex: 1; overflow-y: auto; padding: 4px 12px 12px; scrollbar-width: none; }
-  .soon { margin-left: auto; font-size: var(--text-micro, 11px); color: var(--fg-faint); font-weight: 500; }
-  .nav-i { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: var(--radius-md); color: var(--fg-muted); text-decoration: none; font-weight: 500; width: 100%; text-align: left; cursor: pointer; }
+  .nav-i { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 7px 10px; line-height: 20px; border-radius: var(--radius-md); color: var(--fg-muted); text-decoration: none; font-weight: 500; width: 100%; text-align: left; cursor: pointer; }
   .nav-i:hover { background: var(--bg-hover); color: var(--fg); }
   .nav-i[aria-current="page"] { background: var(--bg-sunk); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border-subtle); }
   .nav-i[aria-current="page"] :global(.ic) { color: var(--tare); }
   .nav-i :global(.chev) { margin-left: 2px; transition: transform var(--motion-base) var(--ease-in-place); }
   .nav-i[aria-expanded="true"] :global(.chev) { transform: rotate(180deg); }
   .nav-more { padding-left: 18px; margin: 2px 0 4px 19px; border-left: 1px solid var(--border-subtle); }
-  .nav-more .nav-i { height: 34px; font-weight: 400; }
+  /* A row grows with its label: a two-line name never touches the next (review finding 17). */
+  .nav-more .nav-i { min-height: 34px; padding-block: 6px; font-weight: 400; margin-bottom: 2px; }
+  .nav-l { min-width: 0; }
   .nav-sep { height: 1px; background: var(--border-subtle); margin: 8px 4px; }
   .side-foot { padding: 12px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 6px; }
   .side-data { display: flex; gap: 4px; align-items: center; margin: 0 0 0 0; padding-left: 0; font-size: var(--text-caption); line-height: var(--text-caption-lh); color: var(--fg-muted); }
