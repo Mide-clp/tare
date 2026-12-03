@@ -1,11 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"io"
 	"math"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -13,17 +16,27 @@ import (
 
 	"github.com/mide-clp/longtail-platform/go/clients"
 
+	"github.com/mide-clp/tare/internal/accounts"
 	"github.com/mide-clp/tare/internal/cg"
 	"github.com/mide-clp/tare/internal/chain"
 	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/secret"
+	"github.com/mide-clp/tare/internal/solana/decode"
 	"github.com/mide-clp/tare/internal/sources"
 	"github.com/mide-clp/tare/internal/store"
 	"github.com/mide-clp/tare/internal/synth"
 	"github.com/mide-clp/tare/internal/testdb"
 )
 
-func setup(t *testing.T) (*httptest.Server, int64) {
+const adminToken = "admin-token-for-tests"
+
+type env struct {
+	srv    *httptest.Server
+	engine *pipeline.Engine
+	world  *synth.World
+}
+
+func setup(t *testing.T) env {
 	t.Helper()
 	db := testdb.Open(t)
 	world := synth.New()
@@ -33,52 +46,98 @@ func setup(t *testing.T) (*httptest.Server, int64) {
 	hc.SetRate(fake.Listener.Addr().String(), time.Millisecond)
 	c := cg.NewLive(hc, secret.Static("test-key-not-real"))
 	c.SetBase(fake.URL)
-	r := chain.NewLive(fake.URL + "/rpc")
+	r := chain.NewLiveURL(func() string { return fake.URL + "/rpc" }, 0)
 	sources.Counter{DB: db}.Hook(c, r)
-	e := pipeline.New(db, c, r, store.Hasher{Salt: "test"}, pipeline.Config{SOLUSDPool: world.SOLPool.Address, Now: func() time.Time { return synth.Now }})
+	e := pipeline.New(db, c, r, store.Hasher{Salt: "test"}, pipeline.Config{SOLUSDPool: world.SOLPool.Address, Now: func() time.Time { return synth.Now }, Window: 31 * 24 * time.Hour})
 	e.Logf = t.Logf
-	ctx := context.Background()
-	from, to := synth.Start, synth.End
-	id, err := e.AddWallet(ctx, world.Wallet, "Synthetic wallet", true, &from, &to)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := e.RunUntilIdle(ctx); err != nil {
-		t.Fatal(err)
-	}
-	s := &Server{DB: db, Engine: e, Info: Info{Mode: "replay", DataLabel: "Synthetic data", Synthetic: true, RPCHost: "replay"}}
+	s := &Server{DB: db, Engine: e, Info: Info{Mode: "live", RPCHost: "test"},
+		Accounts: &accounts.Service{DB: db, Salt: "test"}, AdminToken: secret.Static(adminToken)}
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(srv.Close)
-	return srv, id
+	return env{srv: srv, engine: e, world: world}
 }
 
-func get(t *testing.T, srv *httptest.Server, path string, out any) {
-	t.Helper()
-	res, err := http.Get(srv.URL + path)
+// person is one browser with its own cookies.
+type person struct {
+	t   *testing.T
+	env env
+	c   *http.Client
+}
+
+func (e env) person(t *testing.T) *person {
+	jar, _ := cookiejar.New(nil)
+	return &person{t: t, env: e, c: &http.Client{Jar: jar}}
+}
+
+func (p *person) do(method, path string, body any, out any) int {
+	p.t.Helper()
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, p.env.srv.URL+path, rd)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := p.c.Do(req)
 	if err != nil {
-		t.Fatal(err)
+		p.t.Fatal(err)
 	}
 	defer res.Body.Close()
 	b, _ := io.ReadAll(res.Body)
-	if res.StatusCode != 200 {
-		t.Fatalf("%s: %d %s", path, res.StatusCode, b)
-	}
-	if out != nil {
+	if out != nil && res.StatusCode < 300 {
 		if err := json.Unmarshal(b, out); err != nil {
-			t.Fatalf("%s: %v", path, err)
+			p.t.Fatalf("%s %s: %v: %s", method, path, err, b)
 		}
+	}
+	return res.StatusCode
+}
+
+func (p *person) get(path string, out any) {
+	p.t.Helper()
+	if c := p.do("GET", path, nil, out); c != 200 {
+		p.t.Fatalf("GET %s: %d", path, c)
 	}
 }
 
-func TestRoutesOnTheSyntheticWallet(t *testing.T) {
-	srv, id := setup(t)
-	w := "/api/wallets/" + itoa(id)
-
-	var st map[string]any
-	get(t, srv, "/api/status", &st)
-	if st["data_label"] != "Synthetic data" || st["can_add_wallet"] != false {
-		t.Fatalf("status %v", st)
+// add asks for a report and runs the pipeline until it is ready.
+func (p *person) add(addr string) Wallet {
+	p.t.Helper()
+	var wl Wallet
+	if c := p.do("POST", "/api/wallets", map[string]string{"address": addr}, &wl); c != 201 && c != 200 {
+		p.t.Fatalf("add: %d", c)
 	}
+	if err := p.env.engine.RunUntilIdle(context.Background()); err != nil {
+		p.t.Fatal(err)
+	}
+	return wl
+}
+
+func (p *person) signIn() (ed25519.PrivateKey, string) {
+	p.t.Helper()
+	pub, priv, _ := ed25519.GenerateKey(nil) // made in memory for this test only
+	addr := decode.Base58(pub)
+	var n struct{ Message string }
+	if c := p.do("POST", "/api/auth/nonce", map[string]string{"address": addr}, &n); c != 200 {
+		p.t.Fatalf("nonce: %d", c)
+	}
+	sig := decode.Base58(ed25519.Sign(priv, []byte(n.Message)))
+	var me map[string]any
+	if c := p.do("POST", "/api/auth/verify", map[string]string{"address": addr, "message": n.Message, "signature": sig}, &me); c != 200 {
+		p.t.Fatalf("verify: %d", c)
+	}
+	if me["signed_in"] != true {
+		p.t.Fatalf("me %v", me)
+	}
+	return priv, addr
+}
+
+func TestRoutesOnTheSyntheticWallet(t *testing.T) {
+	e := setup(t)
+	a := e.person(t)
+	wl := a.add(e.world.Wallet)
+	w := "/api/wallets/" + wl.Token
 
 	var costs struct {
 		Totals costTotals `json:"totals"`
@@ -86,13 +145,12 @@ func TestRoutesOnTheSyntheticWallet(t *testing.T) {
 		BySize []map[string]any `json:"by_size"`
 		Left   []map[string]any `json:"left_out_by_reason"`
 	}
-	get(t, srv, w+"/costs?group=venue", &costs)
+	a.get(w+"/costs?group=venue", &costs)
 	tt := costs.Totals
-	t.Logf("totals %+v grades %v", tt, costs.Grades)
+	t.Logf("totals priced %d left %d cost %.3f SOL grades %v", tt.Priced, tt.LeftOut, tt.CostSOL, costs.Grades)
 	if tt.Priced == 0 || tt.LeftOut == 0 {
 		t.Fatalf("totals %+v", tt)
 	}
-	// F5: the parts add up to the cost exactly
 	if sum := tt.ImpactSOL + tt.TimingSOL + tt.ImpactTimingJoinedSOL + tt.FeesSOL; math.Abs(sum-tt.CostSOL) > 1e-9 {
 		t.Fatalf("parts %v, cost %v", sum, tt.CostSOL)
 	}
@@ -107,16 +165,13 @@ func TestRoutesOnTheSyntheticWallet(t *testing.T) {
 		Rows  []SwapRow `json:"rows"`
 		Total int       `json:"total"`
 	}
-	get(t, srv, w+"/swaps?sort=cost_bps&dir=desc&status=priced&limit=5", &list)
-	if len(list.Rows) != 5 || list.Total != tt.Priced {
+	a.get(w+"/swaps?sort=cost_bps&dir=desc&status=priced&limit=5", &list)
+	if len(list.Rows) != 5 || list.Total != tt.Priced || *list.Rows[0].CostBps < *list.Rows[4].CostBps {
 		t.Fatalf("swaps %d of %d (priced %d)", len(list.Rows), list.Total, tt.Priced)
-	}
-	if *list.Rows[0].CostBps < *list.Rows[4].CostBps {
-		t.Fatal("not sorted by cost")
 	}
 
 	var d map[string]any
-	get(t, srv, "/api/swaps/"+list.Rows[0].Signature+"?wallet="+itoa(id), &d)
+	a.get(w+"/swaps/"+list.Rows[0].Signature, &d)
 	for _, k := range []string{"swap", "pool", "grade_line", "split", "fees", "comparables", "series", "explorer"} {
 		if d[k] == nil {
 			t.Errorf("detail has no %s", k)
@@ -124,22 +179,19 @@ func TestRoutesOnTheSyntheticWallet(t *testing.T) {
 	}
 
 	var sum map[string]any
-	get(t, srv, w+"/summary", &sum)
+	a.get(w+"/summary", &sum)
 	if len(sum["pnl_by_token"].([]any)) == 0 || len(sum["balance"].([]any)) == 0 {
 		t.Fatalf("summary pnl %v", sum["pnl_by_token"])
 	}
 
-	var txs struct {
-		Rows  []txRow `json:"rows"`
-		Total int     `json:"total"`
-	}
-	get(t, srv, w+"/txs?kind=failed", &txs)
+	var txs struct{ Total int }
+	a.get(w+"/txs?kind=failed", &txs)
 	if txs.Total != 2 {
 		t.Fatalf("failed txs %d", txs.Total)
 	}
 
 	for _, p := range []string{w + "/costs.csv", w + "/export.csv"} {
-		res, err := http.Get(srv.URL + p)
+		res, err := a.c.Get(e.srv.URL + p)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -150,43 +202,141 @@ func TestRoutesOnTheSyntheticWallet(t *testing.T) {
 		}
 	}
 
-	var src struct {
-		Sources []sourceUse `json:"sources"`
+	var src struct{ Sources []sourceUse }
+	a.get("/api/sources", &src)
+	if len(src.Sources[0].Endpoints) == 0 || len(src.Sources[1].Endpoints) == 0 {
+		t.Fatalf("calls not counted")
 	}
-	get(t, srv, "/api/sources", &src)
-	if src.Sources[0].CallsToday == 0 && len(src.Sources[0].Endpoints) == 0 {
-		t.Fatalf("no CoinGecko calls counted")
-	}
-	if len(src.Sources[1].Endpoints) == 0 {
-		t.Fatalf("no node calls counted")
+	var me map[string]any
+	a.get("/api/me", &me)
+	if me["reports"].(float64) != 1 || me["calls_today"].(float64) == 0 {
+		t.Fatalf("me %v", me)
 	}
 }
 
-func TestWritesAreGuarded(t *testing.T) {
-	srv, _ := setup(t)
-	post := func(path, origin, body string) int {
-		req, _ := http.NewRequest("POST", srv.URL+path, strings.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		if origin != "" {
-			req.Header.Set("Origin", origin)
+func TestPeopleSeeOnlyTheirOwnReports(t *testing.T) {
+	e := setup(t)
+	a, b := e.person(t), e.person(t)
+	wl := a.add(e.world.Wallet)
+
+	var la, lb struct{ Total int }
+	a.get("/api/wallets", &la)
+	b.get("/api/wallets", &lb)
+	if la.Total != 1 || lb.Total != 0 {
+		t.Fatalf("a sees %d, b sees %d", la.Total, lb.Total)
+	}
+	// a pasted report is reachable by its link, not by guessing
+	if c := b.do("GET", "/api/wallets/"+wl.Token, nil, nil); c != 200 {
+		t.Fatalf("link: %d", c)
+	}
+	if c := b.do("GET", "/api/wallets/1", nil, nil); c != 404 {
+		t.Fatalf("numeric id: %d", c)
+	}
+	// b cannot remove a's report
+	if c := b.do("DELETE", "/api/wallets/"+wl.Token, nil, nil); c != 403 {
+		t.Fatalf("b removes: %d", c)
+	}
+}
+
+func TestPrivateReportShareAndDelete(t *testing.T) {
+	e := setup(t)
+	u, other := e.person(t), e.person(t)
+	_, addr := u.signIn()
+	wl := u.add(addr) // the user's own wallet: no transactions in the synthetic world
+	if !wl.CanPrivate {
+		t.Fatal("signed with this address but cannot make it private")
+	}
+	if c := u.do("PUT", "/api/wallets/"+wl.Token+"/privacy", map[string]bool{"private": true}, nil); c != 200 {
+		t.Fatalf("privacy: %d", c)
+	}
+	if c := other.do("GET", "/api/wallets/"+wl.Token, nil, nil); c != 404 {
+		t.Fatalf("private report to another: %d", c)
+	}
+	if c := other.do("POST", "/api/wallets", map[string]string{"address": addr}, nil); c != 403 {
+		t.Fatalf("another adds a private address: %d", c)
+	}
+	var sh struct{ Token string }
+	if c := u.do("POST", "/api/wallets/"+wl.Token+"/share", map[string]any{}, &sh); c != 201 {
+		t.Fatalf("share: %d", c)
+	}
+	if c := other.do("GET", "/api/wallets/"+wl.Token+"?share="+sh.Token, nil, nil); c != 200 {
+		t.Fatalf("shared: %d", c)
+	}
+	if c := u.do("DELETE", "/api/wallets/"+wl.Token+"/share/"+sh.Token, nil, nil); c != 200 {
+		t.Fatalf("revoke: %d", c)
+	}
+	if c := other.do("GET", "/api/wallets/"+wl.Token+"?share="+sh.Token, nil, nil); c != 404 {
+		t.Fatalf("revoked link: %d", c)
+	}
+	// delete my data: the user and the report nobody else follows are gone
+	if c := u.do("DELETE", "/api/me", nil, nil); c != 200 {
+		t.Fatalf("delete me: %d", c)
+	}
+	var me map[string]any
+	u.get("/api/me", &me)
+	if me["signed_in"] != false {
+		t.Fatal("still signed in")
+	}
+	if c := u.do("GET", "/api/wallets/"+wl.Token, nil, nil); c != 404 {
+		t.Fatalf("report after delete: %d", c)
+	}
+}
+
+func TestSignInRefusesAForgedOrReusedSignature(t *testing.T) {
+	e := setup(t)
+	p := e.person(t)
+	pub, _, _ := ed25519.GenerateKey(nil)
+	_, other, _ := ed25519.GenerateKey(nil)
+	addr := decode.Base58(pub)
+	var n struct{ Message string }
+	p.do("POST", "/api/auth/nonce", map[string]string{"address": addr}, &n)
+	forged := decode.Base58(ed25519.Sign(other, []byte(n.Message)))
+	if c := p.do("POST", "/api/auth/verify", map[string]string{"address": addr, "message": n.Message, "signature": forged}, nil); c != 401 {
+		t.Fatalf("forged: %d", c)
+	}
+	p.signIn() // a fresh nonce and the right key still work
+}
+
+func TestFairUseLimitsNewReports(t *testing.T) {
+	e := setup(t)
+	p := e.person(t)
+	codes := []int{}
+	for i := 0; i < VisitorLimits[0].N+1; i++ {
+		pub, _, _ := ed25519.GenerateKey(nil)
+		codes = append(codes, p.do("POST", "/api/wallets", map[string]string{"address": decode.Base58(pub)}, nil))
+	}
+	if codes[len(codes)-1] != 429 {
+		t.Fatalf("codes %v", codes)
+	}
+	for _, c := range codes[:len(codes)-1] {
+		if c != 201 {
+			t.Fatalf("codes %v", codes)
 		}
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		res.Body.Close()
-		return res.StatusCode
 	}
-	if c := post("/api/wallets", "https://elsewhere.example", `{"address":"x"}`); c != 403 {
-		t.Fatalf("cross-site write: %d", c)
+}
+
+func TestWritesAreGuardedAndAdminIsSeparate(t *testing.T) {
+	e := setup(t)
+	p := e.person(t)
+	req, _ := http.NewRequest("POST", e.srv.URL+"/api/wallets", strings.NewReader(`{"address":"x"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "https://elsewhere.example")
+	res, _ := http.DefaultClient.Do(req)
+	res.Body.Close()
+	if res.StatusCode != 403 {
+		t.Fatalf("cross-site write: %d", res.StatusCode)
 	}
-	if c := post("/api/wallets", "", `{"address":"x"}`); c != 409 {
-		t.Fatalf("add in replay: %d", c)
+	if c := p.do("POST", "/api/admin/stop", map[string]any{}, nil); c != 404 {
+		t.Fatalf("admin without token: %d", c)
 	}
-	if c := post("/api/resume", "", `{}`); c != 400 {
-		t.Fatalf("resume without confirm: %d", c)
+	req, _ = http.NewRequest("GET", e.srv.URL+"/api/admin/usage", nil)
+	req.Header.Set("Authorization", "Bearer "+adminToken)
+	res, _ = http.DefaultClient.Do(req)
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatalf("admin usage: %d", res.StatusCode)
 	}
-	if c := post("/api/stop", srv.URL, `{"reason":"test"}`); c != 200 {
-		t.Fatalf("stop: %d", c)
+	if c := p.do("POST", "/api/me/stop", map[string]any{}, nil); c != 403 {
+		t.Fatalf("visitor stop: %d", c)
 	}
 }

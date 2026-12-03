@@ -12,8 +12,9 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
+
+	"github.com/mide-clp/tare/internal/accounts"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -43,8 +44,11 @@ type Server struct {
 	// Static serves the web build for every path outside /api; nil: 404.
 	Static http.Handler
 
-	addMu   sync.Mutex
-	addLast []time.Time
+	// Accounts knows who is asking and keeps the allowances.
+	Accounts *accounts.Service
+	// AdminToken is the service operator's token, read before each use
+	// ("" turns the admin routes off).
+	AdminToken func() string
 }
 
 // Handler is the whole HTTP surface.
@@ -54,20 +58,34 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/status", s.status)
 	m.HandleFunc("GET /api/sources", s.sources)
 	m.HandleFunc("GET /api/guide/live", s.guideLive)
-	m.HandleFunc("POST /api/stop", s.stop)
-	m.HandleFunc("POST /api/resume", s.resume)
+	m.HandleFunc("POST /api/auth/nonce", s.nonce)
+	m.HandleFunc("POST /api/auth/verify", s.verify)
+	m.HandleFunc("DELETE /api/auth", s.signOut)
+	m.HandleFunc("GET /api/me", s.me)
+	m.HandleFunc("DELETE /api/me", s.deleteMe)
+	m.HandleFunc("POST /api/me/stop", s.userStop(true))
+	m.HandleFunc("POST /api/me/resume", s.userStop(false))
+	m.HandleFunc("GET /api/admin/usage", s.admin(s.adminUsage))
+	m.HandleFunc("POST /api/admin/stop", s.admin(s.adminStop(true)))
+	m.HandleFunc("POST /api/admin/resume", s.admin(s.adminStop(false)))
+	m.HandleFunc("POST /api/admin/block", s.admin(s.adminBlock))
 
 	m.HandleFunc("GET /api/wallets", s.listWallets)
 	m.HandleFunc("POST /api/wallets", s.addWallet)
 	m.HandleFunc("GET /api/wallets/{id}", s.getWallet)
+	m.HandleFunc("DELETE /api/wallets/{id}", s.removeWallet)
+	m.HandleFunc("PUT /api/wallets/{id}/label", s.labelWallet)
+	m.HandleFunc("PUT /api/wallets/{id}/privacy", s.privacy)
+	m.HandleFunc("POST /api/wallets/{id}/share", s.share)
+	m.HandleFunc("DELETE /api/wallets/{id}/share/{token}", s.unshare)
 	m.HandleFunc("POST /api/wallets/{id}/refresh", s.refreshWallet)
+	m.HandleFunc("GET /api/wallets/{id}/swaps/{sig}", s.swapDetail)
 	m.HandleFunc("GET /api/wallets/{id}/summary", s.summary)
 	m.HandleFunc("GET /api/wallets/{id}/txs", s.txs)
 	m.HandleFunc("GET /api/wallets/{id}/export.csv", s.txsCSV)
 	m.HandleFunc("GET /api/wallets/{id}/costs", s.costs)
 	m.HandleFunc("GET /api/wallets/{id}/swaps", s.swaps)
 	m.HandleFunc("GET /api/wallets/{id}/costs.csv", s.costsCSV)
-	m.HandleFunc("GET /api/swaps/{sig}", s.swapDetail)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "not_found", "There is nothing at this address.")
 	})
@@ -83,6 +101,9 @@ func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
+		if s.Accounts != nil && strings.HasPrefix(r.URL.Path, "/api/") {
+			r = r.WithContext(context.WithValue(r.Context(), whoKey{}, s.Accounts.Identify(w, r)))
+		}
 		if r.Method == http.MethodGet || r.Method == http.MethodHead {
 			next.ServeHTTP(w, r)
 			return
@@ -219,7 +240,7 @@ type cgStatus struct {
 	Analyst      bool    `json:"analyst"`
 }
 
-func (s *Server) statusObj(ctx context.Context) map[string]any {
+func (s *Server) statusObj(ctx context.Context, who accounts.Who) map[string]any {
 	var lastRead *time.Time
 	_ = s.DB.QueryRow(ctx, `select max(finished_at) from reader_runs where error is null`).Scan(&lastRead)
 	var c cgStatus
@@ -240,40 +261,15 @@ func (s *Server) statusObj(ctx context.Context) map[string]any {
 	}
 	return map[string]any{
 		"mode": s.Info.Mode, "data_label": label, "recorded_on": rec, "synthetic": s.Info.Synthetic,
-		"stopped": controls.Killed(ctx, s.DB), "practice": true, "public_mode": s.Info.PublicMode,
+		"stopped": controls.Killed(ctx, s.DB), "you_stopped": who.Stopped, "signed_in": who.SignedIn(),
+		"practice": true, "public_mode": s.Info.PublicMode,
 		"can_add_wallet": s.Info.Mode == "live" && !s.Info.PublicMode,
 		"last_read":      lastRead, "cg": c, "rpc_ok": rpcCalls == 0 || rpcErrs < rpcCalls, "version": app.Version,
 	}
 }
 
-func (s *Server) status(w http.ResponseWriter, r *http.Request) { ok(w, s.statusObj(r.Context())) }
-
-func (s *Server) stop(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Reason string `json:"reason"`
-	}
-	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body)
-	if err := controls.SetKill(r.Context(), s.DB, true); err != nil {
-		s.dbFail(w, err)
-		return
-	}
-	ok(w, s.statusObj(r.Context()))
-}
-
-func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Confirm bool `json:"confirm"`
-	}
-	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body)
-	if !body.Confirm {
-		fail(w, http.StatusBadRequest, "confirm", "Resuming needs a confirmation.")
-		return
-	}
-	if err := controls.SetKill(r.Context(), s.DB, false); err != nil {
-		s.dbFail(w, err)
-		return
-	}
-	ok(w, s.statusObj(r.Context()))
+func (s *Server) status(w http.ResponseWriter, r *http.Request) {
+	ok(w, s.statusObj(r.Context(), whoOf(r)))
 }
 
 type endpointUse struct {
@@ -379,7 +375,7 @@ func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
 	if priced > 0 {
 		share = float64(gradeA) / float64(priced)
 	}
-	st := s.statusObj(ctx)
+	st := s.statusObj(ctx, whoOf(r))
 	ok(w, map[string]any{
 		"wallets": wallets, "swaps": swaps, "swaps_priced": priced, "swaps_left_out": left, "share_grade_a": share,
 		"calls_today": calls, "credits_today": calls, "mode": st["mode"], "recorded_on": st["recorded_on"], "data_label": st["data_label"],

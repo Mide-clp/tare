@@ -85,15 +85,14 @@ func firstSentence(s string) string {
 }
 
 func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	sig := r.PathValue("sig")
-	q := r.URL.Query()
-	where := `where s.signature = $1`
-	args := []any{sig}
-	if id, err := strconv.ParseInt(q.Get("wallet"), 10, 64); err == nil {
-		args = append(args, id)
-		where += ` and s.wallet_id = $2`
+	wl, good := s.walletFor(w, r)
+	if !good {
+		return
 	}
+	ctx := r.Context()
+	q := r.URL.Query()
+	where := `where s.signature = $1 and s.wallet_id = $2`
+	args := []any{r.PathValue("sig"), wl.ID}
 	if m := q.Get("mint"); m != "" {
 		args = append(args, m)
 		where += fmt.Sprintf(` and s.mint = $%d`, len(args))

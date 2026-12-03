@@ -26,6 +26,7 @@ import (
 	"github.com/mide-clp/longtail-platform/go/controls"
 	"github.com/mide-clp/longtail-platform/go/loops"
 
+	"github.com/mide-clp/tare/internal/accounts"
 	"github.com/mide-clp/tare/internal/api"
 	"github.com/mide-clp/tare/internal/app"
 	"github.com/mide-clp/tare/internal/cg"
@@ -46,9 +47,13 @@ const DefaultSOLUSDPool = "58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2"
 
 // The service's own keys, re-read before each use (an empty file is absent).
 var (
-	cgKey  = secret.Source{Env: "COINGECKO_API_KEY"}
-	rpcURL = secret.Source{Env: "SOLANA_RPC_URL"}
+	cgKey      = secret.Source{Env: "COINGECKO_API_KEY"}
+	rpcURL     = secret.Source{Env: "SOLANA_RPC_URL"}
+	adminToken = secret.Source{Env: "TARE_ADMIN_TOKEN"}
 )
+
+// Retention is how long a report nobody signed-in follows is kept unopened.
+const Retention = 30 * 24 * time.Hour
 
 // rpcNow is the node to read from now: the configured URL, else the public node.
 func rpcNow() string {
@@ -67,6 +72,10 @@ type config struct {
 	WebDir      string
 	SOLUSDPool  string
 	MaxTxs      int
+	// SecureCookies marks cookies Secure (set on the HTTPS hosted copy).
+	SecureCookies bool
+	// TrustProxy reads the client address from X-Forwarded-For (behind a proxy).
+	TrustProxy bool
 }
 
 func env(name, def string) string {
@@ -86,7 +95,9 @@ func loadConfig() (config, error) {
 		SOLUSDPool:  env(app.EnvPrefix+"SOLUSD_POOL", DefaultSOLUSDPool),
 	}
 	c.Public, _ = strconv.ParseBool(env(app.EnvPrefix+"PUBLIC_MODE", "false"))
-	c.MaxTxs, _ = strconv.Atoi(env(app.EnvPrefix+"MAX_TXS", "2000"))
+	c.MaxTxs, _ = strconv.Atoi(env(app.EnvPrefix+"MAX_TXS", "3000"))
+	c.SecureCookies, _ = strconv.ParseBool(env(app.EnvPrefix+"SECURE_COOKIES", "false"))
+	c.TrustProxy, _ = strconv.ParseBool(env(app.EnvPrefix+"TRUST_PROXY", "false"))
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is not set")
 	}
@@ -237,7 +248,22 @@ func serve(ctx context.Context) error {
 		})
 	}
 
-	s := &api.Server{DB: db, Engine: e, Info: info, Wake: poke, Static: static(cfg.WebDir)}
+	acc := &accounts.Service{DB: db, Salt: salt, Secure: cfg.SecureCookies, TrustProxy: cfg.TrustProxy}
+	loops.Supervise(ctx, "retention", func(ctx context.Context) {
+		for {
+			if n, err := acc.Cleanup(ctx, Retention); err != nil {
+				log.Printf("retention: %v", err)
+			} else if n > 0 {
+				log.Printf("retention: removed %d reports nobody opened in %d days", n, int(Retention.Hours()/24))
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Hour):
+			}
+		}
+	})
+	s := &api.Server{DB: db, Engine: e, Info: info, Wake: poke, Static: static(cfg.WebDir), Accounts: acc, AdminToken: adminToken.Get}
 	srv := &http.Server{Addr: cfg.Addr, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()

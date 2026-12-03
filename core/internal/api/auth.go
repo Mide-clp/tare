@@ -1,0 +1,231 @@
+package api
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"net/http"
+	"strings"
+
+	"github.com/mide-clp/longtail-platform/go/controls"
+
+	"github.com/mide-clp/tare/internal/accounts"
+)
+
+type whoKey struct{}
+
+func whoOf(r *http.Request) accounts.Who {
+	w, _ := r.Context().Value(whoKey{}).(accounts.Who)
+	return w
+}
+
+func (s *Server) nonce(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Address string `json:"address"`
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body)
+	who := whoOf(r)
+	if good, after, err := s.Accounts.Take(r.Context(), "ip:"+who.IPHash, accounts.Limit{Kind: "nonce_min", N: 10, Window: 60e9}); err != nil || !good {
+		send(w, http.StatusTooManyRequests, map[string]any{"error": "Too many sign-in attempts. Wait a minute.", "code": "rate_limited", "retry_after_s": int(after.Seconds()) + 1})
+		return
+	}
+	n, msg, err := s.Accounts.Nonce(r.Context(), strings.TrimSpace(body.Address))
+	if err != nil {
+		fail(w, http.StatusBadRequest, "bad_address", err.Error())
+		return
+	}
+	ok(w, map[string]any{"nonce": n, "message": msg})
+}
+
+func (s *Server) verify(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Address   string `json:"address"`
+		Message   string `json:"message"`
+		Signature string `json:"signature"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&body); err != nil {
+		fail(w, http.StatusBadRequest, "bad_body", "Send the address, message and signature as JSON.")
+		return
+	}
+	who, err := s.Accounts.Verify(r.Context(), w, whoOf(r), strings.TrimSpace(body.Address), body.Message, strings.TrimSpace(body.Signature))
+	if err != nil {
+		fail(w, http.StatusUnauthorized, "bad_signature", err.Error())
+		return
+	}
+	s.meFor(w, r.WithContext(context.WithValue(r.Context(), whoKey{}, who)))
+}
+
+func (s *Server) signOut(w http.ResponseWriter, r *http.Request) {
+	s.Accounts.SignOut(r.Context(), w, r)
+	ok(w, map[string]any{"signed_in": false})
+}
+
+func (s *Server) me(w http.ResponseWriter, r *http.Request) { s.meFor(w, r) }
+
+func (s *Server) meFor(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	who := whoOf(r)
+	out := map[string]any{"signed_in": who.SignedIn(), "address": nil, "addresses": []string{}, "stopped": who.Stopped}
+	var reports, callsToday int
+	_ = s.DB.QueryRow(ctx, `select count(*) from follows where (user_id = $1 and $1 <> 0) or (visitor_hash = $2 and $2 <> '')`,
+		who.UserID, who.VisitorHash).Scan(&reports)
+	_ = s.DB.QueryRow(ctx, `select coalesce(sum(c.calls), 0) from wallet_calls c where c.day = current_date and c.wallet_id in
+		(select wallet_id from follows where (user_id = $1 and $1 <> 0) or (visitor_hash = $2 and $2 <> ''))`, who.UserID, who.VisitorHash).Scan(&callsToday)
+	limits, max := VisitorLimits, VisitorMaxTxs
+	if who.SignedIn() {
+		limits, max = UserLimits, UserMaxTxs
+		out["address"] = who.Address
+		var addrs []string
+		if rows, err := s.DB.Query(ctx, `select address from user_addresses where user_id = $1 order by proved_at`, who.UserID); err == nil {
+			for rows.Next() {
+				var a string
+				if rows.Scan(&a) == nil {
+					addrs = append(addrs, a)
+				}
+			}
+			rows.Close()
+		}
+		if addrs != nil {
+			out["addresses"] = addrs
+		}
+	}
+	allow := []map[string]any{}
+	for _, l := range limits {
+		var used int
+		_ = s.DB.QueryRow(ctx, `select coalesce((select n from allowances where owner = $1 and kind = $2 and window_start = date_bin(make_interval(secs => $3), now(), 'epoch'::timestamptz)), 0)`,
+			who.Owner(), l.Kind, l.Window.Seconds()).Scan(&used)
+		allow = append(allow, map[string]any{"kind": l.Kind, "limit": l.N, "used": used, "window_s": int(l.Window.Seconds())})
+	}
+	out["reports"] = reports
+	out["calls_today"] = callsToday
+	out["allowances"] = allow
+	out["max_txs_per_report"] = max
+	ok(w, out)
+}
+
+// deleteMe deletes the signed-in user and every row they own; reports
+// nobody else follows go with them. A visitor's own reports go too.
+func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	who := whoOf(r)
+	if who.SignedIn() {
+		if _, err := s.DB.Exec(ctx, `update wallets set private_owner = null where private_owner = $1`, who.UserID); err != nil {
+			s.dbFail(w, err)
+			return
+		}
+		if _, err := s.DB.Exec(ctx, `delete from users where id = $1`, who.UserID); err != nil {
+			s.dbFail(w, err)
+			return
+		}
+		s.Accounts.SignOut(ctx, w, r)
+	}
+	if who.VisitorHash != "" {
+		_, _ = s.DB.Exec(ctx, `delete from follows where visitor_hash = $1`, who.VisitorHash)
+	}
+	if err := s.dropOrphans(ctx); err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	ok(w, map[string]any{"deleted": true})
+}
+
+// userStop is the user's own stop: their planner never signs while it is
+// on. It does not touch anyone else.
+func (s *Server) userStop(on bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		who := whoOf(r)
+		if !who.SignedIn() {
+			fail(w, http.StatusForbidden, "sign_in", "Sign in to use your stop switch.")
+			return
+		}
+		if !on {
+			var body struct {
+				Confirm bool `json:"confirm"`
+			}
+			_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body)
+			if !body.Confirm {
+				fail(w, http.StatusBadRequest, "confirm", "Resuming needs a confirmation.")
+				return
+			}
+		}
+		if _, err := s.DB.Exec(r.Context(), `update users set stopped = $2 where id = $1`, who.UserID, on); err != nil {
+			s.dbFail(w, err)
+			return
+		}
+		who.Stopped = on
+		s.meFor(w, r.WithContext(context.WithValue(r.Context(), whoKey{}, who)))
+	}
+}
+
+// --- admin: the service operator, with the admin token
+
+func (s *Server) admin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		tok := ""
+		if s.AdminToken != nil {
+			tok = s.AdminToken()
+		}
+		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if tok == "" || subtle.ConstantTimeCompare([]byte(got), []byte(tok)) != 1 {
+			fail(w, http.StatusNotFound, "not_found", "There is nothing at this address.")
+			return
+		}
+		next(w, r)
+	}
+}
+
+func (s *Server) adminUsage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	out := map[string]any{}
+	var users, sessions, reports, queued, calls int
+	_ = s.DB.QueryRow(ctx, `select (select count(*) from users), (select count(*) from sessions where expires_at > now()),
+		(select count(*) from wallets), (select count(*) from wallets where status in ('queued','reading','pricing')),
+		(select coalesce(sum(calls), 0) from source_calls where day = current_date)`).Scan(&users, &sessions, &reports, &queued, &calls)
+	out["users"], out["sessions"], out["reports"], out["working"], out["calls_today"] = users, sessions, reports, queued, calls
+	top := []map[string]any{}
+	if rows, err := s.DB.Query(ctx, `select coalesce(w.requested_by, ''), sum(c.calls)::int from wallet_calls c join wallets w on w.id = c.wallet_id
+		where c.day = current_date group by 1 order by 2 desc limit 20`); err == nil {
+		for rows.Next() {
+			var o string
+			var n int
+			if rows.Scan(&o, &n) == nil {
+				top = append(top, map[string]any{"owner": o, "calls": n})
+			}
+		}
+		rows.Close()
+	}
+	out["top_owners_today"] = top
+	out["stopped"] = controls.Killed(ctx, s.DB)
+	ok(w, out)
+}
+
+// adminStop pauses reading and pricing for everyone (the platform kill switch).
+func (s *Server) adminStop(on bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := controls.SetKill(r.Context(), s.DB, on); err != nil {
+			s.dbFail(w, err)
+			return
+		}
+		ok(w, s.statusObj(r.Context(), whoOf(r)))
+	}
+}
+
+func (s *Server) adminBlock(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Address string `json:"address"`
+		Blocked bool   `json:"blocked"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		fail(w, http.StatusBadRequest, "bad_body", "Send the user's address.")
+		return
+	}
+	ct, err := s.DB.Exec(r.Context(), `update users set blocked = $2 where address = $1`, body.Address, body.Blocked)
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	if body.Blocked {
+		_, _ = s.DB.Exec(r.Context(), `delete from sessions where user_id = (select id from users where address = $1)`, body.Address)
+	}
+	ok(w, map[string]any{"changed": ct.RowsAffected()})
+}

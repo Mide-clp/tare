@@ -181,5 +181,14 @@ func Prepare(ctx context.Context, db *pgxpool.Pool, e *pipeline.Engine, m Manife
 		return 0, errors.New("the replay set names no wallet")
 	}
 	from, to := m.WindowFrom, m.WindowTo
-	return e.AddWallet(ctx, m.Wallet, m.WalletLabel, true, &from, &to)
+	id, err := e.AddWallet(ctx, m.Wallet, m.WalletLabel, true, &from, &to)
+	if err != nil {
+		return 0, err
+	}
+	// The demo report is public on purpose, at a fixed address.
+	_, err = db.Exec(ctx, `update wallets set token = $2, public = true, max_txs = greatest(max_txs, 100000) where id = $1`, id, DemoToken)
+	return id, err
 }
+
+// DemoToken is the demo report's address: /api/wallets/demo.
+const DemoToken = "demo"
