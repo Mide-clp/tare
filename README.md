@@ -83,6 +83,60 @@ Fillproof also has its own design language, written from 1 Dec: [docs/DESIGN-LAN
 
 The frames are generated: `python3 docs/frames/tools/draw.py` from the repo root redraws all of them and the index.
 
+## The web app
+
+`web/` is Svelte 5, Vite and TypeScript, one page app on hash routes (`#/costs`, `#/wallet/...`). Components come from
+`@platform/ui`, which Vite reads straight from `../platform/ui/src`. Nothing from the platform is copied here.
+
+```sh
+cd web
+npm ci
+npm run dev      # http://127.0.0.1:5801, /api goes to the Go app on 127.0.0.1:8801
+npm run check    # svelte-check, 0 problems in web/ required
+npm run check:dashes
+npm run build    # writes build/, which the Go app serves from TARE_WEB_DIR
+```
+
+Run the Go app in replay mode on 8801 alongside the dev server, or use `docker compose up --build` from the repo
+root. The Dockerfile builds this folder in a node stage and copies `web/build/` to `/app/web`.
+
+### Tokens
+
+`brand/brand.tokens.json` holds the designer's colours, type, sizes, shadows and layers for paper (light, the
+default) and night. `npm run tokens` runs before dev, build and check. It calls the platform's builder
+(`platform/design/scripts/build-tokens.mjs`), which merges the brand onto the platform's tokens and writes
+`src/generated/tokens.css` (`:root` and `:root[data-theme="night"]`), `tokens.json` and `fonts.css`, then copies
+the Plex fonts to `public/fonts`. Both outputs are gitignored. `src/app.css` loads them in the `tokens` and `base`
+layers, then Tare's own CSS (`styles/tare.css`, `styles/platform.css` for restyled platform parts, and
+`styles/charts.css`). Use the CSS variables, never raw colours or sizes.
+
+The theme comes from `?theme=night` or `?theme=paper`, then from localStorage (`tare.theme`). `index.html` sets it
+before first paint.
+
+### Adding a screen
+
+1. Write `web/src/screens/YourScreen.svelte`. Compose it from `Page` (snippets `lede`, `top`, `aside` and the page
+   body) and the shared parts in `src/lib/components`: `Lede`, `CostCard`, `CostBar`, `Stage`, `Table`,
+   `DetailPanel`, `Disclosure`, `Tip`, `StateChip`, `Fig`, `Icon`. The props are documented at the top of each file.
+   Run the dev server and open `#/kit` to see every part with example values.
+2. Add it to `PAGES` in `src/lib/pages.ts`, or point the existing placeholder entry's `screen` at it. The fields are
+   `id` (the route, `#/<id>`), `name` (the page name in the top bar and the title), `icon`, `place` (`main`,
+   `more`, `admin` or `none`), `tab` (the phone tab label, if any), `wallet` (the page reads a wallet and gets the
+   period switch), `sample` (show the "Sample data" chip in replay), `keys` (G then this letter), and
+   `screen: () => import('../screens/YourScreen.svelte')`. The sidebar, the tab bar, the More sheet, search and the
+   keys sheet all read this list, so nothing else needs editing.
+3. Read data with `src/lib/api.ts`: the typed helpers, or `api.get<T>(path)` for routes not wrapped yet. Errors
+   arrive as `ApiError` with the API's own words in `message`. Show those words, never an HTTP code. The signed-in
+   user, `/api/status`, the wallets and the picked wallet are in `session` (`src/lib/session.svelte.ts`). The route
+   and its params are in `router.route`.
+4. Every figure and sentence comes from the API. Write plain words, with no em or en dashes. Use monospace only for
+   addresses and signatures. Show a state as colour, word and glyph together (`StateChip`). Put "Data by
+   CoinGecko API" (`CoinGeckoAttribution`, or `Table`'s `attribution` prop) wherever CoinGecko's data shows.
+5. Run `npm run check`, `npm run check:dashes` and `npm run build`.
+
+Screen-level commands for search go through `addCommands(heading, items)` from `src/lib/commands.svelte.ts`. Call
+it in the screen and return its remover from an `$effect` so the commands leave with the screen.
+
 ## Still to write
 
 Setup steps, `.env.example`, two to four screenshots, and the sections "How CoinGecko API is used" and "How Solana is used" are written when the code exists (milestone M11 in docs/PLAN.md).
