@@ -170,7 +170,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	}
 	if d.Recorded {
 		out["data_label"] = s.Info.DataLabel
-		out["recorded_words"] = "Sample data: the pool's trades in the 24 hours before its last trade in the sample."
+		out["recorded_words"] = "Sample data: the pool's trades in the 24 hours up to its latest trade."
 	}
 	if d.Partial {
 		out["partial_words"] = "A busy pool: only its newest trades were read, not the full 24 hours."
@@ -201,7 +201,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	out["curve"] = m.Curve(body.SizeSOL, 20)
 	out["bands"] = m.Bands
 	if est.Beyond {
-		out["beyond_words"] = "Larger than any recent trade in this pool: the figure is a floor, not a forecast."
+		out["beyond_words"] = "Bigger than any recent trade in this pool, so the real cost is likely higher than this."
 	}
 	ok(w, out)
 }

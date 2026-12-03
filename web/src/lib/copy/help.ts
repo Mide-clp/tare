@@ -281,7 +281,7 @@ export const HELP = {
   'costs:Your typical cost': ['Half your trades of this size cost more than this, half cost less.', 'cost'], // draft: awaiting designer
   'costs:Trades your size compared': ['How this trade’s cost compares with your other trades of about the same size.', 'cost'], // draft: awaiting designer
   'costs:From the fair price': ['How far each price was from the fair price, in percent.', 'fair price'], // draft: awaiting designer
-  'costs:Prices in your trade\'s block': ['Other trades in the same pool and block as yours: the prices the market saw at that moment.', 'fair price'], // draft: awaiting designer
+  'costs:Prices in your trade\'s block': ['Other trades in the same pool at the same moment as yours: the prices the market saw then.', 'fair price'], // draft: awaiting designer
   'wallet:SOL in': ['SOL that came into this wallet that day.', null], // draft: awaiting designer
   'wallet:SOL out': ['SOL that left this wallet that day.', null], // draft: awaiting designer
   'wallet:Balance at the end of each day': ['How much SOL the wallet held when each day closed.', null], // draft: awaiting designer

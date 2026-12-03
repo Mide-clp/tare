@@ -59,7 +59,7 @@ export type Summary = {
 /** The cost totals of a set of trades (a report, a period, a token). */
 export type CostTotals = {
   swaps: number; priced: number; left_out: number; pending: number;
-  cost_sol: number; cost_usd: number; cost_bps: number | null; median_bps: number | null; volume_sol: number;
+  cost_sol: number; cost_usd: number; cost_bps: number | null; median_bps: number | null; volume_sol: number; priced_volume_sol: number;
   impact_sol: number; impact_bps: number | null; timing_sol: number; timing_bps: number | null;
   fees_sol: number; fees_bps: number | null;
   impact_timing_joined_sol: number; impact_timing_joined_bps: number | null;

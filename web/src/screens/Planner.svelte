@@ -226,7 +226,7 @@
   const solFig = (v: number) => `${fig(v)} SOL`;
   /** The likely range of a cost, never a negative one: "up to 1.5%" when the low end is at or below the fair price. */
   const range = (lo: number, hi: number) => (hi <= 0 ? 'at the fair price or better' : lo <= 0 ? `up to ${pct(hi)}` : `${pct(lo)} to ${pct(hi)}`);
-  const beyondLine = 'Bigger than any recent trade in this pool, so the real cost is likely higher than this.';
+  const beyondLine = $derived(plan?.beyond_words ?? 'Bigger than any recent trade in this pool, so the real cost is likely higher than this.');
   const splitLine = 'Leave a few minutes between the trades so the price can recover.';
   const what = $derived(side === 'buy' ? `Buy ${sym || 'a token'} with ${sizeWords(shownSize)} SOL` : `Sell ${sizeWords(shownSize)} SOL of ${sym || 'a token'}`);
   const placeWhy = 'Placing trades from Tare is coming soon.';

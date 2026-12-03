@@ -386,9 +386,9 @@ func (s *Server) sources(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{
 		"sources": []userSource{
 			{Name: "CoinGecko API", Kind: "coingecko", LastRead: cgu.LastRead, OK: cgu.OK,
-				Provides: "Every trade in each pool you swapped in, the 1-minute candles, the pools of each token and token prices."},
+				Provides: "Every trade in the pools you traded in, prices minute by minute, and each token's pools."},
 			{Name: "Solana", Kind: "rpc", LastRead: rpc.LastRead, OK: rpc.OK,
-				Provides: "Your wallet's own record: what you swapped, through which route, and every fee and tip."},
+				Provides: "Your wallet's own record: what you traded, on which exchange, and every fee and tip."},
 		},
 		"cross_check": map[string]any{"status": "per_report", "reason": "Each report compares its swaps with CoinGecko's own list of the wallet's trades."},
 		"pnl_check":   map[string]any{"status": "per_report", "reason": "Each live report compares its realised profit with CoinGecko's, token by token."},

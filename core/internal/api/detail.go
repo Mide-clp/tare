@@ -237,7 +237,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{
 		"swap": x, "pool": pool, "grade_line": firstSentence(reason), "grade_reason": reason, "method": b.Method,
 		"arrival": arrival, "split": split, "fees": fees,
-		"pool_fee_note": "The pool's own fee is inside the price you got, so it is counted in the price impact.",
+		"pool_fee_note": "The pool's own fee is part of the price you got, so it is counted under \"Your trade size moved the price\".",
 		"comparables":   comps, "median_bps": b.Median, "mad_bps": b.MAD, "series": series, "band": band,
 		"other_pools": others, "other_pools_note": "What the same size would have cost in this token's other pools in the same minute.",
 		"premium": nil, "snapshots": snaps, "explorer": explorer,
