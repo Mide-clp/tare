@@ -308,7 +308,7 @@
   </Stage>
 
   <Table title="What each size would cost" meta={mint ? `${sym}, ${side}` : undefined} label="What each size would cost"
-    rows={rows} rowKey={(r) => r.id} attribution hideOnPhone={['range', 'data']}
+    rows={rows} rowKey={(r) => r.id} selected={rows.find((r) => r.at)?.id ?? null} attribution hideOnPhone={['range', 'data']}
     empty={loading ? 'Working out each size.' : tooFew ? 'No sizes: the pool has too few trades to estimate a cost.' : 'No sizes to show yet.'}
     columns={[
       { key: 'size', label: 'Size', align: 'right', width: '96px' },
@@ -317,7 +317,7 @@
       { key: 'range', label: 'Likely range', align: 'right' },
       { key: 'data', label: 'From recent trades', width: '180px' },
     ]}
-    onselect={(r) => { commit(r.size); if (phone.current) sheet = true; }}>
+    onselect={(r, via) => { commit(r.size); if (phone.current && via === 'pointer') sheet = true; }}>
     {#snippet cell(c, r)}
       {#if c.key === 'size'}<span class="fig" class:is-at={r.at}>{sizeWords(r.size)} SOL</span>
       {:else if c.key === 'cost'}<span class="fig is-tare">{num(r.cost, d(r.cost))} SOL</span>

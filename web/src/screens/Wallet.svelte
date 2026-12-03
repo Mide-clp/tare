@@ -310,9 +310,9 @@
   </Stage>
 
   <Table title="Your tokens" meta={view === 'ready' ? 'In SOL' : view === 'empty' ? 'None' : undefined} label="Your tokens" columns={COLS}
-    rows={view === 'ready' ? tokens : []} rowKey={(r) => r.key} hideOnPhone={['now', 'trades', 'paid', 'sold']} attribution={view === 'ready'}
+    rows={view === 'ready' ? tokens : []} rowKey={(r) => r.key} selected={tab === 'token' ? pick : null} hideOnPhone={['now', 'trades', 'paid', 'sold']} attribution={view === 'ready'}
     empty={view === 'loading' ? 'Tokens show here once their prices are checked.' : view === 'error' ? 'Not added up yet.' : `No token was bought or sold ${when}.`}
-    onselect={(r) => { if (tab !== 'token') tab = 'token'; setPick(r.key); }} onopen={(r) => router.go(r.href)}>
+    onselect={(r, via) => { if (tab !== 'token') tab = 'token'; setPick(r.key, via); }} onopen={(r) => router.go(r.href)}>
     {#snippet cell(c, r)}
       {#if c.key === 'label'}<b class="tok" class:mono={r.mono}>{r.label}</b>
       {:else if c.key === 'now'}<span class="muted">{stateWord(r.state)}</span>

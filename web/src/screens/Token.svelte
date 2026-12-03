@@ -245,10 +245,10 @@
     {/snippet}
   </Stage>
 
-  <Table title="Your {sym} trades" meta="Newest first" label="Your trades of this token" columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => r.signature}
+  <Table title="Your {sym} trades" meta="Newest first" label="Your trades of this token" columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
     hideOnPhone={['size', 'cost', 'gap', 'sure']} attribution={view === 'ready'}
     empty={view === 'loading' ? 'Checking the trades.' : view === 'error' ? 'The trades did not arrive.' : `No ${sym} trades ${when}.`}
-    onselect={(r) => pick(r.signature)} onopen={(r) => { pick(r.signature); moment(); }}>
+    onselect={(r, via) => pick(r.signature, via)} onopen={(r) => { pick(r.signature); moment(); }}>
     {#snippet cell(c, r)}
       {#if c.key === 'when'}{clock(r.at)}
       {:else if c.key === 'side'}{r.side === 'buy' ? 'Buy' : 'Sell'}

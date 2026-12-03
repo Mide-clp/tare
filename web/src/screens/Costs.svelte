@@ -33,7 +33,8 @@
   import FieldChart, { type FieldPoint } from './costs/FieldChart.svelte';
   import CloseChart from './costs/CloseChart.svelte';
   import GroupsChart from './costs/GroupsChart.svelte';
-  import TradeTable from './costs/TradeTable.svelte';
+  import Table, { type TableColumn } from '../lib/components/Table.svelte';
+  import CostBar from '../lib/components/CostBar.svelte';
   import Summary from './costs/Summary.svelte';
   import Trade from './costs/Trade.svelte';
   import {
@@ -157,6 +158,22 @@
     id: x.id, sig: x.signature, size: x.size_sol!, bps: x.cost_bps!, title: `${when(x.at)} ${sideWord(x)} ${symbolOf(x)}, ${num(x.size_sol, 2)} SOL, cost ${pct(x.cost_bps)}`,
   })));
 
+  // ---- the table ---------------------------------------------------------------------------------------------------
+  const TRADE_COLS: TableColumn<Swap>[] = [
+    { key: 'when', label: 'When', width: '104px' },
+    { key: 'trade', label: 'Trade', width: '18%', phoneWidth: 'auto' },
+    { key: 'size', label: 'Size', align: 'right', figure: true, width: '92px' },
+    { key: 'ex', label: 'Exchange', width: 'auto' },
+    { key: 'bar', label: 'Where the cost went', width: '100px' },
+    { key: 'cost', label: 'Cost', align: 'right', figure: true, width: '88px', phoneWidth: '84px' },
+    { key: 'pct', label: '% of trade', align: 'right', figure: true, width: '86px', phoneWidth: '80px' },
+  ];
+  // The bars share one scale so they compare: the 95th percentile of costs, so one outlier does not flatten the rest.
+  const maxBps = $derived.by(() => {
+    const v = rows.map((r) => Math.max(0, r.impact_bps ?? 0) + Math.max(0, r.timing_bps ?? 0) + Math.max(0, r.fees_bps ?? 0)).filter((x) => x > 0).sort((a, b) => a - b);
+    return v.length ? v[Math.min(v.length - 1, Math.floor(v.length * 0.95))] : 100;
+  });
+
   // ---- the card ----------------------------------------------------------------------------------------------------
   /** A set of swaps' cost in SOL per part: each swap's cost split by its parts' share (they add up to its cost). */
   function partsOfSwaps(list: Swap[]) {
@@ -246,6 +263,7 @@
 
   let gAt = 0;
   function onkey(e: KeyboardEvent) {
+    if (e.defaultPrevented) return;                                  // the table answered it
     const el = e.target as HTMLElement | null;
     if (e.metaKey || e.ctrlKey || e.altKey || ui.blocking > 0 || shell.signIn || shell.more || shell.search || shell.keys) return;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
@@ -416,10 +434,29 @@
   </Stage>
 
   {#if !failed}
-    <TradeTable rows={first ? [] : rows} selected={selSig} {jump} pendingSigs={pendingSet}
-      meta={first ? 'Reading' : empty ? 'None' : groupRow ? `${plural(rows.length, 'trade')} in ${groupLabel(groupRow.key)}, newest first` : `${plural(rows.length, 'trade')}, newest first`}
-      empty={first ? 'Trades appear here as they are read.' : `No trades ${periodWords(shell.period)}.`}
-      onpick={(x) => pick(x, 'row')} onopen={(x) => { pick(x, 'row'); setClose(true); }} />
+    <div class="trades">
+      <Table title="Your trades" label="Your trades" columns={TRADE_COLS} rows={first ? [] : rows} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null} {jump}
+        meta={first ? 'Reading' : empty ? 'None' : groupRow ? `${plural(rows.length, 'trade')} in ${groupLabel(groupRow.key)}, newest first` : `${plural(rows.length, 'trade')}, newest first`}
+        empty={first ? 'Trades appear here as they are read.' : `No trades ${periodWords(shell.period)}.`}
+        page={100} noun="trade" fixed hideOnPhone={['size', 'ex', 'bar']} rowClass={(r) => (isPriced(r) ? undefined : 'out')}
+        attribution={rows.length > 0 && !first} onselect={(x, via) => pick(x, via === 'key' ? 'key' : 'row')} onopen={(x) => { pick(x, 'row'); setClose(true); }}>
+        {#snippet cell(c, r)}
+          {@const wait = pendingSet?.has(r.signature) || r.status === 'pending'}
+          {@const out = !isPriced(r)}
+          {#if c.key === 'when'}{when(r.at)}
+          {:else if c.key === 'trade'}{sideWord(r)} {symbolOf(r)}
+          {:else if c.key === 'size'}{r.size_sol == null ? '' : `${num(r.size_sol, 2)} SOL`}
+          {:else if c.key === 'ex'}<span class="ex" title={exchangeOf(r)}>{exchangeOf(r)}</span>
+          {:else if c.key === 'bar'}
+            {#if wait}<span class="muted">Being checked</span>
+            {:else if out}<span class="muted">Not counted</span>
+            {:else}<CostBar impact={r.impact_bps} timing={r.timing_bps} fees={r.fees_bps} joined={r.impact_timing_joined} max={maxBps} width="100%" />{/if}
+          {:else if c.key === 'cost'}{#if wait}<span class="ring" role="img" aria-label="Being checked"></span>{:else if !out}<span class="is-tare">{num(r.cost_sol, 3)} SOL</span>{/if}
+          {:else if c.key === 'pct'}{#if !out && !wait}{pct(r.cost_bps)}{/if}{/if}
+        {/snippet}
+        {#snippet foot()}{rows.length && !first ? 'Click a row to see that trade.' : ''}{/snippet}
+      </Table>
+    </div>
   {/if}
 
   {#snippet aside()}
@@ -452,5 +489,10 @@
   .well-msg .err { max-width: 64ch; }
   .err p { margin: 4px 0 10px; }
   .err-t { margin: 0; }
-  @media (width < 1024px) { .well-msg { padding: 16px 56px 0 16px; } }
+  .trades :global(.ex) { display: block; overflow: hidden; text-overflow: ellipsis; }
+  @media (width < 1024px) {
+    .well-msg { padding: 16px 56px 0 16px; }
+    .trades :global(th), .trades :global(td) { padding: 0 8px; }
+    .trades :global(td:first-child) { font-size: var(--text-small); }
+  }
 </style>
