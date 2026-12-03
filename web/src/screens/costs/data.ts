@@ -4,6 +4,7 @@
  */
 import { api, seg, withShare, type CostGroup, type CostTotals, type Costs, type Grade, type Swap, type SwapDetail, type Wallet } from '../../lib/api';
 import { num, short } from '../../lib/format';
+import type { HelpKey } from '../../lib/copy/help';
 
 export type { Grade, SizeBand, Costs, Swap, SwapDetail, TradePoint } from '../../lib/api';
 export type Totals = CostTotals;
@@ -19,7 +20,8 @@ export function rangeQuery(w: Wallet | null, period: Period): string {
   const from = new Date(to.getTime() - (period === 'week' ? 7 : 1) * 86400e3);
   return `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
 }
-export const periodWords = (p: Period) => (p === 'day' ? 'in the last day' : p === 'week' ? 'in the last week' : 'this month');
+/** One phrase per period choice, the same on every screen (PRODUCT-VOICE section 3). */
+export const periodWords = (p: Period) => (p === 'day' ? 'in the last day' : p === 'week' ? 'in the last week' : 'in the last month');
 export const periodKicker = (p: Period) => (p === 'day' ? 'Last day' : p === 'week' ? 'Last week' : 'This month');
 
 const q = (...parts: string[]) => { const s = parts.filter(Boolean).join('&'); return s ? `?${s}` : ''; };
@@ -54,14 +56,32 @@ export const SURE: Record<Grade, { word: string; tone: 'ok' | 'muted' | 'warning
 };
 export const isGrade = (g: unknown): g is Grade => g === 'A' || g === 'B' || g === 'C';
 
+/** The cost parts in the term list's words (PRODUCT-VOICE section 7), in the order they are listed and drawn. */
 export const PART_WORDS = {
-  impact: 'Your size moved the price',
-  joined: 'Size and waiting, not told apart',
-  timing: 'Price moved while waiting',
-  fees: 'Fees and tips',
+  impact: 'Your trade size moved the price',
+  timing: 'The price moved before your trade landed',
+  joined: "Size or waiting, can't tell which",
+  fees: 'Network fees and tips',
 } as const;
+export const PART_ORDER = ['impact', 'timing', 'joined', 'fees'] as const;
+/**
+ * The help sentence for each part, until lib/copy/help.ts has the new labels: the old label's key (fees: the draft
+ * that does not claim the pool's fee is in it).
+ */
+export const PART_HELP: Record<keyof typeof PART_WORDS, HelpKey> = {
+  impact: 'Your size moved the price', timing: 'Price moved while waiting', joined: 'Size and waiting, not told apart', fees: 'wallet:Network fees and tips',
+};
 
-export const FEE_WORDS: Record<string, string> = { network: 'Network fee', priority: 'Priority fee', tip: 'Tip to the block maker', front_end: 'App fee' };
+export const FEE_WORDS: Record<string, string> = { network: 'Network fee', priority: 'Priority fee', tip: 'Tip', front_end: 'App fee' };
+
+/** Why trades could not be priced, as a sentence; the API's own words when Tare has none for the reason. */
+export function leftOutWords(r: { reason: string; words: string; count: number }): string {
+  const n = r.count === 1 ? '1 trade' : `${num(r.count)} trades`;
+  const why = r.reason === 'token_to_token'
+    ? `${r.count === 1 ? 'It' : 'They'} swapped one token straight for another, so there was no SOL or dollar price to compare.`
+    : `${r.words.charAt(0).toUpperCase()}${r.words.slice(1)}.`;
+  return `${n} could not be priced. ${why}`;
+}
 
 /** A token's name for a label; a missing or blank symbol falls back to the short mint. */
 export function symbolOf(x: { symbol: string | null; mint: string }): string {
@@ -72,9 +92,10 @@ export function symbolOf(x: { symbol: string | null; mint: string }): string {
 const ENT: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
 export const unescape = (v: string) => v.replace(/&(amp|lt|gt|quot|#39);/g, (m) => ENT[m]);
 export const sideWord = (x: { side: string }) => (x.side === 'buy' ? 'Buy' : 'Sell');
+/** The By exchange group key, as the API names it (its key for no exchange is "Unknown venue"; groupLabel words it). */
 export const venueOf = (x: Swap) => x.venue || 'Unknown venue';
 export const hourOf = (x: Swap) => `${String(new Date(x.at).getUTCHours()).padStart(2, '0')}:00`;
-export const exchangeOf = (x: Swap) => x.route_label || x.venue || 'Unknown venue';
+export const exchangeOf = (x: Swap) => x.route_label || x.venue || 'Exchange not known';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "30 Nov 13:17", in UTC. */
@@ -104,7 +125,8 @@ export function price(v: number | null | undefined): string {
 
 /** Share of the cost from size alone, as words for the lede. */
 export function shareWords(share: number): string {
-  return share > 0.55 ? 'More than half' : share > 0.45 ? 'Nearly half' : share > 0.3 ? 'About a third' : 'A small part';
+  return share > 0.85 ? 'Nearly all' : share > 0.7 ? 'About three quarters' : share > 0.58 ? 'About two thirds' : share > 0.45 ? 'About half'
+    : share > 0.3 ? 'About a third' : 'A small part';
 }
 
 /**

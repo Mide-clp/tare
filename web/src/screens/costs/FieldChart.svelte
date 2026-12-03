@@ -8,19 +8,21 @@
 <script lang="ts">
   import { num } from '../../lib/format';
   import { pct } from '../../lib/format';
+  import { pct as pctFig } from '../figures';
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { lin, log, logTicks, ladderBelow, ladderAbove, bpsStep, px, firstView, reduced } from './chart';
   import type { SizeBand } from './data';
 
   export type FieldPoint = { id: number; sig: string; size: number; bps: number; title: string };
-  let { points, bands, selected = null, zoom = 1, rider = null, pendingNote = null, showLine = true, onpick, onrider }: {
+  let { points, bands, selected = null, zoom = 1, rider = null, pendingNote = null, showLine = true, hint, onpick, onrider }: {
     points: FieldPoint[]; bands: SizeBand[]; selected?: string | null; zoom?: number; rider?: number | null;
-    pendingNote?: string | null; showLine?: boolean; onpick: (sig: string) => void; onrider: (size: number, done: boolean) => void;
+    pendingNote?: string | null; showLine?: boolean; hint?: string; onpick: (sig: string) => void; onrider: (size: number, done: boolean) => void;
   } = $props();
 
   let w = $state(0), h = $state(0);
   const narrow = $derived(w < 600);
-  const m = $derived(narrow ? { l: 44, r: 52, t: 24, b: 44 } : { l: 60, r: 64, t: 24, b: 46 });
+  // The top margin holds the hint ("Click a dot to see that trade") above the plot, clear of the ticks and the tools.
+  const m = $derived(narrow ? { l: 44, r: 52, t: hint ? 52 : 24, b: 44 } : { l: 60, r: 64, t: hint ? 40 : 24, b: 46 });
   const box = $derived({ x: m.l, y: m.t, w: Math.max(10, w - m.l - m.r), h: Math.max(10, h - m.t - m.b) });
 
   const sizes = $derived(points.map((p) => p.size));
@@ -72,6 +74,10 @@
     t.addEventListener('pointerup', up as EventListener);
   }
   const flagW = (s: string) => s.length * 6.6 + 14;
+  // The size axis steps by about twice each time; the title says so where it fits (about 6.2 px a character at 12 px,
+  // plus the mark's 24 px before it).
+  const LONG = 'Trade size, SOL (each step is about twice the last)';
+  const sizeTitle = $derived(box.w >= LONG.length * 6.2 + 32 ? LONG : 'Trade size, SOL');
 </script>
 
 <div class="fill" bind:clientWidth={w} bind:clientHeight={h}>
@@ -83,7 +89,7 @@
         <text x={box.x - 10} y={y(v) + 4} text-anchor="end">{pct(v, yDec)}</text>
       {/each}
       {#each xTicks as t (t)}<text x={x(t)} y={box.y + box.h + 20} text-anchor="middle">{num(t, t < 1 ? (t < 0.1 ? 2 : 1) : 0)}</text>{/each}
-      <text class="ax-unit" x={box.x + box.w} y={h - 4} text-anchor="end">Trade size, SOL</text>
+      <text class="ax-unit" x={box.x + box.w} y={h - 4} text-anchor="end">{sizeTitle}</text>
       <text class="ax-unit" x={box.x - 10} y={box.y - 10} text-anchor="end">Cost</text>
 
       <g clip-path="url(#costs-field-clip)">
@@ -106,7 +112,7 @@
           <path class="head" d="M{rx - 5} {box.y + box.h + 1}H{rx + 5}L{rx} {box.y + box.h - 7}Z" />
           <g class="flag"><rect x={rx - flagW(sl) / 2} y={box.y + box.h + 6} width={flagW(sl)} height="20" rx="4" /><text x={rx} y={box.y + box.h + 20} text-anchor="middle">{sl}</text></g>
           {#if b?.median_bps != null}
-            {@const pl = pct(b.median_bps)}
+            {@const pl = pctFig(b.median_bps)}
             {@const fx = Math.max(2, box.x - 6 - flagW(pl))}
             <line class="ln-ref" x1={box.x} x2={rx} y1={px(y(b.median_bps))} y2={px(y(b.median_bps))} />
             <g class="flag"><rect x={fx} y={y(b.median_bps) - 10} width={flagW(pl)} height="20" rx="4" /><text x={fx + flagW(pl) / 2} y={y(b.median_bps) + 4} text-anchor="middle">{pl}</text></g>
@@ -118,7 +124,7 @@
       {#if sel && sel.size <= xHi * 1.02}
         {@const sx = x(sel.size)}
         {@const sy = y(sel.bps)}
-        {@const yl = pct(sel.bps)}
+        {@const yl = pctFig(sel.bps)}
         {@const xl = `${num(sel.size, 2)} SOL`}
         <line class="xh-line" x1={px(sx)} x2={px(sx)} y1={box.y} y2={box.y + box.h} />
         <line class="xh-line" x1={box.x} x2={box.x + box.w} y1={px(sy)} y2={px(sy)} />
@@ -128,9 +134,10 @@
         <circle class="dot-ring" cx={sx} cy={sy} r="9" />
         <circle class="dot is-cost" cx={sx} cy={sy} r="5" />
       {/if}
+      {#if hint && !sel}<text class="lbl-m hint" x={narrow ? box.x : box.x + box.w / 2} y={narrow ? 20 : 22} text-anchor={narrow ? 'start' : 'middle'}>{hint}</text>{/if}
       {#if pendingNote}<text class="lbl-m" x={box.x + box.w - 8} y={box.y + 18} text-anchor="end">{pendingNote}</text>{/if}
     </svg>
-    <ChartMark label="Trade size, SOL" x={box.x + box.w} y={h - 4} before side="bottom" />
+    <ChartMark label={sizeTitle} key="Trade size, SOL" x={box.x + box.w} y={h - 4} before side="bottom" />
     <ChartMark label="Cost" x={box.x - 10} y={box.y - 10} />
     {#if showLine && line.first}<ChartMark label="Your typical cost" kind="legend" x={line.first.x + 8} y={line.first.y - 10} anchor="start" />{/if}
   {/if}

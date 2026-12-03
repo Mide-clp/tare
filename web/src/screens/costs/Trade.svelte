@@ -12,22 +12,29 @@
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import { num, short, MINUS } from '../../lib/format';
-  import { pct, solD, partWords } from '../figures';
-  import { FEE_WORDS, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
+  import { pct, solD } from '../figures';
+  import { FEE_WORDS, PART_HELP, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
 
   let { swap, detail, error = null, onclose: onmoment }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void } = $props();
   const x = $derived(detail?.swap ?? swap);
   const priced = $derived(x.status === 'priced' && x.cost_bps != null);
   const w = $derived(weigh(x));
   const unitOf = (u: string) => (u === 'USD' ? 'USD' : u);
-  const parts = $derived.by(() => {
+  // The split in the term list's order. A price move in the trade's favour is not a bare negative row: it is said in
+  // words under the rows (yourWay).
+  const all = $derived.by(() => {
     const s = detail?.split;
     if (!s) return [];
     return s.joined
       ? [['joined', s.impact_sol + s.timing_sol], ['fees', s.fees_sol]] as const
       : [['impact', s.impact_sol], ['timing', s.timing_sol], ['fees', s.fees_sol]] as const;
   });
-  const planHref = $derived(`#/planner?token=${encodeURIComponent(symbolOf(x))}&size=${x.size_sol == null ? '' : +x.size_sol.toPrecision(3)}`);
+  const parts = $derived(all.filter(([k, v]) => !(k === 'timing' && v < 0)));
+  const yourWay = $derived(-(all.find(([k, v]) => k === 'timing' && v < 0)?.[1] ?? 0));
+  // One rule for this trade's figures: the cost's decimals (3 under 1 SOL), its parts at the same decimals.
+  const d = $derived(solD(x.cost_sol));
+  const tokenParam = $derived(x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
+  const planHref = $derived(`#/planner?token=${encodeURIComponent(tokenParam)}&size=${x.size_sol == null ? '' : +x.size_sol.toPrecision(3)}&side=${x.side}`);
   const network = $derived(detail?.fees.find((f) => f.kind === 'network'));
   const signed = (v: number, d: number) => (v < 0 ? `${MINUS}${num(-v, d)}` : num(v, d));
 </script>
@@ -37,7 +44,7 @@
     <h2 class="slip-t">
       <span>{sideWord(x)} {symbolOf(x)}</span>
       {#if priced && isGrade(x.grade)}<span title={SURE[x.grade].why}><StateChip tone={SURE[x.grade].tone} icon={SURE[x.grade].icon}>{SURE[x.grade].word}</StateChip></span>{/if}
-      {#if x.status === 'left_out'}<StateChip tone="muted">Not counted</StateChip>{/if}
+      {#if x.status === 'left_out'}<StateChip tone="muted">Could not be priced</StateChip>{/if}
     </h2>
     {#if x.size_sol != null}<p class="slip-sub">{num(x.size_sol, 2)} SOL</p>{/if}
   </header>
@@ -46,7 +53,7 @@
     <p class="err-line" role="alert">{error}</p>
   {:else if x.status === 'left_out'}
     <section class="blk">
-      <p class="ink">Not counted: {x.left_out_words ?? 'no fair price to compare it with'}.</p>
+      <p class="ink">Could not be priced: {x.left_out_words ?? 'no fair price to compare it with'}.</p>
       {#if detail?.grade_reason}<p>{detail.grade_reason}</p>{/if}
     </section>
     <dl class="rows">
@@ -58,7 +65,7 @@
   {:else}
     <div class="gtn">
       <div class="gtn-r"><span class="gtn-l">You got<HelpMark label="You got" kind="figure" /></span>{#if w}<Fig value={w.net} d={amountD(w.net)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
-      <div class="gtn-r gtn-t"><span class="gtn-l">Cost<HelpMark label="Cost" kind="figure" /></span><Fig value={x.cost_sol} d={4} unit="SOL" /></div>
+      <div class="gtn-r gtn-t"><span class="gtn-l">Cost<HelpMark label="Cost" kind="figure" /></span><Fig value={x.cost_sol} {d} unit="SOL" /></div>
       <div class="gtn-r gtn-n"><span class="gtn-l">Of the trade<HelpMark label="Of the trade" kind="figure" /></span><span class="fig">{pct(x.cost_bps)}</span></div>
     </div>
     <section class="blk split">
@@ -66,17 +73,18 @@
       <dl class="rows">
         {#if detail}
           {#each parts as [k, v] (k)}
-            <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" />{#if v < 0}<span class="fav">in your favour</span>{/if}</dt><dd><span class="fig"><span class="fig-v">{signed(v, dFor(v, 4))}</span><span class="fig-u"> SOL</span></span></dd></div>
+            <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" key={PART_HELP[k]} />{#if v < 0}<span class="fav">in your favour</span>{/if}</dt><dd><span class="fig"><span class="fig-v">{signed(v, dFor(v, d))}</span><span class="fig-u"> SOL</span></span></dd></div>
           {/each}
+          {#if yourWay > 0}<div class="rows-r way"><dt>The price moved <span class="fig">{num(yourWay, d)} SOL</span> your way before your trade landed.</dt><dd></dd></div>{/if}
         {:else}
           <div class="rows-r"><dt>Working out the split</dt><dd><Fig value={null} /></dd></div>
         {/if}
-        <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={x.cost_sol} d={4} unit="SOL" /></dd></div>
+        <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={x.cost_sol} {d} unit="SOL" /></dd></div>
       </dl>
     </section>
     <div class="btn-row">
-      <Button glyph="scan-search" onclick={onmoment}>See the moment</Button>
-      <Button glyph="arrow-right" href={planHref}>Plan this size</Button>
+      <Button glyph="scan-search" onclick={onmoment}>See the price around this trade</Button>
+      <Button glyph="arrow-right" href={planHref}>Plan a trade this size</Button>
     </div>
     {#if detail}
       <Disclosure summary="How sure is this?">
@@ -84,14 +92,15 @@
         <dl class="rows">
           <div class="rows-r"><dt>Your price<HelpMark label="Your price" kind="figure" /></dt><dd>{price(x.swap_price)} {unitOf(x.price_unit)}</dd></div>
           <div class="rows-r"><dt>Fair price<HelpMark label="Fair price" kind="figure" /></dt><dd>{price(x.fair_price)} {unitOf(x.price_unit)}</dd></div>
-          {#if detail.median_bps != null}<div class="rows-r"><dt>Trades your size, typical cost<HelpMark label="Trades your size, typical cost" kind="figure" /></dt><dd>{pct(detail.median_bps)}</dd></div>{/if}
-          <div class="rows-r"><dt>Trades your size compared<HelpMark label="Trades your size compared" kind="figure" /></dt><dd>{num(detail.comparables.length)}</dd></div>
+          {#if detail.median_bps != null && detail.median_bps >= 0}<div class="rows-r"><dt>Trades your size, typical cost<HelpMark label="Trades your size, typical cost" kind="figure" /></dt><dd>{pct(detail.median_bps)}</dd></div>
+          {:else if detail.median_bps != null}<p class="note">Trades your size usually got a better price than the fair price here.</p>{/if}
+          <div class="rows-r"><dt>Other trades of about your size<HelpMark label="Other trades of about your size" kind="figure" key="costs:Trades your size compared" /></dt><dd>{num(detail.comparables.length)}</dd></div>
         </dl>
       </Disclosure>
       <Disclosure summary="Fees and tips, line by line">
         <dl class="rows">
           {#each detail.fees as f (f.kind)}
-            <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}<HelpMark label={FEE_WORDS[f.kind] ?? f.kind} kind="figure" /></dt><dd><Fig value={f.sol} d={6} unit="SOL" /></dd></div>
+            <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}<HelpMark label={FEE_WORDS[f.kind] ?? f.kind} kind="figure" /></dt><dd>{#if f.sol}<Fig value={f.sol} d={6} unit="SOL" />{:else}<span class="muted">none</span>{/if}</dd></div>
           {/each}
         </dl>
         <p class="note">{detail.pool_fee_note}</p>
@@ -108,13 +117,10 @@
         {/if}
         <p class="note">{detail.other_pools_note}</p>
       </Disclosure>
-      <Disclosure summary="Proof">
+      <Disclosure summary="Check it yourself">
         <dl class="rows">
-          {#if detail.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" /></dt><dd>{#if detail.explorer.pool}<a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noopener noreferrer" title={detail.pool.address}>{short(detail.pool.address)}</a>{:else}<span class="mono">{short(detail.pool.address)}</span>{/if}</dd></div>{/if}
+          {#if detail.pool && detail.explorer.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" /></dt><dd><a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noopener noreferrer" title={detail.pool.address}>{short(detail.pool.address)}</a></dd></div>{/if}
           <div class="rows-r"><dt>Trade<HelpMark label="Trade" kind="figure" /></dt><dd><a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noopener noreferrer" title={x.signature}>{short(x.signature)}</a></dd></div>
-          {#each detail.snapshots.slice(0, 2) as s (s.hash)}
-            <div class="rows-r"><dt>Price record<HelpMark label="Price record" kind="figure" /></dt><dd><span class="mono" title={s.hash}>{short(s.hash)}</span></dd></div>
-          {/each}
         </dl>
         <CoinGeckoAttribution variant="compact" />
       </Disclosure>
@@ -126,6 +132,7 @@
   .split { margin-top: 16px; }
   .bar { padding: 0 0 8px; display: flex; }
   .bar :global(.cbar) { flex: 1; }
+  .way dt { color: var(--fg-muted); white-space: normal; }
   .fav { font-size: var(--text-caption); color: var(--fg-faint); margin-left: 4px; }
   .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
   .err-line { color: var(--danger); font-size: var(--text-small); }
