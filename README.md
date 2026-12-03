@@ -137,6 +137,30 @@ before first paint.
 Screen-level commands for search go through `addCommands(heading, items)` from `src/lib/commands.svelte.ts`. Call
 it in the screen and return its remover from an `$effect` so the commands leave with the screen.
 
+### Help marks
+
+The help words live in `web/src/lib/copy`. They are ported word for word from the designer's
+`docs/design/prototype/js/copy.js`, and `docs/design/HELP.md` lists them. `glossary.ts` holds the glossary
+(`WORDS`, `TERMS`, `termOf`). `help.ts` holds `HELP`, a map from key to `[sentence, glossary word or null]`, plus
+`helpKey(label, screen, kind)`. That function finds a label's key the way copy.js does: `screen:kind:Label`, then
+`screen:Label`, then `kind:Label`, then `Label`, then the patterns for labels that carry a figure. It returns
+nothing for data values. `App.svelte` hands the entries to the platform's `setHelp`, and the platform's `InfoTip`
+draws each tip. A tip's glossary link (`#/guide?term=<word>`) opens All terms (`shell.terms`) at that word.
+Entries at the end of `help.ts` marked `// draft: awaiting designer` are Tare's own sentences. Replace each one when
+HELP.md gives it a sentence.
+
+To add help to a label, give it a sentence in `help.ts` (a draft if the designer has none), then place it:
+
+- `HelpMark label="..." kind="heading|figure|legend"` puts the (?) mark after a heading, a figure's label or a
+  legend entry.
+- `HelpTerm` makes a word dotted, for column heads and status words.
+- `ChartMark` places a mark beside an SVG chart's axis or legend text.
+
+Each looks its key up from the label and the screen in view, takes `key` to name another one, and draws nothing
+when there is no sentence. Some shared parts mark themselves. `Table` marks its column heads and its `title`.
+`StateChip` marks its word, except inside a table or a control. `CostCard` marks its parts. `Stage` marks its
+`legend`. `DetailPanel` and `CostCard`'s hero take an explicit `help` key. Pass `help={null}` to leave a label plain.
+
 ## Still to write
 
 Setup steps, `.env.example`, two to four screenshots, and the sections "How CoinGecko API is used" and "How Solana is used" are written when the code exists (milestone M11 in docs/PLAN.md).
