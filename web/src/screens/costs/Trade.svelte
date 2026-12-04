@@ -12,7 +12,7 @@
   import StateChip from '../../lib/components/StateChip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
-  import { num, plural, short, usd, THIN } from '../../lib/format';
+  import { num, plural, short, sol, usd, THIN } from '../../lib/format';
   import { FEE_WORDS, PART_HELP, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
 
   let { swap, detail, error = null, onclose: onmoment, canPlan = true }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void; canPlan?: boolean } = $props();
@@ -43,8 +43,25 @@
   const rows = $derived(parts.map(([k, v], i) => ({ k, v, w: pw[i] })).filter((p) => Math.round(Math.abs(p.v) * 10 ** d) !== 0 && !/^[0.,]+$/.test(p.w)));
   const tokenParam = $derived(x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
   const planHref = $derived(`#/planner?token=${encodeURIComponent(tokenParam)}&size=${x.size_sol == null ? '' : +x.size_sol.toPrecision(3)}&side=${x.side}`);
-  const network = $derived(detail?.fees.find((f) => f.kind === 'network'));
+  const feeSum = $derived((detail?.fees ?? []).reduce((a, f) => a + f.sol, 0));
+  // One reason per panel (product review 4, B3), the plainer one when the API has it.
+  const reasonWords = $derived(x.left_out_reason === 'call_budget' ? 'Not checked yet: this report used its price checks for now. Signing in checks the rest.'
+    : x.left_out_reason === 'too_small' ? 'Under 0.01 SOL. Rounding in the token and the pool outweighs the price, so Tare gives this trade no price cost. Its fees still count.'
+    : detail?.grade_reason ? detail.grade_reason : `${(x.left_out_words ?? 'no fair price to compare it with').replace(/^./, (c) => c.toUpperCase())}.`);
 </script>
+
+{#snippet feeList()}
+  {#if detail}
+    <Disclosure summary="Fees and tips, line by line">
+      <dl class="rows">
+        {#each detail.fees as f (f.kind)}
+          <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}<HelpMark label={FEE_WORDS[f.kind] ?? f.kind} kind="figure" />{#if f.source}<span class="src">{f.source}</span>{/if}</dt><dd>{#if f.sol}<Fig value={f.sol} d={6} unit="SOL" />{#if solUsd}<span class="muted">, {f.sol * solUsd < 0.005 ? 'under $0.01' : usd(f.sol * solUsd, 2)}</span>{/if}{:else}<span class="muted">none</span>{/if}</dd></div>
+        {/each}
+      </dl>
+      <p class="note">{detail.pool_fee_note}</p>
+    </Disclosure>
+  {/if}
+{/snippet}
 
 <div class="rise">
   <header class="slip-head">
@@ -53,20 +70,20 @@
       {#if priced && isGrade(x.grade)}<span title={SURE[x.grade].why}><StateChip tone={SURE[x.grade].tone} icon={SURE[x.grade].icon}>{SURE[x.grade].word}</StateChip></span>{/if}
       {#if x.status === 'left_out'}<StateChip tone="muted">{x.left_out_reason === 'call_budget' ? 'Not checked yet' : x.left_out_reason === 'too_small' ? 'Too small to measure' : 'Could not be priced'}</StateChip>{/if}
     </h2>
-    {#if x.size_sol != null}<p class="slip-sub">{num(x.size_sol, 2)} SOL</p>{/if}
+    {#if x.size_sol != null}<p class="slip-sub">{x.size_sol < 0.01 ? 'under 0.01 SOL' : `${num(x.size_sol, 2)} SOL`}</p>{/if}
   </header>
 
   {#if error}
     <p class="err-line" role="alert">{error}</p>
   {:else if x.status === 'left_out'}
     <section class="blk">
-      <p class="ink">{x.left_out_reason === 'call_budget' ? 'Not checked yet: this report used its price checks for now. Signing in checks the rest.' : x.left_out_reason === 'too_small' ? 'Too small to measure: under 0.01 SOL, the token\'s smallest unit and the pool\'s rounding outweigh the price.' : `Could not be priced: ${x.left_out_words ?? 'no fair price to compare it with'}.`}</p>
-      {#if detail?.grade_reason}<p>{detail.grade_reason}</p>{/if}
+      <p class="ink">{reasonWords}</p>
     </section>
     <dl class="rows">
-      {#if x.size_sol != null}<div class="rows-r"><dt>Size<HelpMark label="Size" kind="figure" /></dt><dd><Fig value={x.size_sol} d={2} unit="SOL" /></dd></div>{/if}
-      <div class="rows-r"><dt>Network fee<HelpMark label="Network fee" kind="figure" /></dt><dd>{#if detail}<Fig value={network?.sol ?? 0} d={6} unit="SOL" />{:else}<Fig value={null} />{/if}</dd></div>
+      {#if x.size_sol != null}<div class="rows-r"><dt>Size<HelpMark label="Size" kind="figure" /></dt><dd>{#if x.size_sol < 0.01}under 0.01 SOL{:else}<Fig value={x.size_sol} d={2} unit="SOL" />{/if}</dd></div>{/if}
+      <div class="rows-r"><dt>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></dt><dd>{#if detail}{sol(feeSum)}{:else}<Fig value={null} />{/if}</dd></div>
     </dl>
+    {#if detail && detail.fees.length}{@render feeList()}{/if}
   {:else if x.status === 'pending'}
     <p class="note">Waiting for prices for this pool.</p>
   {:else}
@@ -105,14 +122,7 @@
           {:else if detail.median_bps != null}<p class="note">Other trades of about your size usually got a better price than the fair price here ({plural(detail.comparables.length, 'trade')}).</p>{/if}
         </dl>
       </Disclosure>
-      <Disclosure summary="Fees and tips, line by line">
-        <dl class="rows">
-          {#each detail.fees as f (f.kind)}
-            <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}<HelpMark label={FEE_WORDS[f.kind] ?? f.kind} kind="figure" /></dt><dd>{#if f.sol}<Fig value={f.sol} d={6} unit="SOL" />{#if solUsd}<span class="muted">, {f.sol * solUsd < 0.005 ? 'under $0.01' : usd(f.sol * solUsd, 2)}</span>{/if}{:else}<span class="muted">none</span>{/if}</dd></div>
-          {/each}
-        </dl>
-        <p class="note">{detail.pool_fee_note}</p>
-      </Disclosure>
+      {@render feeList()}
       <Disclosure summary="The same trade elsewhere">
         {#if detail.other_pools.length}
           <dl class="rows">
@@ -144,4 +154,5 @@
   .fav { font-size: var(--text-caption); color: var(--fg-faint); margin-left: 4px; }
   .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
   .err-line { color: var(--danger); font-size: var(--text-small); }
+  .src { display: block; font-size: 13px; line-height: 18px; color: var(--fg-muted); font-weight: 400; }
 </style>
