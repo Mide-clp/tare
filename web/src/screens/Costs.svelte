@@ -156,12 +156,15 @@
   const empty = $derived(!!t && t.swaps === 0 && !isReading);
   // every trade under 0.01 SOL: the lede says so; no card or chart of nothing (product review 3, A2)
   const allSmall = $derived(!!t && !t.priced && t.left_out > 0 && (costs?.left_out_by_reason.find((r) => r.reason === 'too_small')?.count ?? 0) === t.left_out && !isReading);
+  // A fee line that is zero says it was looked for (review 5, D5; HANDOFF 5 Dec).
+  const NONE_WORDS: Record<string, string> = { bot: 'No trading app was paid on these trades.', failed: 'No transaction failed in this period.', tips: 'No tips were paid.', network: 'No network fees were paid.' };
   // The full cost's fee lines (F18), in the term list's order, with where each was read.
   const feeLines = $derived<CostLineIn[]>((t?.lines ?? []).filter((l) => (FEE_LINES as readonly string[]).includes(l.key))
-    .map((l): CostLineIn => ({ key: l.key, label: LINE_WORDS[l.key], value: l.sol, source: l.source ? (you ? l.source.replace(/^A trading app/, 'Your trading app') : l.source) : undefined }))
+    .map((l): CostLineIn => (l.sol > 0 ? { key: l.key, label: LINE_WORDS[l.key], value: l.sol, source: l.source ? (you ? l.source.replace(/^A trading app/, 'Your trading app') : l.source) : undefined }
+      : { key: l.key, label: LINE_WORDS[l.key], value: 0, none: true, source: NONE_WORDS[l.key] }))
     // Trading app fees always shows, and Failed transactions for the whole wallet, so a reader knows they were counted.
-    .concat(t?.lines && !t.lines.some((l) => l.key === 'bot') ? [{ key: 'bot', label: LINE_WORDS.bot, value: 0, none: true, source: 'No trading app was paid on these trades.' }] : [])
-    .concat(t?.lines && !t.lines.some((l) => l.key === 'failed') ? [{ key: 'failed', label: LINE_WORDS.failed, value: 0, none: true, source: 'No transaction failed in this period.' }] : [])
+    .concat(t?.lines && !t.lines.some((l) => l.key === 'bot') ? [{ key: 'bot', label: LINE_WORDS.bot, value: 0, none: true, source: NONE_WORDS.bot }] : [])
+    .concat(t?.lines && !t.lines.some((l) => l.key === 'failed') ? [{ key: 'failed', label: LINE_WORDS.failed, value: 0, none: true, source: NONE_WORDS.failed }] : [])
     .sort((a, b) => FEE_LINES.indexOf(a.key as never) - FEE_LINES.indexOf(b.key as never)));
   // The count names what it counts (cross-check 1): "Your 147 trades" only when every trade was measured; a failed
   // transaction is never a trade.
