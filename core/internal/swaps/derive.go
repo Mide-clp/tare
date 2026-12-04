@@ -7,6 +7,7 @@
 package swaps
 
 import (
+	"encoding/binary"
 	"encoding/json"
 	"math/big"
 	"sort"
@@ -126,6 +127,16 @@ type Facts struct {
 	Entries     []Entry
 	SOLDelta    int64 // the wallet's lamport change, fees included
 	SOLAfter    int64 // the wallet's lamports after the transaction; -1 when unknown
+	// Payments are the SOL the wallet sent, inside a trade, to accounts
+	// outside the trade (trading-app fees and tips to sending services, F18).
+	// They are out of the swap's quote and in its FrontEndFee.
+	Payments []Payment
+}
+
+// Payment is SOL sent to one account outside the trade.
+type Payment struct {
+	Account  string
+	Lamports int64
 }
 
 // Derive reads one getTransaction result for wallet.
@@ -190,10 +201,34 @@ func Derive(raw json.RawMessage, wallet string, labels ledger.Labels) (*Facts, e
 		return f, nil
 	}
 
-	d := ledger.Decoder{Labels: labels}
-	rows, err := d.Decode(raw, wallet, ledger.LedgerFromHistory)
+	paid := paidOut(tx, wi, labels)
+	rows, err := decodeWith(raw, wallet, labels, paid)
 	if err != nil {
 		return nil, err
+	}
+	// A payment as large as half the trade is the trade itself (or a
+	// transfer made alongside it), not a fee: decode again without it.
+	if len(paid) > 0 {
+		q := int64(0)
+		for _, r := range rows {
+			if r.QuoteMint == nil || *r.QuoteMint == WSOL || *r.QuoteMint == decode.Token2022NativeMint {
+				if n, err := strconv.ParseInt(abs(r.QuoteRaw), 10, 64); err == nil && n > q {
+					q = n
+				}
+			}
+		}
+		kept := map[string]int64{}
+		for a, lam := range paid {
+			if q > 0 && lam*2 < q {
+				kept[a] = lam
+			}
+		}
+		if len(kept) != len(paid) {
+			paid = kept
+			if rows, err = decodeWith(raw, wallet, labels, paid); err != nil {
+				return nil, err
+			}
+		}
 	}
 	var feeBase, feePrio, tip, fe, rent int64
 	haveFees := false
@@ -238,6 +273,7 @@ func Derive(raw json.RawMessage, wallet string, labels ledger.Labels) (*Facts, e
 				l.FeeBase, l.FeePriority, l.Tip, l.FrontEndFee, l.RentDelta = feeBase, feePrio, tip, fe, rent
 				first = false
 			}
+
 			f.Legs = append(f.Legs, l)
 			f.Entries = append(f.Entries, Entry{Kind: KindSwap, Mint: r.Mint, AmountRaw: r.TokenDelta, Decimals: dec, Venue: f.Route.Label()})
 		case ledger.LedgerTransferIn, ledger.LedgerTransferOut:
@@ -247,6 +283,16 @@ func Derive(raw json.RawMessage, wallet string, labels ledger.Labels) (*Facts, e
 			}
 			f.Entries = append(f.Entries, Entry{Kind: k, Mint: r.Mint, AmountRaw: r.TokenDelta, Decimals: dec,
 				Counterparty: tokenCounterparty(tx, r.Mint, wallet, r.TokenDelta)})
+		}
+	}
+	if len(f.Legs) > 0 && fe > 0 {
+		var keys []string
+		for a := range paid {
+			keys = append(keys, a)
+		}
+		sort.Strings(keys)
+		for _, a := range keys {
+			f.Payments = append(f.Payments, Payment{Account: a, Lamports: paid[a]})
 		}
 	}
 	if f.FeePayer {
@@ -276,6 +322,108 @@ func Derive(raw json.RawMessage, wallet string, labels ledger.Labels) (*Facts, e
 		}
 	}
 	return f, nil
+}
+
+// withPaid adds this transaction's outside payments to the known labels, so
+// the ledger decoder takes them out of the quote as front end fees.
+type withPaid struct {
+	base ledger.Labels
+	paid map[string]int64
+}
+
+func (w withPaid) Label(a string) (ledger.AddressLabel, bool) {
+	if _, ok := w.paid[a]; ok {
+		return ledger.LabelFrontEndFee, true
+	}
+	if w.base == nil {
+		return "", false
+	}
+	return w.base.Label(a)
+}
+
+func decodeWith(raw json.RawMessage, wallet string, labels ledger.Labels, paid map[string]int64) ([]ledger.LedgerRow, error) {
+	l := labels
+	if len(paid) > 0 {
+		l = withPaid{base: labels, paid: paid}
+	}
+	d := ledger.Decoder{Labels: l}
+	return d.Decode(raw, wallet, ledger.LedgerFromHistory)
+}
+
+// systemTransfer is the System Program's Transfer instruction.
+const systemTransfer = 2
+
+// paidOut finds SOL the wallet (the fee payer) sent to accounts outside the
+// trade: System transfers it signed at the top of the transaction, or that a
+// router program (one not in the venue table) made for it one level down.
+// Transfers an exchange's own program makes are the pool's fee, already in
+// the price, and are not looked at. Token accounts (wrapped SOL), the wallet
+// itself and labelled accounts (Jito's tip accounts) are skipped, and so is
+// an account that kept nothing (a temporary wrapped SOL account closed in
+// the same transaction). [Heuristic, checked on the preview's wallets, 4 Dec]
+func paidOut(tx *decode.Tx, wi int, labels ledger.Labels) map[string]int64 {
+	if wi != 0 || tx.Failed {
+		return nil
+	}
+	tok := map[int]bool{}
+	for _, b := range tx.Meta.PreTokenBalances {
+		tok[b.AccountIndex] = true
+	}
+	for _, b := range tx.Meta.PostTokenBalances {
+		tok[b.AccountIndex] = true
+	}
+	n := len(tx.Accounts)
+	if len(tx.Meta.PostBalances) < n {
+		n = len(tx.Meta.PostBalances)
+	}
+	if len(tx.Meta.PreBalances) < n {
+		n = len(tx.Meta.PreBalances)
+	}
+	sent := map[int]int64{}
+	take := func(ix decode.Ix) {
+		if ix.Program != ledger.SystemProgram || len(ix.Data) < 12 || len(ix.Accounts) < 2 {
+			return
+		}
+		if binary.LittleEndian.Uint32(ix.Data) != systemTransfer || ix.Accounts[0] != wi {
+			return
+		}
+		to := ix.Accounts[1]
+		if to == wi || to < 0 || to >= n || tok[to] {
+			return
+		}
+		if labels != nil {
+			if _, ok := labels.Label(tx.Accounts[to]); ok {
+				return
+			}
+		}
+		sent[to] += int64(binary.LittleEndian.Uint64(ix.Data[4:12]))
+	}
+	for oi, ix := range tx.Outer {
+		take(ix)
+		if ix.Program == ledger.SystemProgram {
+			continue
+		}
+		if _, known := venues.Programs[ix.Program]; known {
+			continue
+		}
+		for _, in := range tx.Inner[oi] {
+			if in.StackHeight == 2 {
+				take(in)
+			}
+		}
+	}
+	out := map[string]int64{}
+	for i, lam := range sent {
+		net := int64(tx.Meta.PostBalances[i]) - int64(tx.Meta.PreBalances[i])
+		if net <= 0 || lam <= 0 {
+			continue
+		}
+		if lam > net {
+			lam = net
+		}
+		out[tx.Accounts[i]] += lam
+	}
+	return out
 }
 
 func tipsPaid(tx *decode.Tx, wi int, labels ledger.Labels) int64 {

@@ -233,6 +233,11 @@ func serve(ctx context.Context) error {
 	if e == nil {
 		return errors.New("no CoinGecko key and no replay set: nothing to show")
 	}
+	if cfg.Mode == "live" {
+		if err := e.Rederive(ctx); err != nil {
+			log.Printf("derive stored trades again: %v", err)
+		}
+	}
 
 	wake := make(chan struct{}, 1)
 	poke := func() {

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mide-clp/tare/internal/chain"
+	"github.com/mide-clp/tare/internal/store"
 	"github.com/mide-clp/tare/internal/swaps"
 )
 
@@ -273,6 +274,9 @@ func (e *Engine) storeTx(ctx context.Context, id int64, addr string, s chain.Sig
 			}
 		}
 	}
+	if err := insertPayments(ctx, tx, e.Hash, id, f); err != nil {
+		return err
+	}
 	router := ""
 	if f.Route.Router != "" {
 		router = f.Route.Router
@@ -298,6 +302,26 @@ func (e *Engine) storeTx(ctx context.Context, id int64, addr string, s chain.Sig
 		}
 	}
 	return tx.Commit(ctx)
+}
+
+// insertPayments stores the transaction's outside payments (F18).
+func insertPayments(ctx context.Context, tx pgx.Tx, h store.Hasher, id int64, f *swaps.Facts) error {
+	for _, p := range f.Payments {
+		if _, err := tx.Exec(ctx, `insert into payments (wallet_id, signature, account_hash, account_short, lamports, block_time)
+			values ($1, $2, $3, $4, $5, $6) on conflict do nothing`,
+			id, f.Signature, h.Hash(p.Account), Short(p.Account), p.Lamports, f.BlockTime); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Short is an address's first and last four characters.
+func Short(a string) string {
+	if len(a) <= 10 {
+		return a
+	}
+	return a[:4] + "…" + a[len(a)-4:]
 }
 
 // errUndecodable marks a transaction the decoder refused.

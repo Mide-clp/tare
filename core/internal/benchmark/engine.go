@@ -17,7 +17,7 @@ import (
 )
 
 // EngineVersion is stored with every benchmark row.
-const EngineVersion = "fp-bench-4"
+const EngineVersion = "fp-bench-5"
 
 // Swap is one priced leg of a wallet's transaction.
 type Swap struct {
