@@ -24,7 +24,7 @@ services:
 
   app:
     build: .
-    image: ${TARE_IMAGE:-tare:local}
+    image: ${TARE_IMAGE:-${TARE_COMPOSE_PROJECT:-tare}:local}
     depends_on:
       postgres:
         condition: service_healthy
