@@ -188,7 +188,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 		kind, source string
 		l            int64
 	}{
-		{"bot", "A trading bot took this for placing the trade. From Solana.", bot},
+		{"bot", "The trading app this trade went through took this. From Solana.", bot},
 		{"tip", "Paid so the trade landed sooner. From Solana.", lam.Tip + outTips},
 		{"network", "Solana's fee for every transaction. From Solana.", lam.Base},
 		{"priority", "Paid to Solana's validators to land the trade sooner. From Solana.", lam.Prio},

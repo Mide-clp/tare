@@ -12,7 +12,7 @@
   import Result from './Result.svelte';
   import { dateLong, num, plural, signed, sol, THIN, usd } from '../../lib/format';
   import type { Costs, Summary, Wallet } from '../../lib/api';
-  import { clock, closedWords, dOf, feeWord, feesTogether, KIND_WORDS, sign, stateWord, type TokenRow } from './data';
+  import { clock, closedWords, dOf, feeWord, feesTogether, walletFees, KIND_WORDS, sign, stateWord, type TokenRow } from './data';
 
   type Who = Summary['by_counterparty'][number];
   type Fee = Summary['fees'][number];
@@ -28,7 +28,7 @@
     const s = t.impact_sol / t.cost_sol;
     return s > 0.55 ? 'More than half' : s > 0.4 ? 'Nearly half' : s > 0.25 ? 'About a third' : null;
   });
-  const feeSum = $derived((sum?.fees ?? []).reduce((a, f) => a + f.sol, 0));
+  const feeSum = $derived(walletFees(sum, costs).reduce((a, f) => a + f.sol, 0));
   const left = $derived(tokens.filter((t) => !t.counted));
   const heldUsd = (t: TokenRow) => {
     if (t.mark_usd == null || !t.qty || t.decimals == null) return null;
@@ -88,7 +88,7 @@
       <dl class="rows blk">
         <div class="rows-r"><dt>Came in<HelpMark label="Came in" kind="figure" /></dt><dd><Fig value={sum.totals.sol_in} unit="SOL" /></dd></div>
         <div class="rows-r"><dt>Went out<HelpMark label="Went out" kind="figure" /></dt><dd><Fig value={sum.totals.sol_out} unit="SOL" /></dd></div>
-        <div class="rows-r"><dt>Network fees and tips<HelpMark label="Network fees and tips" kind="figure" /></dt><dd><Fig>{sol(sum.totals.fees_sol + sum.totals.tips_sol)}</Fig></dd></div>
+        <div class="rows-r"><dt>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></dt><dd><Fig>{sol(sum.totals.fees_sol + sum.totals.tips_sol)}</Fig></dd></div>
         {#if sum.balance.length}<div class="rows-r is-total"><dt>Balance on {dateLong(sum.balance[sum.balance.length - 1].day + 'T00:00:00Z').replace(/ \d{4}$/, '')}</dt><dd><Fig value={sum.balance[sum.balance.length - 1].sol} unit="SOL" /></dd></div>{/if}
       </dl>
       {#if sum.largest.length}
@@ -126,7 +126,7 @@
       <p class="note">{fw.about}</p>
     {:else}
       {@render title(feesTogether(sum, costs), `Paid ${when}, all kinds together.`)}
-      <p class="note">You pay network fees and tips on every transaction, trade or not. A pool's own fee is inside the price you got, so it is not in this list.</p>
+      <p class="note">The same fees and tips What it cost counts. A pool's own fee is inside the price, so it is not in this list.</p>
       <p class="note">Pick a row to see one kind.</p>
     {/if}
   {:else if tab === 'who'}

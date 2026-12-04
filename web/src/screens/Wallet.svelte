@@ -8,7 +8,7 @@
   size). While the report is still being read it polls GET /api/wallets/{id} for its progress.
 -->
 <script lang="ts">
-  import { solD, partWords, sol } from '../lib/format';
+  import { solD, partWords, sol, walletName } from '../lib/format';
   import { untrack } from 'svelte';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
@@ -36,7 +36,7 @@
   import HelpMark from '../lib/components/HelpMark.svelte';
   import { MINUS, dayMonth, num, plural, signed, short, windowWords } from '../lib/format';
   import {
-    closedWords, dOf, feeWord, feesTogether, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
+    closedWords, dOf, feeWord, feesTogether, walletFees, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
     whenWords, type TokenRow,
   } from './wallet/data';
 
@@ -91,7 +91,7 @@
    *  3 Dec"), never a calendar month the period only touches. */
   const when = $derived(shell.period !== 'month' ? periodWords(shell.period)
     : whenWords(sum?.range ?? (wallet?.window_from && wallet?.window_to ? { from: wallet.window_from, to: wallet.window_to } : null)) || periodWords('month'));
-  const kicker = $derived([wallet?.label ?? (wallet?.demo ? 'Sample wallet' : wallet ? short(wallet.address) : null), sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
+  const kicker = $derived([wallet ? walletName(wallet) : null, sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
   const exportHref = $derived(wallet ? withShare(`/api/wallets/${seg(wallet.id)}/export.csv`) : '#/wallet');
 
   // ---- tokens: one row each, the way the API counts them --------------------------------------------------------
@@ -156,7 +156,7 @@
 
   const days = $derived(sum?.by_day ?? []);
   const day = $derived(dayKey ? days.findIndex((d) => d.day === dayKey) : -1);
-  const fees = $derived([...(sum?.fees ?? [])].filter((f) => f.count > 0 || f.sol > 0).sort((a, b) => b.sol - a.sol));
+  const fees = $derived(sum ? walletFees(sum, costs) : []);
   const who = $derived(sum?.by_counterparty ?? []);
   const keysOf = $derived(tab === 'token' ? tokens.map((t) => t.key) : tab === 'fees' ? fees.map((f) => f.kind) : tab === 'who' ? who.map((c) => c.counterparty) : []);
 
@@ -199,7 +199,8 @@
   })));
   const tokenSpan = $derived.by(() => { const v = tokens.filter((t) => t.counted).map((t) => t.result_sol!); return [Math.min(0, ...v), Math.max(0, ...v)]; });
   const feeRows = $derived<ChartRow[]>(fees.map((f) => ({
-    key: f.kind, label: feeWord(f.kind).name, bars: [{ a: 0, b: f.sol, cls: 'tp-fees' }], colA: num(f.count), colB: feeFig(f.sol), colBClass: 'cost',
+    key: f.kind, label: feeWord(f.kind).name, bars: f.sol ? [{ a: 0, b: f.sol, cls: 'tp-fees' }] : [], note: f.sol ? undefined : 'None in this period', noteShort: 'none',
+    colA: num(f.count), colB: f.sol ? feeFig(f.sol) : '', colBClass: 'cost',
     title: `${feeWord(f.kind).name}: ${sol(f.sol)}, ${plural(f.count, 'time')}`,
   })));
   const whoRows = $derived<ChartRow[]>(who.map((c) => ({
@@ -331,7 +332,7 @@
           picked={pick} onpick={(k) => setPick(k)} label="What each token made or lost" inkKey="wallet-token" rh={rowH(tokenRows.length)} empty="No token was bought or sold." />
       {:else if t === 'fees'}
         <RowsChart rows={feeRows} lo={0} hi={feeMax} fmtTick={feeTick} head="Kind" colA="Times" colB="Paid, SOL" colBShort="SOL" zero={false}
-          picked={pick} onpick={(k) => setPick(k)} label="Network fees and tips by kind" inkKey="wallet-fees" rh={rowH(feeRows.length)} empty="No network fees or tips were paid." />
+          picked={pick} onpick={(k) => setPick(k)} label="Fees and tips by kind" inkKey="wallet-fees" rh={rowH(feeRows.length)} empty="No fees or tips were paid." />
       {:else}
         <RowsChart rows={whoRows} lo={-whoSpan} hi={whoSpan} fmtTick={(v) => num(Math.abs(v), whoSpan < 5 ? 1 : 0)} head="Wallet" colA="Times" colB="What it is"
           picked={pick} onpick={(k) => setPick(k)} label="Who this wallet traded with" inkKey="wallet-who" rh={rowH(whoRows.length)} empty="No SOL moved to or from another wallet outside of trades." />
@@ -343,7 +344,7 @@
       {:else if view === 'error'}Nothing is shown rather than a guess. Try again.
       {:else if tab === 'flow'}<span class="lg"><i class="sw" style:background="var(--border-strong)"></i>SOL in<HelpMark label="SOL in" kind="legend" /></span><span class="lg"><i class="sw" style:background="var(--border)"></i>SOL out<HelpMark label="SOL out" kind="legend" /></span>{#if showBal}<span class="lg"><i class="sw" style:background="var(--fg)"></i>Balance at the end of each day<HelpMark label="Balance at the end of each day" kind="legend" /></span>{/if}
       {:else if tab === 'token'}What {W.s} made or lost on each token sold in full, in SOL. Bars to the right made money. <CoinGeckoAttribution variant="compact" />
-      {:else if tab === 'fees'}{W.S} paid <Fig>{feesTogether(sum, costs)}</Fig> in network fees and tips {when}. Each bar is one kind.
+      {:else if tab === 'fees'}Every fee and tip {W.s} paid on trades, by kind. Together <Fig>{feesTogether(sum, costs)}</Fig>.
       {:else}SOL this wallet sent to the left, SOL it got to the right, outside of trades. Tare keeps a scrambled code for each, never the address.{/if}
     {/snippet}
   </Stage>

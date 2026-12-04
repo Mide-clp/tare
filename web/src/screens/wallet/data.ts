@@ -9,7 +9,7 @@ import { MINUS, THIN, dayMonth, num, partWords, partsAt, short, sol, solD } from
 /** The network fees and tips together, at the decimals of What it cost's card for the same period (its parts follow
  *  its total), so the same total reads the same on both pages: "under 0.01 SOL" beside a 16.18 SOL card. */
 export function feesTogether(sum: Summary | null, costs: Costs | null): string {
-  const all = (sum?.fees ?? []).reduce((a, f) => a + f.sol, 0), card = costs?.totals?.cost_sol;
+  const all = walletFees(sum, costs).reduce((a, f) => a + f.sol, 0), card = costs?.totals?.cost_sol;
   return all === 0 || !card ? sol(all) : `${partWords(all, solD(card))}${THIN}SOL`;
 }
 
@@ -53,11 +53,27 @@ export const STATE_WORDS: Record<string, string> = {
 export const stateWord = (s: string) => STATE_WORDS[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 
 export const FEE_WORDS: Record<string, { name: string; short: string; about: string }> = {
-  network: { name: 'Network fees', short: 'Network', about: 'The fixed fee Solana charges for every transaction.' },
-  priority: { name: 'Priority fees', short: 'Priority', about: 'Extra you paid Solana to go through sooner.' },
-  tip: { name: 'Tips', short: 'Tips', about: 'Extra SOL you paid so your transactions went through sooner.' },
-  front_end: { name: 'Trading bot fees', short: 'Bot', about: 'What your trading bot or app kept for itself on each trade.' },
+  bot: { name: 'Trading app fees', short: 'App', about: 'What the trading app took on each trade placed through it.' },
+  tips: { name: 'Tips', short: 'Tips', about: 'Extra SOL paid so trades went through sooner.' },
+  network: { name: 'Network fees', short: 'Network', about: 'The fee Solana charges for every transaction, with any priority fee.' },
+  failed: { name: 'Failed transactions', short: 'Failed', about: 'Fees paid on transactions that did not go through.' },
 };
+const FEE_ORDER = ['bot', 'tips', 'network', 'failed'];
+const OLD_KIND: Record<string, string> = { front_end: 'bot', tip: 'tips', priority: 'network', network: 'network' };
+
+/** The fee lines Your wallet shows: the same four as What it cost (review 5, D5), every one listed so a reader
+ *  knows it was looked for. From the full cost's lines when the report has them, else from the summary's kinds. */
+export function walletFees(sum: Summary | null, costs: Costs | null): { kind: string; sol: number; count: number }[] {
+  const lines = costs?.totals?.lines;
+  const by: Record<string, { kind: string; sol: number; count: number }> = {};
+  for (const k of FEE_ORDER) by[k] = { kind: k, sol: 0, count: 0 };
+  if (lines) {
+    for (const l of lines) if (by[l.key]) { by[l.key].sol += l.sol; by[l.key].count += l.n; }
+  } else {
+    for (const f of sum?.fees ?? []) { const k = OLD_KIND[f.kind]; if (k) { by[k].sol += f.sol; by[k].count = Math.max(by[k].count, f.count); } }
+  }
+  return FEE_ORDER.map((k) => by[k]);
+}
 export const feeWord = (k: string) => FEE_WORDS[k] ?? { name: k, short: k, about: '' };
 
 export const KIND_WORDS: Record<string, string> = { swap: 'trade', transfer_in: 'came in', transfer_out: 'went out', failed: 'failed', other: 'other' };

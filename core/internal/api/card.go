@@ -187,7 +187,7 @@ func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link str
 			keep = append(keep, v)
 			c.Parts = append(c.Parts, sharecard.Part{Name: p.name, Unit: "SOL", Weight: v, Tone: p.tone})
 			if p.key == "fees" && t.AppFeesSOL > 0 {
-				c.Parts[len(c.Parts)-1].Note = partWords(t.AppFeesSOL, d) + " SOL of it trading bot fees"
+				c.Parts[len(c.Parts)-1].Note = partWords(t.AppFeesSOL, d) + " SOL of it trading app fees"
 			}
 		}
 	}
@@ -338,12 +338,22 @@ func shareCode(c string) bool {
 	return true
 }
 
+// SampleShareCode is the sample wallet's standing share link (/r/sample-wallet).
+const SampleShareCode = "sample-wallet"
+
 // shareByCode finds a link that was not taken back and has not ended.
 func (s *Server) shareByCode(ctx context.Context, code string) (liveShare, bool, error) {
 	if !shareCode(code) {
 		return liveShare{}, false, nil
 	}
 	var sh liveShare
+	if code == SampleShareCode {
+		err := s.DB.QueryRow(ctx, `select id from wallets where demo order by id desc limit 1`).Scan(&sh.walletID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return liveShare{}, false, nil
+		}
+		return sh, err == nil, err
+	}
 	err := s.DB.QueryRow(ctx, `select wallet_id, show_address from shares where token_hash = $1 and revoked_at is null
 		and (expires_at is null or expires_at > now())`, accounts.ShareHash(code)).Scan(&sh.walletID, &sh.showAddr)
 	if errors.Is(err, pgx.ErrNoRows) {

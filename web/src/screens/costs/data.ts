@@ -72,9 +72,9 @@ export const PART_HELP: Record<keyof typeof PART_WORDS, HelpKey> = {
   impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Trade size or price move, can't tell which", fees: 'Fees and tips',
 };
 
-export const FEE_WORDS: Record<string, string> = { bot: 'Trading bot fee', tip: 'Tip', network: 'Network fee', priority: 'Priority fee', front_end: 'Trading bot fee' };
+export const FEE_WORDS: Record<string, string> = { bot: 'Trading app fee', tip: 'Tip', network: 'Network fee', priority: 'Priority fee', front_end: 'Trading app fee' };
 /** The full cost's fee lines in the term list's words (PRODUCT-VOICE section 7), in their order under Fees and tips. */
-export const LINE_WORDS: Record<string, string> = { bot: 'Trading bot fees', tips: 'Tips', network: 'Network fees', failed: 'Failed transactions' };
+export const LINE_WORDS: Record<string, string> = { bot: 'Trading app fees', tips: 'Tips', network: 'Network fees', failed: 'Failed transactions' };
 export const FEE_LINES = ['bot', 'tips', 'network', 'failed'] as const;
 export const PRICE_SOURCE = "Compared with other people's trades in the same pool at the same moment.";
 

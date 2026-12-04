@@ -20,7 +20,7 @@
   import { toast } from '../toast.svelte';
 
   type Size = 'wide' | 'square';
-  type Made = { code: string; url: string; card_url: string; expires_at: string; can_take_back: boolean; show_address: boolean };
+  type Made = { code: string; url: string; card_url: string; expires_at: string | null; can_take_back: boolean; show_address: boolean };
 
   let { walletId, open = $bindable(false), demo = false, canShowAddress = false }: {
     walletId: string; open?: boolean; demo?: boolean; canShowAddress?: boolean;
@@ -88,8 +88,8 @@
       const l = await makeLink();
       let copied = false;
       try { await navigator.clipboard.writeText(l.url); copied = true; } catch { /* not allowed here */ }
-      const rule = l.can_take_back ? 'The link stops working after 30 days. You can turn it off sooner on Account.' : 'It stops working after 30 days.';
-      toast(copied ? `Link copied. ${rule}` : `Copy this link: ${l.url}. ${rule}`);
+      const rule = !l.expires_at ? '' : l.can_take_back ? 'The link stops working after 30 days. You can turn it off sooner on Account.' : 'It stops working after 30 days.';
+      toast((copied ? `Link copied. ${rule}` : `Copy this link: ${l.url}. ${rule}`).trim());
     } catch (e) {
       toast(e instanceof ApiError ? e.message : 'The link could not be made. Try again.');
     }
@@ -109,9 +109,12 @@
   }
 
   const shows = $derived(demo ? 'the sample wallet, ' : addressOn ? 'the wallet’s short address, ' : '');
-  const linkRule = $derived(session.signedIn
-    ? 'Anyone with the link can open this wallet’s report. It stops working after 30 days, and you can turn it off sooner on Account.'
-    : 'Anyone with the link can open this wallet’s report. It stops working after 30 days. Sign in if you want to take a link back sooner.');
+  // What the link opens, said truthfully either way (review 5, D2 and wording 6).
+  const linkRule = $derived(demo
+    ? 'Anyone with the link can open the sample wallet’s report. The link does not end.'
+    : `Anyone with the link can open this report: its trades, their costs and the dates. The wallet’s address is hidden unless you tick the box. ${session.signedIn
+      ? 'The link stops working after 30 days; you can turn it off sooner on Account.'
+      : 'The link stops working after 30 days; sign in to turn it off sooner.'}`);
 </script>
 
 <Dialog.Root bind:open>
@@ -149,9 +152,7 @@
         {#if !session.shared}
           <Button variant="neutral" pending={making} pendingLabel="Making the link" onclick={copyLink}>Copy link</Button>
         {/if}
-        <Button variant="primary" unavailable={blob ? undefined : refused ?? 'The image is still being drawn.'} onclick={download}>
-          <Icon name="download" size={16} />Download image
-        </Button>
+        <Button variant="primary" unavailable={blob ? undefined : refused ?? 'The image is still being drawn.'} onclick={download}><span class="dl"><Icon name="download" size={16} />Download image</span></Button>
       </div>
     </Dialog.Content>
   </Dialog.Portal>
@@ -160,6 +161,8 @@
 <style>
   .share-seg { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: var(--text-small); margin: 4px 0 12px; }
   .muted { color: var(--fg-muted); }
+  /* the arrow sits beside its words, never above them (review 5, D6) */
+  .dl { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .fit { position: relative; width: 100%; display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-md);
     box-shadow: 0 0 0 1px var(--border-subtle); background: var(--bg-sunk); margin: 0 0 12px; }
   .fit img { display: block; width: 100%; height: 100%; object-fit: contain; }

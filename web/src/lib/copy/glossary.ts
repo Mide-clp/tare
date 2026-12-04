@@ -12,8 +12,8 @@ export const WORDS = {
     ['the price moved before your trade landed', 'The part of the cost from the market moving between when you sent the trade and when it landed.'],
     ['size or waiting, can\'t tell which', 'Cost on trades where too few other trades were nearby to say whether your size or the wait moved the price.'],
     // The build does not yet count the pool's fee per trade: it stays in the price (PRODUCT-VOICE, fees and tips).
-    ['fees and tips', 'What you paid on top of the price: a trading bot’s fee, Solana’s network fee with any priority fee, any tip, and the fees of transactions that failed. The pool’s own fee is part of the price you got.'],
-    ['trading bot fee', 'What a trading bot takes for placing a trade for you, often 1% of the trade. Tare reads it from the payment to the bot in the same transaction.'],
+    ['fees and tips', 'What you paid on top of the price: trading app fees, tips, network fees and failed transactions. The pool’s own fee is inside the price.'],
+    ['trading app fee', 'What a trading app (a bot, a trading site or a wallet) takes on each trade placed through it, often 1% of the trade. Tare reads it from the payment to the app in the same transaction.'],
     ['too small to check', 'Trades under 0.01 SOL are too small to compare prices fairly. Their fees and tips are still counted.'],
     ['failed transaction', 'A transaction that did not go through, so no trade happened. It still paid its network fee and any priority fee or tip.'],
     ['share card', 'An image of one wallet’s report, to post or send. It shows the dates and the costs, nothing else.'],
@@ -22,9 +22,9 @@ export const WORDS = {
   ],
   'Market words': [
     ['trade', 'One swap of one token for another, in one transaction.'], ['pool', 'One market where two tokens trade against each other.'],
-    ['exchange', 'The program that ran your trade, such as Raydium, Orca or pump.fun.'], ['slippage', 'The worst price you agree to accept when you send a trade.'],
+    ['exchange', 'Where the trade ran: the program that holds the pool, such as Raydium, Orca or pump.fun.'], ['slippage', 'The worst price you agree to accept when you send a trade.'],
     ['priority fee', 'An extra fee you pay Solana to have a trade included sooner.'], ['tip', 'An extra payment some apps add so your trade is included sooner.'],
-    ['app', 'The site or wallet you sent the trade from, such as Jupiter. If Tare does not know it, it says so.']
+    ['trading app', 'What the trader used to send the trade and paid for it: a bot, a trading site or a wallet. A trade with no payment to one reads "direct or unknown".']
   ],
   'Your record': [
     ['sold in full', 'A token you bought and have sold all of. Only these count in what you made or lost.'], ['profit and loss', 'What you made or lost, with fees, tips and price moves already taken off.'],
@@ -48,7 +48,7 @@ export const termKey = (w: string) => w.toLowerCase().replace(/'/g, '').replace(
 export const TERMS: Term[] = GROUPS.flatMap((group) => WORDS[group].map(([word, meaning]) => ({ key: termKey(word), word, meaning, group })));
 const BY_KEY = new Map(TERMS.map((t) => [t.key, t]));
 /** Old words that still reach their term (links and marks made before the term list renamed them). */
-const OLD: Record<string, string> = { timing: 'the price moved before your trade landed', 'your size moving the price': 'your trade size moved the price', 'left out': 'could not be checked', 'could not be priced': 'could not be checked', 'too small to measure': 'too small to check', 'closed trade': 'sold in full' };
+const OLD: Record<string, string> = { timing: 'the price moved before your trade landed', 'your size moving the price': 'your trade size moved the price', 'left out': 'could not be checked', 'could not be priced': 'could not be checked', 'too small to measure': 'too small to check', 'closed trade': 'sold in full', 'trading bot fee': 'trading app fee', app: 'trading app' };
 for (const [old, now] of Object.entries(OLD)) { const t = BY_KEY.get(termKey(now)); if (t) BY_KEY.set(termKey(old), t); }
 /** A term by its word or its key (or an old word); undefined for a word that is not in the glossary. */
 export const termOf = (wordOrKey: string | null | undefined): Term | undefined => (wordOrKey ? BY_KEY.get(termKey(wordOrKey)) : undefined);

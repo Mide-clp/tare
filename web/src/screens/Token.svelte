@@ -7,7 +7,7 @@
   {mint}, GET /api/wallets/{id}/swaps?mint= and, for a picked trade, GET /api/wallets/{id}/swaps/{sig}.
 -->
 <script lang="ts">
-  import { pct, solD } from '../lib/format';
+  import { pct, solD, walletName } from '../lib/format';
   import { untrack } from 'svelte';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
@@ -90,7 +90,7 @@
   const sym = $derived(tok ? symOf(tok) : row ? symOf(row) : arg && !looksLikeMint(arg) ? arg : 'this token');
   const when = $derived(whenWords(sum?.range ?? null));
   const wallet = $derived(session.wallet);
-  const kicker = $derived([wallet?.label ?? (wallet ? short(wallet.address) : null), sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null, sym]);
+  const kicker = $derived([wallet ? walletName(wallet) : null, sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null, sym]);
   const planHref = $derived(mint ? `#/planner?token=${encodeURIComponent(mint)}` : '#/planner');
 
   // ---- the picked trade, its range and its detail ---------------------------------------------------------------

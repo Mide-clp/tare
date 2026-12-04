@@ -259,9 +259,9 @@ func (s *Server) fullTotals(ctx context.Context, id int64, rows []SwapRow, from,
 		if len(botShares) > 0 {
 			share = " about " + pctWords(benchmark.Median(botShares)*100) + " of"
 		}
-		botSource = fmt.Sprintf("A trading bot kept%s each of the %s it placed.", share, plural(t.BotN, "trade"))
+		botSource = fmt.Sprintf("A trading app took%s each of the %s placed through it.", share, plural(t.BotN, "trade"))
 		if t.BotN == 1 {
-			botSource = fmt.Sprintf("A trading bot kept%s the trade it placed.", share)
+			botSource = fmt.Sprintf("A trading app took%s the trade placed through it.", share)
 		}
 	}
 	var tipWhere []whereItem

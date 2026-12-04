@@ -138,6 +138,10 @@ func (x *SwapRow) finish() {
 		l := routeWords(*x.RouteLabel)
 		x.RouteLabel = &l
 	}
+	if x.Venue != nil {
+		v := exchangeWords(*x.Venue)
+		x.Venue = &v
+	}
 	// A size part below zero means the split failed for this trade (stored
 	// before the engine said so): its size and waiting parts become one.
 	if !x.Joined && x.ImpactBps != nil && *x.ImpactBps < 0 {
@@ -464,7 +468,7 @@ func symbolOf(x SwapRow) string {
 
 func venueOf(x SwapRow) string {
 	if x.Venue != nil && *x.Venue != "" {
-		return *x.Venue
+		return exchangeWords(*x.Venue)
 	}
 	return "Unknown venue"
 }
@@ -641,12 +645,22 @@ const solMint = swaps.WSOL
 func routeWords(l string) string {
 	router, venue, ok := strings.Cut(l, " → ")
 	if !ok {
-		return l
+		// "Orca · through Jupiter": the exchange, then the app (review 5, E4)
+		return strings.Replace(exchangeWords(l), ", through ", " · through ", 1)
 	}
 	if router == venues.AnotherApp || router == "" {
-		return venue
+		return exchangeWords(venue)
 	}
-	return venue + ", through " + router
+	return exchangeWords(venue) + " · through " + router
+}
+
+// UnknownExchange names an exchange whose program is not in Tare's table
+// (product review 5, D5).
+const UnknownExchange = "an exchange Tare does not recognise"
+
+// exchangeWords words the stored "unlabelled venue" for a reader.
+func exchangeWords(l string) string {
+	return strings.Replace(l, "unlabelled venue", UnknownExchange, 1)
 }
 
 // reasonWords rewrites how-sure reasons stored with the older grade letters.

@@ -108,6 +108,10 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} $
 
 /** A short address for a label: first 4 and last 4. Render it in .mono. */
 export const short = (a: string | null | undefined) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '');
+/** A report's name: its label, "Sample wallet", the short address, or "Shared report" when a share link hides the
+ *  address (review 5, D2). */
+export const walletName = (w: { label: string | null; demo: boolean; address: string }) =>
+  w.label || (w.demo ? 'Sample wallet' : w.address ? short(w.address) : 'Shared report');
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON = MONTHS.map((m) => m.slice(0, 3));

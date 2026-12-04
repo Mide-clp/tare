@@ -46,6 +46,10 @@ type Wallet struct {
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 
+	// Hidden is set on a report opened by a share link made without the
+	// address: the address is blanked and the page says "Shared report".
+	Hidden bool `json:"address_hidden,omitempty"`
+
 	privateOwner *int64
 	source       string
 }
@@ -153,17 +157,24 @@ func (s *Server) walletFor(w http.ResponseWriter, r *http.Request) (Wallet, bool
 // walletByShare reads the report a live share code opens. The report's id
 // as the caller sees it is the code, so its own token never reaches them.
 func (s *Server) walletByShare(ctx context.Context, who accounts.Who, code string) (Wallet, error) {
-	var id int64
-	if err := s.DB.QueryRow(ctx, `select wallet_id from shares where token_hash = $1 and revoked_at is null
-		and (expires_at is null or expires_at > now())`, accounts.ShareHash(code)).Scan(&id); err != nil {
+	sh, found, err := s.shareByCode(ctx, code)
+	if err != nil {
 		return Wallet{}, err
 	}
-	s.countShareOpen(ctx, who, id, code)
-	wl, err := s.walletByID(ctx, who, id)
+	if !found {
+		return Wallet{}, pgx.ErrNoRows
+	}
+	s.countShareOpen(ctx, who, sh.walletID, code)
+	wl, err := s.walletByID(ctx, who, sh.walletID)
 	if err != nil {
 		return Wallet{}, err
 	}
 	wl.Token, wl.Yours = code, false
+	// The owner chose whether the address shows (product review 5, D2): a
+	// link made without it hides the address and the owner's name for it.
+	if !sh.showAddr && !wl.Demo {
+		wl.Address, wl.Label, wl.Hidden = "", nil, true
+	}
 	return wl, nil
 }
 
@@ -468,6 +479,16 @@ var ShareLimits = []accounts.Limit{{Kind: "share_hour", N: 30, Window: time.Hour
 // it back sooner on Account, a visitor cannot. show_address puts the
 // wallet's short address on the link's card (never on the sample's).
 func (s *Server) share(w http.ResponseWriter, r *http.Request) {
+	if wl, good := s.walletFor(w, r); !good {
+		return
+	} else if wl.Demo {
+		// The sample wallet has one standing link anyone can copy (product
+		// review 5, D3); it never ends and is never anyone's to turn off.
+		link := s.baseURL(r) + "/r/" + SampleShareCode
+		send(w, http.StatusOK, map[string]any{"code": SampleShareCode, "token": SampleShareCode, "url": link, "card_url": link + "/card.png",
+			"expires_at": nil, "can_take_back": false, "show_address": false})
+		return
+	}
 	wl, good := s.ownedFor(w, r)
 	if !good {
 		return

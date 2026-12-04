@@ -50,7 +50,7 @@
   const tip = $derived(
     biggest === 'impact' ? `${lead} came from trade size. Smaller trades, or bigger pools, would have cost less.`
     : biggest === 'timing' ? `${lead} came from the price moving before your trades landed. A tighter slippage limit or a faster send would have cost less.`
-    : biggest === 'fees' && (t.bot_sol ?? 0) >= vals.fees / 2 ? `${lead} was fees and tips, most of those to a trading bot. Trading without the bot, or with a cheaper one, would have cost less.`
+    : biggest === 'fees' && (t.bot_sol ?? 0) >= vals.fees / 2 ? `${lead} was fees and tips, most of those to a trading app. A cheaper app, or none, would have cost less.`
     : biggest === 'fees' ? `${lead} was fees and tips. A lower priority fee or tip would have cost less.`
     : null);
 </script>

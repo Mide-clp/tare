@@ -113,6 +113,10 @@ func TestShareCardAndLink(t *testing.T) {
 	if code, b, _ := other.raw("GET", "/api/wallets/"+link.Code+"/costs", nil); code != 200 || strings.Contains(string(b), wl.Token) {
 		t.Fatalf("costs by share code: %d, token leaked %v", code, strings.Contains(string(b), wl.Token))
 	}
+	// D2: a link made without the address hides it from the report it opens
+	if code, b, _ := other.raw("GET", "/api/wallets/"+link.Code, nil); code != 200 || strings.Contains(string(b), e.world.Wallet) || !strings.Contains(string(b), `"address_hidden":true`) {
+		t.Fatalf("report by a link without the address: %d %s", code, b)
+	}
 	for _, never := range []string{" you ", " your ", e.world.Wallet} {
 		if strings.Contains(strings.ToLower(page), strings.ToLower(never)) {
 			t.Fatalf("page says %q", never)
@@ -152,6 +156,9 @@ func TestShareCardAndLink(t *testing.T) {
 	}
 	if c, _, _ := other.raw("GET", "/r/"+mine.Code, nil); c != 200 {
 		t.Fatalf("user link: %d", c)
+	}
+	if code, b, _ := other.raw("GET", "/api/wallets/"+mine.Code, nil); code != 200 || !strings.Contains(string(b), e.world.Wallet) {
+		t.Fatalf("report by a link with the address: %d %s", code, b)
 	}
 	code, b, h = other.raw("GET", "/r/"+mine.Code+"/card.png", nil)
 	wantPNG(t, "card with the short address", code, b, h, 1200, 630)

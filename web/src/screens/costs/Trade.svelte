@@ -13,6 +13,7 @@
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import { num, plural, short, sol, usd, THIN } from '../../lib/format';
+  import { session } from '../../lib/session.svelte';
   import { FEE_WORDS, PART_HELP, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
 
   let { swap, detail, error = null, onclose: onmoment, canPlan = true }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void; canPlan?: boolean } = $props();
@@ -55,7 +56,7 @@
     <Disclosure summary="Fees and tips, line by line">
       <dl class="rows">
         {#each detail.fees as f (f.kind)}
-          <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}<HelpMark label={FEE_WORDS[f.kind] ?? f.kind} kind="figure" />{#if f.source}<span class="src">{f.source}</span>{/if}</dt><dd>{#if f.sol}<Fig value={f.sol} d={6} unit="SOL" />{#if solUsd}<span class="muted">, {f.sol * solUsd < 0.005 ? 'under $0.01' : usd(f.sol * solUsd, 2)}</span>{/if}{:else}<span class="muted">none</span>{/if}</dd></div>
+          <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}<HelpMark label={FEE_WORDS[f.kind] ?? f.kind} kind="figure" />{#if f.source}<span class="src">{f.source}</span>{/if}</dt><dd>{#if f.sol}<Fig>{sol(f.sol)}</Fig>{#if solUsd}<span class="muted">, {f.sol * solUsd < 0.005 ? 'under $0.01' : usd(f.sol * solUsd, 2)}</span>{/if}{:else}<span class="muted">none</span>{/if}</dd></div>
         {/each}
       </dl>
       <p class="note">{detail.pool_fee_note}</p>
@@ -138,7 +139,7 @@
       <Disclosure summary="Check it yourself">
         <dl class="rows">
           {#if detail.pool && detail.explorer.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" /></dt><dd><a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noopener noreferrer" title={detail.pool.address}>{short(detail.pool.address)}</a></dd></div>{/if}
-          <div class="rows-r"><dt>Trade<HelpMark label="Trade" kind="figure" /></dt><dd><a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noopener noreferrer" title={x.signature}>{short(x.signature)}</a></dd></div>
+          <div class="rows-r"><dt>Trade<HelpMark label="Trade" kind="figure" /></dt><dd>{#if session.wallet && !session.wallet.address}<span class="mono">{short(x.signature)}</span>{:else}<a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noopener noreferrer" title={x.signature}>{short(x.signature)}</a>{/if}</dd></div>
         </dl>
         <CoinGeckoAttribution variant="compact" />
       </Disclosure>
