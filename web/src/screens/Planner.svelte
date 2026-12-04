@@ -279,7 +279,7 @@
   {#if err}
     <div class="err" role="alert">
       {#if err.code !== 'no_pool'}
-        <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? 'Too many plans for now' : err.code === 'replay' ? 'Not in the sample data' : 'No estimate yet'}</p>
+        <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? 'You have planned a lot of trades. Wait a minute, then try again.' : err.code === 'replay' ? 'Not in the sample data' : 'Tare has no estimate for this yet'}</p>
         <p>{err.words}</p>
       {/if}
       {#if err.code === 'replay' || err.code === 'no_pool'}
@@ -293,7 +293,7 @@
 
 <Page>
   {#snippet lede()}
-    <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', session.replay ? 'Sample data, prices from the last 24 hours' : 'Prices from the last 24 hours']}
+    <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', session.replay ? "Sample data, based on this pool's trades in the last 24 hours" : "Based on this pool's trades in the last 24 hours"]}
       meta={reading ? 'An estimate only. Nothing is sent.' : undefined}>
       {#if !mint && tokensDone}Pick a token to see what a trade of it would cost.
       {:else if err && err.code === 'no_pool'}{err.words}
@@ -302,10 +302,10 @@
       {:else if tooFew && plan}The <span class:mono={monoOf(mint)}>{sym}</span> pool had only <Fig>{num(plan.trades || plan.trades_read)}</Fig> recent {(plan.trades || plan.trades_read) === 1 ? 'trade' : 'trades'}, too few to say what a trade would cost.
       {:else if allBeyond}{allBeyondLine}
       {:else if reading && reading.cost_sol <= 0}
-        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost about nothing: recent trades this size got the fair price or better.
+        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost you almost nothing. Recent trades this size got the same price as everyone else, or better.
       {:else if reading}
-        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost {reading.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(reading.cost_sol)}</Fig>.
-        {#if reading.cost_sol < 0.001}A trade this small costs the same split or whole.{:else if splitHelps}In {reading.split.trades} smaller trades it would cost {reading.split.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(reading.split.cost_sol)}</Fig>.{:else}Splitting would not make this cheaper.{/if}
+        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost you {reading.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(reading.cost_sol)}</Fig> in worse price and fees.
+        {#if reading.cost_sol < 0.001}A trade this small costs the same in one go or in parts.{:else if splitHelps}Split into {reading.split.trades} smaller trades, it would cost {reading.split.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(reading.split.cost_sol)}</Fig>.{:else}Splitting would not make this cheaper.{/if}
       {:else}Working out what <Fig>{sizeWords(size)} SOL</Fig> of {sym || 'this token'} would cost.{/if}
     </Lede>
   {/snippet}
@@ -355,7 +355,7 @@
           label="What each size of {sym} would cost, as a share of the trade. {sizeWords(shownSize)} SOL would cost {pct(reading.est.cost_bps)}."
           onsize={(v) => (live = v)} oncommit={commit} />
       {:else}
-        <p class="pl-empty">{loading ? 'Working out the cost line.' : tooFew || allBeyond ? 'No cost line: too few recent trades in the pool.' : err ? 'No cost line without an estimate.' : !mint ? 'Pick a token to draw its cost line.' : 'Working out the cost line.'}</p>
+        <p class="pl-empty">{loading ? 'Working out the cost line.' : tooFew || allBeyond ? 'Too few people traded this pool lately to estimate a cost.' : err ? 'Tare has no estimate to draw yet.' : !mint ? 'Pick a token to draw its cost line.' : 'Working out the cost line.'}</p>
       {/if}
     {/snippet}
     {#snippet caption()}
@@ -374,7 +374,7 @@
       { key: 'cost', label: 'Cost', align: 'right', width: '112px' },
       { key: 'pct', label: '% of trade', align: 'right', width: '104px' },
       { key: 'range', label: 'Likely range', align: 'right' },
-      { key: 'data', label: 'Compared with recent trades', width: '220px' },
+      { key: 'data', label: 'How this size compares', width: '220px' },
     ]}
     onselect={(r, via) => { commit(r.size); if (phone.current && via === 'pointer') sheet = true; }}>
     {#snippet cell(c, r)}
@@ -382,7 +382,7 @@
       {:else if c.key === 'cost'}<span class="fig is-tare">{solFig(r.cost)}</span>
       {:else if c.key === 'pct'}<span class="fig">{r.bps > 0 ? pct(r.bps) : '0%'}</span>
       {:else if c.key === 'range'}<span class="fig muted">{range(r.low, r.high)}</span>
-      {:else if c.key === 'data'}{#if r.beyond}<StateChip tone="warning">Bigger than any</StateChip>{:else}<StateChip tone="ok">A usual size</StateChip>{/if}{/if}
+      {:else if c.key === 'data'}{#if r.beyond}<StateChip tone="warning">Bigger than any recent trade</StateChip>{:else}<StateChip tone="ok">A usual size for this pool</StateChip>{/if}{/if}
     {/snippet}
     {#snippet foot()}Click a row to try that size.{/snippet}
   </Table>
@@ -402,14 +402,14 @@
         </dl>
         {#if splitHelps}<div class="blk"><Tip>{splitLine}</Tip></div>{:else if reading.cost_sol > 0}<p class="note blk">Splitting would not make this cheaper.</p>{/if}
       {:else if tooFew && plan && plan.trades_read > 0}
-        <p class="note blk">{plan.words} {plural(plan.trades, 'trade')} could be used, from {plural(plan.trades_read, 'trade')} read in the pool.</p>
+        <p class="note blk">{plan.words} Tare based this on {num(plan.trades)} of the pool's last {plural(plan.trades_read, 'trade')}.</p>
       {/if}
       {#if plan && !err}
         <Disclosure summary="How sure is this?">
           <p class="note">{plan.note}</p>
           <dl class="rows">
             {#if reading && !allBeyond}<div class="rows-r"><dt>Likely range<HelpMark label="Likely range" kind="figure" /></dt><dd><span class="fig">{range(reading.est.low_bps, reading.est.high_bps)}</span></dd></div>{/if}
-            <div class="rows-r"><dt>Trades used<HelpMark label="Trades used" kind="figure" /></dt><dd><span class="fig">{num(plan.trades)} of {num(plan.trades_read)}</span></dd></div>
+            <div class="rows-r"><dt>Recent trades this is based on<HelpMark label="Trades used" kind="figure" /></dt><dd><span class="fig">{num(plan.trades)} of {num(plan.trades_read)}</span></dd></div>
             <div class="rows-r"><dt>{side === 'buy' ? 'Buys' : 'Sells'} among them<HelpMark label="{side === 'buy' ? 'Buys' : 'Sells'} among them" kind="figure" /></dt><dd><span class="fig">{num(plan.side_trades)}</span></dd></div>
             {#if plan.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" /></dt><dd><span class="mono" title={plan.pool}>{short(plan.pool)}</span></dd></div>{/if}
           </dl>
@@ -418,19 +418,8 @@
         </Disclosure>
       {/if}
       {#if mint && !err}
-        <section class="blk place" aria-labelledby="pl-place">
-          <h3 class="blk-t" id="pl-place">Place this trade<HelpMark label="Place this trade" kind="heading" /></h3>
-          <dl class="rows">
-            <div class="rows-r"><dt>The order<HelpMark label="The order" kind="figure" /></dt><dd class="words">{what}</dd></div>
-            <div class="rows-r"><dt>Inside your limits<HelpMark label="Inside your limits" kind="figure" /></dt><dd><StateChip tone="muted" icon="minus">No limits set</StateChip></dd></div>
-            <div class="rows-r"><dt>Trial run<HelpMark label="Trial run" kind="figure" /></dt><dd><StateChip tone="muted" icon="minus">Not run yet</StateChip></dd></div>
-          </dl>
-          <PracticeSwitch />
-          <p class="note why" id="pl-why">{placeWhy} Tare never holds your key. Trades you choose to place are approved in your own wallet.</p>
-          <button type="button" class="open-w" aria-disabled="true" aria-describedby="pl-why" onclick={() => toast(placeWhy)}>
-            <Icon name="wallet" size={16} /><span>Open in your wallet</span>
-          </button>
-        </section>
+        <!-- Nothing that cannot be done yet is shown (copy deck section 5): one plain line instead of the place block. -->
+        <p class="note blk">Tare cannot place trades yet. To make this trade, use your own wallet or trading app with the size above.</p>
       {/if}
       <p class="note attr"><CoinGeckoAttribution variant="compact" /></p>
     </DetailPanel>
@@ -444,15 +433,6 @@
   .pl-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: var(--fg-muted); font-size: var(--text-small); }
   .is-at { font-weight: 600; color: var(--tare-ink); }
   .attr { margin: 12px 0 0; }
-  .place { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
-  .blk-t { display: flex; align-items: center; font: 600 var(--text-body)/1.4 var(--font-sans); margin: 0 0 8px; }
-  .words { text-align: right; overflow-wrap: anywhere; }
-  .why { margin: 4px 0 12px; }
-  /* Not available yet: a dashed, quiet button; pressing it says why. */
-  .open-w { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px dashed var(--border); border-radius: 10px;
-    background: var(--bg-card); color: var(--fg-muted); font: 500 var(--text-body)/1 var(--font-sans); cursor: not-allowed; }
-  .open-w:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-  @media (width < 1024px) { .open-w { min-height: 44px; width: 100%; justify-content: center; } }
   .err { max-width: none; }
   .err p:last-of-type { margin-bottom: 12px; }
 </style>

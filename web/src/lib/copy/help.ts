@@ -320,8 +320,8 @@ export const HELP = {
   'Size and waiting, not told apart': ['On some trades there were too few other trades nearby to tell whether your size or the wait moved the price. This is what those trades cost.', 'size or waiting, can\'t tell which'], // old label of Size or waiting, can't tell which
   'planner:Buys among them': ['How many of the trades used were buys.', 'trade'], // draft: awaiting designer
   'planner:Sells among them': ['How many of the trades used were sells.', 'trade'], // draft: awaiting designer
-  'planner:Within them': ['This size is inside the sizes of the trades used, so the estimate stands on what Tare has seen.', null], // draft: awaiting designer
-  'planner:Larger than any': ['This size is bigger than any trade used, so the estimate reaches past what Tare has seen.', null], // draft: awaiting designer
+  'planner:Within them': ['Other people traded this size lately, so the estimate is on firm ground.', null], // draft: awaiting designer
+  'planner:Larger than any': ['Nobody traded this much lately, so the real cost may be higher.', null], // draft: awaiting designer
   'planner:Trades used':['Your past trades in this token that the estimate is built on.', 'trade'], // draft: awaiting designer
   'sources:State': ['Whether the source answered the last time Tare asked.', null], // draft: awaiting designer
   'sources:Does CoinGecko see the same trades?': ['Tare’s list of your trades checked against CoinGecko’s record of the same pools.', 'trade'], // draft: awaiting designer

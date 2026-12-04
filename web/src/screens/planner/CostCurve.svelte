@@ -93,7 +93,7 @@
   const weightText = $derived(`${sizeWords(size)} SOL`);
   const ww = $derived(Math.ceil(weightText.length * 6.6) + 22);
   const tw = (t: string) => Math.ceil(t.length * 6.3) + 18;
-  const readText = $derived(reading.cost_bps <= 0 ? 'Fair price or better' : pct(reading.cost_bps));
+  const readText = $derived(reading.cost_bps <= 0 ? 'No extra cost' : pct(reading.cost_bps));
   const readW = $derived(tw(readText) - 4);
   const splitX = $derived(split ? x(Math.max(split.size_sol_each, X0)) : 0);
   const splitY = $derived(split ? y(split.cost_bps) : 0);
