@@ -125,6 +125,11 @@ export const HELP = {
   'Your token trades': ['Every trade of this token in these dates.', 'trade'],
 
   /* ---- Profit and loss ---- */
+  'First bought': ['When the first buy of this trade landed, in your time zone.', null],
+  'Held for': ['From the first buy to the sale of the last of the token.', null],
+  'Put in, SOL': ['The SOL that went into the buys of this trade.', null],
+  'Result after costs': ['What the sales brought in, less what the buys took and every fee and tip. Price moves are already inside these amounts.', 'sold in full'],
+  'Cost of the trade, SOL': ['Worse prices than other traders got, plus fees and tips, on this trade\'s buys and sells. "Not known" when one of its prices could not be checked.', 'cost'],
   'Closed trades': ['Every sale in this period, with what it made or lost after costs.', 'sold in full'],
   'Where the money went': ['How your result splits by exchange, size, time of day or token.', 'profit and loss'],
   'After costs': ['What was left after costs.', 'profit and loss'],

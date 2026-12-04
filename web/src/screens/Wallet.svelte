@@ -246,11 +246,11 @@
   // ---- each trade, bought to sold (T1) ----------------------------------------------------------------------------
   const TRIP_COLS = [
     { key: 'label', label: 'Token', width: '96px' },
-    { key: 'opened', label: 'Bought', width: '112px' },
+    { key: 'opened', label: 'First bought', width: '112px' },
     { key: 'held', label: 'Held for' },
     { key: 'size', label: 'Put in, SOL', align: 'right' as const, figure: true, width: '84px' },
-    { key: 'result', label: 'Made or lost', align: 'right' as const, figure: true, width: '176px' },
-    { key: 'cost', label: 'Trading costs, SOL', align: 'right' as const, figure: true, width: '96px' },
+    { key: 'result', label: 'Result after costs', align: 'right' as const, figure: true, width: '176px' },
+    { key: 'cost', label: 'Cost of the trade, SOL', align: 'right' as const, figure: true, width: '96px' },
   ];
   const tripRows = $derived((trips?.closed ?? []).map((x) => ({ ...x, key: `${x.mint}:${x.opened_at}`, label: x.symbol || short(x.mint), mono: !x.symbol })).reverse());
   const tripMeta = $derived.by(() => {
