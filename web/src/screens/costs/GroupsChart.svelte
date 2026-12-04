@@ -39,7 +39,7 @@
         {@const cy = Math.round(box.y + rh * i + rh / 2) + 0.5}
         {@const on = picked === r.key}
         <g class="grow" class:on role="button" tabindex="0" aria-pressed={on}
-          aria-label="{label(r.key)}: {num(r.priced)} priced trades, cost {num(r.cost_sol, solD(r.cost_sol))} SOL, {pct(r.cost_bps)} of what you traded; {pct(r.median_bps)} for a trade in the middle"
+          aria-label="{label(r.key)}: {num(r.priced)} trades checked, cost {num(r.cost_sol, solD(r.cost_sol))} SOL, {pct(r.cost_bps)} of the SOL traded; {pct(r.median_bps)} for a trade in the middle"
           onclick={() => onpick(on ? null : r.key)} onkeydown={(e) => key(e, r.key)}>
           <rect class="hit" x="0" y={cy - rh / 2} width={w} height={rh} />
           {#if on}<rect class="cur" x="0" y={cy - rh / 2} width={w} height={rh} /><rect class="edge" x="0" y={cy - rh / 2} width="3" height={rh} />{/if}
@@ -48,7 +48,7 @@
           {#if r.median_bps != null}
             <line class="ln-thin" x1={x(0)} x2={x(r.median_bps)} y1={cy} y2={cy} />
             <circle class={on ? 'dot is-cost' : 'mk'} cx={x(r.median_bps)} cy={cy} r="4.5" />
-          {:else}<text class="lbl-m" x={x(0)} y={cy + 4}>Could not be priced</text>{/if}
+          {:else}<text class="lbl-m" x={x(0)} y={cy + 4}>Could not be checked</text>{/if}
           {#if !narrow}<text class="num" x={cN} y={cy + 4} text-anchor="end">{num(r.priced)}</text>{/if}
           <text class="num" x={cS} y={cy + 4} text-anchor="end">{num(r.cost_sol, 2)}</text>
           {#if !narrow}<text class="num cost" x={cB} y={cy + 4} text-anchor="end">{pct(r.cost_bps)}</text>{/if}

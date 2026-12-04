@@ -259,9 +259,9 @@ func (s *Server) fullTotals(ctx context.Context, id int64, rows []SwapRow, from,
 		if len(botShares) > 0 {
 			share = " about " + pctWords(benchmark.Median(botShares)*100) + " of"
 		}
-		botSource = fmt.Sprintf("A trading bot took%s each of the %s it placed. From Solana.", share, plural(t.BotN, "trade"))
+		botSource = fmt.Sprintf("A trading bot kept%s each of the %s it placed.", share, plural(t.BotN, "trade"))
 		if t.BotN == 1 {
-			botSource = fmt.Sprintf("A trading bot took%s the trade it placed. From Solana.", share)
+			botSource = fmt.Sprintf("A trading bot kept%s the trade it placed.", share)
 		}
 	}
 	var tipWhere []whereItem
@@ -271,9 +271,9 @@ func (s *Server) fullTotals(ctx context.Context, id int64, rows []SwapRow, from,
 	tipWhere = append(tipWhere, sorted(tipBy, "Tips to %s, a sending service", "Tips to %d other sending services")...)
 	failedSource := ""
 	if t.FailedTxs > 0 {
-		failedSource = fmt.Sprintf("%s failed, so no trade happened, but each paid its fees. From Solana.", plural(t.FailedTxs, "transaction"))
+		failedSource = fmt.Sprintf("%s failed. No trade happened, but each paid its fees.", plural(t.FailedTxs, "transaction"))
 		if t.FailedTxs == 1 {
-			failedSource = "1 transaction failed, so no trade happened, but it paid its fees. From Solana."
+			failedSource = "1 transaction failed. No trade happened, but it paid its fees."
 		}
 	}
 	t.Lines = []costLine{
@@ -281,8 +281,8 @@ func (s *Server) fullTotals(ctx context.Context, id int64, rows []SwapRow, from,
 		line("timing", price, t.TimingSOL, nImp, nil),
 		line("joined", price, t.ImpactTimingJoinedSOL, nJoin, nil),
 		line("bot", botSource, t.AppFeesSOL, t.BotN, sorted(feeBy, "Sent to %s", "Sent to %d other accounts")),
-		line("tips", "Paid so trades landed sooner. From Solana.", t.TipsSOL, nTip, tipWhere),
-		line("network", "Solana's fee for every transaction, with any priority fee. From Solana.", t.NetworkSOL, nNet, nil),
+		line("tips", "Extra paid so trades went through sooner.", t.TipsSOL, nTip, tipWhere),
+		line("network", "Solana's fee for every transaction, with any priority fee.", t.NetworkSOL, nNet, nil),
 	}
 	if withFailed {
 		t.Lines = append(t.Lines, line("failed", failedSource, t.FailedSOL, t.FailedTxs, failedBy))

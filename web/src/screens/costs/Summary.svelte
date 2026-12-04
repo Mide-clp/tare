@@ -11,7 +11,7 @@
   import Tip from '../../lib/components/Tip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
-  import { num, sol, usd } from '../../lib/format';
+  import { num, plural, sol, usd } from '../../lib/format';
   import { api, seg } from '../../lib/api';
   import type { FailedTx } from '../../lib/types';
   import { session } from '../../lib/session.svelte';
@@ -57,7 +57,7 @@
 
 <div class="rise">
   <header class="slip-head">
-    <h2 class="slip-t">About these costs<HelpMark label="Where the costs went" key="Where the costs went" /></h2>
+    <h2 class="slip-t">Where the {sol(t.cost_sol, d)} went<HelpMark label="Where the costs went" key="Where the costs went" /></h2>
   </header>
   <dl class="rows">
     {#each parts as [k], i (k)}
@@ -67,25 +67,25 @@
     <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} {d} unit="SOL" /></dd></div>
   </dl>
   <div class="gtn">
-    <div class="gtn-r"><span class="gtn-l">You traded<HelpMark label="You traded" kind="figure" /></span><Fig value={t.volume_sol} d={solD(t.volume_sol)} unit="SOL" /></div>
-    <div class="gtn-r gtn-t"><span class="gtn-l">Lost to costs<HelpMark label="Lost to costs" kind="figure" /></span><Fig value={t.cost_sol} {d} unit="SOL" /></div>
-    <div class="gtn-r gtn-n"><span class="gtn-l">Trades priced<HelpMark label="Trades priced" kind="figure" /></span><span class="fig">{num(t.priced)} of {num(t.swaps)}</span></div>
+    <div class="gtn-r"><span class="gtn-l">{costs.wallet.yours && !costs.wallet.demo ? 'You traded, in all' : 'Traded, in all'}<HelpMark label="You traded" kind="figure" /></span><Fig value={t.volume_sol} d={solD(t.volume_sol)} unit="SOL" /></div>
+    <div class="gtn-r gtn-t"><span class="gtn-l">Trading cost<HelpMark label="Trading cost" kind="figure" /></span><Fig value={t.cost_sol} {d} unit="SOL" /></div>
+    <div class="gtn-r gtn-n"><span class="gtn-l">Trades checked<HelpMark label="Trades checked" kind="figure" /></span><span class="fig">{num(t.priced)} of {num(t.swaps)}</span></div>
   </div>
   {#if tip}<div class="tipw"><Tip>{tip}</Tip></div>{/if}
   <p class="note">Pick a dot or a row to see one trade.</p>
   <Disclosure summary="How sure are these numbers?">
-    <p class="note">{num(t.priced)} of {num(t.swaps)} trades were compared with other people's trades in the same pool at the same moment.{#if costs.priced_back_to}{" "}Prices go back to {dayMon(costs.priced_back_to)}.{/if}</p>
+    <p class="note">Tare compared {num(t.priced)} of these {plural(t.swaps, 'trade')} with other people's trades in the same pool at the same moment.{#if costs.priced_back_to}{" "}It has prices back to {dayMon(costs.priced_back_to)}.{/if}</p>
     <dl class="rows">
       {#each ['A', 'B', 'C'] as const as g (g)}
         <div class="rows-r"><dt><span title={SURE[g].why}><StateChip tone={SURE[g].tone} icon={SURE[g].icon}>{SURE[g].word}</StateChip></span></dt><dd>{num(costs.grades[g])}</dd></div>
       {/each}
-      {#if notPriced}<div class="rows-r"><dt>Could not be priced<HelpMark label="Could not be priced" kind="figure" key="Left out, no fair price" /></dt><dd>{num(notPriced)}</dd></div>{/if}
-      {#if tooSmall}<div class="rows-r"><dt>Too small to measure<HelpMark label="Too small to measure" kind="figure" /></dt><dd>{num(tooSmall)}</dd></div>{/if}
+      {#if notPriced}<div class="rows-r"><dt>Could not be checked<HelpMark label="Could not be checked" kind="figure" /></dt><dd>{num(notPriced)}</dd></div>{/if}
+      {#if tooSmall}<div class="rows-r"><dt>Too small to check<HelpMark label="Too small to check" kind="figure" /></dt><dd>{num(tooSmall)}</dd></div>{/if}
       {#if unchecked}<div class="rows-r"><dt>Not checked yet</dt><dd>{num(unchecked)}</dd></div>{/if}
-      {#if t.pending}<div class="rows-r"><dt>Waiting for prices<HelpMark label="Waiting for prices" kind="figure" /></dt><dd>{num(t.pending)}</dd></div>{/if}
+      {#if t.pending}<div class="rows-r"><dt>Still being checked<HelpMark label="Still being checked" kind="figure" /></dt><dd>{num(t.pending)}</dd></div>{/if}
     </dl>
     {#each costs.left_out_by_reason as r (r.reason)}
-      <p class="note">{r.reason === 'too_small' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} under 0.01 SOL, too small to measure.` : r.reason === 'call_budget' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} not checked yet.` : leftOutWords(r)}</p>
+      <p class="note">{r.reason === 'too_small' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} under 0.01 SOL, too small to check.` : r.reason === 'call_budget' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} not checked yet.` : leftOutWords(r)}</p>
     {/each}
     <p><a class="lnk" href="#/guide">How Tare checks a price</a></p>
     <CoinGeckoAttribution variant="compact" />
@@ -97,7 +97,7 @@
           <div class="rows-r"><dt>{when(f.at)} UTC<span class="src">{f.tried}. {f.why}</span></dt><dd><Fig value={f.fee_sol} d={6} unit="SOL" />{#if f.fee_usd != null}<span class="muted">, {usd(f.fee_usd)}</span>{/if}</dd></div>
         {/each}
       </dl>
-      <p class="note">No trade happened, but each paid its fees. From Solana.</p>
+      <p class="note">No trade happened, but each paid its fees. Read from Solana.</p>
     </Disclosure>
   {/if}
   <div class="btn-row">

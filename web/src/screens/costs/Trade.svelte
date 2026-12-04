@@ -45,8 +45,8 @@
   const planHref = $derived(`#/planner?token=${encodeURIComponent(tokenParam)}&size=${x.size_sol == null ? '' : +x.size_sol.toPrecision(3)}&side=${x.side}`);
   const feeSum = $derived((detail?.fees ?? []).reduce((a, f) => a + f.sol, 0));
   // One reason per panel (product review 4, B3), the plainer one when the API has it.
-  const reasonWords = $derived(x.left_out_reason === 'call_budget' ? 'Not checked yet: this report used its price checks for now. Signing in checks the rest.'
-    : x.left_out_reason === 'too_small' ? 'Under 0.01 SOL. Rounding in the token and the pool outweighs the price, so Tare gives this trade no price cost. Its fees still count.'
+  const reasonWords = $derived(x.left_out_reason === 'call_budget' ? 'Tare has not checked this trade yet. Sign in and it checks the rest of the trades.'
+    : x.left_out_reason === 'too_small' ? 'This trade is under 0.01 SOL, too small to compare prices fairly. Its fees and tips are still counted.'
     : detail?.grade_reason ? detail.grade_reason : `${(x.left_out_words ?? 'no fair price to compare it with').replace(/^./, (c) => c.toUpperCase())}.`);
 </script>
 
@@ -68,7 +68,7 @@
     <h2 class="slip-t">
       <span>{sideWord(x)} {symbolOf(x)}</span>
       {#if priced && isGrade(x.grade)}<span title={SURE[x.grade].why}><StateChip tone={SURE[x.grade].tone} icon={SURE[x.grade].icon}>{SURE[x.grade].word}</StateChip></span>{/if}
-      {#if x.status === 'left_out'}<StateChip tone="muted">{x.left_out_reason === 'call_budget' ? 'Not checked yet' : x.left_out_reason === 'too_small' ? 'Too small to measure' : 'Could not be priced'}</StateChip>{/if}
+      {#if x.status === 'left_out'}<StateChip tone="muted">{x.left_out_reason === 'call_budget' ? 'Not checked yet' : x.left_out_reason === 'too_small' ? 'Too small to check' : 'Could not be checked'}</StateChip>{/if}
     </h2>
     {#if x.size_sol != null}<p class="slip-sub">{x.size_sol < 0.01 ? 'under 0.01 SOL' : `${num(x.size_sol, 2)} SOL`}</p>{/if}
   </header>
@@ -85,7 +85,7 @@
     </dl>
     {#if detail && detail.fees.length}{@render feeList()}{/if}
   {:else if x.status === 'pending'}
-    <p class="note">Waiting for prices for this pool.</p>
+    <p class="note">Tare is still getting this pool's prices. This trade's cost shows when they arrive.</p>
   {:else}
     <div class="gtn">
       <div class="gtn-r"><span class="gtn-l">You got<HelpMark label="You got" kind="figure" /></span>{#if w}<Fig value={w.net} d={amountD(w.net)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
@@ -118,12 +118,12 @@
           <div class="rows-r"><dt>Your price<HelpMark label="Your price" kind="figure" /></dt><dd>{price(x.swap_price)} {unitOf(x.price_unit)}</dd></div>
           <div class="rows-r"><dt>Fair price<HelpMark label="Fair price" kind="figure" /></dt><dd>{price(x.fair_price)} {unitOf(x.price_unit)}</dd></div>
           <!-- One row for the trades of about this size (HANDOFF, cost breakdown): what they usually cost, and how many -->
-          {#if detail.median_bps != null && detail.median_bps >= 0}<div class="rows-r"><dt>Other trades of about your size<HelpMark label="Other trades of about your size" kind="figure" key="Trades your size, typical cost" /></dt><dd>{pct(detail.median_bps)}<span class="muted">, from {plural(detail.comparables.length, 'trade')}</span></dd></div>
+          {#if detail.median_bps != null && detail.median_bps >= 0}<div class="rows-r"><dt>What trades this size usually cost here<HelpMark label="Other trades of about your size" kind="figure" key="Trades your size, typical cost" /></dt><dd>{pct(detail.median_bps)}<span class="muted">, from {plural(detail.comparables.length, 'trade')}</span></dd></div>
           {:else if detail.median_bps != null}<p class="note">Other trades of about your size usually got a better price than the fair price here ({plural(detail.comparables.length, 'trade')}).</p>{/if}
         </dl>
       </Disclosure>
       {@render feeList()}
-      <Disclosure summary="The same trade elsewhere">
+      <Disclosure summary="What other pools would have given you">
         {#if detail.other_pools.length}
           <dl class="rows">
             {#each detail.other_pools as p (p.address)}

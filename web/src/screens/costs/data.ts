@@ -52,7 +52,7 @@ export const csvHref = (id: string, range: string) => withShare(`/api/wallets/${
 export const SURE: Record<Grade, { word: string; tone: 'ok' | 'muted' | 'warning'; icon: 'check' | 'minus' | 'triangle-alert'; why: string }> = {
   A: { word: 'Very sure', tone: 'ok', icon: 'check', why: 'A trade in the same pool seconds before yours, and trades of your size to compare' },
   B: { word: 'Fairly sure', tone: 'muted', icon: 'minus', why: 'A trade in the same pool within a minute' },
-  C: { word: 'Rough', tone: 'warning', icon: 'triangle-alert', why: 'Only a rough price for that moment was known' },
+  C: { word: 'Rough', tone: 'warning', icon: 'triangle-alert', why: 'Few people traded then, so Tare used the average price for that minute' },
 };
 export const isGrade = (g: unknown): g is Grade => g === 'A' || g === 'B' || g === 'C';
 
@@ -60,7 +60,7 @@ export const isGrade = (g: unknown): g is Grade => g === 'A' || g === 'B' || g =
 export const PART_WORDS = {
   impact: 'Your trade size moved the price',
   timing: 'The price moved before your trade landed',
-  joined: "Size or waiting, can't tell which",
+  joined: "Trade size or price move, can't tell which",
   fees: 'Fees and tips',
 } as const;
 export const PART_ORDER = ['impact', 'timing', 'joined', 'fees'] as const;
@@ -69,7 +69,7 @@ export const PART_ORDER = ['impact', 'timing', 'joined', 'fees'] as const;
  * that does not claim the pool's fee is in it).
  */
 export const PART_HELP: Record<keyof typeof PART_WORDS, HelpKey> = {
-  impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Size or waiting, can't tell which", fees: 'Fees and tips',
+  impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Trade size or price move, can't tell which", fees: 'Fees and tips',
 };
 
 export const FEE_WORDS: Record<string, string> = { bot: 'Trading bot fee', tip: 'Tip', network: 'Network fee', priority: 'Priority fee', front_end: 'Trading bot fee' };
@@ -82,9 +82,9 @@ export const PRICE_SOURCE = "Compared with other people's trades in the same poo
 export function leftOutWords(r: { reason: string; words: string; count: number }): string {
   const n = r.count === 1 ? '1 trade' : `${num(r.count)} trades`;
   const why = r.reason === 'token_to_token'
-    ? `${r.count === 1 ? 'It' : 'They'} swapped one token straight for another, so there was no SOL or dollar price to compare.`
+    ? `${r.count === 1 ? 'It' : 'They'} swapped one token straight for another, so there was no SOL price to compare.`
     : `${r.words.charAt(0).toUpperCase()}${r.words.slice(1)}.`;
-  return `${n} could not be priced. ${why}`;
+  return `${n} could not be checked. ${why}`;
 }
 
 /** A token's name for a label; a missing or blank symbol falls back to the short mint. */

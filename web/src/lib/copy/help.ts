@@ -20,25 +20,25 @@ export const HELP = {
   'Your trade size moves the price': ['Your own trade would push the pool’s price against you. Smaller trades, or bigger pools, cost less.', 'your trade size moved the price'],
   'The price moved before your trade landed': ['The market moved between the moment you sent the trade and the moment it landed.', 'the price moved before your trade landed'],
   'The price moves before your trade lands': ['The market can move between the moment you send the trade and the moment it lands.', 'the price moved before your trade landed'],
-  'Size or waiting, can\'t tell which': ['On some trades there were too few other trades nearby to tell whether your size or the wait moved the price. This is what those trades cost.', 'size or waiting, can\'t tell which'],
-  'Network fees and tips': ['What you paid Solana and anyone you tipped. The pool’s own fee is part of the price you got, so it is counted in the rows above.', 'fees and tips'],
+  'Trade size or price move, can\'t tell which': ['On some trades Tare can see you got a worse price, but not why. Too few other people traded at that moment to tell.', 'size or waiting, can\'t tell which'],
+  'Network fees and tips': ['What you paid Solana, and any tip you added to go through sooner.', 'fees and tips'],
   // The old labels, until every screen prints the new ones.
   'Your size moved the price': ['Your own trade pushed the pool’s price against you. Smaller trades, or bigger pools, cost less.', 'your trade size moved the price'],
   'Your size moves the price': ['Your own trade would push the pool’s price against you. Smaller trades, or bigger pools, cost less.', 'your trade size moved the price'],
   'Price moved while waiting': ['The market moved between the moment you sent the trade and the moment it landed.', 'the price moved before your trade landed'],
   'Price moves while waiting': ['The market can move between the moment you send the trade and the moment it lands.', 'the price moved before your trade landed'],
   // The pool's fee is not counted per trade yet, so the sentence says where it is (PRODUCT-VOICE, fees and tips).
-  'Fees and tips': ['What you paid on top of the price: a trading bot’s fee, Solana’s network fee, any priority fee or tip, and the fees of transactions that failed. Each line says where Tare read it. The pool’s own fee is part of the price you got, so it is counted in the rows above.', 'fees and tips'],
-  'Worse than the fair price': ['How much worse your prices were than the fair price, in its three parts. Read from other people’s trades in the same pool.', 'fair price'],
-  'Trading bot fees': ['What your trading bot took for placing your trades. Tare reads each payment to the bot in the same transaction.', 'trading bot fee'],
+  'Fees and tips': ['What you paid on top of the price: trading bot fees, Solana\'s network fees and tips. The pool\'s own fee is inside the price you got.', 'fees and tips'],
+  'Worse prices than other traders got': ['Tare compares each price you got with what other people got in the same pool just before you. This is the gap, in SOL.', 'fair price'],
+  'Trading bot fees': ['What your trading bot kept for itself on the trades it placed for you.', 'trading bot fee'],
   'Trading bot fee': ['What your trading bot took for placing this trade, read from the payment to the bot in the same transaction.', 'trading bot fee'],
   'Network fees': ['Solana’s own fee for every transaction, with any priority fee paid to be included sooner.', 'fees and tips'],
   'Tips': ['SOL paid to a validator or a sending service so trades landed sooner.', 'tip'],
   'Failed transactions': ['Transactions that did not go through. No trade happened, but each still paid its fees.', 'failed transaction'],
-  'Too small to measure': ['Trades under 0.01 SOL. Rounding in the token and the pool outweighs the price, so Tare gives them no price cost. Their fees still count.', 'too small to measure'],
+  'Too small to check': ['Trades under 0.01 SOL are too small to compare prices fairly. Their fees and tips are still counted.', 'too small to measure'],
   'Image size': ['Wide fits posts and link previews. Square fits chats and stories.', 'share card'],
   'Total cost': ['All the parts together: how much worse your price was than the fair price, plus fees and tips.', 'cost'],
-  'Cost': ['How much worse your price was than the fair price, after fees and tips.', 'cost'],
+  'Cost': ['What this trade lost to a worse price, fees and tips.', 'cost'],
   'Costs': ['What costs took from these trades, in SOL.', 'cost'],
   '% of trade': ['The cost as a share of the trade’s size, so trades of different sizes compare.', 'cost'],
   'Fair price': ['The price other people got in the same pool just before your trade.', 'fair price'],
@@ -47,7 +47,6 @@ export const HELP = {
   'Exchange': ['The program that ran the trade, such as Raydium or Orca.', 'exchange'],
   'Size': ['How much SOL the trade was worth.', null],
   'When': ['When it happened, in UTC.', null],
-  'Trades': ['How many trades this counts.', 'trade'],
   'Trade': ['One swap of one token for another.', 'trade'],
   'Sample data': ['These pages show a sample wallet with a month of real trades, so you can try Tare. Nothing here is your money.', 'sample wallet'], // draft: awaiting designer
   'Example': ['A sample wallet with a month of real trades, shown so you can see what Tare tells you before you check your own.', 'sample wallet'], // draft: awaiting designer
@@ -57,7 +56,7 @@ export const HELP = {
   'Very sure': ['Other trades landed within seconds of yours, so the fair price is close.', 'how sure'],
   'Fairly sure': ['Other trades landed within a minute of yours, so the fair price is near.', 'how sure'],
   'Rough': ['Few trades near yours, so the fair price is the minute’s average. Treat the cost as a guide.', 'how sure'],
-  'Could not be priced': ['Trades with no fair price to compare against. They are listed with the reason and are in no total.', 'could not be priced'],
+  'Could not be checked': ['Nobody else traded in the pool near these trades, so there was no price to compare. Their fees are counted; nothing else is.', 'could not be priced'],
   'Left out, no fair price': ['Trades with no fair price to compare against. They are listed with the reason and are in no total.', 'could not be priced'], // old label of Could not be priced
   'How sure': ['How close the fair price behind this figure is, from very sure to rough.', 'how sure'],
 
@@ -88,7 +87,7 @@ export const HELP = {
   'Wallets traded with': ['The addresses this wallet sent to or received from most.', 'address'],
 
   /* ---- What it cost ---- */
-  'Your trades': ['Every trade in this period, newest first. Pick one to see what it cost.', 'trade'],
+  'Your trades': ['Every trade in these dates, newest first. Click one to see what it cost.', 'trade'],
   'Where the costs went': ['How the cost splits by cause: your trade size, the price moving before your trade landed, and fees and tips.', 'cost'],
   'Where the cost went': ['Each trade’s cost, split by cause in the same colours as above.', 'cost'],
   'Trade size, SOL': ['How big each trade was, in SOL. Bigger trades sit further right.', null],
@@ -99,13 +98,13 @@ export const HELP = {
   'Cost, SOL': ['Costs in SOL for each group.', 'cost'],
   'Cost, %': ['Costs as a share of what each group traded.', 'cost'],
   'At fair prices you would have got': ['What your trades would have given you at fair prices, with no costs.', 'fair price'],
-  'Lost to costs': ['The difference: what costs took from you this month.', 'cost'],
+  'Trading cost': ['What worse prices, fees and tips took, in these dates.', 'cost'],
   'Trades your size, typical cost': ['What trades about this size usually cost in this pool. Compare yours with it.', 'cost'],
   'Pool fee': ['The fee the pool charges every trade.', 'fees and tips'],
   'Network fee': ['Solana’s own fee for the transaction.', 'fees and tips'],
   'Priority fee': ['An extra fee paid to Solana to be included sooner.', 'priority fee'],
   'Tip': ['SOL paid so this trade landed sooner.', 'tip'],
-  'Price record': ['The id of the prices Tare used, so the figure can be checked again later.', null],
+  'Price record': ['A code for the prices Tare used. Quote it if you ask anyone to check this number.', null],
   'costs:figure:Trade': ['The trade’s own id on Solana, so you can look it up anywhere.', 'trade'],
   'column:Trade': ['Whether you bought or sold, and which token.', 'trade'],
 
@@ -289,9 +288,9 @@ export const HELP = {
 
   /* ---- Tare's own: labels on the built screens that copy.js does not have yet ---- */
   // Drafts: each awaits the designer's sentence; replace it when HELP.md has one.
-  'costs:You traded': ['Everything you bought and sold in this period that Tare could price, in SOL. The percentages are of this.', 'trade'], // draft: awaiting designer
-  'costs:Trades priced': ['Trades Tare found a fair price for, so their cost is known.', 'fair price'], // draft: awaiting designer
-  'costs:Waiting for prices': ['Trades Tare is still finding a fair price for. They join the figures when it does.', 'fair price'], // draft: awaiting designer
+  'costs:You traded': ['The SOL value of every trade Tare checked, buys and sells together. Every percent on this page is a share of this.', 'trade'], // draft: awaiting designer
+  'Trades checked': ['Trades Tare could compare with what other people got. Only these have a price cost.', 'fair price'], // draft: awaiting designer
+  'Still being checked': ['Tare is still getting prices for these trades. They are added when it has them.', 'fair price'], // draft: awaiting designer
   'costs:Your typical cost': ['Half your trades of this size cost more than this, half cost less.', 'cost'], // draft: awaiting designer
   'costs:Trades your size compared': ['How this trade’s cost compares with your other trades of about the same size.', 'cost'], // draft: awaiting designer
   'costs:From the fair price': ['How far each price was from the fair price, in percent.', 'fair price'], // draft: awaiting designer

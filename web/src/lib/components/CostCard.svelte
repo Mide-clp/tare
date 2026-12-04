@@ -55,8 +55,8 @@
    *  of the full cost (decision 4); the pool's own fee stays in the price and its help says so. */
   export const PART_ORDER: CostKey[] = ['impact', 'timing', 'joined', 'fees'];
   export const PART_NAMES: Record<'past' | 'present', Record<CostKey, string>> = {
-    past: { impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Size or waiting, can't tell which", fees: 'Fees and tips' },
-    present: { impact: 'Your trade size moves the price', timing: 'The price moves before your trade lands', joined: "Size or waiting, can't tell which", fees: 'Fees and tips' },
+    past: { impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Trade size or price move, can't tell which", fees: 'Fees and tips' },
+    present: { impact: 'Your trade size moves the price', timing: 'The price moves before your trade lands', joined: "Trade size or price move, can't tell which", fees: 'Fees and tips' },
   };
 </script>
 
@@ -190,7 +190,7 @@
     <div class="bd">
       {#if bd.hasPrice}
         <section class="bd-g">
-          <h3 class="bd-h"><span>Worse than the fair price<HelpMark label="Worse than the fair price" kind="figure" /></span><span class="fig"><span class="fig-v">{bd.priceSum}</span><span class="fig-u">{THIN}{unit}</span></span></h3>
+          <h3 class="bd-h"><span>Worse prices than other traders got<HelpMark label="Worse prices than other traders got" kind="figure" /></span><span class="fig"><span class="fig-v">{bd.priceSum}</span><span class="fig-u">{THIN}{unit}</span></span></h3>
           <ul>
             {#each bd.price as { p, w } (p.key)}
               <li><span class="sw sw-{p.key}"></span><span class="pl">{nameOf(p)}{#if p.help !== null}<HelpMark label={nameOf(p)} kind="legend" key={p.help} />{/if}</span><span class="fig"><span class="fig-v">{w}</span><span class="fig-u">{THIN}{unit}</span></span></li>
@@ -208,6 +208,7 @@
               <li class="has-src"><span class="sw sw-fees"></span><span class="pl">{l.label}{#if l.help !== null}<HelpMark label={l.label} kind="legend" key={l.help} />{/if}{#if l.source}<span class="src">{l.source}</span>{/if}</span>{#if l.value > 0}<span class="fig"><span class="fig-v">{w}</span><span class="fig-u">{THIN}{unit}</span></span>{:else}<span class="muted">none found</span>{/if}</li>
             {/each}
           </ul>
+          <p class="src">Fees and tips are read from Solana.</p>
         </section>
       {/if}
     </div>

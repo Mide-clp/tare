@@ -74,6 +74,8 @@
 
   // ---- the wallet, the period and the data ------------------------------------------------------------------------
   const wallet = $derived(session.wallet);
+  // "You" for a wallet the person pasted or saved; "this wallet" on the sample and on a share link (PRODUCT-VOICE).
+  const you = $derived(!!wallet?.yours && !wallet?.demo && !session.shared);
   const wid = $derived(wallet?.id ?? null);
   const range = $derived(rangeQuery(wallet, shell.period));
   const reading = (w: Wallet | null) => !!w && (w.status === 'queued' || w.status === 'reading' || w.status === 'pricing');
@@ -89,7 +91,7 @@
       .then(([c, s]) => { costs = c; swaps = s.rows; loadErr = null; busy = false; })
       .catch((e: unknown) => {
         if ((e as Error).name === 'AbortError') return;
-        loadErr = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.';
+        loadErr = e instanceof ApiError ? e.message : 'Tare did not answer. Check your connection, then try again.';
         busy = false;
       });
     return () => ac.abort();
@@ -120,7 +122,7 @@
         const g = (c.groups ?? []).slice().sort(t === 'hour' ? (a, b) => localMin(a.key) - localMin(b.key) : (a, b) => b.cost_sol - a.cost_sol);
         groupData = { ...groupData, [`${t}|${r}`]: g }; groupErr = null;
       })
-      .catch((e: unknown) => { if ((e as Error).name !== 'AbortError') groupErr = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.'; });
+      .catch((e: unknown) => { if ((e as Error).name !== 'AbortError') groupErr = e instanceof ApiError ? e.message : 'Tare did not answer. Check your connection, then try again.'; });
     return () => ac.abort();
   });
   const groups = $derived(tab === 'all' ? null : groupData[`${tab}|${range}`] ?? null);
@@ -140,7 +142,7 @@
     detailErr = null;
     getSwap(id, s, ac.signal)
       .then((d) => { details = { ...details, [s]: d }; })
-      .catch((e: unknown) => { if ((e as Error).name !== 'AbortError') detailErr = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.'; });
+      .catch((e: unknown) => { if ((e as Error).name !== 'AbortError') detailErr = e instanceof ApiError ? e.message : 'Tare did not answer. Check your connection, then try again.'; });
     return () => ac.abort();
   });
   const detail = $derived(selSig ? details[selSig] ?? null : null);
@@ -154,17 +156,17 @@
   const allSmall = $derived(!!t && !t.priced && t.left_out > 0 && (costs?.left_out_by_reason.find((r) => r.reason === 'too_small')?.count ?? 0) === t.left_out && !isReading);
   // The full cost's fee lines (F18), in the term list's order, with where each was read.
   const feeLines = $derived<CostLineIn[]>((t?.lines ?? []).filter((l) => (FEE_LINES as readonly string[]).includes(l.key))
-    .map((l): CostLineIn => ({ key: l.key, label: LINE_WORDS[l.key], value: l.sol, source: l.source || undefined }))
+    .map((l): CostLineIn => ({ key: l.key, label: LINE_WORDS[l.key], value: l.sol, source: l.source ? (you ? l.source.replace(/^A trading bot/, 'Your trading bot') : l.source) : undefined }))
     // Trading bot fees always shows, and Failed transactions for the whole wallet, so a reader knows they were counted.
-    .concat(t?.lines && !t.lines.some((l) => l.key === 'bot') ? [{ key: 'bot', label: LINE_WORDS.bot, value: 0, none: true, source: 'No payment to a trading bot in these trades. From Solana.' }] : [])
-    .concat(t?.lines && !t.lines.some((l) => l.key === 'failed') ? [{ key: 'failed', label: LINE_WORDS.failed, value: 0, none: true, source: 'No failed transactions in this period. From Solana.' }] : [])
+    .concat(t?.lines && !t.lines.some((l) => l.key === 'bot') ? [{ key: 'bot', label: LINE_WORDS.bot, value: 0, none: true, source: you ? 'You paid no trading bot on these trades.' : 'This wallet paid no trading bot on these trades.' }] : [])
+    .concat(t?.lines && !t.lines.some((l) => l.key === 'failed') ? [{ key: 'failed', label: LINE_WORDS.failed, value: 0, none: true, source: `None of ${you ? 'your' : 'its'} transactions failed in these dates.` }] : [])
     .sort((a, b) => FEE_LINES.indexOf(a.key as never) - FEE_LINES.indexOf(b.key as never)));
   // The count names what it counts (cross-check 1): "Your 147 trades" only when every trade was measured; a failed
   // transaction is never a trade.
+  /** "on 57 trades" or "on 57 trades and 14 failed transactions": every trade, said once (copy deck bug 5). */
   function countWords(x: NonNullable<typeof t>): string {
     const nf = x.failed_n ?? 0;
-    const head = x.priced === x.swaps ? `Your ${plural(x.priced, 'trade')}` : `The ${plural(x.priced, 'trade')} Tare could measure`;
-    return nf ? `${head}, and ${plural(nf, 'failed transaction')},` : head;
+    return `on ${plural(x.swaps, 'trade')}${nf ? ` and ${plural(nf, 'failed transaction')}` : ''}`;
   }
   const feesAll = $derived(feeLines.reduce((a, l) => a + l.value, 0));
   const noPrices = $derived(!!t && !isReading && t.pending > 0);           // a ready wallet whose prices did not arrive
@@ -198,7 +200,7 @@
     { key: 'trade', label: 'Trade', width: 'auto', phoneWidth: 'auto' },
     { key: 'size', label: 'Size', align: 'right', figure: true, width: '88px' },
     { key: 'ex', label: 'Exchange', width: 'auto' },
-    { key: 'bar', label: 'Where the cost went', width: '136px' },
+    { key: 'bar', label: 'What caused it', width: '136px' },
     { key: 'cost', label: 'Cost', align: 'right', figure: true, width: '100px', phoneWidth: '84px' },
     { key: 'pct', label: '% of trade', align: 'right', figure: true, width: '84px', phoneWidth: '80px' },
   ];
@@ -245,14 +247,14 @@
       const d = solD(groupRow.cost_sol);
       const s = partsOfSwaps(list);
       s.fees = Math.max(0, groupRow.cost_sol - s.impact - s.timing - s.joined);
-      return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d, sub: [groupLabel(groupRow.key), plural(groupRow.priced, 'trade'), ...(pctSane(groupRow.cost_bps) ? [`${pct(groupRow.cost_bps)} of what you traded`] : [])], yourWay: s.timing < 0 ? -s.timing : 0, parts: splitParts(s, d) };
+      return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d, sub: [groupLabel(groupRow.key), plural(groupRow.priced, 'trade'), ...(pctSane(groupRow.cost_bps) ? [`${pct(groupRow.cost_bps)} of the SOL ${you ? 'you' : 'it'} traded`] : [])], yourWay: s.timing < 0 ? -s.timing : 0, parts: splitParts(s, d) };
     }
     if (t) {
       // The full cost (F18): the price parts on the trades Tare could measure, every fee on every trade read, and
       // failed transactions. The counts say what it rests on (C2): trades, and failed transactions apart.
       const d = solD(t.cost_sol);
       const counts = `${plural(t.swaps, 'trade')}${t.failed_n ? ` and ${plural(t.failed_n, 'failed transaction')}` : ''}`;
-      return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d, sub: [usd(t.cost_usd), ...(pctSane(t.cost_bps) ? [`${pct(t.cost_bps)} of what you traded`] : []), counts], yourWay: t.timing_sol < 0 ? -t.timing_sol : 0,
+      return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d, sub: [usd(t.cost_usd), ...(pctSane(t.cost_bps) ? [`${pct(t.cost_bps)} of the SOL ${you ? 'you' : 'it'} traded`] : []), counts], yourWay: t.timing_sol < 0 ? -t.timing_sol : 0,
         parts: splitParts({ impact: t.impact_sol, joined: t.impact_timing_joined_sol, timing: t.timing_sol, fees: feeLines.length ? feesAll : t.fees_sol }, d),
         lines: feeLines.length ? feeLines : undefined };
     }
@@ -279,12 +281,12 @@
     if (!t) return undefined;
     const other = Math.max(0, t.left_out - unchecked - tooSmall);
     const w: string[] = [];
-    // B2: the price part counts what was measured; fees count on every trade
-    if (t.priced && t.priced < t.swaps) w.push(`The price part is from the ${plural(t.priced, 'trade')} Tare could measure; fees count on all ${num(t.swaps)}.`);
+    // what was checked, said once (B2, copy deck bug 5); fees count on every trade
+    if (t.priced && t.priced < t.swaps) w.push(`Tare checked the prices of ${num(t.priced)} of ${you ? 'your' : 'its'} ${plural(t.swaps, 'trade')}.`);
+    if (other) w.push(`${other === 1 ? '1 had' : `${num(other)} had`} no price to compare with, so only ${other === 1 ? 'its' : 'their'} fees are counted.`);
+    if (tooSmall) w.push(`${plural(tooSmall, 'trade')} under 0.01 SOL ${tooSmall === 1 ? 'is' : 'are'} too small to check, so only ${tooSmall === 1 ? 'its' : 'their'} fees are counted.`);
     // B6: a visitor sees the sign-in line once, in the banner over the card
-    if (unchecked && signedIn) w.push(`The other ${plural(unchecked, 'trade')} are not checked yet.`);
-    if (tooSmall) w.push(`${plural(tooSmall, 'trade')} under 0.01 SOL ${tooSmall === 1 ? 'is' : 'are'} too small to measure.`);
-    if (other) w.push(`${plural(other, 'more trade')} could not be priced.`);
+    if (unchecked && signedIn) w.push(`Tare has not checked the other ${plural(unchecked, 'trade')} yet.`);
     return w.length ? w.join(' ') : undefined;
   });
   // a cost over the whole trade cannot be read as a percent (A2)
@@ -296,15 +298,15 @@
     const fees = feeLines.length ? feesAll : t.fees_sol;
     const parts = [['size', t.impact_sol], ['wait', t.timing_sol], ['joined', t.impact_timing_joined_sol], ['fees', fees]] as const;
     const [top, v] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
-    if (top === 'size') return `${shareWords(t.impact_sol / t.cost_sol)} was your trade size moving the price.`;
+    if (top === 'size') return `${shareWords(t.impact_sol / t.cost_sol)} was ${you ? 'your' : 'its'} own trade size pushing the price.`;
     const lead = v / t.cost_sol > 0.5 ? 'Most of it' : 'The largest part';
     // "can't tell which" never leads the verdict (product review 2, N1): the share of what was traded does
     if (top === 'joined') return '';
     if (top === 'fees') {
       const bot = t.bot_sol ?? 0;
-      return `Fees and tips were ${sol(fees, solD(t.cost_sol))} of it${bot >= fees * 0.3 ? `, ${shareWords(bot / fees).toLowerCase()} of that to a trading bot` : ''}.`;
+      return `Fees and tips were ${sol(fees, solD(t.cost_sol))} of it.${bot >= fees * 0.5 ? ' Most of that went to a trading bot.' : ''}`;
     }
-    return `${lead} was the price moving before your trades landed.`;
+    return `${lead} was the price moving before ${you ? 'your' : 'its'} trades went through.`;
   });
   /** The period as a phrase after a figure (C2, C7): "from 3 Nov to 3 Dec", "in November 2026", "on 3 Dec". */
   const periodPhrase = $derived.by(() => {
@@ -396,8 +398,8 @@
     { label: 'Next or previous trade', keys: ['j', 'k'] },
     { label: 'Step through the view', keys: ['↓', '↑'] },
     { label: 'See the moment of the picked trade', keys: ['enter', 'c'] },
-    { label: 'Read the typical cost at a size', keys: ['r'] },
-    { label: 'Move the reading', keys: ['[', ']'] },
+    { label: 'See the usual cost at a size', keys: ['r'] },
+    { label: 'Move the line', keys: ['[', ']'] },
     { label: 'Zoom in or out on small trades', keys: ['+', '-'] },
     { label: 'Reset the view', keys: ['0'] },
     { label: 'Every trade', keys: ['1'] },
@@ -426,7 +428,7 @@
       { key: 'out', icon: 'zoom-out', label: 'Zoom out', keys: '-', disabled: zoom <= 1, onclick: () => setZoom(zoom / 2) },
       { key: 'reset', icon: 'rotate-ccw', label: 'Reset the view', keys: '0', onclick: () => setZoom(1) },
       { sep: true, key: 's1' },
-      { key: 'rider', icon: 'ruler', label: 'Read the typical cost at a size', keys: 'R', pressed: riderOn, onclick: toggleRider },
+      { key: 'rider', icon: 'ruler', label: 'See the usual cost at a size', keys: 'R', pressed: riderOn, onclick: toggleRider },
       { key: 'moment', icon: 'eye', label: 'See the moment of the picked trade', keys: 'C', disabled: !isPriced(sel), onclick: () => setClose(true) },
     ]);
   const bandAt = (s: number) => costs?.by_size.find((b) => s >= b.lo && s < (b.hi ?? Infinity) && b.n) ?? null;
@@ -479,24 +481,24 @@
       {#if failed}Tare could not add up this wallet's costs.
       {:else if wallet?.status === 'error' && t && !t.priced}{wallet.status_note || 'Tare could not get prices for this wallet just now.'}
       {:else if first || (isReading && !t?.priced)}{#if live && reading(live)}Reading this wallet. <Fig>{num(live.swaps_priced)}</Fig> of <Fig>{num(live.swaps_found)}</Fig> trades are checked so far.{:else}Adding up what this wallet's trades cost.{/if}
-      {:else if isReading && live && t}Still reading this wallet. So far trading cost it <Fig>{sol(t.cost_sol)}</Fig>, with <Fig>{num(t.priced)}</Fig> of <Fig>{num(t.swaps)}</Fig> trades checked.
+      {:else if isReading && live && t}Tare is still reading {you ? 'your' : 'this'} wallet. So far trading cost {you ? 'you' : 'it'} <Fig>{sol(t.cost_sol)}</Fig>, with <Fig>{num(t.priced)}</Fig> of <Fig>{num(t.swaps)}</Fig> trades checked.
       {:else if empty}No trades {periodWords(shell.period)}.
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
-      {:else if noPrices && t}Prices did not arrive for <Fig>{num(t.pending)}</Fig> trades. The <Fig>{num(t.priced)}</Fig> already checked are below.
-      {:else if t && !t.priced && tooSmall && tooSmall === t.left_out}This wallet's {plural(tooSmall, 'trade')} {tooSmall === 1 ? 'is' : 'are'} too small to measure a price cost.{#if t.cost_sol > 0} {tooSmall === 1 ? 'It' : 'They'} paid <Fig>{sol(t.cost_sol)}</Fig> in fees and tips.{/if}
-      {:else if t}{countWords(t)} lost <Fig>{sol(t.cost_sol)}</Fig> to costs{periodPhrase ? ` ${periodPhrase}` : ''}{#if !pctSane(t.cost_bps)}. Its trades are too small for a percent to mean anything.{:else if leadWords}. {leadWords}{:else if t.cost_bps != null}, {pct(t.cost_bps, true)} of what you traded.{:else}.{/if}{/if}
+      {:else if noPrices && t}Tare could not get prices for <Fig>{num(t.pending)}</Fig> trades just now. The <Fig>{num(t.priced)}</Fig> it checked are below. Try again in a few minutes.
+      {:else if t && !t.priced && tooSmall && tooSmall === t.left_out}{you ? 'Your' : 'This wallet\'s'} {plural(tooSmall, 'trade')} {tooSmall === 1 ? 'is' : 'are all'} under 0.01 SOL, too small to check prices on.{#if t.cost_sol > 0} {you ? 'You' : 'It'} paid <Fig>{sol(t.cost_sol)}</Fig> in fees and tips.{/if}
+      {:else if t}Trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol)}</Fig> {countWords(t)}{periodPhrase ? `, ${periodPhrase}` : ''}{#if !pctSane(t.cost_bps)}. The trades are too small for a percent to mean anything.{:else if leadWords}. {leadWords}{:else if t.cost_bps != null}, {pct(t.cost_bps, true)} of the SOL {you ? 'you' : 'it'} traded.{:else}.{/if}{/if}
     </Lede>
   {/snippet}
 
   {#snippet top()}
     {#if unchecked && !signedIn && !isReading && !close}
-      <p class="unchecked"><span>This report reached its share of price checks. Signing in checks the other {plural(unchecked, 'trade')}.</span>
+      <p class="unchecked"><span>Tare checked {you ? 'your' : 'its'} first {plural(t?.priced ?? 0, 'trade')}. Sign in and it checks the other {num(unchecked)}.</span>
         <Button variant="neutral" glyph="circle-user" onclick={() => (shell.signIn = true)}>Sign in with a Solana wallet</Button></p>
     {/if}
     {#if failed}
       <section class="card card-pad">
         <div class="err" role="alert">
-          <p class="err-t"><Icon name="triangle-alert" size={16} />The costs did not load</p>
+          <p class="err-t"><Icon name="triangle-alert" size={16} />Tare could not load {you ? 'your' : 'these'} costs</p>
           <p>{loadErr}</p>
           <Button glyph="rotate-cw" onclick={retry}>Try again</Button>
         </div>
@@ -533,7 +535,7 @@
         {#if noPrices && !close && t}
           <div class="well-msg">
             <div class="err" role="alert">
-              <p class="err-t"><Icon name="triangle-alert" size={16} />Prices did not arrive</p>
+              <p class="err-t"><Icon name="triangle-alert" size={16} />Tare could not get prices just now</p>
               <p>{plural(t.pending, 'trade')} {t.pending === 1 ? 'is' : 'are'} waiting for prices from CoinGecko. Nothing is guessed in their place. The {num(t.priced)} already checked are in the total.</p>
               <Button glyph="rotate-cw" onclick={retry}>Try again</Button>
             </div>
@@ -555,23 +557,22 @@
       {:else if groups}
         <GroupsChart rows={groups} picked={group} label={groupLabel} typical={t?.median_bps ?? null} onpick={(k) => (group = k)} />
       {:else if groupErr}
-        <div class="well-msg"><div class="err" role="alert"><p class="err-t"><Icon name="triangle-alert" size={16} />This view did not load</p><p>{groupErr}</p><Button glyph="rotate-cw" onclick={retry}>Try again</Button></div></div>
+        <div class="well-msg"><div class="err" role="alert"><p class="err-t"><Icon name="triangle-alert" size={16} />Tare could not load this view</p><p>{groupErr}</p><Button glyph="rotate-cw" onclick={retry}>Try again</Button></div></div>
       {:else}
         <div class="well-msg center"><span class="ring" role="img" aria-label="Loading"></span></div>
       {/if}
     {/snippet}
     {#snippet caption()}
       {#if first}Dots appear as each trade is checked.
-      {:else if failed}Nothing is shown until the costs load.
-      {:else if tab === 'hour'}Hours of the day in your time zone ({zoneWords}). The dot is the cost of a trade in the middle of each hour; the dashed line is the same across all your trades. Pick a row to see its trades. <CoinGeckoAttribution variant="compact" />
-      {:else if tab !== 'all'}Most costly first. The dot is the cost of a trade in the middle of each group; the dashed line is the same across all your trades. Pick a row to see its trades. <CoinGeckoAttribution variant="compact" />
+      {:else if tab === 'hour'}Hours are in your time zone ({zoneWords}). Each dot is what a typical trade in that hour cost. The dashed line is the typical trade overall. <CoinGeckoAttribution variant="compact" />
+      {:else if tab !== 'all'}Most costly first. Each dot is what a typical trade in that group cost. The dashed line is the typical trade overall. Click a row to see its trades. <CoinGeckoAttribution variant="compact" />
       {:else if close && sel}Other people's trades in the same pool, 5 minutes either side. The dashed line is the fair price{#if detail?.arrival?.gap_s != null}, from a trade <Fig value={detail.arrival.gap_s} d={0} unit={detail.arrival.gap_s === 1 ? 'second' : 'seconds'} /> before yours{/if}. <CoinGeckoAttribution variant="compact" />
       {:else if isReading}Dots appear as each trade is checked.
       {:else if riderOn}
         {@const b = bandAt(rider)}
-        {#if b?.median_bps != null}A <Fig value={rider} d={rider < 1 ? 2 : 1} unit="SOL" /> trade typically cost you <b>{pct(b.median_bps)}</b>, from {plural(b.n, 'trade')}. Drag the line to try another size.
+        {#if b?.median_bps != null}Trades of about <Fig value={rider} d={rider < 1 ? 2 : 1} unit="SOL" /> usually cost <b>{pct(b.median_bps)}</b>. That is from {plural(b.n, 'trade')}. Drag the line to try another size.
         {:else}You have no trades near <Fig value={rider} d={1} unit="SOL" />. Plan a trade estimates sizes you have not traded.{/if}
-      {:else}Each dot is one trade. Bigger trades cost you more: the line is your typical cost at each size. <CoinGeckoAttribution variant="compact" />{/if}
+      {:else}Each dot is one trade. The line is what a trade of that size usually cost. Further right is bigger. <CoinGeckoAttribution variant="compact" />{/if}
     {/snippet}
   </Stage>
   {/if}
@@ -592,9 +593,9 @@
           {:else if c.key === 'ex'}<span class="ex" title={exchangeOf(r)}>{exchangeOf(r)}</span>
           {:else if c.key === 'bar'}
             {#if wait}<span class="muted">Being checked</span>
-            {:else if out}<span class="muted">{r.left_out_reason === 'call_budget' ? 'Not checked yet' : r.left_out_reason === 'too_small' ? 'Too small to measure' : 'Could not be priced'}</span>
+            {:else if out}<span class="muted">{r.left_out_reason === 'call_budget' ? 'Not checked yet' : r.left_out_reason === 'too_small' ? 'Too small to check' : 'Could not be checked'}</span>
             {:else}<CostBar impact={r.impact_bps} timing={r.timing_bps} fees={r.fees_bps} joined={r.impact_timing_joined} max={maxBps} width="100%" />{/if}
-          {:else if c.key === 'cost'}{#if wait}<span class="ring" role="img" aria-label="Being checked"></span>{:else if !out}<span class="is-tare">{sol(r.cost_sol)}</span>{:else}<span class="muted ph">{r.left_out_reason === 'call_budget' ? 'Not checked' : r.left_out_reason === 'too_small' ? 'Too small' : 'Not priced'}</span>{/if}
+          {:else if c.key === 'cost'}{#if wait}<span class="ring" role="img" aria-label="Being checked"></span>{:else if !out}<span class="is-tare">{sol(r.cost_sol)}</span>{:else}<span class="muted ph">{r.left_out_reason === 'call_budget' ? 'Not checked' : r.left_out_reason === 'too_small' ? 'Too small' : 'Not checked'}</span>{/if}
           {:else if c.key === 'pct'}{#if !out && !wait}{pct(r.cost_bps)}{/if}{/if}
         {/snippet}
         {#snippet foot()}{rows.length && !first ? 'Click a row to see that trade.' : ''}{/snippet}
@@ -614,10 +615,10 @@
         {:else}
           <div class="rise">
             <header class="slip-head">
-              <h2 class="slip-t">{failed ? 'Nothing to show yet' : 'Nothing picked yet'}</h2>
+              <h2 class="slip-t">{failed ? 'Nothing to show yet' : 'No trade picked'}</h2>
             </header>
             {#if failed}<p class="note">The trades show here once the costs load.</p>
-            {:else}<p class="note">Trades appear in the list as they are read. Pick one to see what it cost.</p>{/if}
+            {:else}<p class="note">Click a dot or a row to see what that trade cost.</p>{/if}
           </div>
         {/if}
       </div>
