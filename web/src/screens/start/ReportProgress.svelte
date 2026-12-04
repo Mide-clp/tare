@@ -131,7 +131,7 @@
       <dl class="rows">
         <div class="rows-r"><dt>Transactions read<HelpMark label="Transactions read" kind="figure" /></dt><dd><span class="fig">{num(w.txs_read)}</span>{#if w.txs_total}<span class="muted">of {num(w.txs_total)}</span>{/if}</dd></div>
         <div class="rows-r"><dt>Trades found<HelpMark label="Trades found" kind="figure" /></dt><dd class="fig">{num(w.swaps_found)}</dd></div>
-        <div class="rows-r"><dt>Prices checked<HelpMark label="Prices checked" kind="figure" /></dt><dd><span class="fig">{num(w.swaps_priced)}</span>{#if w.swaps_found}<span class="muted">of {num(w.swaps_found)}{#if w.status === 'ready' && w.swaps_too_small} · {num(w.swaps_too_small)} too small to measure{/if}</span>{/if}</dd></div>
+        <div class="rows-r"><dt>Prices checked<HelpMark label="Prices checked" kind="figure" /></dt><dd><span class="fig">{num(w.swaps_priced)}</span>{#if w.swaps_found}<span class="muted">of {num(w.swaps_found)}{#if w.status === 'ready' && w.swaps_too_small} · {num(w.swaps_too_small)} too small to check{/if}</span>{/if}</dd></div>
       </dl>
       {#if w.max_txs && w.txs_total >= w.max_txs}
         <p class="note">Tare reads the latest {num(w.max_txs)} transactions of a wallet.</p>

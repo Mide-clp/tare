@@ -14,11 +14,11 @@ export const WORDS = {
     // The build does not yet count the pool's fee per trade: it stays in the price (PRODUCT-VOICE, fees and tips).
     ['fees and tips', 'What you paid on top of the price: a trading bot’s fee, Solana’s network fee with any priority fee, any tip, and the fees of transactions that failed. The pool’s own fee is part of the price you got.'],
     ['trading bot fee', 'What a trading bot takes for placing a trade for you, often 1% of the trade. Tare reads it from the payment to the bot in the same transaction.'],
-    ['too small to measure', 'A trade under 0.01 SOL. Rounding in the token and the pool outweighs the price, so Tare gives it no price cost. Its fees still count.'],
+    ['too small to check', 'Trades under 0.01 SOL are too small to compare prices fairly. Their fees and tips are still counted.'],
     ['failed transaction', 'A transaction that did not go through, so no trade happened. It still paid its network fee and any priority fee or tip.'],
     ['share card', 'An image of one wallet’s report, to post or send. It shows the dates and the costs, nothing else.'],
     ['how sure', 'How close the fair price behind a figure is. Very sure: other trades landed within seconds of yours. Fairly sure: within a minute. Rough: from the price at the start of that minute.'],
-    ['could not be priced', 'A trade with no fair price to compare against. It is listed with the reason and is in no total.']
+    ['could not be checked', 'Nobody else traded in the pool near these trades, so there was no price to compare. Their fees are counted; nothing else is.']
   ],
   'Market words': [
     ['trade', 'One swap of one token for another, in one transaction.'], ['pool', 'One market where two tokens trade against each other.'],
@@ -27,7 +27,7 @@ export const WORDS = {
     ['app', 'The site or wallet you sent the trade from, such as Jupiter. If Tare does not know it, it says so.']
   ],
   'Your record': [
-    ['closed trade', 'A buy you have since sold.'], ['profit and loss', 'What you made or lost, after costs.'],
+    ['sold in full', 'A token you bought and have sold all of. Only these count in what you made or lost.'], ['profit and loss', 'What you made or lost, with fees, tips and price moves already taken off.'],
     ['simple rule', '"Sell everything 2 hours after each buy." A yardstick for your own selling.'], ['exit plan', 'Your own list of steps for selling a token. Tare never acts on it.'],
     ['limit', 'A number you set: largest size, share of a pool, daily loss or price impact.'], ['practice mode', 'Plan a trade builds and checks each order but does not open your wallet. On from the start.'], ['place a trade', 'Open a checked order in your own wallet, which asks you to approve it. One trade at a time. Coming soon.'], ['trial run', 'A test of an order on Solana that changes nothing, run before your wallet opens.']
   ],
@@ -48,7 +48,7 @@ export const termKey = (w: string) => w.toLowerCase().replace(/'/g, '').replace(
 export const TERMS: Term[] = GROUPS.flatMap((group) => WORDS[group].map(([word, meaning]) => ({ key: termKey(word), word, meaning, group })));
 const BY_KEY = new Map(TERMS.map((t) => [t.key, t]));
 /** Old words that still reach their term (links and marks made before the term list renamed them). */
-const OLD: Record<string, string> = { timing: 'the price moved before your trade landed', 'your size moving the price': 'your trade size moved the price', 'left out': 'could not be priced' };
+const OLD: Record<string, string> = { timing: 'the price moved before your trade landed', 'your size moving the price': 'your trade size moved the price', 'left out': 'could not be checked', 'could not be priced': 'could not be checked', 'too small to measure': 'too small to check', 'closed trade': 'sold in full' };
 for (const [old, now] of Object.entries(OLD)) { const t = BY_KEY.get(termKey(now)); if (t) BY_KEY.set(termKey(old), t); }
 /** A term by its word or its key (or an old word); undefined for a word that is not in the glossary. */
 export const termOf = (wordOrKey: string | null | undefined): Term | undefined => (wordOrKey ? BY_KEY.get(termKey(wordOrKey)) : undefined);

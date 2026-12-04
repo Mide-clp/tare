@@ -101,7 +101,7 @@ export function partsAt(values: (number | null | undefined)[], total?: number | 
 
 /** The how-sure grade as words: A Very sure, B Fairly sure, C Rough. */
 export function sure(grade: string | null | undefined): string {
-  return grade === 'A' ? 'Very sure' : grade === 'B' ? 'Fairly sure' : grade === 'C' ? 'Rough' : 'Could not be priced';
+  return grade === 'A' ? 'Very sure' : grade === 'B' ? 'Fairly sure' : grade === 'C' ? 'Rough' : 'Could not be checked';
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;

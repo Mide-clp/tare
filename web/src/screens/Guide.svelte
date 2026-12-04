@@ -394,7 +394,7 @@
   {#snippet lede()}
     <header class="gd-head">
       <h1>How Tare works</h1>
-      <p>Watch Tare come together, then follow one of your trades through it.</p>
+      <p>See the parts of Tare, then follow one trade through them.</p>
     </header>
   {/snippet}
 

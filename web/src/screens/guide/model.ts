@@ -236,14 +236,14 @@ export const PARTS: Part[] = [
     does: 'What everyone else got in the same pool, second by second.',
     words: 'For each of your trades, Tare needs the trades other people made in the same pool at the same moment. They come from CoinGecko. Data by CoinGecko API.',
     use: { action: 'See where the data comes from', href: '#/sources', where: 'Where the data comes from' },
-    live: (f) => (f.shareA != null ? [['Trades priced very sure', `${num(f.shareA * 100)}%`]] : []),
+    live: (f) => (f.shareA != null ? [['Trades checked, very sure', `${num(f.shareA * 100)}%`]] : []),
     ex: [0, 6, 4], lab: [-7, 84, 22.6], labDir: [-0.3, -1], rest: [-7, 84, 25],
     prims: sourceForm(CGB[0], CGB[1], CGB[2], CGB[3], 20, candleEmblem(CGB[0], CGB[1], CGB[2], 20)) },
   { n: 4, id: 'compare', kind: 'working', name: 'Tare comparing', short: 'Tare comparing', at: 'Tare',
-    does: 'Sets your price beside the fair price, and splits the gap.',
+    does: 'Compares your price with what other people got, and says why yours was worse.',
     words: 'Tare puts your price beside the price other people got just before you. The gap is your cost. It splits the gap by cause: your trade size moving the price, the price moving before your trade landed, and fees and tips.',
     use: { action: 'How sure are these numbers?', href: '#/costs', where: 'What it cost' },
-    live: (f) => [...(f.priced != null ? [['Trades compared', num(f.priced)] as [string, string]] : []), ...(f.leftOut != null ? [['Left out, each with the reason', num(f.leftOut)] as [string, string]] : [])],
+    live: (f) => [...(f.priced != null ? [['Trades compared', num(f.priced)] as [string, string]] : []), ...(f.leftOut != null ? [['Could not be checked, each with the reason', num(f.leftOut)] as [string, string]] : [])],
     ex: [0, 0, 8], lab: [-10, 23, 17.2], labDir: [0.2, -1], rest: [-10, 23, 20],
     prims: CMP.prims, dyn: (p) => machineDyn(CMP, p.spin, p.hand, p.active === 'compare') },
   { n: 5, id: 'report', kind: 'get', name: 'Your cost report', short: 'Your cost report', at: 'your cost report',
@@ -297,10 +297,10 @@ const BUILD_IN: StepIn[] = [
   { id: 'b-wallet', part: 'wallet', short: 'Wallet', name: 'Your wallet', words: 'You bring your wallet. Its address is all Tare needs.' },
   { id: 'b-solana', part: 'solana', short: 'Solana', name: 'Solana', words: 'Solana, where every trade is recorded.' },
   { id: 'b-coingecko', part: 'coingecko', short: 'CoinGecko', name: 'Market trades from CoinGecko', words: 'Market trades from CoinGecko: what everyone else got.' },
-  { id: 'b-compare', part: 'compare', short: 'Tare', name: 'Tare comparing', words: 'Tare, comparing. Everything on the plate is Tare.' },
-  { id: 'b-report', part: 'report', short: 'Report', name: 'Your cost report', words: 'Your cost report comes out of it.' },
-  { id: 'b-saved', part: 'saved', short: 'Saved', name: 'Your saved reports', words: 'Your saved reports keep it, if you sign in.' },
-  { id: 'b-plan', part: 'plan', short: 'Plan', name: 'Your next-trade plan', words: 'Your next-trade plan learns from it.' },
+  { id: 'b-compare', part: 'compare', short: 'Tare', name: 'Tare comparing', words: 'Tare compares the two. Everything inside this outline is Tare.' },
+  { id: 'b-report', part: 'report', short: 'Report', name: 'Your cost report', words: 'Out comes your cost report.' },
+  { id: 'b-saved', part: 'saved', short: 'Saved', name: 'Your saved reports', words: 'If you sign in, Tare keeps your reports.' },
+  { id: 'b-plan', part: 'plan', short: 'Plan', name: 'Your next-trade plan', words: "Your next trade's estimate uses what Tare learned." },
 ];
 const LIFE_IN: StepIn[] = [
   { id: 'trade', part: 'wallet', short: 'Trade', name: 'You make a trade', len: 1.1,
@@ -313,7 +313,7 @@ const LIFE_IN: StepIn[] = [
       ? `Your trade size moved the price ${pct(f.trade.impact_bps)}, the price moved before your trade landed ${pct(f.trade.timing_bps)}, network fees and tips ${pct(f.trade.fees_bps)}.`
       : 'The gap is split by cause: your trade size moving the price, the price moving before your trade landed, and network fees and tips.') },
   { id: 'report', part: 'report', short: 'Report', name: 'It shows in your cost report', len: 1.2, path: 'tareReport',
-    words: (f) => (f.trade ? `It lands in your cost report: ${pct(f.trade.cost_bps)}, ${sureWord(f.trade.grade)}.` : 'It lands in your cost report, with how sure the number is.') },
+    words: (f) => (f.trade ? `It shows in your cost report: it cost ${pct(f.trade.cost_bps)} of the trade, and Tare is ${sureWord(f.trade.grade)}.` : 'It lands in your cost report, with how sure the number is.') },
   { id: 'next', part: 'plan', short: 'Plan', name: 'It shapes the plan for your next trade', len: 1.3, path: 'reportPlan',
     words: (f) => (f.trade && f.three != null
       ? `It helps size your next trade: the same ${sideWord(f.trade.side)} in 3 pieces would cost about ${sol(f.three, 3)}.`
@@ -374,7 +374,7 @@ export const LAYERS: Layer[] = [
 /* ---------- the rest, short ---------- */
 export const NEVER = 'Tare never holds your key. Trades you choose to place are approved in your own wallet.';
 /* the words that open in place when they show in the Guide's sentences */
-export const MARKED = ['fair price', 'pool', 'the price moved before your trade landed', 'fees and tips', 'could not be priced', 'how sure', 'slippage', 'priority fee', 'sample wallet', 'share link'];
+export const MARKED = ['fair price', 'pool', 'the price moved before your trade landed', 'fees and tips', 'could not be checked', 'how sure', 'slippage', 'priority fee', 'sample wallet', 'share link'];
 /* the glossary lives in lib/copy/glossary.ts (shared with every page's help marks); the Guide reads it as before */
 export const WORDS: Record<string, [string, string][]> = Object.fromEntries(GROUPS.map((g) => [g, termsIn(g).map((t) => [t.word, t.meaning] as [string, string])]));
 export const DEF: Record<string, string> = Object.fromEntries(Object.values(WORDS).flat().map(([w, d]) => [w, d]));

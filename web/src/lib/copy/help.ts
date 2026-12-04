@@ -35,7 +35,7 @@ export const HELP = {
   'Network fees': ['Solana’s own fee for every transaction, with any priority fee paid to be included sooner.', 'fees and tips'],
   'Tips': ['SOL paid to a validator or a sending service so trades landed sooner.', 'tip'],
   'Failed transactions': ['Transactions that did not go through. No trade happened, but each still paid its fees.', 'failed transaction'],
-  'Too small to check': ['Trades under 0.01 SOL are too small to compare prices fairly. Their fees and tips are still counted.', 'too small to measure'],
+  'Too small to check': ['Trades under 0.01 SOL are too small to compare prices fairly. Their fees and tips are still counted.', 'too small to check'],
   'Image size': ['Wide fits posts and link previews. Square fits chats and stories.', 'share card'],
   'Total cost': ['All the parts together: how much worse your price was than the fair price, plus fees and tips.', 'cost'],
   'Cost': ['What this trade lost to a worse price, fees and tips.', 'cost'],
@@ -56,8 +56,8 @@ export const HELP = {
   'Very sure': ['Other trades landed within seconds of yours, so the fair price is close.', 'how sure'],
   'Fairly sure': ['Other trades landed within a minute of yours, so the fair price is near.', 'how sure'],
   'Rough': ['Few trades near yours, so the fair price is the minute’s average. Treat the cost as a guide.', 'how sure'],
-  'Could not be checked': ['Nobody else traded in the pool near these trades, so there was no price to compare. Their fees are counted; nothing else is.', 'could not be priced'],
-  'Left out, no fair price': ['Trades with no fair price to compare against. They are listed with the reason and are in no total.', 'could not be priced'], // old label of Could not be priced
+  'Could not be checked': ['Nobody else traded in the pool near these trades, so there was no price to compare. Their fees are counted; nothing else is.', 'could not be checked'],
+  'Left out, no fair price': ['Trades with no fair price to compare against. They are listed with the reason and are in no total.', 'could not be checked'], // old label of Could not be priced
   'How sure': ['How close the fair price behind this figure is, from very sure to rough.', 'how sure'],
 
   /* ---- Check a wallet ---- */
@@ -125,11 +125,11 @@ export const HELP = {
   'Your token trades': ['Every trade of this token in these dates.', 'trade'],
 
   /* ---- Profit and loss ---- */
-  'Closed trades': ['Every sale this month, with what it made or lost after costs.', 'closed trade'],
+  'Closed trades': ['Every sale this month, with what it made or lost after costs.', 'sold in full'],
   'Where the money went': ['How your result splits by exchange, size, time of day or token.', 'profit and loss'],
   'After costs': ['What was left after costs.', 'profit and loss'],
   'Running total': ['Your result so far, adding each trade in turn.', 'profit and loss'],
-  'Trades that made money': ['How many of your sales made money after costs.', 'closed trade'],
+  'Trades that made money': ['How many of your sales made money after costs.', 'sold in full'],
   'A typical trade': ['What one trade usually made or lost after costs.', null],
   'Likely range of a typical trade': ['Where a typical trade’s result most likely lies. A wide range means few trades.', null],
   'From a high to the low after it': ['The biggest drop in your running total this month.', null],
@@ -147,7 +147,7 @@ export const HELP = {
   'The rule would have made': ['What selling 2 hours after each of the same buys would have made.', 'simple rule'],
   'What the rule would have made': ['What the simple rule would have made from the same buys.', 'simple rule'],
   'You did better by': ['How much more you made than the simple rule.', 'simple rule'],
-  'Buys left out': ['Buys Tare could not price, so they are not compared.', 'could not be priced'],
+  'Buys left out': ['Buys Tare could not price, so they are not compared.', 'could not be checked'],
   'Likely range of the difference': ['Where the true difference most likely lies. If it crosses zero, the rule might be as good.', null],
 
   /* ---- Your exits ---- */
