@@ -48,24 +48,43 @@ func TestPartialSells(t *testing.T) {
 	}
 }
 
-// Buying again after selling everything starts a new trade; buying more
-// while still holding adds to the same one.
+// Each buy is its own unit, matched first in, first out: two buys sold
+// together are two buys sold, each with its share of the sale; buying again
+// later is a third.
 func TestRebuys(t *testing.T) {
 	b := Build([]Fill{
-		buy(0, "CCC", 100, 1, 0, p(0.01)), buy(10, "CCC", 100, 1, 0, p(0.01)), sell(30, "CCC", 200, 2.5, 0, p(0.01)), // one trade, two buys
-		buy(60, "CCC", 50, 0.5, 0, p(0.01)), sell(61, "CCC", 50, 0.4, 0, p(0.01)), // a second
+		buy(0, "CCC", 100, 1, 0, p(0.01)), buy(10, "CCC", 100, 1, 0, p(0.01)), sell(30, "CCC", 200, 2.5, 0, p(0.01)),
+		buy(60, "CCC", 50, 0.5, 0, p(0.01)), sell(61, "CCC", 50, 0.4, 0, p(0.01)),
 	})
-	if len(b.Closed) != 2 {
+	if len(b.Closed) != 3 {
 		t.Fatalf("%+v", b)
 	}
-	if a := b.Closed[0]; a.Buys != 2 || !near(a.BoughtSOL, 2) || !near(a.ResultSOL, 0.5) || a.HoldSec != 1800 {
+	if a := b.Closed[0]; !near(a.BoughtSOL, 1) || !near(a.ResultSOL, 0.25) || a.HoldSec != 1800 || !near(*a.CostSOL, 0.015) {
 		t.Fatalf("first %+v", a)
 	}
-	if c := b.Closed[1]; c.Buys != 1 || !near(c.ResultSOL, -0.1) || c.HoldSec != 60 || !c.Opened.Equal(at(60)) {
-		t.Fatalf("second %+v", c)
+	if a := b.Closed[1]; !near(a.ResultSOL, 0.25) || a.HoldSec != 1200 {
+		t.Fatalf("second %+v", a)
 	}
-	if s := b.Sum(); s.Closed != 2 || s.Wins != 1 || !near(s.ResultSOL, 0.4) || s.CostKnown != 2 || !near(s.CostSOL, 0.05) {
+	if c := b.Closed[2]; !near(c.ResultSOL, -0.1) || c.HoldSec != 60 || !c.Opened.Equal(at(60)) {
+		t.Fatalf("third %+v", c)
+	}
+	if s := b.Sum(); s.Closed != 3 || s.Wins != 2 || !near(s.ResultSOL, 0.4) || s.CostKnown != 3 || !near(s.CostSOL, 0.05) {
 		t.Fatalf("sum %+v", s)
+	}
+}
+
+// One buy sold in two parts across a second buy: the oldest buy is sold
+// first.
+func TestFirstInFirstOut(t *testing.T) {
+	b := Build([]Fill{buy(0, "KKK", 100, 1, 0, nil), buy(5, "KKK", 100, 2, 0, nil), sell(10, "KKK", 150, 3, 0, nil), sell(20, "KKK", 50, 1, 0, nil)})
+	if len(b.Closed) != 2 || len(b.Open) != 0 {
+		t.Fatalf("%+v", b)
+	}
+	if a := b.Closed[0]; !near(a.SoldSOL, 2) || !near(a.ResultSOL, 1) || a.HoldSec != 600 {
+		t.Fatalf("first %+v", a)
+	}
+	if c := b.Closed[1]; !near(c.SoldSOL, 2) || !near(c.ResultSOL, 0) || c.HoldSec != 900 || c.Sells != 2 {
+		t.Fatalf("second %+v", c)
 	}
 }
 
@@ -208,8 +227,11 @@ func TestWhereItWent(t *testing.T) {
 	ts = append(ts, trip(60, 9, -50, nil, t0)) // one huge loss: never a finding alone
 	cuts := []Cut{ByHold(ts), BySize(ts)}
 	f := WhereItWent(cuts, 3)
-	if len(f) != 3 || f[0].Sentence != "Trades of 3 SOL and over: 12 trades, lost 48.90 SOL." || f[1].Sentence != "Trades held under 2 minutes: 12 trades, lost 2.40 SOL." {
+	if len(f) != 3 || f[0].Sentence != "Buys of 3 SOL and over: 12 buys, lost 48.90 SOL." || f[1].Sentence != "Buys held under 2 minutes: 12 buys, lost 2.40 SOL." {
 		t.Fatalf("%+v", f)
+	}
+	if f[1].Compare != "0 of 12 made money, against 11 of the other 12." {
+		t.Fatalf("compare %q", f[1].Compare)
 	}
 	for _, x := range f {
 		if x.Trades < MinTrades {

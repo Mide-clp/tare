@@ -11,13 +11,16 @@
   import Result from './Result.svelte';
   import type { Cut } from './data';
 
-  let { cuts, min = 10, foot = '' }: { cuts: Cut[]; min?: number; foot?: string } = $props();
+  let { cuts, min = 10, tz = '', total = 0, whose = 'This wallet’s' }: { cuts: Cut[]; min?: number; tz?: string; total?: number; whose?: string } = $props();
+  /** one line per split (HANDOFF 5 Dec) */
+  const ABOUT: Record<string, string> = { hold: 'From each buy to the sale of the last of it.', size: 'Four bands cut from this wallet’s own buys, so each holds about a quarter of them.', hour: 'When each buy was made.' };
 
   let key = $state('hold');
   const cut = $derived(cuts.find((c) => c.key === key) ?? cuts[0]);
   const span = $derived(Math.max(1e-9, ...(cut?.cells ?? []).map((c) => Math.abs(c.result_sol))));
   const anyNeg = $derived((cut?.cells ?? []).some((c) => c.result_sol < 0));
   const anyPos = $derived((cut?.cells ?? []).some((c) => c.result_sol > 0));
+  const WAYS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five' };
   const NAMES: Record<string, string> = { hold: 'How long it was held', size: 'Size', hour: 'Time of day' };
   /** the bar from zero: left of the zero line for a loss, right for a gain, on one scale per cut */
   const bar = (v: number) => {
@@ -28,9 +31,9 @@
 </script>
 
 {#if cut}
-  <section class="card cuts" aria-label="Your trades, cut different ways">
+  <section class="card cuts" aria-label="{whose} buys, split {cuts.length} ways">
     <header class="cuts-h">
-      <h2 class="cuts-t">Your trades, cut different ways<HelpMark label="Your trades, cut different ways" kind="figure" /></h2>
+      <h2 class="cuts-t">{whose} buys, split {WAYS[cuts.length] ?? cuts.length} ways<HelpMark label="Buys, split" key="Buys, split" kind="figure" /></h2>
       <div class="seg" role="group" aria-label="Cut by">
         {#each cuts as c (c.key)}
           <button type="button" aria-pressed={c.key === cut.key} onclick={() => (key = c.key)}>{NAMES[c.key] ?? c.label}</button>
@@ -41,11 +44,11 @@
       <thead>
         <tr>
           <th scope="col">{NAMES[cut.key] ?? cut.label}</th>
-          <th scope="col" class="r">Trades</th>
-          <th scope="col" class="r">Result after costs</th>
+          <th scope="col" class="r">Buys</th>
+          <th scope="col" class="r">Made or lost</th>
           <th scope="col" class="bar-h" aria-hidden="true"></th>
           <th scope="col" class="r ph">Made money</th>
-          <th scope="col" class="r ph">Costs, of SOL put in</th>
+          <th scope="col" class="r ph cost-h">Trading costs, % of trade</th>
         </tr>
       </thead>
       <tbody>
@@ -56,16 +59,16 @@
             <td class="r">{#if c.trades}<Result value={c.result_sol} />{:else}<span class="muted">none</span>{/if}</td>
             <td class="bar-c" aria-hidden="true">{#if c.trades}<span class="zero" style:left={anyNeg && anyPos ? '50%' : anyNeg ? '100%' : '0'}></span><span class="b" class:neg={c.result_sol < 0} style={bar(c.result_sol)}></span>{/if}</td>
             {#if c.too_few}
-              <td class="r ph muted" colspan="2">{c.trades ? 'too few to judge' : ''}</td>
+              <td class="r ph muted" colspan="2">{#if c.trades}Too few to judge · {num(c.trades)} of the {min} buys Tare needs{/if}</td>
             {:else}
-              <td class="r ph fig">{pct((c.wins / c.trades) * 10000, 0)}</td>
+              <td class="r ph fig">{num(c.wins)} of {num(c.trades)}</td>
               <td class="r ph fig">{c.cost_share == null ? 'not known' : pct(c.cost_share * 10000)}</td>
             {/if}
           </tr>
         {/each}
       </tbody>
     </table>
-    <p class="note">Each row counts the trades bought and sold in full. A row with fewer than {plural(min, 'trade')} says too few to judge.{foot ? ` ${foot}` : ''}</p>
+    <p class="note">The rows add up to the {plural(total, 'buy')} sold. A row under {min} buys shows its count only. {ABOUT[cut.key] ?? ''}{cut.key === 'hour' && tz ? ` ${tz}` : ''}</p>
   </section>
 {/if}
 
@@ -82,6 +85,7 @@
   .muted { color: var(--fg-muted); }
   .few th, .few td { color: var(--fg-muted); }
   .bar-h { width: 22%; }
+  .cost-h { min-width: 176px; }
   .bar-c { position: relative; width: 22%; min-width: 80px; }
   .bar-c .b { position: absolute; top: 50%; height: 8px; margin-top: -4px; background: var(--fg); border-radius: 1px; }
   .bar-c .b.neg { background: var(--fg-muted); }

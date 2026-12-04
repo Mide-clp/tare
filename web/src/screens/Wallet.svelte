@@ -244,20 +244,20 @@
     { key: 'cost', label: 'Trading costs, SOL', align: 'right' as const, figure: true, width: '96px' },
   ];
 
-  // ---- each trade, bought to sold (T1) ----------------------------------------------------------------------------
+  // ---- buys since sold (T1, each buy matched to its sale; HANDOFF 5 Dec) ----------------------------------------------------------------------------
   const TRIP_COLS = [
     { key: 'label', label: 'Token', width: '96px' },
-    { key: 'opened', label: 'First bought', width: '112px' },
+    { key: 'opened', label: 'Bought', width: '112px' },
     { key: 'held', label: 'Held for' },
     { key: 'size', label: 'Put in, SOL', align: 'right' as const, figure: true, width: '84px' },
-    { key: 'result', label: 'Result after costs', align: 'right' as const, figure: true, width: '176px' },
-    { key: 'cost', label: 'Cost of the trade, SOL', align: 'right' as const, figure: true, width: '96px' },
+    { key: 'result', label: 'Made or lost on it', align: 'right' as const, figure: true, width: '176px' },
+    { key: 'cost', label: 'Trading costs on it, SOL', align: 'right' as const, figure: true, width: '96px' },
   ];
-  const tripRows = $derived((trips?.closed ?? []).map((x) => ({ ...x, key: `${x.mint}:${x.opened_at}`, label: x.symbol || short(x.mint), mono: !x.symbol })).reverse());
+  const tripRows = $derived((trips?.closed ?? []).map((x) => ({ ...x, key: x.signatures[0], label: x.symbol || short(x.mint), mono: !x.symbol })).reverse());
   const tripMeta = $derived.by(() => {
     const tt = trips?.totals;
     if (!tt || !tt.closed) return undefined;
-    return `${plural(tt.closed, 'trade')}, ${num(tt.wins)} made money`;
+    return `${num(tt.wins)} of ${plural(tt.closed, 'buy')} made money`;
   });
   /** One clock per page, named once (review 5, E5). */
   const tzWords = $derived.by(() => {
@@ -271,7 +271,7 @@
     const w: string[] = [];
     if (tt.open) w.push(`${W.S} still ${tt.open === 1 ? 'holds 1 token' : `holds ${num(tt.open)} tokens`}, so ${tt.open === 1 ? 'it is' : 'they are'} not in this list.`);
     if (tt.unknown) w.push(`Tare left out ${plural(tt.unknown, 'token')} (${plural(tt.unknown_trades, 'trade')}) it could not follow: sold with no buy in these dates, sold past what was bought, or traded for another token.`);
-    if (tt.closed && tt.cost_known < tt.closed) w.push(`${plural(tt.closed - tt.cost_known, 'trade')} ${tt.closed - tt.cost_known === 1 ? 'has' : 'have'} a price Tare could not check, so ${tt.closed - tt.cost_known === 1 ? 'its' : 'their'} cost is not known.`);
+    if (tt.closed && tt.cost_known < tt.closed) w.push(`${plural(tt.closed - tt.cost_known, 'buy')} ${tt.closed - tt.cost_known === 1 ? 'has' : 'have'} a price Tare could not check, so ${tt.closed - tt.cost_known === 1 ? 'its' : 'their'} trading costs are not known.`);
     return w.join(' ');
   });
 
@@ -402,12 +402,13 @@
     <section class="card where" aria-label="Where it went">
       <h2 class="where-t">Where it went<HelpMark label="Where it went" kind="figure" /></h2>
       {#if trips.where?.length}
-        <ul class="where-l">{#each trips.where as f (f.cut + f.cell)}<li>{f.sentence}</li>{/each}</ul>
+        <ul class="where-l">{#each trips.where as f (f.cut + f.cell)}<li><b>{f.lead}</b>{f.sentence.slice(f.lead.length)} <span class="muted">{f.compare}</span></li>{/each}</ul>
       {:else if !trips.totals.closed}
-        <p>{plural(trips.trades, 'trade')}, none sold in full yet, so there is no result to review.{#if costs?.totals?.cost_sol} {trips.trades === 1 ? 'It' : 'They'} cost <Fig>{sol(costs.totals.cost_sol)}</Fig>.{/if}</p>
+        {@const nb = (trips.open ?? []).reduce((a, o) => a + o.buys, 0)}
+        <p>{W.S} bought {nb === 1 ? 'once' : `${num(nb)} times`} and {you ? 'have' : 'has'} not sold any of it yet, so there is nothing made or lost to show. What those buys cost is ready now.</p>
         <Button variant="neutral" glyph="arrow-right" href="#/costs">See what it cost</Button>
       {:else}
-        <p>{plural(trips.totals.closed, 'trade')} bought and sold in full: too few in any group to say where the money went. A group needs {plural(trips.min_trades, 'trade')} before Tare reads anything into it.</p>
+        <p>Too few buys to find a pattern: {num(trips.totals.closed)}. Tare needs {trips.min_trades} in a group before it says anything about it.</p>
       {/if}
     </section>
     {#if trips.totals.closed}
@@ -415,26 +416,26 @@
         <h2 class="where-t">Against a simple rule<HelpMark label="Against a simple rule" kind="figure" /></h2>
         {#if trips.rule.trades}
           {@const r = trips.rule}
-          <p>Selling every buy {trips.rule_hold_h} hours later would have ended at <Fig>{signed(r.rule_sol, 2)}{THIN}SOL</Fig>. <b>{r.diff_sol >= 0 ? (you ? 'Your selling did better' : 'This wallet’s selling did better') : 'The rule did better'}</b>, by <Fig>{num(Math.abs(r.diff_sol), 2)}{THIN}SOL</Fig>.</p>
+          <p>If {W.s} had sold every buy {trips.rule_hold_h} hours after making it, {you ? 'you' : 'it'} would have {r.rule_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(r.rule_sol), 2)}{THIN}SOL</Fig>. <b>{r.diff_sol >= 0 ? (you ? 'Your own selling did better' : 'Its own selling did better') : 'The rule did better'}</b>, by <Fig>{num(Math.abs(r.diff_sol), 2)}{THIN}SOL</Fig>.</p>
           <div class="rule-bars" aria-hidden="true">
             {#each [[you ? 'You' : 'This wallet', r.actual_sol, 'ink'], ['The rule', r.rule_sol, 'faint']] as [w, v, k] (w)}
               {@const m = Math.max(1e-9, Math.abs(r.actual_sol), Math.abs(r.rule_sol))}
               <span class="rb-l">{w}</span><span class="rb-t"><i class="rb-b rb-{k}" class:neg={+v < 0} style:width="{(Math.abs(+v) / m) * 50}%"></i></span><span class="rb-v">{signed(+v, 2)}{THIN}SOL</span>
             {/each}
           </div>
-          <p class="note">On the same {plural(r.trades, 'trade')} bought and sold in full, with the same fees and the same price cost on each sale. The likely range of the difference, {signed(r.lo_sol, 2)} to {signed(r.hi_sol, 2)} SOL, {r.lo_sol > 0 || r.hi_sol < 0 ? 'stays on one side of zero.' : 'crosses zero, so it could go either way.'}{#if r.left_out} {plural(r.left_out, 'trade')} {r.left_out === 1 ? 'is' : 'are'} left out: Tare has no price 2 hours after one of {r.left_out === 1 ? 'its' : 'their'} buys.{/if}</p>
+          <p class="note">On the same {plural(r.trades, 'buy')}, with the same fees, tips and price moves. {#if r.lo_sol > 0}The gap is likely between {num(r.lo_sol, 2)} and {num(r.hi_sol, 2)} SOL.{:else if r.hi_sol < 0}The gap is likely between {num(-r.hi_sol, 2)} and {num(-r.lo_sol, 2)} SOL.{:else}The gap is likely between {num(-r.lo_sol, 2)} SOL in the rule’s favour and {num(r.hi_sol, 2)} SOL in {you ? 'yours' : 'this wallet’s'}, so Tare cannot say which is better.{/if}{#if r.left_out} {plural(r.left_out, 'buy')} {r.left_out === 1 ? 'is' : 'are'} left out: Tare has no price 2 hours after {r.left_out === 1 ? 'it' : 'them'}.{/if}</p>
         {:else}
           <p>Tare has no prices 2 hours after these buys yet, so it cannot compare them with the rule.</p>
         {/if}
       </section>
     {/if}
     <!-- a cut table with every row too few to judge is not shown (review 5, E3) -->
-    {#if trips.cuts.some((c) => c.cells.some((x) => !x.too_few))}<CutTable cuts={trips.cuts} min={trips.min_trades} foot={tzWords} />{/if}
+    {#if trips.cuts.some((c) => c.cells.some((x) => !x.too_few))}<CutTable cuts={trips.cuts} min={trips.min_trades} tz={tzWords} total={trips.totals.closed} whose={you ? 'Your' : 'This wallet’s'} />{/if}
   {/if}
   {#if view === 'ready' && trips}
-    <Table title="Each trade, bought to sold" meta={tripMeta} label="Each trade, bought to sold" columns={TRIP_COLS}
+    <Table title="Buys since sold" meta={tripMeta} label="Buys since sold" columns={TRIP_COLS}
       rows={tripRows} rowKey={(r) => r.key} hideOnPhone={['opened', 'size']}
-      empty={`No token was bought and then sold in full ${when}.`}
+      empty={`Nothing bought ${when} has been sold yet.`}
       onopen={(r) => router.go(`#/token/${encodeURIComponent(r.mint)}`)}>
       {#snippet cell(c, r)}
         {#if c.key === 'label'}<b class="tok" class:mono={r.mono}>{r.label}</b>
@@ -444,7 +445,7 @@
         {:else if c.key === 'result'}<Result value={r.result_sol} none="" />
         {:else if c.key === 'cost'}{#if r.cost_sol == null}<span class="muted">not known</span>{:else}<span class="is-tare">{partWords(r.cost_sol, 2)}</span>{/if}{/if}
       {/snippet}
-      {#snippet foot()}{tripFoot || 'Each row is one token, from the first buy to the sale of the last of it. Times are in your time zone.'}{/snippet}
+      {#snippet foot()}{`Each row is one buy, until the last of it was sold. ${tzWords}${tripFoot ? ` ${tripFoot}` : ''}`}{/snippet}
     </Table>
   {/if}
   {/if}

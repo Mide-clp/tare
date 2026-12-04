@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -182,34 +183,38 @@ func solWords(v float64) string {
 	return s
 }
 
-// Finding is one line of "where it went" (T4): a cut's cell that moved the
-// most SOL, as a plain sentence with its count.
+// Finding is one line of "where it went" (T4): a group of buys that made or
+// lost the most SOL, as a plain sentence with its counts.
 type Finding struct {
 	Cut       string  `json:"cut"`
 	Cell      string  `json:"cell"`
 	Trades    int     `json:"trades"`
+	Wins      int     `json:"wins"`
 	ResultSOL float64 `json:"result_sol"`
-	Sentence  string  `json:"sentence"` // "Trades held under 2 minutes: 41 trades, lost 0.38 SOL."
+	// Others are the buys sold outside this group, for "5 of 14 made
+	// money, against 37 of the other 46."
+	Others     int    `json:"others"`
+	OthersWins int    `json:"others_wins"`
+	Lead       string `json:"lead"`     // "Buys held under 2 minutes"
+	Sentence   string `json:"sentence"` // "Buys held under 2 minutes: 14 buys, lost 1.55 SOL."
+	Compare    string `json:"compare"`  // "5 of 14 made money, against 37 of the other 46."
 }
 
-// cutNoun words a cell as the trades it holds.
+// cutNoun words a cell as the buys it holds (HANDOFF 5 Dec, Where it went).
 func cutNoun(cut, cell, label string) string {
 	switch cut {
 	case "hold":
-		if cell == "over_4h" {
-			return "Trades held longer than 4 hours"
-		}
-		return "Trades held " + lower(label)
+		return "Buys held " + lower(label)
 	case "size":
-		if len(label) > 6 && label[:6] == "Under " {
-			return "Trades under " + label[6:]
-		}
 		if label == "Every size" {
-			return "Trades of every size"
+			return "Buys of every size"
 		}
-		return "Trades of " + label
+		return "Buys of " + lower(label)
 	case "hour":
-		return "Trades opened at " + lower(label)
+		if name, hours, ok := strings.Cut(label, ", "); ok {
+			return "Buys made in the " + lower(name) + " (" + hours + ")"
+		}
+		return "Buys made " + lower(label)
 	}
 	return label
 }
@@ -225,12 +230,16 @@ func lower(s string) string {
 	return string(b)
 }
 
-// WhereItWent picks up to n findings: the cells with at least MinTrades
-// trades, largest result by absolute SOL first, one per cut and cell; no
-// AI, only this rule.
+// WhereItWent picks up to n findings: the groups with at least MinTrades
+// buys, largest result by absolute SOL first; no AI, only this rule.
 func WhereItWent(cuts []Cut, n int) []Finding {
 	var all []Finding
 	for _, c := range cuts {
+		total, wins := 0, 0
+		for _, x := range c.Cells {
+			total += x.Trades
+			wins += x.Wins
+		}
 		for _, x := range c.Cells {
 			if x.TooFew || x.Trades == 0 || x.ResultSOL == 0 {
 				continue
@@ -239,8 +248,16 @@ func WhereItWent(cuts []Cut, n int) []Finding {
 			if x.ResultSOL > 0 {
 				verb = "made"
 			}
-			all = append(all, Finding{Cut: c.Key, Cell: x.Key, Trades: x.Trades, ResultSOL: x.ResultSOL,
-				Sentence: fmt.Sprintf("%s: %d trades, %s %s SOL.", cutNoun(c.Key, x.Key, x.Label), x.Trades, verb, solFig(math.Abs(x.ResultSOL)))})
+			lead := cutNoun(c.Key, x.Key, x.Label)
+			f := Finding{Cut: c.Key, Cell: x.Key, Trades: x.Trades, Wins: x.Wins, ResultSOL: x.ResultSOL,
+				Others: total - x.Trades, OthersWins: wins - x.Wins, Lead: lead,
+				Sentence: fmt.Sprintf("%s: %s, %s %s SOL.", lead, plural(x.Trades, "buy"), verb, solFig(math.Abs(x.ResultSOL)))}
+			f.Compare = fmt.Sprintf("%d of %d made money", x.Wins, x.Trades)
+			if f.Others > 0 {
+				f.Compare += fmt.Sprintf(", against %d of the other %d", f.OthersWins, f.Others)
+			}
+			f.Compare += "."
+			all = append(all, f)
 		}
 	}
 	sort.SliceStable(all, func(i, j int) bool { return math.Abs(all[i].ResultSOL) > math.Abs(all[j].ResultSOL) })
@@ -248,6 +265,13 @@ func WhereItWent(cuts []Cut, n int) []Finding {
 		all = all[:n]
 	}
 	return all
+}
+
+func plural(n int, w string) string {
+	if n == 1 {
+		return "1 " + w
+	}
+	return fmt.Sprintf("%d %ss", n, w)
 }
 
 // solFig is the number rule for SOL in a sentence: 2 decimals from 1, 3

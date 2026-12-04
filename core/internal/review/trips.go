@@ -151,90 +151,112 @@ func symbolOf(fs []Fill) string {
 	return ""
 }
 
-// walk follows one token's fills. A reason is returned when the token
+// walk follows one token's fills, first in, first out: each buy is one
+// lot, and each sale is shared over the oldest lots still held, by tokens.
+// A lot is "sold" (a closed buy) once all but Dust of its tokens are sold;
+// what is left at the end is open. A reason is returned when the token
 // cannot be followed; then nothing of it counts.
 func walk(fs []Fill) ([]Trip, *Open, string) {
+	type lot struct {
+		t                    Trip
+		tokens, left         float64
+		ruleOut              float64
+		costKnown, ruleKnown bool
+		cost                 float64
+		sellCost, sellSOL    float64
+	}
+	var lots []*lot
 	var out []Trip
-	var cur *Trip
-	var held, bought float64
-	costKnown, ruleKnown := true, true
-	var cost, ruleOut, sellCost, sellSOL float64
 	for _, f := range fs {
 		if !f.SOLQuoted {
 			return nil, nil, TokenQuote
 		}
 		switch f.Side {
 		case "buy":
-			if cur == nil {
-				cur = &Trip{Mint: f.Mint, Symbol: f.Symbol, Opened: f.At}
-				held, bought, cost, costKnown = 0, 0, 0, true
-				ruleOut, ruleKnown, sellCost, sellSOL = 0, true, 0, 0
+			l := &lot{t: Trip{Mint: f.Mint, Symbol: f.Symbol, Opened: f.At, Buys: 1, BoughtSOL: f.SOL, FeesSOL: f.FeesSOL,
+				Signatures: []string{f.Signature}}, tokens: f.Tokens, left: f.Tokens, costKnown: f.CostSOL != nil, ruleKnown: f.RulePrice != nil}
+			if f.CostSOL != nil {
+				l.cost = *f.CostSOL
 			}
-			if f.RulePrice == nil {
-				ruleKnown = false
-			} else {
-				ruleOut += f.Tokens * *f.RulePrice
+			if f.RulePrice != nil {
+				l.ruleOut = f.Tokens * *f.RulePrice
 			}
-			cur.Buys++
-			cur.BoughtSOL += f.SOL
-			held += f.Tokens
-			bought += f.Tokens
+			lots = append(lots, l)
 		case "sell":
-			if cur == nil {
-				return nil, nil, NoBuy
+			if len(lots) == 0 {
+				if len(out) == 0 {
+					return nil, nil, NoBuy
+				}
+				return nil, nil, OverSold
+			}
+			var held float64
+			for _, l := range lots {
+				held += l.left
 			}
 			if f.Tokens > held*(1+1e-9)+1e-12 {
 				return nil, nil, OverSold
 			}
-			cur.Sells++
-			cur.SoldSOL += f.SOL
-			held -= f.Tokens
-			// the price part of this sale's cost (its full cost less its
-			// fees): the rule's sale pays the same share
-			if f.CostSOL != nil && f.SOL > 0 {
-				sellCost += math.Max(0, *f.CostSOL-f.FeesSOL)
-				sellSOL += f.SOL
-			}
-		default:
-			continue
-		}
-		if cur.Symbol == "" {
-			cur.Symbol = f.Symbol
-		}
-		cur.FeesSOL += f.FeesSOL
-		cur.Signatures = append(cur.Signatures, f.Signature)
-		if f.CostSOL == nil {
-			costKnown = false
-		} else {
-			cost += *f.CostSOL
-		}
-		if f.Side == "sell" && held <= bought*Dust {
-			cur.Closed = f.At
-			cur.HoldSec = int64(f.At.Sub(cur.Opened) / time.Second)
-			cur.ResultSOL = round9(cur.SoldSOL - cur.BoughtSOL - cur.FeesSOL)
-			if costKnown {
-				c := round9(cost)
-				cur.CostSOL = &c
-			}
-			if ruleKnown {
-				// the rule sells with the same price cost as this trade's
-				// own sales (their measured share), and pays the same fees
-				haircut := 0.0
-				if sellSOL > 0 {
-					haircut = math.Min(1, sellCost/(sellSOL+sellCost))
+			rest := f.Tokens
+			for len(lots) > 0 && rest > 0 {
+				l := lots[0]
+				q := math.Min(l.left, rest)
+				share := q / f.Tokens
+				l.left -= q
+				rest -= q
+				l.t.Sells++
+				l.t.SoldSOL += f.SOL * share
+				l.t.FeesSOL += f.FeesSOL * share
+				l.t.Signatures = append(l.t.Signatures, f.Signature)
+				if f.CostSOL == nil {
+					l.costKnown = false
+				} else {
+					l.cost += *f.CostSOL * share
+					if f.SOL > 0 {
+						l.sellCost += math.Max(0, *f.CostSOL-f.FeesSOL) * share
+						l.sellSOL += f.SOL * share
+					}
 				}
-				r := round9(ruleOut*(1-haircut) - cur.BoughtSOL - cur.FeesSOL)
-				cur.RuleSOL = &r
+				if l.left <= l.tokens*Dust {
+					l.t.Closed = f.At
+					l.t.HoldSec = int64(f.At.Sub(l.t.Opened) / time.Second)
+					l.t.ResultSOL = round9(l.t.SoldSOL - l.t.BoughtSOL - l.t.FeesSOL)
+					l.t.SoldSOL, l.t.FeesSOL = round9(l.t.SoldSOL), round9(l.t.FeesSOL)
+					if l.costKnown {
+						c := round9(l.cost)
+						l.t.CostSOL = &c
+					}
+					if l.ruleKnown {
+						// the rule sells with the same price cost as this
+						// buy's own sales (their measured share), and pays
+						// the same fees
+						haircut := 0.0
+						if l.sellSOL > 0 {
+							haircut = math.Min(1, l.sellCost/(l.sellSOL+l.sellCost))
+						}
+						r := round9(l.ruleOut*(1-haircut) - l.t.BoughtSOL - l.t.FeesSOL)
+						l.t.RuleSOL = &r
+					}
+					out = append(out, l.t)
+					lots = lots[1:]
+				}
 			}
-			out = append(out, *cur)
-			cur, held = nil, 0
 		}
 	}
-	if cur == nil {
+	if len(lots) == 0 {
 		return out, nil, ""
 	}
-	return out, &Open{Mint: cur.Mint, Symbol: cur.Symbol, Opened: cur.Opened, Buys: cur.Buys, Sells: cur.Sells,
-		BoughtSOL: cur.BoughtSOL, SoldSOL: cur.SoldSOL, FeesSOL: cur.FeesSOL, Tokens: held}, ""
+	o := &Open{Mint: lots[0].t.Mint, Symbol: lots[0].t.Symbol, Opened: lots[0].t.Opened}
+	for _, l := range lots {
+		o.Buys++
+		if l.t.Sells > 0 {
+			o.Sells += l.t.Sells
+		}
+		o.BoughtSOL += l.t.BoughtSOL
+		o.SoldSOL += l.t.SoldSOL
+		o.FeesSOL += l.t.FeesSOL
+		o.Tokens += l.left
+	}
+	return out, o, ""
 }
 
 func round9(f float64) float64 { return math.Round(f*1e9) / 1e9 }
