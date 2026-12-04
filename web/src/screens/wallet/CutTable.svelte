@@ -72,7 +72,7 @@
 <style>
   .cuts { padding: 20px 24px; margin-top: 16px; }
   .cuts-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .cuts-t { margin: 0; font: 600 var(--text-title, 18px)/1.3 var(--font-sans); }
+  .cuts-t { margin: 0; font: 600 18px/1.3 var(--font-sans); }
   .ct { width: 100%; border-collapse: collapse; font-size: var(--text-small); }
   .ct th, .ct td { padding: 8px 6px; border-bottom: 1px solid var(--border-subtle); text-align: left; font-weight: 400; vertical-align: middle; }
   .ct thead th { color: var(--fg-muted); font-weight: 500; }
