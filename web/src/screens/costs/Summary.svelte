@@ -18,7 +18,7 @@
   import { shell } from '../../lib/shell/shell.svelte';
   import { PART_HELP, PART_ORDER, PART_WORDS, SURE, dFor, dayMon, leftOutWords, when, type Costs } from './data';
 
-  let { costs, csv, range = '' }: { costs: Costs; csv: string; range?: string } = $props();
+  let { costs, csv, range = '', onshare }: { costs: Costs; csv: string; range?: string; onshare?: () => void } = $props();
   const t = $derived(costs.totals);
   // The full cost (F18): Fees and tips is everything that is not the price, failed transactions included.
   const vals = $derived({ impact: t.impact_sol, timing: t.timing_sol, joined: t.impact_timing_joined_sol, fees: Math.max(0, t.cost_sol - t.impact_sol - t.timing_sol - t.impact_timing_joined_sol) });
@@ -102,11 +102,7 @@
   {/if}
   <div class="btn-row">
     <Button glyph="arrow-down" href={csv}>Download as CSV</Button>
-    {#if session.signedIn}
-      <Button href="#/account?tab=shares">Share</Button>
-    {:else}
-      <Button onclick={() => (shell.signIn = true)}>Sign in to share</Button>
-    {/if}
+    {#if onshare}<Button onclick={onshare}>Share</Button>{/if}
   </div>
 </div>
 

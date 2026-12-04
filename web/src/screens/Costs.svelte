@@ -37,6 +37,7 @@
   import Table, { type TableColumn } from '../lib/components/Table.svelte';
   import CostBar from '../lib/components/CostBar.svelte';
   import Summary from './costs/Summary.svelte';
+  import ShareDialog from '../lib/components/ShareDialog.svelte';
   import Trade from './costs/Trade.svelte';
   import NoTrades from './start/NoTrades.svelte';
   import {
@@ -47,6 +48,7 @@
   import { getPlanPick, pickHref, type PlanPick } from './planner/pick';
 
   let costs = $state<Costs | null>(null);
+  let shareOpen = $state(false);
   let swaps = $state<Swap[]>([]);
   let loadErr = $state<string | null>(null);
   let busy = $state(true);
@@ -500,8 +502,9 @@
         {#snippet action()}
           {#if card.kind === 'swap' && sel}
             {#if canPlan(sel.mint)}<Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(tokenParam(sel))}&size={sel.size_sol == null ? '' : +sel.size_sol.toPrecision(3)}&side={sel.side}">Plan a trade this size</Button>{/if}
-          {:else if planHref}
-            <Button variant="primary" glyph="arrow-right" href={planHref}>Plan a cheaper trade</Button>
+          {:else}
+            {#if planHref}<Button variant="primary" glyph="arrow-right" href={planHref}>Plan a cheaper trade</Button>{/if}
+            {#if card.kind === 'all' && !session.shared}<Button onclick={() => (shareOpen = true)}>Share</Button>{/if}
           {/if}
         {/snippet}
       </CostCard>
@@ -594,7 +597,7 @@
         {#if sel}
           {#key sel.signature}<Trade swap={sel} {detail} error={detailErr} onclose={() => setClose(true)} canPlan={canPlan(sel.mint)} />{/key}
         {:else if costs && !empty && !isReading && t?.priced}
-          <Summary {costs} csv={csvHref(costs.wallet.id, range)} {range} />
+          <Summary {costs} csv={csvHref(costs.wallet.id, range)} {range} onshare={session.shared ? undefined : () => (shareOpen = true)} />
         {:else}
           <div class="rise">
             <header class="slip-head">
@@ -607,6 +610,8 @@
       </div>
     </DetailPanel>
 {/snippet}
+
+{#if wallet}<ShareDialog walletId={wallet.id} bind:open={shareOpen} demo={!!wallet.demo} canShowAddress={!!wallet.yours} />{/if}
 
 <style>
   .fill { position: absolute; inset: 0; }
