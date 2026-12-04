@@ -33,9 +33,9 @@ const (
 	// narrow is the first look around a swap, in blocks of narrowBlock;
 	// busyTrades in it are enough to skip the hours (grade A needs 5 of
 	// about the swap's size within 5 minutes and a trade within 10 s)
-	narrow      = 3 * time.Minute
-	narrowBlock = 5 * time.Minute
-	busyTrades  = 30
+	narrow      = 90 * time.Second
+	narrowBlock = 3 * time.Minute
+	busyTrades  = 25
 	lookBack    = 30 * time.Minute
 	lookAhead   = 30 * time.Minute
 )
@@ -193,7 +193,7 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 
 	// F1: the pool's trades around the swap. A busy pool trades thousands
 	// of times an hour, and its whole hours cost CoinGecko 20 or more pages a
-	// trade (the preview, 3 Dec 2026: 8 s a trade). So the 6 minutes
+	// trade (the preview, 3 Dec 2026: 8 s a trade). So the 3 minutes
 	// around the swap come first; when they hold enough trades to be very
 	// sure, the hours are not read. Recordings hold the hours only.
 	from, to := p.At.Add(-lookBack), p.At.Add(lookAhead)
@@ -274,10 +274,10 @@ func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.Poo
 		if r.Address == used || n >= 3 {
 			continue
 		}
-		// one minute is needed, so live reads take the 5-minute block, not
+		// one minute is needed, so live reads take that minute, not
 		// the hour (other pools cost most of a light wallet's CoinGecko
 		// calls on the preview, 4 Dec 2026); recordings hold the hours
-		block := narrowBlock
+		block := time.Minute
 		if e.CG.Replaying() {
 			block = tradeBlock
 		}
