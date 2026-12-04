@@ -17,7 +17,7 @@ export function log(d0: number, d1: number, r0: number, r1: number): Scale {
 }
 
 /** 0.1, 0.2, 0.5, 1, 2, 5, 10, ... */
-const LADDER = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+const LADDER = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
 export const logTicks = (lo: number, hi: number) => LADDER.filter((t) => t >= lo * 0.999 && t <= hi * 1.001);
 export const ladderBelow = (v: number) => [...LADDER].reverse().find((t) => t <= v) ?? LADDER[0];
 export const ladderAbove = (v: number) => LADDER.find((t) => t >= v) ?? LADDER[LADDER.length - 1];
