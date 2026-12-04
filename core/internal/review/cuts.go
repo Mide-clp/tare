@@ -263,3 +263,49 @@ func solFig(v float64) string {
 	}
 	return "under 0.001"
 }
+
+// Rule is the comparison with the simple rule (T5) on the closed trades
+// whose buys all have a price 2 hours later.
+type Rule struct {
+	Trades    int     `json:"trades"`     // closed trades compared
+	Left      int     `json:"left_out"`   // closed trades with no price 2 hours after a buy
+	ActualSOL float64 `json:"actual_sol"` // the wallet's result on them, after costs
+	RuleSOL   float64 `json:"rule_sol"`   // the rule's result on the same buys, same fees
+	DiffSOL   float64 `json:"diff_sol"`   // ActualSOL - RuleSOL: above zero, the wallet's selling did better
+	// Lo and Hi are the likely range of the difference (about 95%, from the
+	// spread of the per-trade differences); a range that crosses zero
+	// could go either way.
+	Lo float64 `json:"lo_sol"`
+	Hi float64 `json:"hi_sol"`
+}
+
+// AgainstRule compares the closed trades with the simple rule.
+func AgainstRule(trips []Trip) Rule {
+	var r Rule
+	var d []float64
+	for _, t := range trips {
+		if t.RuleSOL == nil {
+			r.Left++
+			continue
+		}
+		r.Trades++
+		r.ActualSOL += t.ResultSOL
+		r.RuleSOL += *t.RuleSOL
+		d = append(d, t.ResultSOL-*t.RuleSOL)
+	}
+	r.DiffSOL = r.ActualSOL - r.RuleSOL
+	if n := len(d); n > 1 {
+		mean := r.DiffSOL / float64(n)
+		var ss float64
+		for _, x := range d {
+			ss += (x - mean) * (x - mean)
+		}
+		sd := math.Sqrt(ss / float64(n-1))
+		half := 1.96 * sd * math.Sqrt(float64(n))
+		r.Lo, r.Hi = round9(r.DiffSOL-half), round9(r.DiffSOL+half)
+	} else {
+		r.Lo, r.Hi = r.DiffSOL, r.DiffSOL
+	}
+	r.ActualSOL, r.RuleSOL, r.DiffSOL = round9(r.ActualSOL), round9(r.RuleSOL), round9(r.DiffSOL)
+	return r
+}

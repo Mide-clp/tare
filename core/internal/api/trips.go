@@ -44,10 +44,27 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 		s.dbFail(w, err)
 		return
 	}
+	// T5: each buy's price 2 hours later, where the pipeline found one
+	rule := map[int64]float64{}
+	if rr, err := s.DB.Query(ctx, `select r.swap_id, r.price_sol from rule_prices r join swaps s on s.id = r.swap_id
+		where s.wallet_id = $1 and r.status = 'ok'`, wl.ID); err == nil {
+		for rr.Next() {
+			var id int64
+			var v float64
+			if rr.Scan(&id, &v) == nil {
+				rule[id] = v
+			}
+		}
+		rr.Close()
+	}
 	fills := make([]review.Fill, 0, len(rows))
 	solUSD := 0.0
 	for _, x := range rows {
-		fills = append(fills, fillOf(x))
+		f := fillOf(x)
+		if v, ok := rule[x.ID]; ok && x.Side == "buy" {
+			f.RulePrice = &v
+		}
+		fills = append(fills, f)
 		if p := x.solPrice(); p > 0 {
 			solUSD = p
 		}
@@ -92,5 +109,6 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	cuts := []review.Cut{review.ByHold(b.Closed), review.BySize(b.Closed), review.ByHour(b.Closed, loc)}
 	ok(w, map[string]any{"range": rg, "trades": len(rows), "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
 		"cuts": cuts, "min_trades": review.MinTrades, "tz_min": tz, "where": review.WhereItWent(cuts, 3),
+		"rule": review.AgainstRule(b.Closed), "rule_hold_h": 2,
 		"note": "A closed trade is a token bought from nothing and sold back to nothing. result_sol is after every cost (SOL out less SOL in less fees and tips). cost_sol is null when a trade in it could not be checked; such trades count in the result, not in the cost. Tokens sold with no buy in these dates, sold past what was bought, or traded against another token are left out (unknown)."})
 }

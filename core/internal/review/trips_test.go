@@ -220,3 +220,21 @@ func TestWhereItWent(t *testing.T) {
 		t.Fatal("a light wallet has no findings")
 	}
 }
+
+// T5 by hand: buy 100 tokens for 1 SOL (fee 0.01), sold for 0.8 SOL (fee
+// 0.01): -0.22. The rule sells at 0.012 SOL a token 2 hours later: 1.2 -
+// 1 - 0.02 = +0.18, so the rule did 0.40 SOL better.
+func TestAgainstRule(t *testing.T) {
+	b0 := buy(0, "RRR", 100, 1, 0.01, nil)
+	b0.RulePrice = p(0.012)
+	b := Build([]Fill{b0, sell(30, "RRR", 100, 0.8, 0.01, nil)})
+	x := b.Closed[0]
+	if x.RuleSOL == nil || !near(*x.RuleSOL, 0.18) || !near(x.ResultSOL, -0.22) {
+		t.Fatalf("%+v", x)
+	}
+	b1 := buy(0, "SSS", 10, 1, 0, nil) // no rule price: left out of the comparison
+	r := AgainstRule(append(b.Closed, Build([]Fill{b1, sell(5, "SSS", 10, 1, 0, nil)}).Closed...))
+	if r.Trades != 1 || r.Left != 1 || !near(r.DiffSOL, -0.4) || !near(r.RuleSOL, 0.18) {
+		t.Fatalf("%+v", r)
+	}
+}

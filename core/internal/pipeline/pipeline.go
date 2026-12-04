@@ -180,6 +180,9 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 	if err := e.PnLCheck(ctx, id); err != nil {
 		e.Logf("P&L check: %v", err)
 	}
+	if err := e.RulePrices(ctx, id); err != nil {
+		e.Logf("simple rule prices: %v", err)
+	}
 }
 
 // failPricing stops a wallet whose prices did not come. With nothing

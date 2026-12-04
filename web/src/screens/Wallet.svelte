@@ -35,7 +35,7 @@
   import { addCommands } from '../lib/commands.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import HelpMark from '../lib/components/HelpMark.svelte';
-  import { MINUS, dayMonth, num, plural, signed, short, windowWords } from '../lib/format';
+  import { MINUS, dayMonth, num, plural, signed, short, THIN, windowWords } from '../lib/format';
   import {
     closedWords, dOf, feeWord, feesTogether, walletFees, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
     whenWords, type TokenRow, getTrips, heldWords, localClock, type Trips,
@@ -410,6 +410,24 @@
         <p>{plural(trips.totals.closed, 'trade')} bought and sold in full: too few in any group to say where the money went. A group needs {plural(trips.min_trades, 'trade')} before Tare reads anything into it.</p>
       {/if}
     </section>
+    {#if trips.totals.closed}
+      <section class="card where" aria-label="Against a simple rule">
+        <h2 class="where-t">Against a simple rule<HelpMark label="Against a simple rule" kind="figure" /></h2>
+        {#if trips.rule.trades}
+          {@const r = trips.rule}
+          <p>Selling every buy {trips.rule_hold_h} hours later would have ended at <Fig>{signed(r.rule_sol, 2)}{THIN}SOL</Fig>. <b>{r.diff_sol >= 0 ? (you ? 'Your selling did better' : 'This wallet’s selling did better') : 'The rule did better'}</b>, by <Fig>{num(Math.abs(r.diff_sol), 2)}{THIN}SOL</Fig>.</p>
+          <div class="rule-bars" aria-hidden="true">
+            {#each [[you ? 'You' : 'This wallet', r.actual_sol, 'ink'], ['The rule', r.rule_sol, 'faint']] as [w, v, k] (w)}
+              {@const m = Math.max(1e-9, Math.abs(r.actual_sol), Math.abs(r.rule_sol))}
+              <span class="rb-l">{w}</span><span class="rb-t"><i class="rb-b rb-{k}" class:neg={+v < 0} style:width="{(Math.abs(+v) / m) * 50}%"></i></span><span class="rb-v">{signed(+v, 2)}{THIN}SOL</span>
+            {/each}
+          </div>
+          <p class="note">On the same {plural(r.trades, 'trade')} bought and sold in full, with the same fees. The likely range of the difference, {signed(r.lo_sol, 2)} to {signed(r.hi_sol, 2)} SOL, {r.lo_sol > 0 || r.hi_sol < 0 ? 'stays on one side of zero.' : 'crosses zero, so it could go either way.'}{#if r.left_out} {plural(r.left_out, 'trade')} {r.left_out === 1 ? 'is' : 'are'} left out: Tare has no price 2 hours after one of {r.left_out === 1 ? 'its' : 'their'} buys.{/if}</p>
+        {:else}
+          <p>Tare has no prices 2 hours after these buys yet, so it cannot compare them with the rule.</p>
+        {/if}
+      </section>
+    {/if}
     <!-- a cut table with every row too few to judge is not shown (review 5, E3) -->
     {#if trips.cuts.some((c) => c.cells.some((x) => !x.too_few))}<CutTable cuts={trips.cuts} min={trips.min_trades} foot={tzWords} />{/if}
   {/if}
@@ -442,6 +460,14 @@
   .where { padding: 20px 24px; margin-top: 16px; }
   .where-t { margin: 0 0 8px; font: 600 18px/1.3 var(--font-sans); }
   .where p { margin: 0 0 12px; }
+  .rule-bars { display: grid; grid-template-columns: max-content 1fr max-content; gap: 6px 12px; align-items: center; margin: 4px 0 12px; font-size: var(--text-small); }
+  .rb-t { position: relative; height: 10px; }
+  .rb-t::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--border-strong); }
+  .rb-b { position: absolute; top: 0; bottom: 0; left: 50%; }
+  .rb-b.neg { left: auto; right: 50%; }
+  .rb-ink { background: var(--fg); }
+  .rb-faint { background: var(--fg-muted); opacity: 0.5; }
+  .rb-v { font-variant-numeric: tabular-nums; text-align: right; }
   .where-l { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
   .tok.mono { font-weight: 400; }
 </style>

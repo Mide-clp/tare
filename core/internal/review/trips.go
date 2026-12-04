@@ -35,6 +35,9 @@ type Fill struct {
 	// CostSOL is the trade's full cost (worse price plus fees and tips),
 	// nil when its price could not be checked.
 	CostSOL *float64
+	// RulePrice is a buy's token price in SOL 2 hours after it (T5), nil
+	// when not known.
+	RulePrice *float64
 }
 
 // Trip is one closed trade: a token bought from nothing and sold back to
@@ -56,7 +59,11 @@ type Trip struct {
 	// CostSOL is the full cost when every trade in it was checked, nil
 	// ("cost not known") when one was not; the trade still counts in the
 	// result.
-	CostSOL    *float64 `json:"cost_sol"`
+	CostSOL *float64 `json:"cost_sol"`
+	// RuleSOL is what the simple rule would have ended at on this trade's
+	// buys (sell each 2 hours after it, same fees), nil when a buy has no
+	// price 2 hours later.
+	RuleSOL    *float64 `json:"rule_sol"`
 	Signatures []string `json:"signatures"`
 }
 
@@ -150,8 +157,8 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 	var out []Trip
 	var cur *Trip
 	var held, bought float64
-	costKnown := true
-	var cost float64
+	costKnown, ruleKnown := true, true
+	var cost, ruleOut float64
 	for _, f := range fs {
 		if !f.SOLQuoted {
 			return nil, nil, TokenQuote
@@ -161,6 +168,12 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 			if cur == nil {
 				cur = &Trip{Mint: f.Mint, Symbol: f.Symbol, Opened: f.At}
 				held, bought, cost, costKnown = 0, 0, 0, true
+				ruleOut, ruleKnown = 0, true
+			}
+			if f.RulePrice == nil {
+				ruleKnown = false
+			} else {
+				ruleOut += f.Tokens * *f.RulePrice
 			}
 			cur.Buys++
 			cur.BoughtSOL += f.SOL
@@ -196,6 +209,10 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 			if costKnown {
 				c := round9(cost)
 				cur.CostSOL = &c
+			}
+			if ruleKnown {
+				r := round9(ruleOut - cur.BoughtSOL - cur.FeesSOL)
+				cur.RuleSOL = &r
 			}
 			out = append(out, *cur)
 			cur, held = nil, 0
