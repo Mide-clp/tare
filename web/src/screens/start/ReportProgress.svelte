@@ -64,6 +64,8 @@
     : w.status === 'queued' ? `${name} is in line`
     : w.status === 'reading' || w.status === 'pricing' ? `Reading ${name}`
     : noTrades ? `Tare found no trades in this wallet's latest ${plural(w.txs_total || w.txs_read, 'transaction')}.`
+    : w.status === 'ready' && w.swaps_priced === 0 && w.swaps_too_small > 0 && w.swaps_too_small >= w.swaps_found - (w.swaps_unchecked ?? 0)
+      ? `Tare found ${plural(w.swaps_found, 'trade')}, all under 0.01 SOL: too small to measure.`
     : partial ? `${num(w.swaps_priced)} of ${plural(w.swaps_found, 'trade')} checked`
     : w.status === 'ready' ? 'This wallet is ready'
     : w.status === 'error' ? 'This wallet could not be read just now'

@@ -274,7 +274,14 @@ func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.Poo
 		if r.Address == used || n >= 3 {
 			continue
 		}
-		if err := e.EnsureTrades(ctx, r.Address, minute, minute.Add(time.Minute)); err != nil {
+		// one minute is needed, so live reads take the 5-minute block, not
+		// the hour (other pools cost most of a light wallet's CoinGecko
+		// calls on the preview, 4 Dec 2026); recordings hold the hours
+		block := narrowBlock
+		if e.CG.Replaying() {
+			block = tradeBlock
+		}
+		if err := e.ensureTrades(ctx, r.Address, minute, minute.Add(time.Minute), block); err != nil {
 			continue
 		}
 		cgts, err := e.loadTrades(ctx, r.Address, minute, minute.Add(time.Minute))

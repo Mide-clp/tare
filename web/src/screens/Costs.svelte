@@ -436,7 +436,7 @@
 
 <Page aside={empty ? undefined : panel}>
   {#snippet lede()}
-    <Lede {kicker} meta={!failed && !first && !isReading && !empty && !close && t && t.left_out > 0 ? leftWords : undefined}>
+    <Lede {kicker} meta={!failed && !first && !isReading && !empty && !close && t && t.left_out > 0 && t.priced > 0 ? leftWords : undefined}>
       {#if failed}Tare could not add up this wallet's costs.
       {:else if wallet?.status === 'error' && t && !t.priced}{wallet.status_note || 'Tare could not get prices for this wallet just now.'}
       {:else if first || (isReading && !t?.priced)}{#if live && reading(live)}Reading this wallet. <Fig>{num(live.swaps_priced)}</Fig> of <Fig>{num(live.swaps_found)}</Fig> trades are checked so far.{:else}Adding up what this wallet's trades cost.{/if}
@@ -444,6 +444,7 @@
       {:else if empty}No trades {periodWords(shell.period)}.
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
       {:else if noPrices && t}Prices did not arrive for <Fig>{num(t.pending)}</Fig> trades. The <Fig>{num(t.priced)}</Fig> already checked are below.
+      {:else if t && !t.priced && tooSmall && tooSmall === t.left_out}This wallet's {plural(tooSmall, 'trade')} {tooSmall === 1 ? 'is' : 'are all'} under 0.01 SOL, too small to measure.
       {:else if t}{#if unchecked}Tare checked your {num(t.priced)} latest {t.priced === 1 ? 'trade' : 'trades'}: {t.priced === 1 ? 'it' : 'they'} lost{:else}Your {plural(t.priced, 'trade')} lost{/if} <Fig>{sol(t.cost_sol)}</Fig> to costs{#if !pctSane(t.cost_bps)}. They are too small for a percent to mean anything.{:else if leadWords}. {leadWords}{:else if t.cost_bps != null}, {pct(t.cost_bps, true)} of what you traded.{:else}.{/if}{/if}
     </Lede>
   {/snippet}
