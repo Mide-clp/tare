@@ -78,7 +78,7 @@
   function etaWords(x: Wallet): string {
     const total = x.txs_total || x.max_txs || 1000;
     if (x.status === 'queued' || (x.status === 'reading' && x.swaps_priced === 0)) {
-      return `Your first trades show in about a minute. The full report takes about ${mins(180 + 0.45 * total)}.`;
+      return `Your first trades show in about a minute. The full report takes about ${mins(240 + 0.4 * total)}.`;
     }
     if (x.status === 'reading') return `About ${mins(60 + 0.45 * Math.max(0, total - x.txs_read))} left.`;
     const priceLeft = Math.max(0, (x.swaps_found || 0) - (x.swaps_priced || 0));

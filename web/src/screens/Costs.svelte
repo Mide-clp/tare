@@ -148,6 +148,8 @@
   const first = $derived(!costs && !loadErr);                              // nothing yet: the first answer is on its way
   const isReading = $derived(reading(live));
   const empty = $derived(!!t && t.swaps === 0 && !isReading);
+  // every trade under 0.01 SOL: the lede says so; no card or chart of nothing (product review 3, A2)
+  const allSmall = $derived(!!t && !t.priced && t.left_out > 0 && (costs?.left_out_by_reason.find((r) => r.reason === 'too_small')?.count ?? 0) === t.left_out && !isReading);
   const noPrices = $derived(!!t && !isReading && t.pending > 0);           // a ready wallet whose prices did not arrive
   const failed = $derived(!!loadErr && !costs);
   const pendingSet = $derived(isReading ? new Set(swaps.filter((x) => x.status === 'pending').map((x) => x.signature)) : null);
@@ -466,6 +468,7 @@
       <CostCard value={null} parts={[]} label="What it cost, still being read">
         {#snippet note()}{live && reading(live) ? `${num(live.swaps_priced)} of ${num(live.swaps_found)} checked` : 'Adding up'}{/snippet}
       </CostCard>
+    {:else if allSmall}<!-- the lede says why there is no figure -->
     {:else if empty}
       <NoTrades sample={!!wallet?.demo} />
     {:else if card}
@@ -482,7 +485,7 @@
     {/if}
   {/snippet}
 
-  {#if !empty}
+  {#if !empty && !allSmall}
   <!-- The hint is drawn by the field chart above the plot, clear of the size ticks (Stage's pill sits on them). -->
   <Stage label="Cost against size" tabs={TABS} bind:tab={() => tab, setTab} {tools} height={stageHeight}
     step={first || failed ? undefined : { label: stepLabel, prev: () => step(-1), next: () => step(1) }}>
