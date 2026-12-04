@@ -125,6 +125,7 @@ export const HELP = {
   'Your token trades': ['Every trade of this token in these dates.', 'trade'],
 
   /* ---- Profit and loss ---- */
+  'Your trades, cut different ways': ['The trades bought and sold in full, split by how long they were held, their size or the time of day, so you can see which kind made or lost money.', 'sold in full'],
   'First bought': ['When the first buy of this trade landed, in your time zone.', null],
   'Held for': ['From the first buy to the sale of the last of the token.', null],
   'Put in, SOL': ['The SOL that went into the buys of this trade.', null],

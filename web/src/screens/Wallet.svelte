@@ -27,6 +27,7 @@
   import DayChart from './wallet/DayChart.svelte';
   import WalletPanel from './wallet/WalletPanel.svelte';
   import Result from './wallet/Result.svelte';
+  import CutTable from './wallet/CutTable.svelte';
   import { ApiError, getWallet, seg, withShare, type Costs, type Summary, type Wallet } from '../lib/api';
   import { session } from '../lib/session.svelte';
   import { shell } from '../lib/shell/shell.svelte';
@@ -258,6 +259,11 @@
     if (!tt || !tt.closed) return undefined;
     return `${plural(tt.closed, 'trade')}, ${num(tt.wins)} made money`;
   });
+  /** One clock per page, named once (review 5, E5). */
+  const tzWords = $derived.by(() => {
+    const m = trips?.tz_min ?? 0, h = Math.floor(Math.abs(m) / 60), mm = Math.abs(m) % 60;
+    return `Times are in your time zone (UTC${m === 0 ? '' : `${m < 0 ? '−' : '+'}${h}${mm ? `:${String(mm).padStart(2, '0')}` : ''}`}).`;
+  });
   /** What the list leaves out, said once under it (review 5, E7; plan 3f: a count on the page). */
   const tripFoot = $derived.by(() => {
     const tt = trips?.totals;
@@ -392,6 +398,9 @@
     {#snippet foot()}{view === 'ready' ? 'Click a row to see that token.' : ''}{/snippet}
   </Table>
 
+  {#if view === 'ready' && trips && trips.totals.closed}
+    <CutTable cuts={trips.cuts} min={trips.min_trades} foot={tzWords} />
+  {/if}
   {#if view === 'ready' && trips}
     <Table title="Each trade, bought to sold" meta={tripMeta} label="Each trade, bought to sold" columns={TRIP_COLS}
       rows={tripRows} rowKey={(r) => r.key} hideOnPhone={['opened', 'size']}

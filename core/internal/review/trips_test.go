@@ -127,3 +127,71 @@ func TestDustCloses(t *testing.T) {
 		t.Fatalf("10%% left is still held: %+v", b)
 	}
 }
+
+func trip(holdMin int, size, result float64, cost *float64, opened time.Time) Trip {
+	return Trip{Opened: opened, HoldSec: int64(holdMin * 60), BoughtSOL: size, ResultSOL: result, CostSOL: cost}
+}
+
+// T2 by hold time, worked by hand: 12 quick trades (10 lost 0.1, 2 made 0.3)
+// and 3 long ones; the long cell is too few to judge.
+func TestCutByHold(t *testing.T) {
+	var ts []Trip
+	for i := 0; i < 10; i++ {
+		ts = append(ts, trip(1, 1, -0.1, p(0.02), t0))
+	}
+	ts = append(ts, trip(1, 1, 0.3, p(0.02), t0), trip(1, 1, 0.3, nil, t0))
+	ts = append(ts, trip(300, 2, 0.5, p(0.1), t0), trip(300, 2, -0.2, p(0.1), t0), trip(600, 2, 0.1, p(0.1), t0))
+	c := ByHold(ts)
+	if len(c.Cells) != 4 {
+		t.Fatalf("%+v", c)
+	}
+	q := c.Cells[0]
+	if q.Trades != 12 || q.Wins != 2 || !near(q.ResultSOL, -0.4) || q.TooFew || q.CostKnown != 11 || q.CostShare == nil || !near(*q.CostShare, 0.02) {
+		t.Fatalf("quick %+v", q)
+	}
+	if !near(q.AvgSOL, -0.4/12) || !near(q.WinRate(), 2.0/12) {
+		t.Fatalf("avg %v rate %v", q.AvgSOL, q.WinRate())
+	}
+	if l := c.Cells[3]; l.Trades != 3 || !l.TooFew || !near(l.ResultSOL, 0.4) {
+		t.Fatalf("long %+v", l)
+	}
+	if c.Cells[1].Trades != 0 || c.Cells[1].CostShare != nil {
+		t.Fatalf("empty cell %+v", c.Cells[1])
+	}
+}
+
+// T2 by size: bands at the wallet's own quartiles, every trade in exactly one.
+func TestCutBySize(t *testing.T) {
+	var ts []Trip
+	for i := 1; i <= 20; i++ {
+		ts = append(ts, trip(5, float64(i)/10, 0, nil, t0)) // 0.1 .. 2.0 SOL
+	}
+	c := BySize(ts)
+	n := 0
+	for _, x := range c.Cells {
+		n += x.Trades
+	}
+	if len(c.Cells) != 4 || n != 20 {
+		t.Fatalf("%+v", c)
+	}
+	if c.Cells[0].Label != "Under 0.6 SOL" || c.Cells[3].Label != "1.5 SOL and over" {
+		t.Fatalf("labels %q %q %q %q", c.Cells[0].Label, c.Cells[1].Label, c.Cells[2].Label, c.Cells[3].Label)
+	}
+	// one size only: one band
+	one := BySize([]Trip{trip(1, 1, 0, nil, t0), trip(1, 1, 0, nil, t0)})
+	if len(one.Cells) != 1 || one.Cells[0].Trades != 2 || one.Cells[0].Label != "Every size" {
+		t.Fatalf("one size %+v", one)
+	}
+}
+
+// T2 by hour, in the reader's time zone.
+func TestCutByHour(t *testing.T) {
+	lagos := time.FixedZone("UTC+1", 3600)
+	ts := []Trip{trip(1, 1, 0, nil, time.Date(2026, 11, 10, 23, 30, 0, 0, time.UTC))} // 00:30 next day in UTC+1
+	if c := ByHour(ts, lagos); c.Cells[0].Trades != 1 {
+		t.Fatalf("%+v", c.Cells)
+	}
+	if c := ByHour(ts, time.UTC); c.Cells[3].Trades != 1 {
+		t.Fatalf("utc %+v", c.Cells)
+	}
+}

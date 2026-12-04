@@ -29,10 +29,13 @@ export const getCosts = (id: string, q: string, extra = '', signal?: AbortSignal
 export type Trip = { mint: string; symbol: string; opened_at: string; closed_at: string; hold_s: number; buys: number; sells: number;
   bought_sol: number; sold_sol: number; fees_sol: number; result_sol: number; cost_sol: number | null; signatures: string[] };
 export type OpenTrip = { mint: string; symbol: string; opened_at: string; buys: number; sells: number; bought_sol: number; sold_sol: number; fees_sol: number; tokens: number; value_sol: number | null };
-export type Trips = { trades: number; range: Range;
+export type CutCell = { key: string; label: string; trades: number; wins: number; result_sol: number; avg_sol: number; bought_sol: number; cost_known: number; cost_sol: number; cost_share: number | null; too_few: boolean };
+export type Cut = { key: string; label: string; cells: CutCell[] };
+export type Trips = { trades: number; range: Range; cuts: Cut[]; min_trades: number; tz_min: number;
   totals: { closed: number; wins: number; result_sol: number; cost_known: number; cost_sol: number; result_known: number; before_costs_sol: number; open: number; unknown: number; unknown_trades: number };
   closed: Trip[]; open: OpenTrip[]; unknown: { mint: string; symbol: string; reason: string; trades: number }[] };
-export const getTrips = (id: string, q: string, signal?: AbortSignal) => api.get<Trips>(withQ(`/api/wallets/${seg(id)}/trips`, q), { signal });
+/** The hour cut is in the reader's time zone (tz: minutes east of UTC). */
+export const getTrips = (id: string, q: string, signal?: AbortSignal) => api.get<Trips>(withQ(`/api/wallets/${seg(id)}/trips?tz=${-new Date().getTimezoneOffset()}`, q), { signal });
 
 /** How long a trade was held, in words: "under a minute", "12 minutes", "3 hours 5 minutes", "2 days 4 hours". */
 export function heldWords(s: number): string {

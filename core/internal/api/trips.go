@@ -2,6 +2,8 @@ package api
 
 import (
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/mide-clp/tare/internal/review"
 )
@@ -80,6 +82,15 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	if b.Unknown == nil {
 		b.Unknown = []review.Unknown{}
 	}
+	// T2 cuts. The hour cut is in the reader's time zone: tz is minutes
+	// east of UTC (UTC+1 is 60), as the browser knows it.
+	tz, _ := strconv.Atoi(r.URL.Query().Get("tz"))
+	if tz < -14*60 || tz > 14*60 {
+		tz = 0
+	}
+	loc := time.FixedZone("", tz*60)
+	cuts := []review.Cut{review.ByHold(b.Closed), review.BySize(b.Closed), review.ByHour(b.Closed, loc)}
 	ok(w, map[string]any{"range": rg, "trades": len(rows), "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
+		"cuts": cuts, "min_trades": review.MinTrades, "tz_min": tz,
 		"note": "A closed trade is a token bought from nothing and sold back to nothing. result_sol is after every cost (SOL out less SOL in less fees and tips). cost_sol is null when a trade in it could not be checked; such trades count in the result, not in the cost. Tokens sold with no buy in these dates, sold past what was bought, or traded against another token are left out (unknown)."})
 }
