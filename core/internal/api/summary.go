@@ -312,6 +312,13 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 					closedTokens++
 				}
 			}
+			// Only a token sold in full has a result, so the rows add up to the
+			// headline; one still held has lost or made nothing yet (copy deck
+			// bugs 1 and 2).
+			var rowResult any
+			if state == "closed" || !inMoney {
+				rowResult = result
+			}
 			var avg, unreal any
 			if cost != nil && q > 0 {
 				avg = *cost / q
@@ -324,8 +331,8 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			}
 			pnl = append(pnl, map[string]any{"mint": mint, "symbol": sym, "name": name, "state": state, "bought_sol": bought, "sold_sol": sold,
 				"qty": qty, "decimals": dec, "avg_cost_usd": avg, "realised_usd": real, "unrealised_usd": unreal, "mark_usd": mark,
-				"marked_at": markedAt, "cost_sol": tc, "trades": tradesByMint[mint], "fees_sol": fees, "result_sol": result, "in_money": inMoney,
-				"why_not_counted": map[bool]any{true: nil, false: "It arrived by transfer, so its sales are not a result."}[inMoney]})
+				"marked_at": markedAt, "cost_sol": tc, "trades": tradesByMint[mint], "fees_sol": fees, "result_sol": rowResult, "in_money": inMoney,
+				"why_not_counted": map[bool]any{true: nil, false: "This token was sent to you, not bought here. Tare does not know what it cost you."}[inMoney]})
 		}
 		rows.Close()
 	}
