@@ -114,7 +114,8 @@ func (s *Server) canRead(ctx context.Context, who accounts.Who, wl Wallet, share
 	}
 	if share != "" {
 		var ok bool
-		_ = s.DB.QueryRow(ctx, `select exists (select 1 from shares where token_hash = $1 and wallet_id = $2 and revoked_at is null)`,
+		_ = s.DB.QueryRow(ctx, `select exists (select 1 from shares where token_hash = $1 and wallet_id = $2 and revoked_at is null
+			and (expires_at is null or expires_at > now()))`,
 			accounts.ShareHash(share), wl.ID).Scan(&ok)
 		return ok
 	}
@@ -419,29 +420,63 @@ func (s *Server) privacy(w http.ResponseWriter, r *http.Request) {
 	if body.Private {
 		// nobody else keeps a private report in their list
 		_, _ = s.DB.Exec(r.Context(), `delete from follows where wallet_id = $1 and (user_id is null or user_id <> $2)`, wl.ID, who.UserID)
-		_, _ = s.DB.Exec(r.Context(), `update shares set revoked_at = now() where wallet_id = $1 and user_id <> $2 and revoked_at is null`, wl.ID, who.UserID)
+		_, _ = s.DB.Exec(r.Context(), `update shares set revoked_at = now() where wallet_id = $1 and (user_id is null or user_id <> $2) and revoked_at is null`, wl.ID, who.UserID)
 	}
 	wl, _ = s.walletByID(r.Context(), who, wl.ID)
 	ok(w, wl)
 }
 
+// ShareLimits keep share links to a fair number per person.
+var ShareLimits = []accounts.Limit{{Kind: "share_hour", N: 30, Window: time.Hour}}
+
+// share is POST /api/wallets/{id}/share {"show_address": false}: a share
+// link for a report the caller follows, signed in or not (product review 4,
+// C5). It opens the report read only for 30 days; a signed-in user can take
+// it back sooner on Account, a visitor cannot. show_address puts the
+// wallet's short address on the link's card (never on the sample's).
 func (s *Server) share(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.ownedFor(w, r)
 	if !good {
 		return
 	}
 	who := whoOf(r)
-	if !who.SignedIn() {
-		fail(w, http.StatusForbidden, "sign_in", "Sign in to make a share link.")
+	if !who.SignedIn() && who.VisitorHash == "" {
+		fail(w, http.StatusForbidden, "no_cookie", "Tare could not tell this browser apart. Allow cookies for this site, then try again.")
 		return
 	}
-	tok := accounts.NewToken(18)
-	if _, err := s.DB.Exec(r.Context(), `insert into shares (token_hash, wallet_id, user_id) values ($1, $2, $3)`,
-		accounts.ShareHash(tok), wl.ID, who.UserID); err != nil {
+	var body struct {
+		ShowAddress bool `json:"show_address"`
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body)
+	if s.Accounts != nil {
+		good, after, err := s.Accounts.Take(r.Context(), who.Owner(), ShareLimits...)
+		if err != nil {
+			s.dbFail(w, err)
+			return
+		}
+		if !good {
+			send(w, http.StatusTooManyRequests, map[string]any{"error": fmt.Sprintf("You have made as many share links as the fair-use limit allows for now. Try again in %d minutes.", int(after.Minutes())+1),
+				"code": "rate_limited", "retry_after_s": int(after.Seconds()) + 1})
+			return
+		}
+	}
+	code := accounts.NewToken(9)
+	ends := shareEnds()
+	var userID *int64
+	var visitor *string
+	if who.SignedIn() {
+		userID = &who.UserID
+	} else {
+		visitor = &who.VisitorHash
+	}
+	if _, err := s.DB.Exec(r.Context(), `insert into shares (token_hash, wallet_id, user_id, visitor_hash, expires_at, show_address)
+		values ($1, $2, $3, $4, $5, $6)`, accounts.ShareHash(code), wl.ID, userID, visitor, ends, body.ShowAddress && !wl.Demo); err != nil {
 		s.dbFail(w, err)
 		return
 	}
-	send(w, http.StatusCreated, map[string]any{"token": tok, "url": "/r/" + wl.Token + "?share=" + tok, "expires_at": nil})
+	link := s.baseURL(r) + "/r/" + code
+	send(w, http.StatusCreated, map[string]any{"code": code, "token": code, "url": link, "card_url": link + "/card.png",
+		"expires_at": ends, "can_take_back": who.SignedIn(), "show_address": body.ShowAddress && !wl.Demo})
 }
 
 func (s *Server) unshare(w http.ResponseWriter, r *http.Request) {
@@ -450,6 +485,10 @@ func (s *Server) unshare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	who := whoOf(r)
+	if !who.SignedIn() {
+		fail(w, http.StatusForbidden, "sign_in", "A link made without signing in cannot be taken back. It stops working 30 days after it was made.")
+		return
+	}
 	ct, err := s.DB.Exec(r.Context(), `update shares set revoked_at = now() where token_hash = $1 and wallet_id = $2 and user_id = $3 and revoked_at is null`,
 		accounts.ShareHash(r.PathValue("token")), wl.ID, who.UserID)
 	if err != nil {

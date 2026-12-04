@@ -28,6 +28,10 @@ type shareRow struct {
 	LastOpenedAt *time.Time `json:"last_opened_at"`
 	TurnedOff    bool       `json:"turned_off"`
 	TurnedOffAt  *time.Time `json:"turned_off_at"`
+	// EndsAt is when the link stops opening the report (30 days after it
+	// was made; null for links made before links ended).
+	EndsAt *time.Time `json:"ends_at"`
+	Ended  bool       `json:"ended"`
 }
 
 // myShares is GET /api/me/shares: every share link the caller made, live
@@ -40,7 +44,7 @@ func (s *Server) myShares(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := s.DB.Query(r.Context(), `select encode(substring(s.token_hash from 1 for $2), 'hex'), coalesce(w.token, ''), w.address,
 		coalesce((select f.label from follows f where f.wallet_id = w.id and f.user_id = $1 limit 1), case when w.public then w.label end),
-		s.created_at, s.opens, s.last_opened_at, s.revoked_at
+		s.created_at, s.opens, s.last_opened_at, s.revoked_at, s.expires_at, coalesce(s.expires_at <= now(), false)
 		from shares s join wallets w on w.id = s.wallet_id
 		where s.user_id = $1 order by s.created_at desc, s.token_hash`, who.UserID, shareIDBytes)
 	if err != nil {
@@ -51,7 +55,7 @@ func (s *Server) myShares(w http.ResponseWriter, r *http.Request) {
 	out := []shareRow{}
 	for rows.Next() {
 		var x shareRow
-		if err := rows.Scan(&x.ID, &x.ReportID, &x.Address, &x.Label, &x.MadeAt, &x.Opens, &x.LastOpenedAt, &x.TurnedOffAt); err != nil {
+		if err := rows.Scan(&x.ID, &x.ReportID, &x.Address, &x.Label, &x.MadeAt, &x.Opens, &x.LastOpenedAt, &x.TurnedOffAt, &x.EndsAt, &x.Ended); err != nil {
 			s.dbFail(w, err)
 			return
 		}
@@ -64,7 +68,7 @@ func (s *Server) myShares(w http.ResponseWriter, r *http.Request) {
 	}
 	live := 0
 	for _, x := range out {
-		if !x.TurnedOff {
+		if !x.TurnedOff && !x.Ended {
 			live++
 		}
 	}
@@ -99,9 +103,11 @@ func (s *Server) turnOffShare(w http.ResponseWriter, r *http.Request) {
 }
 
 // countShareOpen records a visit through a share link by someone other
-// than the person who made it.
+// than the person who made it (a user, or the visitor who made it).
 func (s *Server) countShareOpen(ctx context.Context, who accounts.Who, walletID int64, share string) {
 	_, _ = s.DB.Exec(ctx, `update shares set last_opened_at = now(),
 		opens = opens + case when last_opened_at is null or last_opened_at < now() - interval '30 minutes' then 1 else 0 end
-		where token_hash = $1 and wallet_id = $2 and revoked_at is null and user_id <> $3`, accounts.ShareHash(share), walletID, who.UserID)
+		where token_hash = $1 and wallet_id = $2 and revoked_at is null and (expires_at is null or expires_at > now())
+		and (user_id is null or user_id <> $3) and (visitor_hash is null or visitor_hash <> $4)`,
+		accounts.ShareHash(share), walletID, who.UserID, who.VisitorHash)
 }
