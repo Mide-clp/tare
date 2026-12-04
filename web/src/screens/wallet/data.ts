@@ -48,15 +48,15 @@ export const symIsMint = (t: { symbol?: string | null; mint?: string | null }) =
 export const groupKey = (t: { symbol?: string | null; mint?: string | null }) => (t.symbol ? t.symbol : t.mint ? `${t.mint.slice(0, 4)}…${t.mint.slice(-4)}` : 'other');
 
 export const STATE_WORDS: Record<string, string> = {
-  open: 'Still held', closed: 'Sold all', inherited: 'Came by transfer', complex: 'Not followed', other: 'Other',
+  open: 'Still holding', closed: 'Sold all', inherited: 'Sent to you', complex: 'Could not follow', other: 'Other',
 };
 export const stateWord = (s: string) => STATE_WORDS[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 
 export const FEE_WORDS: Record<string, { name: string; short: string; about: string }> = {
   network: { name: 'Network fees', short: 'Network', about: 'The fixed fee Solana charges for every transaction.' },
-  priority: { name: 'Priority fees', short: 'Priority', about: 'What was added to be included sooner.' },
-  tip: { name: 'Tips', short: 'Tips', about: 'What was paid to have a group of transactions included together.' },
-  front_end: { name: 'App fees', short: 'App', about: 'What the app the trade went through kept for itself.' },
+  priority: { name: 'Priority fees', short: 'Priority', about: 'Extra you paid Solana to go through sooner.' },
+  tip: { name: 'Tips', short: 'Tips', about: 'Extra SOL you paid so your transactions went through sooner.' },
+  front_end: { name: 'Trading bot fees', short: 'Bot', about: 'What your trading bot or app kept for itself on each trade.' },
 };
 export const feeWord = (k: string) => FEE_WORDS[k] ?? { name: k, short: k, about: '' };
 
@@ -108,7 +108,7 @@ export function screenKey(e: KeyboardEvent, blocking: number): boolean {
 }
 
 /** One token as Your wallet lists it: the API's row plus its name for people, its trade count and its page. */
-export type TokenRow = TokenResult & { key: string; label: string; mono: boolean; trades: number | null; href: string; counted: boolean };
+export type TokenRow = TokenResult & { key: string; label: string; mono: boolean; trades: number | null; href: string; counted: boolean; held: boolean };
 
 /** The One token route for a token: its symbol when that is plain and names one token, else its mint. */
 export function tokenHref(t: { symbol?: string | null; mint?: string | null }, all: { symbol?: string | null }[]): string {

@@ -47,17 +47,17 @@
   {@const held = heldUsd(t)}
   {@render title(t.name && t.name !== t.label ? `${t.label}, ${t.name}` : t.label, t.counted ? null : t.why_not_counted)}
   <dl class="rows blk">
-    <div class="rows-r"><dt>Paid<HelpMark label="Paid" kind="figure" /></dt><dd>{#if t.counted}<Fig value={t.bought_sol} unit="SOL" />{:else}<span class="muted">not known</span>{/if}</dd></div>
-    <div class="rows-r"><dt>Sold for<HelpMark label="Sold for" kind="figure" /></dt><dd><Fig value={t.sold_sol} unit="SOL" /></dd></div>
+    <div class="rows-r"><dt>You paid<HelpMark label="You paid" kind="figure" /></dt><dd>{#if t.in_money !== false}<Fig value={t.bought_sol + (t.fees_sol ?? 0)} unit="SOL" />{:else}<span class="muted">not known</span>{/if}</dd></div>
+    <div class="rows-r"><dt>You sold for<HelpMark label="You sold for" kind="figure" /></dt><dd><Fig value={t.sold_sol} unit="SOL" /></dd></div>
     {#if held != null && t.state === 'open'}<div class="rows-r"><dt>Still held, at today’s price<HelpMark label="Still held, at today’s price" kind="figure" /></dt><dd><Fig>{usd(held, held < 10 ? 2 : 0)}</Fig></dd></div>{/if}
-    <div class="rows-r is-total"><dt>{t.counted ? (t.result_sol < 0 ? 'Lost' : 'Made') : 'Result'}<HelpMark label={t.counted ? (t.result_sol < 0 ? 'Lost' : 'Made') : 'Result'} kind="figure" /></dt><dd><Result value={t.counted ? t.result_sol : null} none="not counted" /></dd></div>
+    <div class="rows-r is-total"><dt>Made or lost<HelpMark label="Made or lost" kind="figure" /></dt><dd><Result value={t.counted ? t.result_sol : null} none={t.held ? 'not sold yet' : 'not counted'} /></dd></div>
   </dl>
   <dl class="rows blk">
-    <div class="rows-r"><dt><span class="sw sw-impact"></span>All costs on its trades<HelpMark label="All costs on its trades" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol ?? null} d={3} unit="SOL" /></dd></div>
+    <div class="rows-r"><dt><span class="sw sw-impact"></span>Trading costs on this token<HelpMark label="Trading costs on this token" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol ?? null} d={3} unit="SOL" /></dd></div>
   </dl>
   <div class="acts"><Button variant="primary" glyph="arrow-right" href={t.href} title="Open the token (Enter)">Open {t.label}</Button></div>
   {#if held != null && t.state === 'open' && t.marked_at}
-    <Disclosure summary="About today’s price"><p class="note">Priced {clock(t.marked_at)} UTC. <CoinGeckoAttribution variant="compact" /></p></Disclosure>
+    <Disclosure summary="About today’s price"><p class="note">Price from {clock(t.marked_at)} UTC. <CoinGeckoAttribution variant="compact" /></p></Disclosure>
   {/if}
 {/snippet}
 
@@ -65,7 +65,7 @@
   {@render title('No wallet yet', 'Check a wallet to see what it made.')}
   <div class="acts"><Button variant="primary" href="#/start">Check a wallet</Button></div>
 {:else if view === 'empty'}
-  {@render title('Nothing to show yet', `No trades ${when}.`)}
+  {@render title(`No trades ${when}`, null)}
   <p class="note">Check that the address was copied whole, or look at the sample wallet to see what Tare shows.</p>
   <div class="acts"><Button variant="primary" href="#/start">Check another wallet</Button></div>
 {:else if view === 'loading'}
@@ -76,10 +76,10 @@
     <div class="rows-r"><dt>Prices checked<HelpMark label="Prices checked" kind="figure" /></dt><dd><Fig value={null} /></dd></div>
     <div class="rows-r"><dt>What costs took<HelpMark label="What costs took" kind="figure" /></dt><dd><Fig value={null} /></dd></div>
   </dl>
-  <p class="note">You can open any page now. A spinning figure is still being worked out; it is not zero.</p>
+  <p class="note">You can open any page now. A spinning circle means Tare is still working that number out. It is not zero.</p>
 {:else if view === 'error'}
-  {@render title('This wallet could not be added up', error ?? null)}
-  <p class="note">Nothing is guessed in its place.</p>
+  {@render title('Tare could not work this wallet out', error ?? null)}
+  <p class="note">Nothing is shown rather than a guess. Try again.</p>
   {#if onretry}<div class="acts"><Button variant="neutral" glyph="rotate-cw" onclick={onretry}>Try again</Button></div>{/if}
 {:else if sum}
   {#if tab === 'flow'}
@@ -126,7 +126,7 @@
       <p class="note">{fw.about}</p>
     {:else}
       {@render title(feesTogether(sum, costs), `Paid ${when}, all kinds together.`)}
-      <p class="note">Network fees and tips are paid on every transaction. Pool fees are paid inside each trade, so they are part of what costs took.</p>
+      <p class="note">You pay network fees and tips on every transaction, trade or not. A pool's own fee is inside the price you got, so it is not in this list.</p>
       <p class="note">Pick a row to see one kind.</p>
     {/if}
   {:else if tab === 'who'}
@@ -148,23 +148,23 @@
     {@render tokenSlip(token)}
   {:else if closed && !closed.trades}
     <!-- nothing was closed in the period: no 0.000 figures for what did not happen -->
-    {@render title('No closed trades', `No token was sold in full ${when}.`)}
+    {@render title('Nothing sold in full yet', `No token was sold in full ${when}.`)}
     <p class="note pick">Pick a token to see how it did.</p>
     <div class="acts"><a class="lnk" href={exportHref} download>Download transactions</a></div>
   {:else if closed}
     {@const cw = closedWords(closed)}
-    {@render title(`${closed.net_sol < 0 ? 'Lost' : 'Made'} ${cw.net} SOL`, `After ${cw.cost} SOL of costs, on ${plural(closed.tokens, 'token')} sold in full.`)}
+    {@render title(`You ${closed.net_sol < 0 ? 'lost' : 'made'} ${cw.net} SOL`, `On the ${plural(closed.tokens, 'token')} bought and sold in full, ${when}.`)}
     <dl class="rows blk">
-      <div class="rows-r"><dt>Before costs<HelpMark label="Before costs" kind="figure" /></dt><dd><Fig>{sign(closed.before_costs_sol)}{cw.before}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
-      <div class="rows-r"><dt><span class="sw sw-impact"></span>Costs on closed trades<HelpMark label="Costs on closed trades" kind="figure" /></dt><dd class="is-tare"><Fig>{sign(-closed.cost_sol)}{cw.cost}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
-      <div class="rows-r is-total"><dt>{closed.net_sol < 0 ? 'Lost' : 'Kept'}<HelpMark label={closed.net_sol < 0 ? 'Lost' : 'Kept'} kind="figure" /></dt><dd><Fig>{sign(closed.net_sol)}{cw.net}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
+      <div class="rows-r"><dt>{closed.before_costs_sol > 0 ? 'Tokens rose in price' : 'Tokens fell in price'}<HelpMark label={closed.before_costs_sol > 0 ? 'Tokens rose in price' : 'Tokens fell in price'} kind="figure" /></dt><dd><Fig>{sign(closed.before_costs_sol)}{cw.before}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
+      <div class="rows-r"><dt><span class="sw sw-impact"></span>Fees, tips and price moves<HelpMark label="Fees, tips and price moves" kind="figure" /></dt><dd class="is-tare"><Fig>{sign(-closed.cost_sol)}{cw.cost}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
+      <div class="rows-r is-total"><dt>{closed.net_sol < 0 ? 'You lost' : 'You kept'}<HelpMark label={closed.net_sol < 0 ? 'You lost' : 'You kept'} kind="figure" /></dt><dd><Fig>{sign(closed.net_sol)}{cw.net}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
     </dl>
-    {#if share}<div class="blk"><Tip>{share} of the costs came from trades too big for their pool. Smaller trades would have kept more.</Tip></div>{/if}
+    {#if share}<div class="blk"><Tip>{share} of the trading costs came from trades that were too big for their pool. Smaller trades would have cost less.</Tip></div>{/if}
     <p class="note pick">Pick a token to see how it did.</p>
     <Disclosure summary="How this is worked out">
-      <p class="note">For each token: the SOL its sales brought in, less the SOL into its buys and those trades’ fees. A token still held counts only what was sold. The tokens add up to the result in the sentence at the top.</p>
-      <p class="note">The card counts only tokens sold in full: {plural(closed.trades, 'trade')} of {plural(closed.tokens, 'token')}, against the costs of those trades.</p>
-      {#if left.length}<p class="note">{plural(left.length, 'token')} that arrived by transfer {left.length === 1 ? 'is' : 'are'} left out, because {left.length === 1 ? 'its' : 'their'} sales are not a result.</p>{/if}
+      <p class="note">For each token, Tare takes the SOL from selling it. It subtracts the SOL paid for it and the fees on those trades. A token still held has no result until it is sold in full.</p>
+      <p class="note">The big number counts only tokens sold in full: {plural(closed.tokens, 'token')}, {plural(closed.trades, 'trade')}.</p>
+      {#if left.length}<p class="note">{left.length === 1 ? '1 token was' : `${plural(left.length, 'token')} were`} sent to this wallet, not bought here. Tare does not know what {left.length === 1 ? 'it' : 'they'} cost, so {left.length === 1 ? 'it is' : 'they are'} left out.</p>{/if}
       {#each sum.missing as line, i (i)}<p class="note">{line}</p>{/each}
       <p class="note">Today’s prices: <CoinGeckoAttribution variant="compact" /></p>
     </Disclosure>

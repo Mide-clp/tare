@@ -19,7 +19,7 @@ export type TokenResult = {
   sold_sol: number;
   fees_sol: number;
   /** SOL from sells less SOL into buys and those trades' fees, in the period */
-  result_sol: number;
+  result_sol: number | null;
   /** false for a token that arrived by transfer: its sales are not a result */
   in_money?: boolean;
   why_not_counted?: string | null;

@@ -65,17 +65,22 @@ export const HELP = {
   'start:Example': ['A sample wallet with a month of real trades, shown so you can see what Tare tells you before you check your own.', 'sample wallet'], // draft: awaiting designer
 
   /* ---- Your wallet ---- */
-  'Your tokens': ['Each token this wallet traded in this period, with what its sales made or lost.', null],
-  'wallet:Made': ['What this wallet’s closed trades made in this period, after costs.', 'closed trade'],
-  'wallet:Now': ['Whether you still hold the token, sold it all, or bought it before this period.', null],
-  'wallet:Trades': ['How many trades of this token there were in this period, sold or not.', 'trade'],
-  'Paid': ['What you paid for the token, including costs.', null],
-  'Sold for': ['What your sales of the token brought in.', null],
-  'Result of sales': ['What the sales made or lost after costs. Tokens bought before this period show "not known".', 'closed trade'],
+  'Your tokens': ['Every token you bought or sold, and what you made or lost on each.', null],
+  'wallet:Made': ['What you made or lost on tokens you bought and then sold in full. Tokens you still hold are not in it.', null],
+  'Still holding?': ['Whether you still hold this token or have sold all of it.', null],
+  'wallet:Trades': ['How many times you bought or sold this token.', 'trade'],
+  'You paid': ['The SOL you spent buying this token, with the fees and tips on its trades.', null],
+  'You sold for': ['The SOL you got from selling this token.', null],
+  'Made or lost': ['What you got from selling, less what you paid. "Not sold yet" means you still hold some. "Not counted" means the token was sent to you.', null],
+  'Fees, tips and price moves': ['What trading itself took from you: fees, tips, and the price moving against you as each trade went through.', 'cost'],
+  'Tokens fell in price': ['What you lost because these tokens were worth less when you sold than when you bought.', null],
+  'Tokens rose in price': ['What you made because these tokens were worth more when you sold than when you bought.', null],
+  'You kept': ['What you made on these tokens after fees, tips and price moves.', null],
+  'You lost': ['What you lost on these tokens, with fees, tips and price moves included.', null],
+  'Trading costs, SOL': ['What trading this token cost you in fees, tips and price moves, in SOL.', 'cost'],
+  'Trading costs on this token': ['What trading this token cost you in fees, tips and price moves, in SOL.', 'cost'],
   'Costs took': ['What costs took out of these trades, in SOL.', 'cost'],
-  'Costs on closed trades': ['Costs on the trades you have sold. Other pages count costs on every trade.', 'closed trade'],
-  'Before costs': ['What these trades would have made with no costs at all.', null],
-  'All costs, SOL': ['Costs on every trade of the token in this period, sold or not, in SOL.', 'cost'],
+
   'What it is': ['What kind of address the wallet traded with, where Tare knows.', 'address'],
   'Wallet': ['The address on the other side.', 'address'],
   'Paid, SOL': ['What that kind of fee or tip came to in this period, in SOL.', 'fees and tips'],
@@ -297,7 +302,6 @@ export const HELP = {
   'wallet:In and out, SOL': ['How much SOL came into and went out of the wallet each day.', null], // draft: awaiting designer
   'wallet:Balance, SOL': ['How much SOL the wallet held at the end of each day.', null], // draft: awaiting designer
   'wallet:Still held, at today’s price': ['What the tokens you still hold are worth at the price now.', null], // draft: awaiting designer
-  'wallet:All costs on its trades': ['What your size, the wait and fees took across every trade in this token.', 'cost'], // draft: awaiting designer
   'wallet:Came in': ['SOL that came into the wallet.', null], // draft: awaiting designer
   'wallet:Went out': ['SOL that left the wallet.', null], // draft: awaiting designer
   'wallet:Network fees and tips': ['What the network and the validators were paid to carry your transactions.', 'fees and tips'], // draft: awaiting designer
@@ -350,7 +354,7 @@ export type HelpKind = 'heading' | 'column' | 'legend' | 'axis' | 'badge' | 'fig
 /** Labels that carry a figure or a name, mapped to the key they use. */
 const PATTERN_SRC: [string, HelpKey][] = [
   ['^Where the [\\d.,]+ SOL went$', 'Where the costs went'],
-  ['^(Made|Lost) [\\d.,]+ SOL$', 'wallet:Made'],
+  ['^You (made|lost) [\\d.,]+ SOL$', 'wallet:Made'],
   ['^\\d+ wallets?$', 'Wallets traded with'],
   ['^[\\d.,]+ SOL$', 'wallet:Fees and tips'],
   ['^\\d+ of \\d+ in place$', 'All eight'],
