@@ -47,9 +47,9 @@ var cardParts = []struct {
 	key, name string
 	tone      int
 }{
-	{"impact", "Trade size moved the price", 1},
-	{"timing", "The price moved before trades landed", 2},
-	{"joined", "Size or waiting, can’t tell which", 3},
+	{"impact", "Its own trade size pushed the price", 1},
+	{"timing", "The price moved before its trades landed", 2},
+	{"joined", "Trade size or price move, can’t tell which", 3},
 	{"fees", "Fees and tips", 4},
 }
 
@@ -133,12 +133,8 @@ func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link str
 		from = rows[0].At
 	}
 	when := windowWords(from, rg.To)
+	// every trade, counted once: the same count as What it cost (copy deck bug 5)
 	count := plural(t.Swaps, "trade")
-	if t.Priced > 0 && t.Priced < t.Swaps {
-		count = plural(t.Priced, "trade") + " Tare could measure"
-	} else if t.Priced > 0 {
-		count = plural(t.Priced, "trade")
-	}
 	// failed transactions when the line has room for them (the square card
 	// holds about 68 characters at its kicker's size)
 	if failed := " · " + plural(t.FailedTxs, "failed transaction"); t.FailedTxs > 0 && len([]rune(joinWords(" · ", who, when, count)+failed)) <= 68 {
@@ -162,16 +158,16 @@ func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link str
 	}
 	var title string
 	if t.CostSOL < cardPctLeadSOL && pct != "" {
-		c.Figure, c.Headline, c.Sub = pct, "of what this wallet traded went to costs", joinWords(", ", sol+" SOL", usd)
-		title = pct + " of what this wallet traded went to costs"
+		c.Figure, c.Headline, c.Sub = pct, "of the SOL this wallet traded went on trading costs", joinWords(", ", sol+" SOL", usd)
+		title = pct + " of the SOL this wallet traded went on trading costs"
 	} else {
-		c.Figure, c.Unit, c.Headline = sol, "SOL", "lost to costs"
+		c.Figure, c.Unit, c.Headline = sol, "SOL", "in trading costs"
 		if pct != "" {
-			c.Sub = joinWords(", ", pct+" of what this wallet traded", usd)
+			c.Sub = joinWords(", ", pct+" of the SOL this wallet traded", usd)
 		} else {
 			c.Sub = usd
 		}
-		title = "This wallet lost " + sol + " SOL to costs"
+		title = "Trading cost this wallet " + sol + " SOL"
 	}
 
 	// the parts, shaped as the cost card shapes them: a size part below zero
