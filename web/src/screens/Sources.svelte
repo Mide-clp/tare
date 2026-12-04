@@ -82,7 +82,7 @@
   const partName = (k: string) => (k === 'check:trades' ? 'Trades check' : k === 'check:profit' ? 'Profit check' : plainName(src?.sources.find((s) => `src:${s.kind}` === k)?.name ?? 'Source'));
   const stepLabel = $derived.by(() => {
     const i = pick ? parts.findIndex((p) => p.key === pick) : -1;
-    return i >= 0 ? `${partName(parts[i].key)}, ${i + 1} of ${parts.length}` : `${parts.length} sources and checks`;
+    return i >= 0 ? `${partName(parts[i].key)}, ${i + 1} of ${parts.length}` : (() => { const c = parts.filter((p) => p.key.startsWith('check:')).length, s = parts.length - c; return `${plural(s, 'source')}, ${plural(c, 'cross-check')}`; })();
   });
   let pick = $state<string | null>(router.route.query.get('pick'));
   let sheet = $state(false);
@@ -146,7 +146,7 @@
           {#if crossDone && cross}
             {@const more = cross.only_coingecko_count ?? 0}
             <span class="hero-fig"><span class="fig-v">{num(cross.both)}</span></span>
-            <span class="hero-sub">of the {plural(cross.found_by_tare ?? 0, 'trade')} Tare found {cross.both === 1 ? 'is' : 'are'} in CoinGecko's list for this wallet{more > 0 ? `, and CoinGecko lists ${num(more)} more` : ''}</span>
+            <span class="hero-sub">Tare found {plural(cross.found_by_tare ?? 0, 'trade')} in this wallet. CoinGecko lists {cross.both === (cross.found_by_tare ?? 0) ? `all ${num(cross.both)}` : `${num(cross.both)} of them`}{more > 0 ? `, and ${num(more)} more that Tare did not find` : ''}.</span>
             <span class="hero-cg"><CoinGeckoAttribution variant="compact" /></span>
           {:else if cross}
             <span class="hero-fig none">Not checked</span>
@@ -256,8 +256,8 @@
           {#if pnlDone && pnl.totals}
             <dl class="rows">
               <div class="rows-r"><dt>Tokens compared<HelpMark label="Tokens compared" kind="figure" /></dt><dd class="fig">{num(pnl.totals.tokens)}</dd></div>
-              <div class="rows-r"><dt>Tare, realised<HelpMark label="Tare, realised" kind="figure" /></dt><dd class="fig">{signed(pnl.totals.tare_realised_usd)}</dd></div>
-              <div class="rows-r"><dt>CoinGecko, realised<HelpMark label="CoinGecko, realised" kind="figure" /></dt><dd class="fig">{signed(pnl.totals.coingecko_realised_usd)}</dd></div>
+              <div class="rows-r"><dt>Tare's figure<HelpMark label="Tare's figure" kind="figure" /></dt><dd class="fig">{signed(pnl.totals.tare_realised_usd)}</dd></div>
+              <div class="rows-r"><dt>CoinGecko's figure<HelpMark label="CoinGecko's figure" kind="figure" /></dt><dd class="fig">{signed(pnl.totals.coingecko_realised_usd)}</dd></div>
               <div class="rows-r is-total"><dt>Tokens worth a look<HelpMark label="Tokens worth a look" kind="figure" /></dt><dd class="fig">{num(pnl.totals.marked)}</dd></div>
             </dl>
             {#if pnl.tokens?.length}

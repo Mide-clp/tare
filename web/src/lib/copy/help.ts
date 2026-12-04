@@ -326,10 +326,10 @@ export const HELP = {
   'sources:State': ['Whether the source answered the last time Tare asked.', null], // draft: awaiting designer
   'sources:Does CoinGecko see the same trades?': ['Tare’s list of your trades checked against CoinGecko’s record of the same pools.', 'trade'], // draft: awaiting designer
   'sources:Agree': ['How closely the two lists match.', null], // draft: awaiting designer
-  'sources:Does CoinGecko get the same profit?': ['Tare’s profit on each token you sold checked against CoinGecko’s figure.', 'closed trade'], // draft: awaiting designer
+  'sources:Does CoinGecko get the same profit?': ['For each token you sold, Tare’s figure for what you made beside CoinGecko’s. Big gaps are worth a look.', null], // draft: awaiting designer
   'sources:Tokens compared': ['Tokens that both Tare and CoinGecko have a profit figure for.', null], // draft: awaiting designer
-  'sources:Tare, realised': ['Profit or loss on what you sold, as Tare counts it.', 'closed trade'], // draft: awaiting designer
-  'sources:CoinGecko, realised': ['Profit or loss on what you sold, as CoinGecko counts it.', 'closed trade'], // draft: awaiting designer
+  'sources:Tare\'s figure': ['What you made or lost on this token’s sales, by Tare’s count.', null], // draft: awaiting designer
+  'sources:CoinGecko\'s figure': ['What you made or lost on this token’s sales, by CoinGecko’s count.', null], // draft: awaiting designer
   'sources:Tokens worth a look': ['Tokens where the two profit figures differ by more than a little.', null], // draft: awaiting designer
   'account:Report': ['Whether this wallet’s report is ready, being read or stuck.', null], // draft: awaiting designer
   'account:Wallets you checked': ['Wallets you have looked up from this browser.', null], // draft: awaiting designer
