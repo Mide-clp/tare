@@ -159,8 +159,8 @@
       return [part('joined', t.impact_sol + t.timing_sol + t.impact_timing_joined_sol), part('fees', t.fees_sol)];
     return [part('impact', t.impact_sol), part('timing', t.timing_sol), part('fees', t.fees_sol)];
   });
-  const cardSub = $derived(view === 'ready' && t ? [t.cost_bps == null ? 'Could not be priced' : `${pct(t.cost_bps)} of what you traded`, plural(t.swaps, 'trade')]
-    : view === 'empty' ? [`No ${sym} trades ${when}`] : view === 'loading' ? ['Still checking'] : ['Not added up']);
+  const cardSub = $derived(view === 'ready' && t ? [t.cost_bps == null ? 'Could not be checked' : `${pct(t.cost_bps)} of the SOL you traded`, plural(t.swaps, 'trade')]
+    : view === 'empty' ? [`No ${sym} trades ${when}`] : view === 'loading' ? ['Still checking'] : ['Tare could not work this out']);
 
   // ---- tabs: the most traded tokens (1 to 8), and this one ------------------------------------------------------
   const tabs = $derived.by(() => {
@@ -219,8 +219,8 @@
       {#if view === 'loading'}Checking your {sym} trades.{#if swaps.length}{' '}<span class="plain"><Fig value={swaps.length} d={0} /></span> are found; their costs are still being worked out.{/if}
       {:else if view === 'empty'}No {sym} trades {shell.period === 'month' ? when : periodWords(shell.period)}.
       {:else if view === 'error'}{err ?? sumErr}
-      {:else if t && said}{said.lead} <span class="plain"><Fig>{num(said.a, solD(said.a))} SOL</Fig></span>{#if said.b != null}{said.mid}<span class="plain"><Fig>{num(said.b, solD(said.b))} SOL</Fig></span>{/if}. Costs {said.loss ? 'were' : 'took'} <Fig>{num(t.cost_sol, solD(t.cost_sol))} SOL</Fig>{said.loss ? ' of that' : ''}.
-      {:else if t}Your {plural(t.priced, `${sym} trade`)} cost you <Fig>{num(t.cost_sol, solD(t.cost_sol))} SOL</Fig>{#if t.cost_bps != null}, {pct(t.cost_bps, true)} of what you traded{/if}.
+      {:else if t && said}{said.lead} <span class="plain"><Fig>{num(said.a, solD(said.a))} SOL</Fig></span>{#if said.b != null}{said.mid}<span class="plain"><Fig>{num(said.b, solD(said.b))} SOL</Fig></span>{/if}.{#if row?.state === 'closed' && row.result_sol != null} With <Fig>{num(row.fees_sol, solD(row.fees_sol))} SOL</Fig> of fees and tips, you {row.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(row.result_sol), solD(row.result_sol))} SOL</Fig>.{/if}{#if t.cost_sol > 0} Trading {sym} cost you <Fig>{num(t.cost_sol, solD(t.cost_sol))} SOL</Fig>: <Fig>{num(Math.max(0, t.cost_sol - t.fees_sol), solD(t.cost_sol))} SOL</Fig> from worse prices than other traders got, <Fig>{num(t.fees_sol, solD(t.cost_sol))} SOL</Fig> in fees and tips.{/if}
+      {:else if t}Trading {sym} cost you <Fig>{num(t.cost_sol, solD(t.cost_sol))} SOL</Fig> on {plural(t.swaps, 'trade')}{#if t.cost_bps != null}, {pct(t.cost_bps, true)} of the SOL you traded{/if}.
       {/if}
     </Lede>
   {/snippet}
@@ -248,7 +248,7 @@
     step={{ label: view !== 'ready' || !swaps.length ? null : sel ? `Trade ${swaps.length - swaps.indexOf(sel)} of ${swaps.length}` : plural(swaps.length, 'trade'), noun: 'trade', prev: () => step(1), next: () => step(-1) }}>
     {#snippet children()}
       {#if view === 'error'}
-        <div class="pad"><div class="err"><p class="err-t"><Icon name="circle-alert" size={16} />The trades did not arrive</p><p>{err ?? sumErr}</p><Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button></div></div>
+        <div class="pad"><div class="err"><p class="err-t"><Icon name="circle-alert" size={16} />Tare could not load these trades</p><p>{err ?? sumErr}</p><Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button></div></div>
       {:else if view === 'loading'}
         <p class="wait">Your trades show here once they are checked.<span class="ring" role="img" aria-label="Still checking"></span></p>
       {:else if !sum}
@@ -258,21 +258,21 @@
       {/if}
     {/snippet}
     {#snippet caption()}
-      {#if view === 'error'}Nothing is guessed in place of what did not arrive.
+      {#if view === 'error'}Nothing is shown rather than a guess. Try again.
       {:else if view === 'loading'}Your trades show on the chart once they are checked.
-      {:else}<span class="lg"><i class="is-buy"></i>Your buys<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>Your sells<HelpMark label="Your sells" kind="legend" /></span><span class="no-hand">Each dot is a trade at the price it got, against the first one in view. </span><CoinGeckoAttribution variant="compact" />{/if}
+      {:else}<span class="lg"><i class="is-buy"></i>Your buys<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>Your sells<HelpMark label="Your sells" kind="legend" /></span><span class="no-hand">Each dot is one of your trades, at the price you got. 0% is the price of the first trade shown. </span><CoinGeckoAttribution variant="compact" />{/if}
     {/snippet}
   </Stage>
 
   <Table title="Your {sym} trades" help="Your token trades" meta="Newest first" label="Your trades of this token" columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
     hideOnPhone={['size', 'cost', 'gap', 'sure']} attribution={view === 'ready'}
-    empty={view === 'loading' ? 'Checking the trades.' : view === 'error' ? 'The trades did not arrive.' : `No ${sym} trades ${when}.`}
+    empty={view === 'loading' ? 'Checking the trades.' : view === 'error' ? 'Tare could not load these trades.' : `No ${sym} trades ${when}.`}
     onselect={(r, via) => pick(r.signature, via)} onopen={(r) => { pick(r.signature); moment(); }}>
     {#snippet cell(c, r)}
       {#if c.key === 'when'}{clock(r.at)}
       {:else if c.key === 'side'}{r.side === 'buy' ? 'Buy' : 'Sell'}
       {:else if c.key === 'size'}{r.size_sol == null ? '' : `${num(r.size_sol, 2)} SOL`}
-      {:else if c.key === 'cost'}{#if r.status !== 'priced'}<span class="muted">Could not be priced</span>{:else}<span class="is-tare">{num(r.cost_sol, solD(r.cost_sol))} SOL</span>{/if}
+      {:else if c.key === 'cost'}{#if r.status !== 'priced'}<span class="muted">Could not be checked</span>{:else}<span class="is-tare">{num(r.cost_sol, solD(r.cost_sol))} SOL</span>{/if}
       {:else if c.key === 'pct'}{r.status === 'priced' && r.cost_bps != null ? pct(r.cost_bps) : ''}
       {:else if c.key === 'sure'}{#if r.status === 'priced' && r.grade}<StateChip tone={tone(r.grade)}>{sure(r.grade)}</StateChip>{/if}{/if}
     {/snippet}

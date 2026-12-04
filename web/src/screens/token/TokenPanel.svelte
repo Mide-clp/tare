@@ -32,7 +32,7 @@
   const tip = $derived(t && t.cost_sol > 0 && t.impact_sol / t.cost_sol > 0.5
     ? 'Most of it came from your trade size moving the price. Smaller trades, or one trade split in steps, would have cost less.'
     : t && t.cost_sol > 0 && t.timing_sol / t.cost_sol > 0.5
-      ? 'Most of it came from the price moving while your trades waited. A tighter slippage limit, or a quieter hour, would have cost less.' : null);
+      ? 'Most of it came from the price moving before your trades landed. Trading at a quieter hour, or with a lower slippage setting, would have cost less.' : null);
   const tone = (g: string | null) => (g === 'A' ? 'ok' : g === 'B' ? 'muted' : 'warning') as 'ok' | 'muted' | 'warning';
   const name = $derived(tok?.name && tok.name !== sym ? `${sym}, ${tok.name}` : sym);
 </script>
@@ -52,7 +52,7 @@
   <dl class="rows blk">
     <div class="rows-r"><dt>Traded<HelpMark label="Traded" kind="figure" /></dt><dd><Fig value={t?.volume_sol ?? null} d={solD(t?.volume_sol)} unit="SOL" /></dd></div>
     {#if view === 'ready' && t}
-      <div class="rows-r"><dt>A trade in the middle cost<HelpMark label="A trade in the middle cost" kind="figure" /></dt><dd><Fig>{t.median_bps == null ? '' : pct(t.median_bps)}</Fig></dd></div>
+      <div class="rows-r"><dt>Your typical trade cost<HelpMark label="Your typical trade cost" kind="figure" /></dt><dd><Fig>{t.median_bps == null ? '' : pct(t.median_bps)}</Fig></dd></div>
     {/if}
   </dl>
   {#if view === 'ready' && t}
@@ -76,7 +76,7 @@
       <dl class="rows">
         {#if tok.position}<div class="rows-r"><dt>Now<HelpMark label="Now" kind="figure" /></dt><dd>{stateWord(tok.position.state)}</dd></div>{/if}
         {#if tok.price_move}<div class="rows-r"><dt>Market price, first to last trade<HelpMark label="Market price, first to last trade" kind="figure" /></dt><dd><Fig>{tok.price_move.pct >= 0 ? '+' : ''}{num(tok.price_move.pct, 0)}%</Fig></dd></div>{/if}
-        {#if t && t.left_out}<div class="rows-r"><dt>Trades not counted<HelpMark label="Trades not counted" kind="figure" /></dt><dd><Fig value={t.left_out} d={0} /></dd></div>{/if}
+        {#if t && t.left_out}<div class="rows-r"><dt>Trades not checked<HelpMark label="Trades not checked" kind="figure" /></dt><dd><Fig value={t.left_out} d={0} /></dd></div>{/if}
         <div class="rows-r"><dt>Token address<HelpMark label="Token address" kind="figure" /></dt><dd><span class="mono">{short(tok.mint)}</span></dd></div>
       </dl>
       <p class="note"><CoinGeckoAttribution variant="compact" /></p>
@@ -87,8 +87,8 @@
   <p class="slip-s">{num(sel.size_sol, 2)} SOL{sel.route_label ? `, ${sel.route_label}` : ''}</p>
   {#if sel.status !== 'priced'}
     <div class="blk">
-      <p><b>Could not be priced{sel.left_out_words ? `: ${sel.left_out_words}` : ''}.</b></p>
-      <p class="note">There was no fair price to compare this trade with, so it is left out of the cost.</p>
+      <p><b>Could not be checked{sel.left_out_words ? `: ${sel.left_out_words}` : ''}.</b></p>
+      <p class="note">Nobody else traded in this pool near your trade, so Tare could not check its price. Only its fees are counted.</p>
     </div>
   {:else}
     <dl class="rows blk">
@@ -121,7 +121,7 @@
       {#if detail?.grade_line}<p class="note">{detail.grade_line}</p>{:else if detailBusy}<p class="note"><span class="ring" role="img" aria-label="Loading"></span></p>{/if}
     </Disclosure>
   {/if}
-  <Disclosure summary="Proof">
+  <Disclosure summary="Check it yourself">
     <dl class="rows">
       {#if detail?.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" />{detail.pool.name ? `, ${detail.pool.name}` : ''}</dt><dd>{#if detail.explorer?.pool}<a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noreferrer noopener">{short(detail.pool.address)}</a>{:else}<span class="mono">{short(detail.pool.address)}</span>{/if}</dd></div>{/if}
       <div class="rows-r"><dt>Trade<HelpMark label="Trade" kind="figure" /></dt><dd>{#if detail?.explorer?.tx}<a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noreferrer noopener">{short(sel.signature)}</a>{:else}<span class="mono">{short(sel.signature)}</span>{/if}</dd></div>

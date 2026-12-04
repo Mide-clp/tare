@@ -18,7 +18,7 @@
   } = $props();
 
   let w = $state(0), h = $state(0);
-  const AXIS = 'Price, % from your first trade in view';
+  const AXIS = 'Price, % above or below your first trade shown';
   const hand = $derived(w > 0 && w < 600);
   const m = $derived({ l: hand ? 48 : 60, r: hand ? 56 : 64, t: 44, b: 32 });
   const box = $derived({ x: m.l, y: m.t, w: Math.max(40, w - m.l - m.r), h: Math.max(40, h - m.t - m.b) });

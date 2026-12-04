@@ -109,10 +109,10 @@ export const HELP = {
   'column:Trade': ['Whether you bought or sold, and which token.', 'trade'],
 
   /* ---- One token ---- */
-  'Price': ['The token’s price over the month, in SOL.', null],
-  'token:Price': ['The token’s price over the month, in SOL, with your trades on it.', null],
-  'Traded': ['How much of this token you traded this month, in SOL.', null],
-  'A trade in the middle cost': ['Half your trades in this token cost more than this, half less. The card’s percent is of everything traded.', 'cost'],
+  'Price': ['The token’s price in these dates, in SOL.', null],
+  'token:Price': ['The token’s price in these dates, in SOL, with your trades on it.', null],
+  'Traded': ['How much of this token you traded in these dates, in SOL.', null],
+  'Your typical trade cost': ['Half your trades in this token cost more than this share of the trade, half cost less.', 'cost'],
   'A typical trade cost': ['The middle cost of your trades in this token: half cost more, half less.', 'cost'], // kept: One token's panel still prints this label; copy.js now calls it "A trade in the middle cost"
   '5 min later, typically': ['How the price usually moved in the 5 minutes after your trades.', null],
   '1 hour later, typically': ['How the price usually moved in the hour after your trades.', null],
@@ -122,7 +122,7 @@ export const HELP = {
   '1 day later': ['How the price moved in the day after this trade. Green means it went your way.', null],
   'Size of the pool': ['How much money sits in the token’s main pool. Bigger pools move less when you trade.', 'pool'],
   'Token address': ['The token’s public id on Solana. Check it matches before you trade.', 'address'],
-  'Your token trades': ['Every trade of this token this month.', 'trade'],
+  'Your token trades': ['Every trade of this token in these dates.', 'trade'],
 
   /* ---- Profit and loss ---- */
   'Closed trades': ['Every sale this month, with what it made or lost after costs.', 'closed trade'],
@@ -316,7 +316,7 @@ export const HELP = {
   'token:Size and waiting moved the price': ['Your size and the wait both moved the price, and the data cannot tell how much each did.', 'the price moved before your trade landed'], // draft: awaiting designer
   'token:Now': ['The token’s market price now.', null], // draft: awaiting designer
   'token:Market price, first to last trade': ['How the market price changed between your first and last trade in this token.', null], // draft: awaiting designer
-  'token:Trades not counted': ['Trades left out of these figures because Tare could not price them.', 'could not be priced'], // draft: awaiting designer
+  'Trades not checked': ['Trades Tare could not compare with other people’s. Only their fees are in these numbers.', null], // draft: awaiting designer
   'Size and waiting, not told apart': ['On some trades there were too few other trades nearby to tell whether your size or the wait moved the price. This is what those trades cost.', 'size or waiting, can\'t tell which'], // old label of Size or waiting, can't tell which
   'planner:Buys among them': ['How many of the trades used were buys.', 'trade'], // draft: awaiting designer
   'planner:Sells among them': ['How many of the trades used were sells.', 'trade'], // draft: awaiting designer
