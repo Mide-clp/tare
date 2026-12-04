@@ -425,7 +425,7 @@ func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
 	}
 	var swaps, priced, left, gradeA int
 	_ = s.DB.QueryRow(ctx, `select count(*), count(*) filter (where s.status = 'priced'), count(*) filter (where s.status = 'left_out'),
-		count(*) filter (where b.grade = 'A') from swaps s left join benchmarks b on b.swap_id = s.id where s.wallet_id = $1`, wl.ID).
+		count(*) filter (where b.grade = 'A') from swaps s left join benchmarks b on b.swap_id = s.id where s.wallet_id = $1 and coalesce(s.left_out_reason, '') <> 'early'`, wl.ID).
 		Scan(&swaps, &priced, &left, &gradeA)
 	var share any
 	if priced > 0 {

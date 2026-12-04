@@ -39,6 +39,15 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	rg := rangeOf(r, wl)
+	// The review reaches back past the report (up to 180 days, coordinator
+	// 5 Dec): pairing a buy with its sale needs no price. A narrower period
+	// asked for (day, week) is kept as asked.
+	if r.URL.Query().Get("from") == "" && r.URL.Query().Get("day") == "" {
+		var rf *time.Time
+		if err := s.DB.QueryRow(ctx, `select review_from from wallets where id = $1`, wl.ID).Scan(&rf); err == nil && rf != nil && rf.Before(rg.From) {
+			rg.From = *rf
+		}
+	}
 	rows, err := s.swapRows(ctx, `where s.wallet_id = $1 and s.block_time between $2 and $3 order by s.block_time, s.id`, wl.ID, rg.From, rg.To)
 	if err != nil {
 		s.dbFail(w, err)

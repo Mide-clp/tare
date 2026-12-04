@@ -53,7 +53,7 @@ func (s *Server) crossCheck(w http.ResponseWriter, r *http.Request) {
 	// or sold), and matched by transaction: one transaction can hold two
 	// trades, and CoinGecko lists a routed swap once per pool it crossed.
 	var tare, cgTx, bothTx, trades, matched, cgOnly int
-	err := s.DB.QueryRow(ctx, `with t as (select signature from swaps where wallet_id = $1 and coalesce(left_out_reason, '') <> 'failed_tx'),
+	err := s.DB.QueryRow(ctx, `with t as (select signature from swaps where wallet_id = $1 and coalesce(left_out_reason, '') not in ('failed_tx', 'early')),
 		c as (select distinct tx_hash as signature from cg_wallet_trades where wallet_id = $1)
 		select (select count(distinct signature) from t), (select count(*) from c),
 			(select count(*) from (select distinct signature from t) d join c using (signature)),
@@ -71,7 +71,7 @@ func (s *Server) crossCheck(w http.ResponseWriter, r *http.Request) {
 	onlyTare, onlyCG := []crossRow{}, []crossRow{}
 	rows, err := s.DB.Query(ctx, `select distinct on (s.signature) s.signature, s.block_time, s.mint,
 		coalesce(s.venue, 'unknown venue') || ', ' || replace(s.status, '_', ' ')
-		from swaps s where s.wallet_id = $1 and coalesce(s.left_out_reason, '') <> 'failed_tx'
+		from swaps s where s.wallet_id = $1 and coalesce(s.left_out_reason, '') not in ('failed_tx', 'early')
 		and not exists (select 1 from cg_wallet_trades c where c.wallet_id = $1 and c.tx_hash = s.signature)
 		order by s.signature, s.block_time limit 500`, wl.ID)
 	if err != nil {

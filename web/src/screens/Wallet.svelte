@@ -401,6 +401,8 @@
   {#if view === 'ready' && trips}
     <section class="card where" aria-label="Where it went">
       <h2 class="where-t">Where it went<HelpMark label="Where it went" kind="figure" /></h2>
+      <!-- the review reaches back up to 180 days; it says the dates it covers (coordinator, 5 Dec) -->
+      <p class="muted cover">Buys from {dayMonth(trips.range.from)} to {dayMonth(trips.range.to)}, with their sales.</p>
       {#if trips.where?.length}
         <ul class="where-l">{#each trips.where as f (f.cut + f.cell)}<li><b>{f.lead}</b>{f.sentence.slice(f.lead.length)} <span class="muted">{f.compare}</span></li>{/each}</ul>
       {:else if !trips.totals.closed}
@@ -461,6 +463,7 @@
   .where { padding: 20px 24px; margin-top: 16px; }
   .where-t { margin: 0 0 8px; font: 600 18px/1.3 var(--font-sans); }
   .where p { margin: 0 0 12px; }
+  .where .cover { margin-top: -4px; font-size: var(--text-small); }
   .rule-bars { display: grid; grid-template-columns: max-content 1fr max-content; gap: 6px 12px; align-items: center; margin: 4px 0 12px; font-size: var(--text-small); }
   .rb-t { position: relative; height: 10px; }
   .rb-t::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--border-strong); }

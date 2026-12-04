@@ -132,9 +132,17 @@ func (e *Engine) Read(ctx context.Context, id int64) error {
 	_, err = e.DB.Exec(ctx, `update wallets set status = $2,
 		txs_read = (select count(*) from txs where wallet_id = $1),
 		txs_total = (select count(*) from txs where wallet_id = $1) + $3,
-		swaps_found = (select count(*) from swaps where wallet_id = $1), updated_at = now() where id = $1`, id, next, left)
+		swaps_found = (select count(*) from swaps where wallet_id = $1 and `+NotEarly+`), updated_at = now() where id = $1`, id, next, left)
 	return err
 }
+
+// Early is the left-out reason of a trade read for the review only, before
+// the report's window; NotEarly is the SQL condition that leaves those out
+// of every count of the report.
+const Early = "early"
+
+// NotEarly leaves the review-only trades out of a count of swaps.
+const NotEarly = `coalesce(left_out_reason, '') <> 'early'`
 
 // listSignatures pages the wallet's signatures into sig_queue.
 func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, cursor *string, from *time.Time, maxTxs int, now time.Time) error {
@@ -153,44 +161,103 @@ func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, curs
 	if err := e.DB.QueryRow(ctx, `insert into reader_runs (wallet_id, kind) values ($1, $2) returning id`, id, kind).Scan(&runID); err != nil {
 		return err
 	}
-	var sigs []chain.Sig
-	before, until := "", ""
-	if cursor != nil {
-		until = *cursor
+	var oldestSig *string
+	var reviewFrom *time.Time
+	if err := e.DB.QueryRow(ctx, `select oldest_sig, review_from from wallets where id = $1`, id).Scan(&oldestSig, &reviewFrom); err != nil {
+		e.endRun(ctx, runID, 0, err)
+		return err
 	}
-	for page := 0; page < 50; page++ {
-		ps, err := e.Chain.Signatures(ctx, addr, before, until, chain.PageSize)
-		if err != nil {
-			e.endRun(ctx, runID, 0, err)
-			return err
-		}
-		stop := len(ps) < chain.PageSize
-		for _, s := range ps {
-			if at := s.At(); !at.IsZero() && at.Before(*from) {
-				stop = true
+	// The review reads back further than the report (ReviewWindow), within
+	// the same cap; the newest come first, so the report's own window is
+	// always read before anything older.
+	target := now.Add(-e.Cfg.ReviewWindow)
+	if target.After(*from) {
+		target = *from
+	}
+	list := func(before, until string, stopAt time.Time, limit int) ([]chain.Sig, bool, error) {
+		var out []chain.Sig
+		for page := 0; page < 50; page++ {
+			ps, err := e.Chain.Signatures(ctx, addr, before, until, chain.PageSize)
+			if err != nil {
+				return nil, false, err
+			}
+			stop := len(ps) < chain.PageSize
+			for _, s := range ps {
+				if at := s.At(); !at.IsZero() && at.Before(stopAt) {
+					stop = true
+					break
+				}
+				out = append(out, s)
+			}
+			if stop || len(ps) == 0 || (limit > 0 && len(out) >= limit) {
 				break
 			}
-			sigs = append(sigs, s)
+			before = ps[len(ps)-1].Signature
 		}
-		if stop || len(ps) == 0 || (maxTxs > 0 && len(sigs) >= maxTxs) {
-			break
+		cut := limit > 0 && len(out) >= limit
+		if cut {
+			out = out[:limit]
 		}
-		before = ps[len(ps)-1].Signature
+		return out, cut, nil
 	}
-	if maxTxs > 0 && len(sigs) > maxTxs {
-		sigs = sigs[:maxTxs]
+	before, until := "", ""
+	stopAt := target
+	if cursor != nil {
+		until, stopAt = *cursor, *from
+	}
+	sigs, cut, err := list(before, until, stopAt, maxTxs)
+	if err != nil {
+		e.endRun(ctx, runID, 0, err)
+		return err
 	}
 	// A first read cut at max_txs covers only back to its oldest
 	// transaction (a busy wallet's 1,000 can be 5 hours): the report's
 	// period says so, not the 30 days it asked for.
-	if cursor == nil && maxTxs > 0 && len(sigs) >= maxTxs {
-		if at := sigs[len(sigs)-1].At(); !at.IsZero() && at.After(*from) {
-			if _, err := e.DB.Exec(ctx, `update wallets set window_from = $2 where id = $1`, id, at); err != nil {
-				e.endRun(ctx, runID, 0, err)
-				return err
+	reached := target
+	if cursor == nil && cut && len(sigs) > 0 {
+		if at := sigs[len(sigs)-1].At(); !at.IsZero() {
+			reached = at
+			if at.After(*from) {
+				if _, err := e.DB.Exec(ctx, `update wallets set window_from = $2 where id = $1`, id, at); err != nil {
+					e.endRun(ctx, runID, 0, err)
+					return err
+				}
 			}
 		}
 	}
+	// A report read before the review reached back: read the older part
+	// once, from its oldest transaction back, within what is left of the cap.
+	var older []chain.Sig
+	if cursor != nil && reviewFrom == nil && oldestSig != nil {
+		var have int
+		_ = e.DB.QueryRow(ctx, `select count(*) from txs where wallet_id = $1`, id).Scan(&have)
+		limit := 0
+		if maxTxs > 0 {
+			limit = maxTxs - have - len(sigs)
+		}
+		if maxTxs <= 0 || limit > 0 {
+			var ocut bool
+			older, ocut, err = list(*oldestSig, "", target, limit)
+			if err != nil {
+				e.endRun(ctx, runID, 0, err)
+				return err
+			}
+			if ocut && len(older) > 0 {
+				if at := older[len(older)-1].At(); !at.IsZero() {
+					reached = at
+				}
+			}
+		} else {
+			reached = *from
+		}
+	}
+	if cursor == nil || reviewFrom == nil {
+		if _, err := e.DB.Exec(ctx, `update wallets set review_from = least($2::timestamptz, window_from) where id = $1`, id, reached); err != nil {
+			e.endRun(ctx, runID, 0, err)
+			return err
+		}
+	}
+	sigs = append(sigs, older...)
 	b := &pgx.Batch{}
 	for _, s := range sigs {
 		var at *time.Time
@@ -205,14 +272,18 @@ func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, curs
 		return err
 	}
 	newest, oldest := "", ""
-	if len(sigs) > 0 {
-		newest, oldest = sigs[0].Signature, sigs[len(sigs)-1].Signature
+	if len(sigs) > len(older) {
+		newest = sigs[0].Signature
 	}
-	_, err := e.DB.Exec(ctx, `update wallets set status = 'reading', status_note = null,
-		cursor_sig = coalesce(nullif($2, ''), cursor_sig), oldest_sig = coalesce(oldest_sig, nullif($3, '')),
+	if len(sigs) > 0 {
+		oldest = sigs[len(sigs)-1].Signature
+	}
+	newOldest := len(older) > 0
+	_, err = e.DB.Exec(ctx, `update wallets set status = 'reading', status_note = null,
+		cursor_sig = coalesce(nullif($2, ''), cursor_sig), oldest_sig = case when $5 then nullif($3, '') else coalesce(oldest_sig, nullif($3, '')) end,
 		window_to = greatest(window_to, $4), updated_at = now(),
 		txs_total = (select count(*) from txs where wallet_id = $1) + (select count(*) from sig_queue where wallet_id = $1)
-		where id = $1`, id, newest, oldest, now)
+		where id = $1`, id, newest, oldest, now, newOldest)
 	e.endRun(ctx, runID, len(sigs), err)
 	return err
 }
@@ -281,10 +352,18 @@ func (e *Engine) storeTx(ctx context.Context, id int64, addr string, s chain.Sig
 	if f.Route.Router != "" {
 		router = f.Route.Router
 	}
+	var windowFrom *time.Time
+	_ = tx.QueryRow(ctx, `select window_from from wallets where id = $1`, id).Scan(&windowFrom)
+	early := windowFrom != nil && f.BlockTime.Before(*windowFrom)
 	for _, l := range f.Legs {
 		status := "pending"
 		var reason *string
-		if l.LeftOut != "" {
+		if early {
+			// before the report's window: paired in the review, never priced
+			status = "left_out"
+			r := Early
+			reason = &r
+		} else if l.LeftOut != "" {
 			status = "left_out"
 			r := l.LeftOut
 			reason = &r

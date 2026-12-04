@@ -27,8 +27,11 @@ import (
 type Config struct {
 	// SOLUSDPool is the SOL/USDC pool whose candles give SOL's dollar price.
 	SOLUSDPool string
-	// Window is how far back a new wallet is read.
+	// Window is how far back a new wallet's report reaches (its costs).
 	Window time.Duration
+	// ReviewWindow is how far back its transactions are read so buys can be
+	// paired with their sales (the review; never priced). Within MaxTxs.
+	ReviewWindow time.Duration
 	// MaxTxs caps the transactions read for one wallet (0: no cap).
 	MaxTxs int
 	// Now is the clock; the replay set fixes it at the recording time.
@@ -63,6 +66,17 @@ type Engine struct {
 func New(db *pgxpool.Pool, c *cg.Client, r *chain.Reader, h store.Hasher, cfg Config) *Engine {
 	if cfg.Window == 0 {
 		cfg.Window = 30 * 24 * time.Hour
+	}
+	if cfg.ReviewWindow < cfg.Window {
+		cfg.ReviewWindow = 180 * 24 * time.Hour
+		if cfg.ReviewWindow < cfg.Window {
+			cfg.ReviewWindow = cfg.Window
+		}
+	}
+	// A recording holds only the pages it was made with: replay reads the
+	// report's window and no further.
+	if cfg.Source == "replay" {
+		cfg.ReviewWindow = cfg.Window
 	}
 	if cfg.Now == nil {
 		cfg.Now = func() time.Time { return time.Now().UTC() }
@@ -193,7 +207,7 @@ func (e *Engine) failPricing(ctx context.Context, id int64, err error) {
 	var found, priced int
 	var by *string
 	var at time.Time
-	if qerr := e.DB.QueryRow(ctx, `select (select count(*) from swaps where wallet_id = $1),
+	if qerr := e.DB.QueryRow(ctx, `select (select count(*) from swaps where wallet_id = $1 and `+NotEarly+`),
 		(select count(*) from swaps where wallet_id = $1 and status = 'priced'), requested_by, created_at from wallets where id = $1`, id).
 		Scan(&found, &priced, &by, &at); qerr != nil {
 		e.fail(ctx, id, "Tare could not get prices for this wallet's trades just now. Try again.", err)

@@ -138,7 +138,7 @@ func (e *Engine) priceWallet(ctx context.Context, id int64, batch int) (bool, er
 	// while the wallet is still being read it stays 'reading': the trades
 	// priced so far open as a report marked still reading
 	err = e.DB.QueryRow(ctx, `update wallets set status = case when status in ('queued', 'reading') then status
-		when exists (select 1 from swaps where wallet_id = $1 and status = 'pending') then 'pricing' else 'ready' end, swaps_found = (select count(*) from swaps where wallet_id = $1), updated_at = now() where id = $1
+		when exists (select 1 from swaps where wallet_id = $1 and status = 'pending') then 'pricing' else 'ready' end, swaps_found = (select count(*) from swaps where wallet_id = $1 and `+NotEarly+`), updated_at = now() where id = $1
 		returning status`, id).Scan(&status)
 	return status == "ready", err
 }
