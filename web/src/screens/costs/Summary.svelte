@@ -11,14 +11,15 @@
   import Tip from '../../lib/components/Tip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
-  import { num, plural, sol, usd } from '../../lib/format';
+  import { num, plural, sol, usd, whose } from '../../lib/format';
   import { api, seg } from '../../lib/api';
   import type { FailedTx } from '../../lib/types';
   import { session } from '../../lib/session.svelte';
   import { shell } from '../../lib/shell/shell.svelte';
   import { PART_HELP, PART_ORDER, PART_WORDS, SURE, dFor, dayMon, leftOutWords, when, type Costs } from './data';
 
-  let { costs, csv, range = '', onshare }: { costs: Costs; csv: string; range?: string; onshare?: () => void } = $props();
+  let { costs, csv, range = '', onshare, you = true }: { costs: Costs; csv: string; range?: string; onshare?: () => void; you?: boolean } = $props();
+  const W = (x: string) => (you ? x : whose(x));
   const t = $derived(costs.totals);
   // The full cost (F18): Fees and tips is everything that is not the price, failed transactions included.
   const vals = $derived({ impact: t.impact_sol, timing: t.timing_sol, joined: t.impact_timing_joined_sol, fees: Math.max(0, t.cost_sol - t.impact_sol - t.timing_sol - t.impact_timing_joined_sol) });
@@ -57,11 +58,11 @@
 
 <div class="rise">
   <header class="slip-head">
-    <h2 class="slip-t">Where the {sol(t.cost_sol, d)} went<HelpMark label="Where the costs went" key="Where the costs went" /></h2>
+    <h2 class="slip-t">Where {you ? 'your' : 'this wallet’s'} {sol(t.cost_sol, d)} went<HelpMark label="Where the costs went" key="Where the costs went" /></h2>
   </header>
   <dl class="rows">
     {#each parts as [k], i (k)}
-      <div class="rows-r"><dt><span class="sw sw-{k}"></span>{PART_WORDS[k]}<HelpMark label={PART_WORDS[k]} kind="figure" key={PART_HELP[k]} /></dt><dd><span class="fig"><span class="fig-v">{pw[i]}</span><span class="fig-u">{THIN}SOL</span></span></dd></div>
+      <div class="rows-r"><dt><span class="sw sw-{k}"></span>{W(PART_WORDS[k])}<HelpMark label={W(PART_WORDS[k])} kind="figure" key={PART_HELP[k]} /></dt><dd><span class="fig"><span class="fig-v">{pw[i]}</span><span class="fig-u">{THIN}SOL</span></span></dd></div>
     {/each}
     {#if yourWay > 0}<p class="note">The price moved {sol(yourWay, d)} your way before some trades landed, so the cost is that much lower.</p>{/if}
     <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} {d} unit="SOL" /></dd></div>

@@ -108,6 +108,8 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} $
 
 /** A short address for a label: first 4 and last 4. Render it in .mono. */
 export const short = (a: string | null | undefined) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '');
+/** A sentence with "your" made about the wallet: "Your trade size moved the price" to "Its trade size moved the price". */
+export const whose = (s: string) => s.replace(/^Your /, 'Its ').replace(/\byour\b/g, 'its').replace(/^You /, 'It ');
 /** A report's name: its label, "Sample wallet", the short address, or "Shared report" when a share link hides the
  *  address (review 5, D2). */
 export const walletName = (w: { label: string | null; demo: boolean; address: string }) =>

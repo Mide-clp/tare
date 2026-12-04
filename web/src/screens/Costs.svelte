@@ -160,8 +160,8 @@
   const feeLines = $derived<CostLineIn[]>((t?.lines ?? []).filter((l) => (FEE_LINES as readonly string[]).includes(l.key))
     .map((l): CostLineIn => ({ key: l.key, label: LINE_WORDS[l.key], value: l.sol, source: l.source ? (you ? l.source.replace(/^A trading app/, 'Your trading app') : l.source) : undefined }))
     // Trading app fees always shows, and Failed transactions for the whole wallet, so a reader knows they were counted.
-    .concat(t?.lines && !t.lines.some((l) => l.key === 'bot') ? [{ key: 'bot', label: LINE_WORDS.bot, value: 0, none: true, source: you ? 'You paid no trading app on these trades.' : 'This wallet paid no trading app on these trades.' }] : [])
-    .concat(t?.lines && !t.lines.some((l) => l.key === 'failed') ? [{ key: 'failed', label: LINE_WORDS.failed, value: 0, none: true, source: 'None in this period.' }] : [])
+    .concat(t?.lines && !t.lines.some((l) => l.key === 'bot') ? [{ key: 'bot', label: LINE_WORDS.bot, value: 0, none: true, source: 'No trading app was paid on these trades.' }] : [])
+    .concat(t?.lines && !t.lines.some((l) => l.key === 'failed') ? [{ key: 'failed', label: LINE_WORDS.failed, value: 0, none: true, source: 'No transaction failed in this period.' }] : [])
     .sort((a, b) => FEE_LINES.indexOf(a.key as never) - FEE_LINES.indexOf(b.key as never)));
   // The count names what it counts (cross-check 1): "Your 147 trades" only when every trade was measured; a failed
   // transaction is never a trade.
@@ -288,6 +288,16 @@
   const signedIn = $derived(!!session.me?.signed_in);
   // a cost over the whole trade cannot be read as a percent (A2)
   const pctSane = (bps: number | null | undefined) => bps != null && Math.abs(bps) <= 10000;
+  /** "3.76 SOL because it got worse prices than other traders. 3.01 SOL on fees and tips." Both at the total's
+   *  decimals, the price part taken as the rounded total less the rounded fees, so they add up to the figure. */
+  const splitWords = $derived.by(() => {
+    if (!t || !t.priced || !(t.cost_sol > 0)) return '';
+    const d = solD(t.cost_sol), f = 10 ** d;
+    const fees = Math.round((feeLines.length ? feesAll : t.fees_sol) * f) / f;
+    const price = Math.round(t.cost_sol * f) / f - fees;
+    if (price <= 0 || fees <= 0) return '';
+    return `${sol(price, d)} because ${you ? 'you' : 'it'} got worse prices than other traders. ${sol(fees, d)} on fees and tips.`;
+  });
   const share = $derived(t && t.cost_bps ? (t.impact_bps ?? 0) / t.cost_bps : 0);
   // The lede names the largest part: size alone, the wait, or fees and tips (and the bot's share of those).
   const leadWords = $derived.by(() => {
@@ -459,6 +469,7 @@
 <svelte:window onkeydown={onkey} />
 
 {#snippet weighFoot()}
+  {#if splitWords && card?.kind === 'all'}<span class="weigh-split">{splitWords}</span>{/if}
   {#if card && card.yourWay > 0}<span class="way">The price moved {sol(card.yourWay, card.d)} your way before {card.kind === 'swap' ? 'your trade' : 'some trades'} landed, so the cost is that much lower.</span>{/if}
   {#if close && sel && sel.fair_price != null}
     <span>Fair price<span class="fig">{price(sel.fair_price)} {sel.price_unit}</span></span>
@@ -473,7 +484,7 @@
       {:else if failed}Tare could not add up this wallet's costs.
       {:else if wallet?.status === 'error' && t && !t.priced}{wallet.status_note || 'Tare could not get prices for this wallet just now.'}
       {:else if first || (isReading && !t?.priced)}{#if live && reading(live)}Reading this wallet. <Fig>{num(live.swaps_priced)}</Fig> of <Fig>{num(live.swaps_found)}</Fig> trades are checked so far.{:else}Adding up what this wallet's trades cost.{/if}
-      {:else if isReading && live && t}Tare is still reading {you ? 'your' : 'this'} wallet. So far trading cost {you ? 'you' : 'it'} <Fig>{sol(t.cost_sol)}</Fig>, with <Fig>{num(t.priced)}</Fig> of <Fig>{num(t.swaps)}</Fig> trades checked.
+      {:else if isReading && live && t}Tare is still reading {you ? 'your' : 'this'} wallet. It has checked <Fig>{num(t.priced)}</Fig> of {you ? 'your' : 'its'} <Fig>{num(t.swaps)}</Fig> trades so far.
       {:else if empty}No trades {periodWords(shell.period)}.
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
       {:else if noPrices && t}Tare could not get prices for <Fig>{num(t.pending)}</Fig> trades just now. The <Fig>{num(t.priced)}</Fig> it checked are below. Try again in a few minutes.
@@ -507,8 +518,8 @@
     {:else if empty}
       <NoTrades sample={!!wallet?.demo} />
     {:else if card}
-      <CostCard value={card.value} d={card.d} sub={card.sub} parts={card.parts} subject={card.subject} lines={card.kind === 'all' ? card.lines : undefined} priceSource={PRICE_SOURCE}
-        label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={(card.kind === 'swap' && sel?.fair_price != null) || card.yourWay > 0 ? weighFoot : undefined}>
+      <CostCard its={!you} value={card.value} d={card.d} sub={card.sub} parts={card.parts} subject={card.subject} lines={card.kind === 'all' ? card.lines : undefined} priceSource={PRICE_SOURCE}
+        label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={(card.kind === 'swap' && sel?.fair_price != null) || card.yourWay > 0 || splitWords ? weighFoot : undefined}>
         {#snippet action()}
           {#if card.kind === 'swap' && sel}
             {#if canPlan(sel.mint)}<Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(tokenParam(sel))}&size={sel.size_sol == null ? '' : +sel.size_sol.toPrecision(3)}&side={sel.side}">Plan a trade this size</Button>{/if}
@@ -608,7 +619,7 @@
         {#if sel}
           {#key sel.signature}<Trade swap={sel} {detail} error={detailErr} onclose={() => setClose(true)} canPlan={canPlan(sel.mint)} />{/key}
         {:else if costs && !empty && !isReading && t?.priced}
-          <Summary {costs} csv={csvHref(costs.wallet.id, range)} {range} onshare={session.shared ? undefined : () => (shareOpen = true)} />
+          <Summary {you} {costs} csv={csvHref(costs.wallet.id, range)} {range} onshare={session.shared ? undefined : () => (shareOpen = true)} />
         {:else}
           <div class="rise">
             <header class="slip-head">
@@ -642,4 +653,5 @@
   @media (width < 1024px) { .trades :global(.ph) { display: inline; } }
   .unchecked { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 var(--space-gap, 16px); padding: 12px 16px; border-radius: 12px; background: var(--bg-sunk); }
   @media (max-width: 720px) { .unchecked { flex-direction: column; align-items: flex-start; } }
+  .weigh-split { display: block; flex-basis: 100%; font-size: var(--text-body); line-height: var(--text-body-lh); color: var(--fg); }
 </style>

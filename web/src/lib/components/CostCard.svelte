@@ -62,19 +62,23 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { partsAt, partWords, signed as signedNum, solD, THIN } from '../format';
+  import { partsAt, partWords, signed as signedNum, solD, THIN, whose } from '../format';
   import HelpMark from './HelpMark.svelte';
 
-  let { value, unit = 'SOL', d, signed = false, none, sub = [], parts = [], lines, priceSource, ink = false, tense = 'past', subject, action, note, foot, label = 'What it cost', help }: {
+  let { value, unit = 'SOL', d, signed = false, none, sub = [], parts = [], lines, priceSource, ink = false, tense = 'past', its = false, subject, action, note, foot, label = 'What it cost', help }: {
     value: number | null; unit?: string; d?: number; signed?: boolean; none?: string; sub?: string[]; parts?: CostPart[]; lines?: CostLineIn[]; priceSource?: string;
-    ink?: boolean; tense?: 'past' | 'present';
+    ink?: boolean; tense?: 'past' | 'present'; its?: boolean;
     subject?: string | number | null; action?: Snippet; note?: Snippet; foot?: Snippet; label?: string; help?: HelpKey;
   } = $props();
 
   const known = $derived(value != null && parts.every((p) => p.value != null));
   // The hero's decimals: given, else by size (lib/format).
   const hd = $derived(d ?? (unit === 'SOL' ? solD(value) : 2));
-  const nameOf = (p: CostPart) => p.label ?? (p.key === 'ink' ? '' : PART_NAMES[tense][p.key]);
+  const baseName = (p: CostPart) => p.label ?? (p.key === 'ink' ? '' : PART_NAMES[tense][p.key]);
+  /** The part names follow the report's subject (HANDOFF 5 Dec, UI.who): "Its trade size moved the price" on sample
+   *  data or a share link, "Your …" on a wallet the person pasted. The help is the same either way. */
+  const nameOf = (p: CostPart) => (its ? whose(baseName(p)) : baseName(p));
+  const helpOf = (p: CostPart): HelpKey | undefined => (p.help === undefined && its ? (baseName(p) as HelpKey) : p.help ?? undefined);
 
   // The parts to list: a negative size part folded into size or waiting, a negative waiting part taken out to be
   // said in words, parts that are zero left out, then one order (an ink part first).
@@ -172,7 +176,7 @@
     <ul class="legend">
       {#each list as p, i (p.key)}
         <li>
-          <span class="sw sw-{ink && p.key === 'impact' ? 'ink' : p.key}"></span><span class="pl">{nameOf(p)}{#if p.help !== null}<HelpMark label={nameOf(p)} kind="legend" key={p.help} />{/if}</span>
+          <span class="sw sw-{ink && p.key === 'impact' ? 'ink' : p.key}"></span><span class="pl">{nameOf(p)}{#if p.help !== null}<HelpMark label={nameOf(p)} kind="legend" key={helpOf(p)} />{/if}</span>
           <span class="fig"><span class="fig-v">{words[i]}</span><span class="fig-u">{THIN}{p.unit ?? unit}</span></span>
         </li>
       {/each}
@@ -193,7 +197,7 @@
           <h3 class="bd-h"><span>Worse prices than other traders got<HelpMark label="Worse prices than other traders got" kind="figure" /></span><span class="fig"><span class="fig-v">{bd.priceSum}</span><span class="fig-u">{THIN}{unit}</span></span></h3>
           <ul>
             {#each bd.price as { p, w } (p.key)}
-              <li><span class="sw sw-{p.key}"></span><span class="pl">{nameOf(p)}{#if p.help !== null}<HelpMark label={nameOf(p)} kind="legend" key={p.help} />{/if}</span><span class="fig"><span class="fig-v">{w}</span><span class="fig-u">{THIN}{unit}</span></span></li>
+              <li><span class="sw sw-{p.key}"></span><span class="pl">{nameOf(p)}{#if p.help !== null}<HelpMark label={nameOf(p)} kind="legend" key={helpOf(p)} />{/if}</span><span class="fig"><span class="fig-v">{w}</span><span class="fig-u">{THIN}{unit}</span></span></li>
             {/each}
           </ul>
           {#if favourWords}<p class="favour">{favourWords}</p>{/if}
