@@ -71,6 +71,35 @@ type SwapRow struct {
 	feesUSD       *float64   `json:"-"`
 	notionalUSD   *float64   `json:"-"`
 	computedAt    *time.Time `json:"-"`
+	// exact fees from the chain, lamports (first leg of a transaction only)
+	baseLam, prioLam, tipLam, paidLam int64
+}
+
+// market is the swap's price part (size, waiting, or the two together) in
+// USD: its cost less its fees. Zero for a swap that is not priced.
+func (x SwapRow) market() float64 {
+	if !x.priced() {
+		return 0
+	}
+	return f0(x.impactUSD) + f0(x.timingUSD)
+}
+
+// fullSOL is the swap's share of the full cost in SOL: its price part when
+// priced, and its fees, tips and outside payments always.
+func (x SwapRow) fullSOL() float64 {
+	v := float64(x.baseLam+x.prioLam+x.tipLam+x.paidLam) / 1e9
+	if p := x.solPrice(); p > 0 {
+		v += x.market() / p
+	}
+	return v
+}
+
+// solPrice is the swap's SOL price in USD, 0 when unknown.
+func (x SwapRow) solPrice() float64 {
+	if x.SolUSD == nil || *x.SolUSD <= 0 {
+		return 0
+	}
+	return *x.SolUSD
 }
 
 const swapCols = `s.id, s.signature, s.block_time, s.slot, s.mint, t.symbol, s.side,
@@ -79,7 +108,8 @@ const swapCols = `s.id, s.signature, s.block_time, s.slot, s.mint, t.symbol, s.s
 	b.total_bps, b.total_bps_lo, b.total_bps_hi, b.total_usd, b.impact_bps, b.timing_bps, b.fees_bps, coalesce(b.joined, false),
 	b.grade, s.status, s.left_out_reason, s.estimated_bps, s.pool_address, s.pool_source, s.multi_pool,
 	coalesce(b.sol_usd, (select u.price from sol_usd u where u.minute <= date_trunc('minute', s.block_time) order by u.minute desc limit 1)),
-	coalesce(b.in_usd, false), b.impact_usd, b.timing_usd, b.explicit_usd, b.notional_usd, b.computed_at`
+	coalesce(b.in_usd, false), b.impact_usd, b.timing_usd, b.explicit_usd, b.notional_usd, b.computed_at,
+	s.fee_base, s.fee_priority, s.tip, s.front_end_fee`
 
 const swapFrom = ` from swaps s left join benchmarks b on b.swap_id = s.id left join tokens t on t.mint = s.mint `
 
@@ -89,7 +119,8 @@ func scanSwap(r scanner) (SwapRow, error) {
 		&x.SizeUSD, &x.Venue, &x.Router, &x.RouteLabel, &x.SwapPrice, &x.FairPrice,
 		&x.CostBps, &x.CostBpsLo, &x.CostBpsHi, &x.CostUSD, &x.ImpactBps, &x.TimingBps, &x.FeesBps, &x.Joined,
 		&x.Grade, &x.Status, &x.LeftOutReason, &x.EstimatedBps, &x.PoolAddress, &x.PoolSource, &x.MultiPool,
-		&x.SolUSD, &x.InUSD, &x.impactUSD, &x.timingUSD, &x.feesUSD, &x.notionalUSD, &x.computedAt)
+		&x.SolUSD, &x.InUSD, &x.impactUSD, &x.timingUSD, &x.feesUSD, &x.notionalUSD, &x.computedAt,
+		&x.baseLam, &x.prioLam, &x.tipLam, &x.paidLam)
 	if err != nil {
 		return x, err
 	}
@@ -208,6 +239,36 @@ type costTotals struct {
 	FeesBps               *float64 `json:"fees_bps"`
 	ImpactTimingJoinedSOL float64  `json:"impact_timing_joined_sol"`
 	ImpactTimingJoinedBps *float64 `json:"impact_timing_joined_bps"`
+	// F18 The full cost: the fee lines, exact from the chain for every
+	// trade read. FeesSOL is their sum; CostSOL adds the price parts and
+	// failed transactions. CostBps is CostSOL over VolumeSOL.
+	NetworkSOL float64 `json:"network_sol"`
+	TipsSOL    float64 `json:"tips_sol"`
+	AppFeesSOL float64 `json:"bot_sol"` // trading bot fees
+	BotN       int     `json:"bot_n"`
+	FailedSOL  float64 `json:"failed_sol"`
+	FailedTxs  int     `json:"failed_n"`
+	// PricedCostBps is the priced trades' own cost (price and their fees)
+	// over what they traded.
+	PricedCostBps *float64   `json:"priced_cost_bps"`
+	Lines         []costLine `json:"lines"`
+}
+
+// costLine is one line of the full cost's breakdown, with where the money
+// went.
+type costLine struct {
+	Key    string      `json:"key"` // impact, timing, joined, bot, tips, network, failed
+	Source string      `json:"source"`
+	SOL    float64     `json:"sol"`
+	Bps    *float64    `json:"bps"` // of what was traded
+	N      int         `json:"n"`   // trades or transactions behind the line
+	Where  []whereItem `json:"where"`
+}
+
+type whereItem struct {
+	Label string  `json:"label"`
+	SOL   float64 `json:"sol"`
+	N     int     `json:"n"`
 }
 
 type group struct {
@@ -276,12 +337,18 @@ func (x SwapRow) priced() bool {
 	return x.Status == "priced" && x.CostUSD != nil && x.SolUSD != nil && *x.SolUSD > 0 && x.notionalUSD != nil
 }
 
-// totals adds up the swaps. Impact, timing, joined and fees add up to the
-// cost exactly: a swap with too few comparables puts its impact and timing in
-// the joined figure only.
-func totals(rows []SwapRow) costTotals {
+// totals adds up the swaps (F18 The full cost). The price parts (size,
+// waiting, or the two joined) come from the priced swaps; the fees come
+// from the chain for every swap read, priced or not: the network and
+// priority fee, tips, and SOL paid to accounts outside the trade. The cost
+// is their sum. split gives, by signature, the lamports of a swap's outside
+// payments that are tips to a sending service (the rest are trading-app
+// fees); nil counts them all as trading-app fees.
+func totals(rows []SwapRow) costTotals { return totalsWith(rows, nil) }
+
+func totalsWith(rows []SwapRow, split map[string]int64) costTotals {
 	var t costTotals
-	var notional, impUSD, timUSD, feeUSD, joinUSD, costUSD float64
+	var notional, impUSD, timUSD, joinUSD, pricedUSD float64
 	var all []float64
 	for _, x := range rows {
 		t.Swaps++
@@ -294,6 +361,16 @@ func totals(rows []SwapRow) costTotals {
 		if x.SizeSOL != nil {
 			t.VolumeSOL += *x.SizeSOL
 		}
+		sol := x.solPrice()
+		tipsOut := split[x.Signature]
+		if tipsOut > x.paidLam {
+			tipsOut = x.paidLam
+		}
+		net, tip, app := float64(x.baseLam+x.prioLam)/1e9, float64(x.tipLam+tipsOut)/1e9, float64(x.paidLam-tipsOut)/1e9
+		t.NetworkSOL += net
+		t.TipsSOL += tip
+		t.AppFeesSOL += app
+		t.CostUSD += (net + tip + app) * sol
 		if !x.priced() {
 			continue
 		}
@@ -301,12 +378,9 @@ func totals(rows []SwapRow) costTotals {
 		if x.SizeSOL != nil {
 			t.PricedVolumeSOL += *x.SizeSOL
 		}
-		sol := *x.SolUSD
 		notional += *x.notionalUSD
-		costUSD += *x.CostUSD
-		t.CostSOL += *x.CostUSD / sol
-		t.FeesSOL += f0(x.feesUSD) / sol
-		feeUSD += f0(x.feesUSD)
+		pricedUSD += *x.CostUSD
+		t.CostUSD += x.market()
 		if x.Joined {
 			j := f0(x.impactUSD) + f0(x.timingUSD)
 			joinUSD += j
@@ -319,14 +393,25 @@ func totals(rows []SwapRow) costTotals {
 		}
 		all = append(all, *x.CostBps)
 	}
-	t.CostUSD = costUSD
-	t.CostBps = bpsOf(costUSD, notional)
+	t.FeesSOL = t.NetworkSOL + t.TipsSOL + t.AppFeesSOL
+	t.CostSOL = t.ImpactSOL + t.TimingSOL + t.ImpactTimingJoinedSOL + t.FeesSOL
+	t.PricedCostBps = bpsOf(pricedUSD, notional)
+	t.CostBps = solBps(t.CostSOL, t.VolumeSOL)
 	t.ImpactBps = bpsOf(impUSD, notional)
 	t.TimingBps = bpsOf(timUSD, notional)
-	t.FeesBps = bpsOf(feeUSD, notional)
+	t.FeesBps = solBps(t.FeesSOL, t.VolumeSOL)
 	t.ImpactTimingJoinedBps = bpsOf(joinUSD, notional)
 	t.MedianBps = medianOf(all)
 	return t
+}
+
+// solBps is part over whole in basis points, nil without a whole.
+func solBps(part, whole float64) *float64 {
+	if whole <= 0 {
+		return nil
+	}
+	v := part / whole * 1e4
+	return &v
 }
 
 // SizeBands are the by-size strip's bands in SOL.
@@ -350,9 +435,10 @@ func groupBy(rows []SwapRow, key func(SwapRow) string) []group {
 		if x.SizeSOL != nil {
 			g.VolumeSOL += *x.SizeSOL
 		}
+		g.CostSOL += float64(x.baseLam+x.prioLam+x.tipLam+x.paidLam) / 1e9
 		if x.priced() {
 			g.Priced++
-			g.CostSOL += *x.CostUSD / *x.SolUSD
+			g.CostSOL += x.market() / *x.SolUSD
 			g.costUSD += *x.CostUSD
 			g.notional += *x.notionalUSD
 			g.bps = append(g.bps, *x.CostBps)
@@ -399,7 +485,11 @@ func (s *Server) costs(w http.ResponseWriter, r *http.Request) {
 		s.dbFail(w, err)
 		return
 	}
-	t := totals(rows)
+	t, err := s.fullTotals(r.Context(), wl.ID, rows, rg.From, rg.To, r.URL.Query().Get("mint") == "")
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
 	reasons := map[string]int{}
 	grades := map[string]int{"A": 0, "B": 0, "C": 0, "none": 0}
 	var scatter []map[string]any

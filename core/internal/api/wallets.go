@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -180,18 +181,24 @@ func (s *Server) listWallets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows.Close()
-	if len(ready) > 0 {
-		costs, err := s.reportCosts(r.Context(), ready)
+	// each ready report's full cost, the same figures as its costs totals
+	for i := range out {
+		if out[i].Status != "ready" {
+			continue
+		}
+		rg := rangeOf(&http.Request{URL: &url.URL{}}, out[i].Wallet)
+		rows, err := s.swapRows(r.Context(), `where s.wallet_id = $1 and s.block_time between $2 and $3 order by s.block_time, s.id`, out[i].ID, rg.From, rg.To)
 		if err != nil {
 			s.dbFail(w, err)
 			return
 		}
-		for i := range out {
-			if out[i].Status == "ready" {
-				c := costs[out[i].ID]
-				out[i].CostSOL, out[i].CostBps = &c.sol, bpsOf(c.usd, c.notional)
-			}
+		t, err := s.fullTotals(r.Context(), out[i].ID, rows, rg.From, rg.To, true)
+		if err != nil {
+			s.dbFail(w, err)
+			return
 		}
+		c := t.CostSOL
+		out[i].CostSOL, out[i].CostBps = &c, t.CostBps
 	}
 	ok(w, map[string]any{"rows": out, "total": len(out)})
 }
@@ -202,34 +209,6 @@ type listedWallet struct {
 	Wallet
 	CostSOL *float64 `json:"cost_sol"`
 	CostBps *float64 `json:"cost_bps"`
-}
-
-type reportCost struct{ sol, usd, notional float64 }
-
-// reportCosts adds up the priced swaps of several reports in one query.
-func (s *Server) reportCosts(ctx context.Context, ids []int64) (map[int64]reportCost, error) {
-	rows, err := s.DB.Query(ctx, `select s.wallet_id, sum(b.total_usd / sol.p), sum(b.total_usd), sum(b.notional_usd)
-		from swaps s join wallets w on w.id = s.wallet_id join benchmarks b on b.swap_id = s.id
-		cross join lateral (select coalesce(b.sol_usd, (select u.price from sol_usd u where u.minute <= date_trunc('minute', s.block_time)
-			order by u.minute desc limit 1)) p) sol
-		where s.wallet_id = any($1) and s.status = 'priced' and b.total_usd is not null and b.notional_usd is not null
-			and b.grade is distinct from 'none' and sol.p > 0
-			and s.block_time between coalesce(w.window_from, '-infinity') and coalesce(w.window_to, now())
-		group by s.wallet_id`, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[int64]reportCost{}
-	for rows.Next() {
-		var id int64
-		var c reportCost
-		if err := rows.Scan(&id, &c.sol, &c.usd, &c.notional); err != nil {
-			return nil, err
-		}
-		out[id] = c
-	}
-	return out, rows.Err()
 }
 
 func (s *Server) getWallet(w http.ResponseWriter, r *http.Request) {
@@ -246,10 +225,12 @@ var (
 	IPLimits      = []accounts.Limit{{Kind: "report_day", N: 30, Window: 24 * time.Hour}}
 	VisitorMaxTxs = 1000
 	UserMaxTxs    = 3000
-	// CoinGecko calls one read of a report may spend (a busy pool costs
-	// several calls an hour; a bot wallet can ask for thousands).
-	VisitorMaxCGCalls = 500
-	UserMaxCGCalls    = 1500
+	// CoinGecko calls one read of a report may spend. The same for visitors
+	// and users (operator decision 4 Dec): a report is never stopped part way
+	// for a visitor. The pool read cache keeps a 1,000-transaction wallet to
+	// about 2 calls a trade; the key is protected by reports an hour and a day.
+	VisitorMaxCGCalls = 3000
+	UserMaxCGCalls    = 3000
 )
 
 func retryWords(d time.Duration) string {

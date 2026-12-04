@@ -152,11 +152,19 @@ func TestRoutesOnTheSyntheticWallet(t *testing.T) {
 	if tt.Priced == 0 || tt.LeftOut == 0 {
 		t.Fatalf("totals %+v", tt)
 	}
-	if sum := tt.ImpactSOL + tt.TimingSOL + tt.ImpactTimingJoinedSOL + tt.FeesSOL; math.Abs(sum-tt.CostSOL) > 1e-9 {
+	if sum := tt.ImpactSOL + tt.TimingSOL + tt.ImpactTimingJoinedSOL + tt.FeesSOL + tt.FailedSOL; math.Abs(sum-tt.CostSOL) > 1e-9 {
 		t.Fatalf("parts %v, cost %v", sum, tt.CostSOL)
 	}
-	if bp := *tt.ImpactBps + *tt.TimingBps + *tt.ImpactTimingJoinedBps + *tt.FeesBps; math.Abs(bp-*tt.CostBps) > 1e-6 {
-		t.Fatalf("bps parts %v, cost %v", bp, *tt.CostBps)
+	// F18: the lines add up to the one number, in SOL and in percent
+	var lineSOL, lineBps float64
+	for _, l := range tt.Lines {
+		lineSOL += l.SOL
+		if l.Bps != nil {
+			lineBps += *l.Bps
+		}
+	}
+	if math.Abs(lineSOL-tt.CostSOL) > 1e-9 || math.Abs(lineBps-*tt.CostBps) > 1e-6 || len(tt.Lines) != 7 {
+		t.Fatalf("lines %v SOL %v bps, cost %v SOL %v bps (%d lines)", lineSOL, lineBps, tt.CostSOL, *tt.CostBps, len(tt.Lines))
 	}
 	if len(costs.Left) == 0 || len(costs.BySize) != len(SizeBands) {
 		t.Fatalf("left %v bands %d", costs.Left, len(costs.BySize))

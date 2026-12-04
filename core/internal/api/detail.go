@@ -175,16 +175,32 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 
 	var lam struct{ Base, Prio, Tip, FE int64 }
 	_ = s.DB.QueryRow(ctx, `select fee_base, fee_priority, tip, front_end_fee from swaps where id = $1`, x.ID).Scan(&lam.Base, &lam.Prio, &lam.Tip, &lam.FE)
+	// Fees and tips, line by line, each with where it was read (F18)
+	bot, outTips, err := s.tradeFees(ctx, wl.ID, x.Signature)
+	if err != nil {
+		bot = lam.FE
+	}
+	if bot+outTips > lam.FE {
+		bot, outTips = lam.FE, 0
+	}
 	fees := []map[string]any{}
 	for _, f := range []struct {
-		kind string
-		l    int64
-	}{{"network", lam.Base}, {"priority", lam.Prio}, {"tip", lam.Tip}, {"front_end", lam.FE}} {
+		kind, source string
+		l            int64
+	}{
+		{"bot", "A trading bot took this for placing the trade. From Solana.", bot},
+		{"tip", "Paid so the trade landed sooner. From Solana.", lam.Tip + outTips},
+		{"network", "Solana's fee for every transaction. From Solana.", lam.Base},
+		{"priority", "Paid to Solana's validators to land the trade sooner. From Solana.", lam.Prio},
+	} {
+		if f.l == 0 {
+			continue
+		}
 		var bps any
 		if x.SizeSOL != nil && *x.SizeSOL > 0 {
 			bps = float64(f.l) / 1e9 / *x.SizeSOL * 1e4
 		}
-		fees = append(fees, map[string]any{"kind": f.kind, "lamports": f.l, "sol": float64(f.l) / 1e9, "bps": bps})
+		fees = append(fees, map[string]any{"kind": f.kind, "source": f.source, "lamports": f.l, "sol": float64(f.l) / 1e9, "bps": bps})
 	}
 
 	var split any

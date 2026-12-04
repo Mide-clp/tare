@@ -92,6 +92,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/wallets/{id}/export.csv", s.txsCSV)
 	m.HandleFunc("GET /api/wallets/{id}/costs", s.costs)
 	m.HandleFunc("GET /api/wallets/{id}/plan-pick", s.planPick)
+	m.HandleFunc("GET /api/wallets/{id}/failed", s.failedTxs)
 	m.HandleFunc("GET /api/wallets/{id}/swaps", s.swaps)
 	m.HandleFunc("GET /api/wallets/{id}/costs.csv", s.costsCSV)
 	m.HandleFunc("GET /api/wallets/{id}/tokens/{mint}", s.tokenView)
@@ -426,6 +427,12 @@ func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
 		s.dbFail(w, err)
 		return
 	}
+	ft, err := s.fullTotals(ctx, wl.ID, rows, rg.From, rg.To, true)
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	fullCost := ft.CostSOL
 	var trade, next any
 	if x, found := tracedTrade(rows); found {
 		trade = map[string]any{"signature": x.Signature, "mint": x.Mint, "symbol": x.Symbol, "side": x.Side, "size_sol": *x.SizeSOL,
@@ -436,7 +443,7 @@ func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ok(w, map[string]any{
-		"trade": trade, "cost_sol": totals(rows).CostSOL, "next": next,
+		"trade": trade, "cost_sol": fullCost, "next": next,
 		"wallet": wl.Token, "label": wl.Label, "swaps": swaps, "swaps_priced": priced, "swaps_left_out": left, "share_grade_a": share,
 		"txs_read": wl.TxsRead, "window_from": wl.WindowFrom, "window_to": wl.WindowTo,
 		"data_label": wl.DataLabel, "practice_mode": st["practice"], "stopped": st["stopped"],

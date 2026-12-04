@@ -16,6 +16,7 @@ func TestMoneyFiguresAgree(t *testing.T) {
 				NetSOL        float64 `json:"net_sol"`
 				CostSOLAll    float64 `json:"cost_sol_all"`
 				CostSOLClosed float64 `json:"cost_sol_closed"`
+				FailedSOL     float64 `json:"failed_sol"`
 			} `json:"all"`
 		} `json:"money"`
 		Totals struct {
@@ -51,7 +52,8 @@ func TestMoneyFiguresAgree(t *testing.T) {
 	if !near(sumResult, m.NetSOL) {
 		t.Errorf("tokens add to %.6f, headline %.6f", sumResult, m.NetSOL)
 	}
-	if !near(sumCost, m.CostSOLAll) || !near(m.CostSOLAll, out.Totals.CostSOL) || !near(out.Totals.CostSOLAll, out.Totals.CostSOL) {
+	// every token's cost plus the failed transactions, which belong to none
+	if !near(sumCost+m.FailedSOL, m.CostSOLAll) || !near(m.CostSOLAll, out.Totals.CostSOL) || !near(out.Totals.CostSOLAll, out.Totals.CostSOL) {
 		t.Errorf("costs: tokens %.6f, all %.6f, totals %.6f", sumCost, m.CostSOLAll, out.Totals.CostSOL)
 	}
 	if !near(sumClosed, m.CostSOLClosed) || m.CostSOLClosed > m.CostSOLAll {

@@ -150,7 +150,11 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 		s.dbFail(w, err)
 		return
 	}
-	ct := totals(swapRows)
+	ct, err := s.fullTotals(ctx, wl.ID, swapRows, rg.From, rg.To, true)
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
 
 	// Money in and out: SOL transfers plus the SOL side of swaps.
 	type tot struct {
@@ -192,9 +196,24 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			swapDays[k] = dc
 		}
 		dc.swaps++
-		if x.priced() {
-			dc.cost += *x.CostUSD / *x.SolUSD
+		dc.cost += x.fullSOL()
+	}
+	// failed transactions' fees, on the day they were paid (F18)
+	if rows, err := s.DB.Query(ctx, `select date_trunc('day', block_time)::date::text, sum(fee_lamports)::float8 / 1e9 from txs
+		where wallet_id = $1 and failed and fee_payer and route is not null and block_time between $2 and $3 group by 1`, args...); err == nil {
+		for rows.Next() {
+			var d string
+			var v float64
+			if rows.Scan(&d, &v) == nil {
+				dc := swapDays[d]
+				if dc == nil {
+					dc = &dayCost{}
+					swapDays[d] = dc
+				}
+				dc.cost += v
+			}
 		}
+		rows.Close()
 	}
 	byDay := []map[string]any{}
 	if rows, err := s.DB.Query(ctx, `select d::date::text,
@@ -243,9 +262,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 	}
 	costByMint := map[string]float64{}
 	for _, x := range swapRows {
-		if x.CostSOL != nil && x.priced() {
-			costByMint[x.Mint] += *x.CostSOL
-		}
+		costByMint[x.Mint] += x.fullSOL()
 	}
 	var costClosed, closedNet float64
 	var closedTrades, closedTokens int
@@ -432,11 +449,11 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			"cost_sol": t.CostSOL, "cost_sol_all": t.CostSOL, "cost_sol_closed": costClosed, "cost_usd": t.CostUSD, "cost_bps": t.CostBps, "priced": t.Priced, "left_out": t.LeftOut,
 			"volume_sol": ct.VolumeSOL, "impact_sol": ct.ImpactSOL},
 		"money": map[string]any{"all": map[string]any{"net_sol": money.NetSOL, "bought_sol": money.BoughtSOL, "sold_sol": money.SoldSOL,
-			"fees_sol": money.FeesSOL, "cost_sol_all": t.CostSOL, "cost_sol_closed": costClosed},
+			"fees_sol": money.FeesSOL, "cost_sol_all": t.CostSOL, "cost_sol_closed": costClosed, "failed_sol": ct.FailedSOL},
 			"closed": map[string]any{"net_sol": closedNet, "cost_sol": costClosed, "before_costs_sol": closedNet + costClosed,
 				"trades": closedTrades, "tokens": closedTokens},
 			"words": "Your result: SOL from sells less SOL into buys and those trades' fees. Tokens you still hold are not valued in it, " +
-				"and tokens that arrived by transfer are left out. cost_sol_all counts every priced trade; cost_sol_closed only tokens you have fully sold."},
+				"and tokens that arrived by transfer are left out. cost_sol_all is the full cost: every token's cost plus failed_sol, the fees of failed transactions, which belong to no token; cost_sol_closed only tokens you have fully sold."},
 		"by_day": byDay, "balance": balance, "pnl_by_token": pnl, "by_kind": byKind, "by_venue": byVenue,
 		"by_counterparty": byCp, "fees": fees, "largest": largest, "missing": missing,
 	})
