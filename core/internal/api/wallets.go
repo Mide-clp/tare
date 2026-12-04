@@ -130,6 +130,14 @@ func (s *Server) walletFor(w http.ResponseWriter, r *http.Request) (Wallet, bool
 	who := whoOf(r)
 	token := r.PathValue("id")
 	wl, err := s.labelled(scanWallet(s.DB.QueryRow(ctx, walletSQL+`where w.token = $3`, who.UserID, who.VisitorHash, token)))
+	if errors.Is(err, pgx.ErrNoRows) {
+		// A share link opens the report by its share code, never the report's
+		// own token, so the link really ends when it ends or is taken back.
+		if wl, err = s.walletByShare(ctx, who, token); err == nil {
+			_, _ = s.DB.Exec(ctx, `update wallets set viewed_at = now() where id = $1`, wl.ID)
+			return wl, true
+		}
+	}
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !s.canRead(ctx, who, wl, r.URL.Query().Get("share"))) {
 		fail(w, http.StatusNotFound, "not_found", "There is no such report, or it is private.")
 		return Wallet{}, false
@@ -140,6 +148,23 @@ func (s *Server) walletFor(w http.ResponseWriter, r *http.Request) (Wallet, bool
 	}
 	_, _ = s.DB.Exec(ctx, `update wallets set viewed_at = now() where id = $1`, wl.ID)
 	return wl, true
+}
+
+// walletByShare reads the report a live share code opens. The report's id
+// as the caller sees it is the code, so its own token never reaches them.
+func (s *Server) walletByShare(ctx context.Context, who accounts.Who, code string) (Wallet, error) {
+	var id int64
+	if err := s.DB.QueryRow(ctx, `select wallet_id from shares where token_hash = $1 and revoked_at is null
+		and (expires_at is null or expires_at > now())`, accounts.ShareHash(code)).Scan(&id); err != nil {
+		return Wallet{}, err
+	}
+	s.countShareOpen(ctx, who, id, code)
+	wl, err := s.walletByID(ctx, who, id)
+	if err != nil {
+		return Wallet{}, err
+	}
+	wl.Token, wl.Yours = code, false
+	return wl, nil
 }
 
 // ownedFor is walletFor for changes: the caller must follow the report.

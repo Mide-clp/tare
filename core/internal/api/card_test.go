@@ -101,10 +101,17 @@ func TestShareCardAndLink(t *testing.T) {
 		t.Fatalf("page: %d %s", code, page)
 	}
 	for _, want := range []string{`property="og:image" content="` + e.srv.URL + `/r/` + link.Code + `/card.png"`, `name="twitter:card" content="summary_large_image"`,
-		`property="og:title"`, `property="og:description"`, "/r/" + wl.Token + "?share=" + link.Code + "#/costs"} {
+		`property="og:title"`, `property="og:description"`, "/r/" + link.Code + "?share=" + link.Code + "#/costs"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("page has no %s:\n%s", want, page)
 		}
+	}
+	// The link never hands out the report's own token: it opens by the code, and the code stops working with the link.
+	if strings.Contains(page, wl.Token) {
+		t.Fatalf("share page carries the report token")
+	}
+	if code, b, _ := other.raw("GET", "/api/wallets/"+link.Code+"/costs", nil); code != 200 || strings.Contains(string(b), wl.Token) {
+		t.Fatalf("costs by share code: %d, token leaked %v", code, strings.Contains(string(b), wl.Token))
 	}
 	for _, never := range []string{" you ", " your ", e.world.Wallet} {
 		if strings.Contains(strings.ToLower(page), strings.ToLower(never)) {

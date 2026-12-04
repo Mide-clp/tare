@@ -440,7 +440,7 @@ func (s *Server) sharePage(w http.ResponseWriter, r *http.Request) {
 		meta.Title, meta.Description = v.title, v.desc
 		meta.ImageURL, meta.ImageAlt = page+"/card.png", v.card.Alt
 	}
-	open := "/r/" + url.PathEscape(wl.Token) + "?share=" + url.QueryEscape(code) + "#/costs"
+	open := "/r/" + url.PathEscape(code) + "?share=" + url.QueryEscape(code) + "#/costs"
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	_ = pageTpl.Execute(w, map[string]any{"Title": meta.Title, "Tags": template.HTML(meta.Tags()), "Open": open,
