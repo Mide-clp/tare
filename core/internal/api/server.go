@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mide-clp/longtail-platform/go/controls"
+	"github.com/mide-clp/longtail-platform/go/sharecard"
 
 	"github.com/mide-clp/tare/internal/app"
 	"github.com/mide-clp/tare/internal/benchmark"
@@ -52,6 +53,12 @@ type Server struct {
 	// AdminToken is the service operator's token, read before each use
 	// ("" turns the admin routes off).
 	AdminToken func() string
+
+	// Cards draws share cards (nil: a renderer that keeps them in memory).
+	Cards *sharecard.Renderer
+	// PublicURL is the app's own address for absolute links
+	// (TARE_PUBLIC_URL, "https://tare.example"); "": the request's host.
+	PublicURL string
 }
 
 // Handler is the whole HTTP surface.
@@ -98,6 +105,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/wallets/{id}/tokens/{mint}", s.tokenView)
 	m.HandleFunc("GET /api/wallets/{id}/cross-check", s.crossCheck)
 	m.HandleFunc("GET /api/wallets/{id}/pnl-check", s.pnlCheck)
+	m.HandleFunc("GET /api/wallets/{id}/card.png", s.walletCard)
+	m.HandleFunc("GET /r/{code}", s.sharePage)
+	m.HandleFunc("GET /r/{code}/card.png", s.shareCard)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "not_found", "There is nothing at this address.")
 	})

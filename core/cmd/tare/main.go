@@ -26,6 +26,8 @@ import (
 	"github.com/mide-clp/longtail-platform/go/clients"
 	"github.com/mide-clp/longtail-platform/go/controls"
 	"github.com/mide-clp/longtail-platform/go/loops"
+	"github.com/mide-clp/longtail-platform/go/sharecard"
+	"github.com/mide-clp/longtail-platform/go/sharecard/themes/tare"
 
 	"github.com/mide-clp/tare/internal/accounts"
 	"github.com/mide-clp/tare/internal/api"
@@ -79,6 +81,9 @@ type config struct {
 	SecureCookies bool
 	// TrustProxy reads the client address from X-Forwarded-For (behind a proxy).
 	TrustProxy bool
+	// PublicURL is the app's own address for share links and their
+	// previews ("https://tare.example"); "": each request's host.
+	PublicURL string
 }
 
 func env(name, def string) string {
@@ -102,6 +107,10 @@ func loadConfig() (config, error) {
 	c.MaxTxs, _ = strconv.Atoi(env(app.EnvPrefix+"MAX_TXS", "3000"))
 	c.SecureCookies, _ = strconv.ParseBool(env(app.EnvPrefix+"SECURE_COOKIES", "false"))
 	c.TrustProxy, _ = strconv.ParseBool(env(app.EnvPrefix+"TRUST_PROXY", "false"))
+	c.PublicURL = strings.TrimRight(env(app.EnvPrefix+"PUBLIC_URL", ""), "/")
+	if c.PublicURL != "" && !strings.HasPrefix(c.PublicURL, "https://") && !strings.HasPrefix(c.PublicURL, "http://") {
+		return c, errors.New(app.EnvPrefix + "PUBLIC_URL must start with https:// or http://")
+	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is not set")
 	}
@@ -293,7 +302,12 @@ func serve(ctx context.Context) error {
 			}
 		}
 	})
-	s := &api.Server{DB: db, Engine: e, Info: info, Wake: poke, Static: static(cfg.WebDir), Accounts: acc, AdminToken: adminToken.Get}
+	cards, err := sharecard.New(tare.Theme(), sharecard.Options{Dir: filepath.Join(cfg.Data, "cards")})
+	if err != nil {
+		return fmt.Errorf("share cards: %w", err)
+	}
+	s := &api.Server{DB: db, Engine: e, Info: info, Wake: poke, Static: static(cfg.WebDir), Accounts: acc, AdminToken: adminToken.Get,
+		Cards: cards, PublicURL: cfg.PublicURL}
 	srv := &http.Server{Addr: cfg.Addr, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
