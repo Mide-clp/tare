@@ -270,6 +270,9 @@ func serve(ctx context.Context) error {
 	}
 	if cfg.Mode == "live" {
 		runLoop("pipeline", e, wake)
+		if demoWallet.Present() {
+			loops.Go(ctx, "demo-wallet-read", func(ctx context.Context) { watchLoop(ctx, e, poke) })
+		}
 	}
 	if cfg.Auto {
 		loops.Go(ctx, "key-watch", func(ctx context.Context) { keyWatch(ctx, cfg.Mode == "live") })
