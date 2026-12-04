@@ -248,7 +248,7 @@ var (
 	UserMaxTxs    = 3000
 	// CoinGecko calls one read of a report may spend (a busy pool costs
 	// several calls an hour; a bot wallet can ask for thousands).
-	VisitorMaxCGCalls = 300
+	VisitorMaxCGCalls = 500
 	UserMaxCGCalls    = 1500
 )
 

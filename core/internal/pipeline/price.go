@@ -269,11 +269,18 @@ type otherPool struct {
 func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.PoolRef, used string, res benchmark.Result, sw benchmark.Swap) []otherPool {
 	var out []otherPool
 	minute := p.At.Truncate(time.Minute)
-	n := 0
+	// Up to 3 pools are listed; live, at most 2 are read (pools with no
+	// trade that minute used to be read one after another, a call each, on
+	// tokens with dozens of pools)
+	n, tried, maxTried := 0, 0, len(refs)
+	if !e.CG.Replaying() {
+		maxTried = 2
+	}
 	for _, r := range refs {
-		if r.Address == used || n >= 3 {
+		if r.Address == used || n >= 3 || tried >= maxTried {
 			continue
 		}
+		tried++
 		// one minute is needed, so live reads take that minute, not
 		// the hour (other pools cost most of a light wallet's CoinGecko
 		// calls on the preview, 4 Dec 2026); recordings hold the hours
