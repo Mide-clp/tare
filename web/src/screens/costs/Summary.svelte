@@ -11,14 +11,30 @@
   import Tip from '../../lib/components/Tip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
-  import { num, sol } from '../../lib/format';
+  import { num, sol, usd } from '../../lib/format';
+  import { api, seg } from '../../lib/api';
+  import type { FailedTx } from '../../lib/types';
   import { session } from '../../lib/session.svelte';
   import { shell } from '../../lib/shell/shell.svelte';
-  import { PART_HELP, PART_ORDER, PART_WORDS, SURE, dFor, dayMon, leftOutWords, type Costs } from './data';
+  import { PART_HELP, PART_ORDER, PART_WORDS, SURE, dFor, dayMon, leftOutWords, when, type Costs } from './data';
 
-  let { costs, csv }: { costs: Costs; csv: string } = $props();
+  let { costs, csv, range = '' }: { costs: Costs; csv: string; range?: string } = $props();
   const t = $derived(costs.totals);
-  const vals = $derived({ impact: t.impact_sol, timing: t.timing_sol, joined: t.impact_timing_joined_sol, fees: t.fees_sol });
+  // The full cost (F18): Fees and tips is everything that is not the price, failed transactions included.
+  const vals = $derived({ impact: t.impact_sol, timing: t.timing_sol, joined: t.impact_timing_joined_sol, fees: Math.max(0, t.cost_sol - t.impact_sol - t.timing_sol - t.impact_timing_joined_sol) });
+  const outOf = (reason: string) => costs.left_out_by_reason.find((r) => r.reason === reason)?.count ?? 0;
+  const tooSmall = $derived(outOf('too_small'));
+  const unchecked = $derived(outOf('call_budget'));
+  const notPriced = $derived(Math.max(0, t.left_out - tooSmall - unchecked));
+  // The period's failed transactions, when there are any (HANDOFF, the panel with no trade picked).
+  let failedRows = $state<FailedTx[] | null>(null);
+  $effect(() => {
+    const id = costs.wallet.id, n = t.failed_n ?? 0, q = range;
+    if (!n) { failedRows = null; return; }
+    const ac = new AbortController();
+    api.get<{ rows: FailedTx[] }>(`/api/wallets/${seg(id)}/failed${q ? `?${q}` : ''}`, { signal: ac.signal }).then((r) => { failedRows = r.rows; }).catch(() => {});
+    return () => ac.abort();
+  });
   // The term list's order; a price move in the trades' favour is said in words, not as a bare negative row.
   const parts = $derived(PART_ORDER.map((k) => [k, vals[k]] as const).filter(([k, v]) => (k !== 'joined' || v !== 0) && !(k === 'timing' && v < 0)));
   const yourWay = $derived(t.timing_sol < 0 ? -t.timing_sol : 0);
@@ -34,7 +50,8 @@
   const tip = $derived(
     biggest === 'impact' ? `${lead} came from trade size. Smaller trades, or bigger pools, would have cost less.`
     : biggest === 'timing' ? `${lead} came from the price moving before your trades landed. A tighter slippage limit or a faster send would have cost less.`
-    : biggest === 'fees' ? `${lead} was network fees and tips. A lower priority fee or tip would have cost less.`
+    : biggest === 'fees' && (t.bot_sol ?? 0) >= vals.fees / 2 ? `${lead} was fees and tips, most of those to a trading bot. Trading without the bot, or with a cheaper one, would have cost less.`
+    : biggest === 'fees' ? `${lead} was fees and tips. A lower priority fee or tip would have cost less.`
     : null);
 </script>
 
@@ -50,7 +67,7 @@
     <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} {d} unit="SOL" /></dd></div>
   </dl>
   <div class="gtn">
-    <div class="gtn-r"><span class="gtn-l">You traded<HelpMark label="You traded" kind="figure" /></span><Fig value={t.priced_volume_sol} d={solD(t.priced_volume_sol)} unit="SOL" /></div>
+    <div class="gtn-r"><span class="gtn-l">You traded<HelpMark label="You traded" kind="figure" /></span><Fig value={t.volume_sol} d={solD(t.volume_sol)} unit="SOL" /></div>
     <div class="gtn-r gtn-t"><span class="gtn-l">Lost to costs<HelpMark label="Lost to costs" kind="figure" /></span><Fig value={t.cost_sol} {d} unit="SOL" /></div>
     <div class="gtn-r gtn-n"><span class="gtn-l">Trades priced<HelpMark label="Trades priced" kind="figure" /></span><span class="fig">{num(t.priced)} of {num(t.swaps)}</span></div>
   </div>
@@ -62,15 +79,27 @@
       {#each ['A', 'B', 'C'] as const as g (g)}
         <div class="rows-r"><dt><span title={SURE[g].why}><StateChip tone={SURE[g].tone} icon={SURE[g].icon}>{SURE[g].word}</StateChip></span></dt><dd>{num(costs.grades[g])}</dd></div>
       {/each}
-      <div class="rows-r"><dt>Could not be priced<HelpMark label="Could not be priced" kind="figure" key="Left out, no fair price" /></dt><dd>{num(t.left_out)}</dd></div>
+      {#if notPriced}<div class="rows-r"><dt>Could not be priced<HelpMark label="Could not be priced" kind="figure" key="Left out, no fair price" /></dt><dd>{num(notPriced)}</dd></div>{/if}
+      {#if tooSmall}<div class="rows-r"><dt>Too small to measure<HelpMark label="Too small to measure" kind="figure" /></dt><dd>{num(tooSmall)}</dd></div>{/if}
+      {#if unchecked}<div class="rows-r"><dt>Not checked yet</dt><dd>{num(unchecked)}</dd></div>{/if}
       {#if t.pending}<div class="rows-r"><dt>Waiting for prices<HelpMark label="Waiting for prices" kind="figure" /></dt><dd>{num(t.pending)}</dd></div>{/if}
     </dl>
     {#each costs.left_out_by_reason as r (r.reason)}
-      <p class="note">{leftOutWords(r)}</p>
+      <p class="note">{r.reason === 'too_small' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} under 0.01 SOL, too small to measure.` : r.reason === 'call_budget' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} not checked yet.` : leftOutWords(r)}</p>
     {/each}
     <p><a class="lnk" href="#/guide">How Tare checks a price</a></p>
     <CoinGeckoAttribution variant="compact" />
   </Disclosure>
+  {#if failedRows?.length}
+    <Disclosure summary={`The ${failedRows.length === 1 ? 'failed transaction' : `${num(failedRows.length)} failed transactions`}`}>
+      <dl class="rows">
+        {#each failedRows as f (f.signature)}
+          <div class="rows-r"><dt>{when(f.at)} UTC<span class="src">{f.tried}. {f.why}</span></dt><dd><Fig value={f.fee_sol} d={6} unit="SOL" />{#if f.fee_usd != null}<span class="muted">, {usd(f.fee_usd)}</span>{/if}</dd></div>
+        {/each}
+      </dl>
+      <p class="note">No trade happened, but each paid its fees. From Solana.</p>
+    </Disclosure>
+  {/if}
   <div class="btn-row">
     <Button glyph="arrow-down" href={csv}>Download as CSV</Button>
     {#if session.signedIn}
@@ -86,4 +115,5 @@
   .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   p { margin: 0; }
   .note { margin: 0 0 4px; }
+  .src { display: block; font-size: 13px; line-height: 18px; color: var(--fg-muted); font-weight: 400; }
 </style>
