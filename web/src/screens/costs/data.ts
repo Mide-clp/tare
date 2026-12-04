@@ -61,7 +61,7 @@ export const PART_WORDS = {
   impact: 'Your trade size moved the price',
   timing: 'The price moved before your trade landed',
   joined: "Size or waiting, can't tell which",
-  fees: 'Network fees and tips',
+  fees: 'Fees and tips',
 } as const;
 export const PART_ORDER = ['impact', 'timing', 'joined', 'fees'] as const;
 /**
@@ -69,10 +69,14 @@ export const PART_ORDER = ['impact', 'timing', 'joined', 'fees'] as const;
  * that does not claim the pool's fee is in it).
  */
 export const PART_HELP: Record<keyof typeof PART_WORDS, HelpKey> = {
-  impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Size or waiting, can't tell which", fees: 'Network fees and tips',
+  impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Size or waiting, can't tell which", fees: 'Fees and tips',
 };
 
-export const FEE_WORDS: Record<string, string> = { network: 'Network fee', priority: 'Priority fee', tip: 'Tip', front_end: 'App fee' };
+export const FEE_WORDS: Record<string, string> = { bot: 'Trading bot fee', tip: 'Tip', network: 'Network fee', priority: 'Priority fee', front_end: 'Trading bot fee' };
+/** The full cost's fee lines in the term list's words (PRODUCT-VOICE section 7), in their order under Fees and tips. */
+export const LINE_WORDS: Record<string, string> = { bot: 'Trading bot fees', tips: 'Tips', network: 'Network fees', failed: 'Failed transactions' };
+export const FEE_LINES = ['bot', 'tips', 'network', 'failed'] as const;
+export const PRICE_SOURCE = "Compared with other people's trades in the same pool at the same moment.";
 
 /** Why trades could not be priced, as a sentence; the API's own words when Tare has none for the reason. */
 export function leftOutWords(r: { reason: string; words: string; count: number }): string {

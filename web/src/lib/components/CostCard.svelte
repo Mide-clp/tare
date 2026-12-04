@@ -49,22 +49,25 @@
   import type { HelpKey } from '../copy/help';
   export type CostKey = 'impact' | 'timing' | 'joined' | 'fees';
   export type CostPart = { key: CostKey | 'ink'; label?: string; value: number | null; unit?: string; d?: number; help?: HelpKey | null };
-  /** The parts' names from the term list (PRODUCT-VOICE section 7), in their one order. Fees are "Network fees and
-   *  tips" until the pool's fee is counted in them (HANDOFF, Changes since approval, finding 2). */
+  /** One line of Fees and tips in the full cost: its name, value and where it was read. */
+  export type CostLineIn = { key: string; label: string; value: number; source?: string; help?: HelpKey | null };
+  /** The parts' names from the term list (PRODUCT-VOICE section 7), in their one order. Fees and tips holds every fee
+   *  of the full cost (decision 4); the pool's own fee stays in the price and its help says so. */
   export const PART_ORDER: CostKey[] = ['impact', 'timing', 'joined', 'fees'];
   export const PART_NAMES: Record<'past' | 'present', Record<CostKey, string>> = {
-    past: { impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Size or waiting, can't tell which", fees: 'Network fees and tips' },
-    present: { impact: 'Your trade size moves the price', timing: 'The price moves before your trade lands', joined: "Size or waiting, can't tell which", fees: 'Network fees and tips' },
+    past: { impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Size or waiting, can't tell which", fees: 'Fees and tips' },
+    present: { impact: 'Your trade size moves the price', timing: 'The price moves before your trade lands', joined: "Size or waiting, can't tell which", fees: 'Fees and tips' },
   };
 </script>
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { num, partsAt, partWords, signed as signedNum, solD, THIN } from '../format';
+  import { partsAt, partWords, signed as signedNum, solD, THIN } from '../format';
   import HelpMark from './HelpMark.svelte';
 
-  let { value, unit = 'SOL', d, signed = false, none, sub = [], parts = [], ink = false, tense = 'past', subject, action, note, foot, label = 'What it cost', help }: {
-    value: number | null; unit?: string; d?: number; signed?: boolean; none?: string; sub?: string[]; parts?: CostPart[]; ink?: boolean; tense?: 'past' | 'present';
+  let { value, unit = 'SOL', d, signed = false, none, sub = [], parts = [], lines, priceSource, ink = false, tense = 'past', subject, action, note, foot, label = 'What it cost', help }: {
+    value: number | null; unit?: string; d?: number; signed?: boolean; none?: string; sub?: string[]; parts?: CostPart[]; lines?: CostLineIn[]; priceSource?: string;
+    ink?: boolean; tense?: 'past' | 'present';
     subject?: string | number | null; action?: Snippet; note?: Snippet; foot?: Snippet; label?: string; help?: HelpKey;
   } = $props();
 
@@ -117,10 +120,30 @@
       ? `The price may move ${amount} your way before your trade lands, so the cost would be that much lower.`
       : `The price moved ${amount} your way before your trade landed, so the cost is that much lower.`;
   });
-  const total = $derived(list.reduce((a, p) => a + Math.max(0, p.value ?? 0), 0));
-  const widths = $derived(list.map((p) => (total > 0 ? (Math.max(0, p.value ?? 0) / total) * 100 : 0)));
+  // The full cost (HANDOFF section 4, CostCard): Fees and tips line by line under the bar, each its own segment.
+  const feeLines = $derived((lines ?? []).filter((l) => l.value > 0));
+  const full = $derived(!!lines && known && !ink && unit === 'SOL');
+  // Every figure of the breakdown at the hero's decimals, rounded as one set so they add up to the hero as printed.
+  const bd = $derived.by(() => {
+    if (!full) return null;
+    const price = list.filter((p) => p.key !== 'fees');
+    const vals = [...price.map((p) => p.value ?? 0), ...feeLines.map((l) => l.value)];
+    const r = partsAt(vals, value, hd);
+    const priceSum = price.reduce((a, p) => a + (p.value ?? 0), 0), feeSum = feeLines.reduce((a, l) => a + l.value, 0);
+    return {
+      price: price.map((p, i) => ({ p, w: r.parts[i] })),
+      fees: feeLines.map((l, i) => ({ l, w: r.parts[price.length + i] })),
+      priceSum: partWords(priceSum, hd), feeSum: partWords(feeSum, hd), hasPrice: priceSum > 0, hasFees: feeSum > 0,
+    };
+  });
+  type Seg = { key: string; cls: string; value: number };
+  const segs = $derived<Seg[]>(full
+    ? [...list.filter((p) => p.key !== 'fees').map((p) => ({ key: p.key, cls: p.key, value: Math.max(0, p.value ?? 0) })), ...feeLines.map((l) => ({ key: `f-${l.key}`, cls: 'fees', value: l.value }))]
+    : list.map((p) => ({ key: p.key, cls: p.key, value: Math.max(0, p.value ?? 0) })));
+  const total = $derived(segs.reduce((a, s) => a + s.value, 0));
+  const widths = $derived(segs.map((s) => (total > 0 ? (s.value / total) * 100 : 0)));
   // The first and last parts that take width get the bar's rounded ends.
-  const ends = $derived.by(() => { const on = list.filter((_, i) => widths[i] > 0); return { first: on[0], last: on[on.length - 1] }; });
+  const ends = $derived.by(() => { const on = segs.filter((_, i) => widths[i] > 0); return { first: on[0], last: on[on.length - 1] }; });
   // The bar: drawn when there are parts; while the figure loads, an empty track holds its place.
   const showBar = $derived(parts.length > 0 || (value == null && !none));
   // The settle runs only when the subject changes, never on first paint.
@@ -139,12 +162,12 @@
     <span class="hero">
       {#if value == null && none}<span class="none">{none}</span>
       {:else if value == null}<span class="ring big" role="img" aria-label="Not known yet"></span>
-      {:else}<span class="fig-v">{signed ? signedNum(value, hd) : num(value, hd)}</span><span class="fig-u">{THIN}{unit}</span>{/if}{#if help && value != null}<span class="hero-help"><HelpMark key={help} label={label} /></span>{/if}
+      {:else}<span class="fig-v">{signed ? signedNum(value, hd) : partWords(value, hd)}</span><span class="fig-u">{THIN}{unit}</span>{/if}{#if help && value != null}<span class="hero-help"><HelpMark key={help} label={label} /></span>{/if}
     </span>
     {#if sub.length}<p class="sub">{#each sub as s, i (i)}<span>{s}</span>{/each}</p>{/if}
   </div>
   {#if action}<div class="act">{@render action()}</div>{:else if note}<div class="act note-r">{@render note()}</div>{/if}
-  {#if parts.length && known}
+  {#if parts.length && known && !full}
     <ul class="legend">
       {#each list as p, i (p.key)}
         <li>
@@ -158,7 +181,33 @@
   {#if showBar}
     <div class="bar" class:settling role="img" aria-label={known && parts.length ? `Split: ${srSplit}` : 'Split not known yet'}>
       {#if known}
-        {#each list as p, i (p.key)}<span class="part tp-{p.key}" class:none={widths[i] <= 0} class:first={ends.first === p} class:last={ends.last === p} style:width="{widths[i]}%"></span>{/each}
+        {#each segs as s, i (s.key)}<span class="part tp-{s.cls}" class:none={widths[i] <= 0} class:first={ends.first === s} class:last={ends.last === s} style:width="{widths[i]}%"></span>{/each}
+      {/if}
+    </div>
+  {/if}
+  {#if bd}
+    <div class="bd">
+      {#if bd.hasPrice}
+        <section class="bd-g">
+          <h3 class="bd-h"><span>Worse than the fair price<HelpMark label="Worse than the fair price" kind="figure" /></span><span class="fig"><span class="fig-v">{bd.priceSum}</span><span class="fig-u">{THIN}{unit}</span></span></h3>
+          <ul>
+            {#each bd.price as { p, w } (p.key)}
+              <li><span class="sw sw-{p.key}"></span><span class="pl">{nameOf(p)}{#if p.help !== null}<HelpMark label={nameOf(p)} kind="legend" key={p.help} />{/if}</span><span class="fig"><span class="fig-v">{w}</span><span class="fig-u">{THIN}{unit}</span></span></li>
+            {/each}
+          </ul>
+          {#if favourWords}<p class="favour">{favourWords}</p>{/if}
+          {#if priceSource}<p class="src">{priceSource} Data by CoinGecko API</p>{/if}
+        </section>
+      {/if}
+      {#if bd.hasFees}
+        <section class="bd-g">
+          <h3 class="bd-h"><span>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></span><span class="fig"><span class="fig-v">{bd.feeSum}</span><span class="fig-u">{THIN}{unit}</span></span></h3>
+          <ul>
+            {#each bd.fees as { l, w } (l.key)}
+              <li class="has-src"><span class="sw sw-fees"></span><span class="pl">{l.label}{#if l.help !== null}<HelpMark label={l.label} kind="legend" key={l.help} />{/if}{#if l.source}<span class="src">{l.source}</span>{/if}</span><span class="fig"><span class="fig-v">{w}</span><span class="fig-u">{THIN}{unit}</span></span></li>
+            {/each}
+          </ul>
+        </section>
       {/if}
     </div>
   {/if}
@@ -166,7 +215,18 @@
 </section>
 
 <style>
-  .cost { padding: var(--space-card); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "read act" "legend legend" "favour favour" "bar bar" "foot foot"; column-gap: 24px; }
+  .cost { padding: var(--space-card); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "read act" "legend legend" "favour favour" "bar bar" "bd bd" "foot foot"; column-gap: 24px; }
+  /* The full cost under the bar: two groups, two columns on desk, one on the phone. */
+  .bd { grid-area: bd; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; margin-top: 20px; }
+  .bd-g ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+  .bd-g li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+  .bd-g li .sw { align-self: center; }
+  .bd-g li.has-src .sw { align-self: start; margin-top: 5px; }
+  .bd-h { display: flex; justify-content: space-between; gap: 12px; margin: 0; font: 600 14px/20px var(--font-sans); }
+  .bd .fig { font-weight: 500; white-space: nowrap; }
+  .bd .src { display: block; font-size: 13px; line-height: 18px; color: var(--fg-muted); margin-top: 2px; }
+  .bd-g > .src { margin-top: 8px; }
+  .bd-g .favour { margin-top: 8px; }
   .favour { grid-area: favour; margin: 10px 0 0; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); }
   .read { grid-area: read; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .hero { font: 600 var(--text-hero)/var(--text-hero-lh) var(--font-sans); letter-spacing: var(--tracking-hero); color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -195,7 +255,8 @@
   .foot :global(.fig) { color: var(--fg); font-weight: 500; margin-left: 6px; }
   @media (prefers-reduced-motion: no-preference) { .settling .part { transition: width var(--motion-settle) var(--ease-spring); } }
   @media (width < 1024px) {
-    .cost { grid-template-columns: minmax(0, 1fr); grid-template-areas: "read" "legend" "favour" "bar" "act" "foot"; }
+    .cost { grid-template-columns: minmax(0, 1fr); grid-template-areas: "read" "legend" "favour" "bar" "act" "bd" "foot"; }
+    .bd { grid-template-columns: minmax(0, 1fr); }
     .read { display: block; }
     .sub { margin-top: 10px; }
     .legend { flex-direction: column; gap: 8px; }

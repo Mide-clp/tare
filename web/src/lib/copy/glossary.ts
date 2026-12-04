@@ -6,19 +6,25 @@
  */
 export const WORDS = {
   'Cost words': [
-    ['cost', 'How much worse your price was than the fair price, as a percent of the trade and in SOL.'],
+    ['cost', 'How much worse your price was than the fair price, plus the fees you paid.'],
     ['fair price', 'The price other people got in the same pool just before your trade, from CoinGecko.'],
     ['your trade size moved the price', 'The part of the cost caused by your own trade pushing the pool’s price. A bigger trade in a smaller pool moves it more.'],
     ['the price moved before your trade landed', 'The part of the cost from the market moving between when you sent the trade and when it landed.'],
     ['size or waiting, can\'t tell which', 'Cost on trades where too few other trades were nearby to say whether your size or the wait moved the price.'],
-    ['fees and tips', 'Solana’s fee, any priority fee and any tip. The pool’s own fee is part of the price you got.'],
-    ['how sure', 'Very sure: other trades landed within seconds of yours. Fairly sure: within a minute. Rough: from the minute’s average price.'],
+    // The build does not yet count the pool's fee per trade: it stays in the price (PRODUCT-VOICE, fees and tips).
+    ['fees and tips', 'What you paid on top of the price: a trading bot’s fee, Solana’s network fee with any priority fee, any tip, and the fees of transactions that failed. The pool’s own fee is part of the price you got.'],
+    ['trading bot fee', 'What a trading bot takes for placing a trade for you, often 1% of the trade. Tare reads it from the payment to the bot in the same transaction.'],
+    ['too small to measure', 'A trade under 0.01 SOL. Rounding in the token and the pool outweighs the price, so Tare gives it no price cost. Its fees still count.'],
+    ['failed transaction', 'A transaction that did not go through, so no trade happened. It still paid its network fee and any priority fee or tip.'],
+    ['share card', 'An image of one wallet’s report, to post or send. It shows the dates and the costs, nothing else.'],
+    ['how sure', 'How close the fair price behind a figure is. Very sure: other trades landed within seconds of yours. Fairly sure: within a minute. Rough: from the price at the start of that minute.'],
     ['could not be priced', 'A trade with no fair price to compare against. It is listed with the reason and is in no total.']
   ],
   'Market words': [
     ['trade', 'One swap of one token for another, in one transaction.'], ['pool', 'One market where two tokens trade against each other.'],
-    ['exchange', 'The program that ran your trade, such as Raydium, Orca or pump.fun.'], ['app', 'The site or wallet you sent the trade from, such as Jupiter.'], ['slippage', 'The worst price you agree to accept when you send a trade.'],
-    ['priority fee', 'An extra fee you pay Solana to have a trade included sooner.'], ['tip', 'A payment to a block builder for faster inclusion.']
+    ['exchange', 'The program that ran your trade, such as Raydium, Orca or pump.fun.'], ['slippage', 'The worst price you agree to accept when you send a trade.'],
+    ['priority fee', 'An extra fee you pay Solana to have a trade included sooner.'], ['tip', 'An extra payment some apps add so your trade is included sooner.'],
+    ['app', 'The site or wallet you sent the trade from, such as Jupiter. If Tare does not know it, it says so.']
   ],
   'Your record': [
     ['closed trade', 'A buy you have since sold.'], ['profit and loss', 'What you made or lost, after costs.'],

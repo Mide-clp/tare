@@ -63,7 +63,18 @@ export type CostTotals = {
   impact_sol: number; impact_bps: number | null; timing_sol: number; timing_bps: number | null;
   fees_sol: number; fees_bps: number | null;
   impact_timing_joined_sol: number; impact_timing_joined_bps: number | null;
+  /** The full cost (F18): fees from the chain for every trade read, failed transactions for the whole wallet. */
+  network_sol?: number; tips_sol?: number; bot_sol?: number; bot_n?: number; failed_sol?: number; failed_n?: number;
+  priced_cost_bps?: number | null;
+  lines?: CostLine[];
 };
+/** One line of the full cost, with where it was read. They add up to cost_sol. */
+export type CostLine = {
+  key: 'impact' | 'timing' | 'joined' | 'bot' | 'tips' | 'network' | 'failed';
+  source: string; sol: number; bps: number | null; n: number; where: { label: string; sol: number; n: number }[];
+};
+/** GET /api/wallets/{id}/failed: the period's failed transactions. */
+export type FailedTx = { signature: string; at: string; tried: string; fee_sol: number; fee_usd: number | null; why: string };
 export type SizeBand = { band: string; lo: number; hi: number | null; n: number; median_bps: number | null; cost_sol: number };
 export type CostGroup = { key: string; n: number; priced: number; volume_sol: number; cost_sol: number; cost_bps: number | null; median_bps: number | null };
 
@@ -101,7 +112,7 @@ export type SwapDetail = {
   grade_line: string; grade_reason: string; method: string | null;
   arrival: { trade_id: string; at: string; price: number; gap_s: number | null; block_number: number } | null;
   split: { impact_bps: number | null; timing_bps: number | null; fees_bps: number | null; total_bps: number | null; impact_sol: number; timing_sol: number; fees_sol: number; total_sol: number; joined: boolean } | null;
-  fees: { kind: 'network' | 'priority' | 'tip' | 'front_end' | string; lamports: number; sol: number; bps: number | null }[];
+  fees: { kind: 'bot' | 'tip' | 'network' | 'priority' | string; source?: string; lamports: number; sol: number; bps: number | null }[];
   pool_fee_note: string;
   comparables: TradePoint[]; median_bps: number | null; mad_bps: number | null;
   series: TradePoint[]; band: { lo: number; hi: number } | null;

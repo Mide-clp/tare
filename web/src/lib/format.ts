@@ -67,6 +67,7 @@ export function usd(x: number | null | undefined, d?: number): string {
   if (x == null || Number.isNaN(x)) return '';
   const a = Math.abs(x), sign = x < 0 ? MINUS : '';
   if (d == null && a >= 1e6) return `${sign}$${num(a / 1e6, 1)} million`;
+  if (d == null && a > 0 && a < 0.005) return 'under $0.01';
   return `${sign}$${num(a, d ?? (a >= 100 ? 0 : 2))}`;
 }
 
