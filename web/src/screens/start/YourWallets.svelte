@@ -54,7 +54,7 @@
     {/each}
   </ul>
   {#if !session.signedIn}
-    <p class="note yw-note">These stay with this browser. <button type="button" class="lnk" onclick={() => (shell.signIn = true)}>Sign in</button> to keep them on any browser.</p>
+    <p class="note yw-note">Only this browser remembers these. <button type="button" class="lnk" onclick={() => (shell.signIn = true)}>Sign in</button> to see them on any device.</p>
   {/if}
 </section>
 

@@ -17,7 +17,7 @@
   import { session } from '../../lib/session.svelte';
   import { router } from '../../lib/router.svelte';
   import { ApiError } from '../../lib/api';
-  import { plural, usd, windowWords } from '../../lib/format';
+  import { plural, sol, usd, windowWords } from '../../lib/format';
   import { bandWords, costsOf, type Costs } from './reports';
 
   let { link = true }: { link?: boolean } = $props();
@@ -53,8 +53,8 @@
     if (!bands.length || total <= 0) return null;
     const top = bands.reduce((a, b) => (b.cost_sol > a.cost_sol ? b : a));
     const cheaper = bands.filter((b) => b.lo < top.lo && (b.median_bps ?? Infinity) < (top.median_bps ?? 0)).sort((a, b) => a.lo - b.lo)[0];
-    const lead = `Trades of ${bandWords(top)} lost about ${pct(top.median_bps)} each.`;
-    return cheaper ? `${lead} Trades of ${bandWords(cheaper)} lost about ${pct(cheaper.median_bps)}. Smaller trades would have cost less.` : lead;
+    const lead = `Its trades of ${bandWords(top)} lost about ${pct(top.median_bps)} each to trading costs.`;
+    return cheaper ? `${lead} Its trades of ${bandWords(cheaper)} lost about ${pct(cheaper.median_bps)}. Smaller trades cost it less.` : lead;
   });
 
   function open() {
@@ -69,7 +69,7 @@
 {/snippet}
 
 {#snippet foot()}
-  {#if link}<button type="button" class="lnk" onclick={open}>Open the sample wallet <Icon name="arrow-right" size={14} /></button>{:else}<span></span>{/if}
+  {#if link}<button type="button" class="lnk" onclick={open}>See the sample wallet's trades <Icon name="arrow-right" size={14} /></button>{:else}<span></span>{/if}
   <CoinGeckoAttribution variant="compact" />
 {/snippet}
 
@@ -85,8 +85,9 @@
         </div>
       </section>
     {:else}
+      {#if t && costs}<p class="ex-lead">Trading cost this sample wallet {sol(t.cost_sol)} on {plural(t.swaps, 'trade')}, {windowWords(costs.range.from, costs.range.to).replace(/^./, (c) => c.toLowerCase()).replace(/^(\d)/, 'from $1')}.</p>{/if}
       <CostCard label="The sample wallet's answer" value={t?.cost_sol ?? null} {parts}
-        sub={t ? [`${usd(t.cost_usd, Math.abs(t.cost_usd ?? 0) < 100 ? 2 : 0)}, or ${pct(t.cost_bps)} of what it traded`, `from ${plural(t.priced, 'trade')}`] : []}
+        sub={t ? [`${usd(t.cost_usd, Math.abs(t.cost_usd ?? 0) < 100 ? 2 : 0)}, or ${pct(t.cost_bps)} of the SOL it traded`] : []}
         note={chip} foot={t ? foot : undefined} />
       {#if tip}<Tip>{tip}</Tip>{/if}
     {/if}

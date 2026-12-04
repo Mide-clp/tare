@@ -58,16 +58,17 @@
     if (w.status === 'ready') return 1;
     return null;
   });
+  const you = $derived(!!w?.yours && !w?.demo);
   const noTrades = $derived(!!w && w.status === 'ready' && w.swaps_found === 0);
   const partial = $derived(!!w && w.status === 'ready' && (w.swaps_unchecked ?? 0) > 0);
   const title = $derived(!w ? 'Checking this wallet'
-    : w.status === 'queued' ? `${name} is in line`
+    : w.status === 'queued' ? `Waiting to check ${name}`
     : w.status === 'reading' || w.status === 'pricing' ? `Reading ${name}`
-    : noTrades ? `Tare found no trades in this wallet's latest ${plural(w.txs_total || w.txs_read, 'transaction')}.`
+    : noTrades ? ((w.txs_total || w.txs_read) ? `Tare read this wallet's last ${plural(w.txs_total || w.txs_read, 'transaction')} and found no trades in them.` : 'This wallet has no transactions on Solana, so there is nothing to check.')
     : w.status === 'ready' && w.swaps_priced === 0 && w.swaps_too_small > 0 && w.swaps_too_small >= w.swaps_found - (w.swaps_unchecked ?? 0)
-      ? `Tare found ${plural(w.swaps_found, 'trade')}, all under 0.01 SOL: too small to measure.`
+      ? `Tare found ${plural(w.swaps_found, 'trade')}, all under 0.01 SOL. That is too small to check prices on, so only their fees are counted.`
     : partial ? `${num(w.swaps_priced)} of ${plural(w.swaps_found, 'trade')} checked`
-    : w.status === 'ready' ? 'This wallet is ready'
+    : w.status === 'ready' ? (you ? 'Your report is ready' : 'The report is ready')
     : w.status === 'error' ? 'This wallet could not be read just now'
     : 'Checking this wallet');
 
@@ -83,7 +84,7 @@
     if (x.status === 'reading' && !total) return 'Your first trades are showing.';
     if (x.status === 'reading') return `About ${mins(30 + 0.37 * Math.max(0, (total ?? 0) - x.txs_read))} left.`;
     const priceLeft = Math.max(0, (x.swaps_found || 0) - (x.swaps_priced || 0));
-    return `About ${mins(30 + 2 * priceLeft)} left to check prices.`;
+    return `About ${mins(30 + 2 * priceLeft)} left.`;
   }
 
   function open() {
@@ -108,7 +109,7 @@
   {#if w?.status === 'error'}
     <div class="err" role="alert">
       <p class="err-t"><Icon name="triangle-alert" size={16} />{title}</p>
-      <p>{w.status_note || 'Tare could not read its transactions.'}</p>
+      <p>{w.status_note || "Tare could not read this wallet's transactions just now. Try again."}</p>
       <Button variant="neutral" glyph="rotate-cw" pending={retrying} pendingLabel="Trying" onclick={retry}>Try again</Button>
     </div>
   {:else}
@@ -118,9 +119,9 @@
     </div>
 
     {#if !w}
-      <p class="note">{#if error}{error}{:else}<span class="ring" role="img" aria-label="Loading"></span> Asking Tare{/if}</p>
+      <p class="note">{#if error}{error}{:else}<span class="ring" role="img" aria-label="Loading"></span> Loading{/if}</p>
     {:else if w.status === 'queued'}
-      <p class="note">{w.queue_position ? `${plural(w.queue_position, 'wallet')} ${w.queue_position === 1 ? 'is' : 'are'} being checked before yours.` : 'Yours is next.'} {etaWords(w)} You can leave this page.</p>
+      <p class="note">{w.queue_position ? `Tare is checking ${plural(w.queue_position, 'wallet')} before yours.` : 'Yours is next.'} {etaWords(w)} You can leave this page.</p>
     {:else}
       {#if w.status !== 'ready'}<p class="note">{etaWords(w)} You can leave this page.</p>{/if}
       {#if w.status === 'reading' && !w.txs_total}<p class="note"><span class="ring" role="img" aria-label="Loading"></span> Finding this wallet's transactions.</p>{/if}
@@ -141,7 +142,7 @@
         </div>
       {/if}
       {#if partial}
-        <p class="note">{session.me?.signed_in ? `The other ${plural(w.swaps_unchecked, 'trade')} are checked when this report is next read.` : `This report reached its share of price checks. Sign in to check the other ${plural(w.swaps_unchecked, 'trade')}.`}</p>
+        <p class="note">{session.me?.signed_in ? `The other ${plural(w.swaps_unchecked, 'trade')} are checked when this report is next read.` : `Tare checked the first ${plural(w.swaps_priced, 'trade')}. Sign in and it checks the other ${num(w.swaps_unchecked ?? 0)}.`}</p>
       {/if}
       {#if noTrades}
         <div class="pc-act">
@@ -149,7 +150,7 @@
         </div>
       {:else if w.status === 'ready'}
         <div class="pc-act">
-          <Button variant="primary" glyph="arrow-right" onclick={open}>Open the report</Button>
+          <Button variant="primary" glyph="arrow-right" onclick={open}>See what it cost</Button>
           {#if partial && !session.me?.signed_in}<Button variant="neutral" glyph="circle-user" onclick={() => (shell.signIn = true)}>Sign in with a Solana wallet</Button>{/if}
           {#if onclose}<Button variant="ghost" onclick={onclose}>Check another wallet</Button>{/if}
         </div>

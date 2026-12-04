@@ -24,9 +24,10 @@ export const working = (w: Pick<Wallet, 'status'>) => w.status === 'queued' || w
 
 export type StatusLook = { tone: 'ok' | 'warning' | 'danger' | 'muted'; icon: IconName; word: string };
 /** A report's status as a chip: colour, glyph and word. */
-export function statusLook(w: Pick<Wallet, 'status' | 'queue_position'>): StatusLook {
+export function statusLook(w: Pick<Wallet, 'status' | 'queue_position'> & Partial<Pick<Wallet, 'swaps_found'>>): StatusLook {
   switch (w.status) {
-    case 'ready': return { tone: 'ok', icon: 'check', word: 'Ready' };
+    // a wallet with no trades is done, not "ready": there is no report to promise (copy deck bug 8)
+    case 'ready': return { tone: 'ok', icon: 'check', word: w.swaps_found === 0 ? 'Done' : 'Ready' };
     case 'queued': return { tone: 'muted', icon: 'pause', word: w.queue_position ? `In line, ${w.queue_position} ahead` : 'In line' };
     case 'reading': return { tone: 'muted', icon: 'loader-circle', word: 'Reading' };
     case 'pricing': return { tone: 'muted', icon: 'loader-circle', word: 'Checking prices' };

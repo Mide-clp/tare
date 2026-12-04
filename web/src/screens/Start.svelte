@@ -44,7 +44,7 @@
     if (!status) return '';
     if (sampleOnly) return 'Tare is showing sample data here, so it cannot check your own wallet yet.';
     if (status.stopped) return 'New wallets cannot be read for now. Reports already made stay open.';
-    return 'Tare cannot check a new wallet here yet. Reports already made stay open.';
+    return 'Tare is not taking new wallets right now. Wallets already checked still open.';
   });
 
   // The wallet being read: its address stays in the field, locked, until the report is ready.
@@ -61,14 +61,14 @@
     const hour = capped.kind === 'report_hour';
     return session.signedIn
       ? `You have checked ${capped.limit} wallets ${hour ? 'this hour' : 'today'}. You can check more ${hour ? 'within the hour' : 'tomorrow'}; everything already read stays open.`
-      : `That is ${capped.limit} wallets ${hour ? 'this hour' : 'today'} without signing in. Sign in to check more, or come back ${hour ? 'within the hour' : 'tomorrow'}.`;
+      : `You have checked ${capped.limit} wallets ${hour ? 'this hour' : 'today'}, the most without signing in. Sign in to check more, or come back ${hour ? 'within the hour' : 'tomorrow'}.`;
   });
   const reassure = $derived(session.signedIn
-    ? 'It is saved to your account. Tare reads public trades only. Tare never holds your key. Trades you choose to place are approved in your own wallet.'
-    : `No sign-in needed: Tare reads public trades only. Tare never holds your key. Trades you choose to place are approved in your own wallet.${allowanceWords(session.me) ? ` Visitors can check ${allowanceWords(session.me).replace(/^(\d+) /, '$1 wallets ')}. Sign in for more.` : ''}`);
+    ? 'Tare saves this wallet to your account. It only reads trades that are already public, and never asks for your key.'
+    : `You don't need to sign in. Tare only reads trades that are already public, and never asks for your key.${allowanceWords(session.me) ? ` Without signing in you can check ${allowanceWords(session.me).replace(/^(\d+) /, '$1 wallets ').replace(' and ', ', ')}.` : ''}`);
 
   const action = $derived(mode === 'sample' || mode === 'closed'
-    ? (sample ? { label: 'Open the sample wallet', run: openSample } : undefined)
+    ? (sample ? { label: "See the sample wallet's trades", run: openSample } : undefined)
     : mode === 'capped'
       ? (session.signedIn ? { label: 'Your wallets', run: () => router.go('#/account') } : { label: 'Sign in', run: () => (shell.signIn = true) })
       : undefined);

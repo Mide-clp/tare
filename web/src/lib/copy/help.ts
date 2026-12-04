@@ -310,8 +310,8 @@ export const HELP = {
   'wallet:Got from it': ['SOL this address sent to your wallet.', 'address'], // draft: awaiting designer
   'wallet:Sent to it': ['SOL your wallet sent to this address.', 'address'], // draft: awaiting designer
   'Transactions read': ['Transactions Tare has read from the wallet so far.', null], // draft: awaiting designer
-  'Trades found': ['Of the transactions read, the ones that were trades.', 'trade'], // draft: awaiting designer
-  'Prices checked': ['Trades Tare has found a fair price for.', 'fair price'], // draft: awaiting designer
+  'Trades found': ['How many of those transactions were trades. Sends and other moves are not trades.', 'trade'], // draft: awaiting designer
+  'Prices checked': ['Trades Tare has compared with what other people got.', 'fair price'], // draft: awaiting designer
   'What costs took': ['What your size, the wait and fees took from these trades, in SOL.', 'cost'], // draft: awaiting designer
   'token:Size and waiting moved the price': ['Your size and the wait both moved the price, and the data cannot tell how much each did.', 'the price moved before your trade landed'], // draft: awaiting designer
   'token:Now': ['The token’s market price now.', null], // draft: awaiting designer

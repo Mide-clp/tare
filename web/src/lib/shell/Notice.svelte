@@ -23,9 +23,9 @@
   <Banner kind="info" inset heading="This share link does not open a report." text="{session.shareError} Its owner may have turned the link off."
     action={{ label: 'Check a wallet', onclick: () => router.go('#/start') }} />
 {:else if session.status?.stopped}
-  <Banner kind="paused" inset heading="Paused for everyone." text="New wallets cannot be read for now. Reports already made stay open." />
+  <Banner kind="paused" inset heading="Tare is not taking new wallets right now." text="Wallets already checked still open." />
 {:else if capped}
   <Banner kind="info" inset
-    heading={capped.kind === 'report_day' ? `That is today's ${capped.limit} wallets.` : `That is this hour's ${capped.limit} wallets.`}
+    heading={capped.kind === 'report_day' ? `You have checked ${capped.limit} wallets today.` : `You have checked ${capped.limit} wallets this hour.`}
     text={capped.kind === 'report_day' ? 'You can check more tomorrow. Everything already read stays open.' : 'You can check more within the hour. Everything already read stays open.'} />
 {/if}
