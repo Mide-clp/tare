@@ -422,7 +422,7 @@
               <span class="rb-l">{w}</span><span class="rb-t"><i class="rb-b rb-{k}" class:neg={+v < 0} style:width="{(Math.abs(+v) / m) * 50}%"></i></span><span class="rb-v">{signed(+v, 2)}{THIN}SOL</span>
             {/each}
           </div>
-          <p class="note">On the same {plural(r.trades, 'trade')} bought and sold in full, with the same fees. The likely range of the difference, {signed(r.lo_sol, 2)} to {signed(r.hi_sol, 2)} SOL, {r.lo_sol > 0 || r.hi_sol < 0 ? 'stays on one side of zero.' : 'crosses zero, so it could go either way.'}{#if r.left_out} {plural(r.left_out, 'trade')} {r.left_out === 1 ? 'is' : 'are'} left out: Tare has no price 2 hours after one of {r.left_out === 1 ? 'its' : 'their'} buys.{/if}</p>
+          <p class="note">On the same {plural(r.trades, 'trade')} bought and sold in full, with the same fees and the same price cost on each sale. The likely range of the difference, {signed(r.lo_sol, 2)} to {signed(r.hi_sol, 2)} SOL, {r.lo_sol > 0 || r.hi_sol < 0 ? 'stays on one side of zero.' : 'crosses zero, so it could go either way.'}{#if r.left_out} {plural(r.left_out, 'trade')} {r.left_out === 1 ? 'is' : 'are'} left out: Tare has no price 2 hours after one of {r.left_out === 1 ? 'its' : 'their'} buys.{/if}</p>
         {:else}
           <p>Tare has no prices 2 hours after these buys yet, so it cannot compare them with the rule.</p>
         {/if}

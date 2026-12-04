@@ -158,7 +158,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 	var cur *Trip
 	var held, bought float64
 	costKnown, ruleKnown := true, true
-	var cost, ruleOut float64
+	var cost, ruleOut, sellCost, sellSOL float64
 	for _, f := range fs {
 		if !f.SOLQuoted {
 			return nil, nil, TokenQuote
@@ -168,7 +168,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 			if cur == nil {
 				cur = &Trip{Mint: f.Mint, Symbol: f.Symbol, Opened: f.At}
 				held, bought, cost, costKnown = 0, 0, 0, true
-				ruleOut, ruleKnown = 0, true
+				ruleOut, ruleKnown, sellCost, sellSOL = 0, true, 0, 0
 			}
 			if f.RulePrice == nil {
 				ruleKnown = false
@@ -189,6 +189,12 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 			cur.Sells++
 			cur.SoldSOL += f.SOL
 			held -= f.Tokens
+			// the price part of this sale's cost (its full cost less its
+			// fees): the rule's sale pays the same share
+			if f.CostSOL != nil && f.SOL > 0 {
+				sellCost += math.Max(0, *f.CostSOL-f.FeesSOL)
+				sellSOL += f.SOL
+			}
 		default:
 			continue
 		}
@@ -211,7 +217,13 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 				cur.CostSOL = &c
 			}
 			if ruleKnown {
-				r := round9(ruleOut - cur.BoughtSOL - cur.FeesSOL)
+				// the rule sells with the same price cost as this trade's
+				// own sales (their measured share), and pays the same fees
+				haircut := 0.0
+				if sellSOL > 0 {
+					haircut = math.Min(1, sellCost/(sellSOL+sellCost))
+				}
+				r := round9(ruleOut*(1-haircut) - cur.BoughtSOL - cur.FeesSOL)
 				cur.RuleSOL = &r
 			}
 			out = append(out, *cur)

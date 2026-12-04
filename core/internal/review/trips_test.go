@@ -238,3 +238,15 @@ func TestAgainstRule(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+// The rule's sale pays the same price cost as the trade's own sale: a sale
+// of 0.9 SOL whose cost was 0.1 SOL beyond its fees lost 10% of a fair 1.0,
+// so the rule's 1.2 becomes 1.08.
+func TestRuleSameCosts(t *testing.T) {
+	b0 := buy(0, "TTT", 100, 1, 0, p(0))
+	b0.RulePrice = p(0.012)
+	b := Build([]Fill{b0, sell(30, "TTT", 100, 0.9, 0, p(0.1))})
+	if x := b.Closed[0]; x.RuleSOL == nil || !near(*x.RuleSOL, 0.08) {
+		t.Fatalf("%+v", x)
+	}
+}
