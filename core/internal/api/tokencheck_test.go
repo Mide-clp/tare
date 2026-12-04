@@ -79,7 +79,7 @@ func TestTokenCheckEveryResultWord(t *testing.T) {
 		}
 		t.Fatalf("MOSS: %s %q", moss.Verdict, moss.Sentence)
 	}
-	if moss.NotYetWords != "18 more checks are not available yet." || moss.RanWords != "12 checks ran." {
+	if moss.NotYetWords != "It cannot run 18 others yet, and never counts those as passed." || moss.RanWords != "Tare ran 12 checks." {
 		t.Errorf("%q %q", moss.NotYetWords, moss.RanWords)
 	}
 	if c := resultOf(t, moss, "top10"); !strings.Contains(c.Found, "belongs to a program such as a pool") {
@@ -110,7 +110,7 @@ func TestTokenCheckEveryResultWord(t *testing.T) {
 	if fee.Result != tokencheck.Warning || fee.Says != "3.0% of it is taken each time it moves, so every buy and sell gives you less." {
 		t.Errorf("DUNE fee: %+v", fee)
 	}
-	if dune.Kind != "Token-2022 token" || dune.Symbol != "DUNE" || resultOf(t, dune, "burst").Result != tokencheck.Warning {
+	if dune.Kind != "Token-2022 (a newer kind of Solana token)" || dune.Symbol != "DUNE" || resultOf(t, dune, "burst").Result != tokencheck.Warning {
 		t.Errorf("DUNE: %s %s %+v", dune.Kind, dune.Symbol, resultOf(t, dune, "burst"))
 	}
 	if dune.Verdict != "careful" || !strings.HasPrefix(dune.Sentence, "Be careful with DUNE: ") {
@@ -130,7 +130,7 @@ func TestTokenCheckEveryResultWord(t *testing.T) {
 			t.Errorf("GRIP %s: %s, want %s (%s)", id, c.Result, want, c.Says)
 		}
 	}
-	if gr.Symbol != "GRIP" || gr.Counts[tokencheck.NotKnown] != 6 || gr.RanWords != "6 of 12 checks ran. A check that could not run is never counted as passed." {
+	if gr.Symbol != "GRIP" || gr.Counts[tokencheck.NotKnown] != 6 || gr.RanWords != "Tare ran 6 of the 12 checks. A check that could not run is never counted as passed." {
 		t.Errorf("GRIP: %s %v %q", gr.Symbol, gr.Counts, gr.RanWords)
 	}
 	if !strings.HasSuffix(gr.Tally, ", from the 12 checks Tare can run today.") || !strings.Contains(gr.Tally, "6 not known") {

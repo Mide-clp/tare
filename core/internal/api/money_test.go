@@ -18,6 +18,9 @@ func TestMoneyFiguresAgree(t *testing.T) {
 				CostSOLClosed float64 `json:"cost_sol_closed"`
 				FailedSOL     float64 `json:"failed_sol"`
 			} `json:"all"`
+			Closed struct {
+				NetSOL float64 `json:"net_sol"`
+			} `json:"closed"`
 		} `json:"money"`
 		Totals struct {
 			CostSOL    float64 `json:"cost_sol"`
@@ -26,7 +29,7 @@ func TestMoneyFiguresAgree(t *testing.T) {
 		PnL []struct {
 			State     string   `json:"state"`
 			InMoney   bool     `json:"in_money"`
-			ResultSOL float64  `json:"result_sol"`
+			ResultSOL *float64 `json:"result_sol"`
 			CostSOL   *float64 `json:"cost_sol"`
 		} `json:"pnl_by_token"`
 	}
@@ -36,8 +39,12 @@ func TestMoneyFiguresAgree(t *testing.T) {
 		if p.State == "inherited" && p.InMoney {
 			t.Errorf("a token that arrived by transfer counts in the result")
 		}
-		if p.InMoney || p.State == "other" {
-			sumResult += p.ResultSOL
+		// only a token sold in full has a result (copy deck bugs 1 and 2)
+		if (p.State == "closed") != (p.ResultSOL != nil) && p.InMoney {
+			t.Errorf("token in state %s has result %v", p.State, p.ResultSOL)
+		}
+		if p.InMoney && p.ResultSOL != nil {
+			sumResult += *p.ResultSOL
 		}
 		if p.CostSOL != nil {
 			sumCost += *p.CostSOL
@@ -49,8 +56,8 @@ func TestMoneyFiguresAgree(t *testing.T) {
 	m := out.Money.All
 	t.Logf("result %.4f SOL over %d tokens; costs all %.4f, closed %.4f", m.NetSOL, len(out.PnL), m.CostSOLAll, m.CostSOLClosed)
 	near := func(x, y float64) bool { return math.Abs(x-y) < 1e-6 }
-	if !near(sumResult, m.NetSOL) {
-		t.Errorf("tokens add to %.6f, headline %.6f", sumResult, m.NetSOL)
+	if !near(sumResult, out.Money.Closed.NetSOL) {
+		t.Errorf("tokens add to %.6f, headline %.6f", sumResult, out.Money.Closed.NetSOL)
 	}
 	// every token's cost plus the failed transactions, which belong to none
 	if !near(sumCost+m.FailedSOL, m.CostSOLAll) || !near(m.CostSOLAll, out.Totals.CostSOL) || !near(out.Totals.CostSOLAll, out.Totals.CostSOL) {
