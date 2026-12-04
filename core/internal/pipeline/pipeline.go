@@ -145,8 +145,12 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 				if e.CG.Replaying() {
 					break
 				}
-				if _, err := e.priceWallet(ctx, x.id, readingBatch); err != nil && ctx.Err() == nil {
+				// a read that left nothing to price ends here: finish it the
+				// same way as the pricing branch
+				if ready, err := e.priceWallet(ctx, x.id, readingBatch); err != nil && ctx.Err() == nil {
 					e.Logf("wallet %d: pricing while reading: %v", x.id, err)
+				} else if ready {
+					e.finish(ctx, x.id)
 				}
 			case "pricing":
 				ready, err := e.PriceWallet(ctx, x.id)
@@ -155,21 +159,27 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 					return
 				}
 				if ready {
-					if err := e.Rebuild(callctx.WithWallet(ctx, x.id), x.id); err != nil {
-						e.Logf("rebuild positions: %v", err)
-					}
-					if err := e.CrossCheck(ctx, x.id); err != nil {
-						e.Logf("cross-check: %v", err)
-					}
-					if err := e.PnLCheck(ctx, x.id); err != nil {
-						e.Logf("P&L check: %v", err)
-					}
+					e.finish(ctx, x.id)
 				}
 			}
 			did = true
 		}()
 	}
 	return did, nil
+}
+
+// finish runs the steps after a wallet's last trade is priced: positions,
+// and the checks against CoinGecko's own lists.
+func (e *Engine) finish(ctx context.Context, id int64) {
+	if err := e.Rebuild(callctx.WithWallet(ctx, id), id); err != nil {
+		e.Logf("rebuild positions: %v", err)
+	}
+	if err := e.CrossCheck(ctx, id); err != nil {
+		e.Logf("cross-check: %v", err)
+	}
+	if err := e.PnLCheck(ctx, id); err != nil {
+		e.Logf("P&L check: %v", err)
+	}
 }
 
 // failPricing stops a wallet whose prices did not come. With nothing
