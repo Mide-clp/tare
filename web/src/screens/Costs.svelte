@@ -154,7 +154,18 @@
   const allSmall = $derived(!!t && !t.priced && t.left_out > 0 && (costs?.left_out_by_reason.find((r) => r.reason === 'too_small')?.count ?? 0) === t.left_out && !isReading);
   // The full cost's fee lines (F18), in the term list's order, with where each was read.
   const feeLines = $derived<CostLineIn[]>((t?.lines ?? []).filter((l) => (FEE_LINES as readonly string[]).includes(l.key))
-    .map((l) => ({ key: l.key, label: LINE_WORDS[l.key], value: l.sol, source: l.source || undefined })));
+    .map((l): CostLineIn => ({ key: l.key, label: LINE_WORDS[l.key], value: l.sol, source: l.source || undefined }))
+    // Trading bot fees always shows, and Failed transactions for the whole wallet, so a reader knows they were counted.
+    .concat(t?.lines && !t.lines.some((l) => l.key === 'bot') ? [{ key: 'bot', label: LINE_WORDS.bot, value: 0, none: true, source: 'No payment to a trading bot in these trades. From Solana.' }] : [])
+    .concat(t?.lines && !t.lines.some((l) => l.key === 'failed') ? [{ key: 'failed', label: LINE_WORDS.failed, value: 0, none: true, source: 'No failed transactions in this period. From Solana.' }] : [])
+    .sort((a, b) => FEE_LINES.indexOf(a.key as never) - FEE_LINES.indexOf(b.key as never)));
+  // The count names what it counts (cross-check 1): "Your 147 trades" only when every trade was measured; a failed
+  // transaction is never a trade.
+  function countWords(x: NonNullable<typeof t>): string {
+    const nf = x.failed_n ?? 0;
+    const head = x.priced === x.swaps ? `Your ${plural(x.priced, 'trade')}` : `The ${plural(x.priced, 'trade')} Tare could measure`;
+    return nf ? `${head}, and ${plural(nf, 'failed transaction')},` : head;
+  }
   const feesAll = $derived(feeLines.reduce((a, l) => a + l.value, 0));
   const noPrices = $derived(!!t && !isReading && t.pending > 0);           // a ready wallet whose prices did not arrive
   const failed = $derived(!!loadErr && !costs);
@@ -473,7 +484,7 @@
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
       {:else if noPrices && t}Prices did not arrive for <Fig>{num(t.pending)}</Fig> trades. The <Fig>{num(t.priced)}</Fig> already checked are below.
       {:else if t && !t.priced && tooSmall && tooSmall === t.left_out}This wallet's {plural(tooSmall, 'trade')} {tooSmall === 1 ? 'is' : 'are'} too small to measure a price cost.{#if t.cost_sol > 0} {tooSmall === 1 ? 'It' : 'They'} paid <Fig>{sol(t.cost_sol)}</Fig> in fees and tips.{/if}
-      {:else if t}Trading cost this wallet <Fig>{sol(t.cost_sol)}</Fig>{periodPhrase ? ` ${periodPhrase}` : ''}{#if !pctSane(t.cost_bps)}. Its trades are too small for a percent to mean anything.{:else if leadWords}. {leadWords}{:else if t.cost_bps != null}, {pct(t.cost_bps, true)} of what you traded.{:else}.{/if}{/if}
+      {:else if t}{countWords(t)} lost <Fig>{sol(t.cost_sol)}</Fig> to costs{periodPhrase ? ` ${periodPhrase}` : ''}{#if !pctSane(t.cost_bps)}. Its trades are too small for a percent to mean anything.{:else if leadWords}. {leadWords}{:else if t.cost_bps != null}, {pct(t.cost_bps, true)} of what you traded.{:else}.{/if}{/if}
     </Lede>
   {/snippet}
 

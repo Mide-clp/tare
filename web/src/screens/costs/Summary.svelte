@@ -57,7 +57,7 @@
 
 <div class="rise">
   <header class="slip-head">
-    <h2 class="slip-t">Where the {sol(t.cost_sol, d)} went<HelpMark label="Where the costs went" key="Where the costs went" /></h2>
+    <h2 class="slip-t">About these costs<HelpMark label="Where the costs went" key="Where the costs went" /></h2>
   </header>
   <dl class="rows">
     {#each parts as [k], i (k)}

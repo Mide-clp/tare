@@ -50,7 +50,7 @@
   export type CostKey = 'impact' | 'timing' | 'joined' | 'fees';
   export type CostPart = { key: CostKey | 'ink'; label?: string; value: number | null; unit?: string; d?: number; help?: HelpKey | null };
   /** One line of Fees and tips in the full cost: its name, value and where it was read. */
-  export type CostLineIn = { key: string; label: string; value: number; source?: string; help?: HelpKey | null };
+  export type CostLineIn = { key: string; label: string; value: number; source?: string; help?: HelpKey | null; none?: boolean };
   /** The parts' names from the term list (PRODUCT-VOICE section 7), in their one order. Fees and tips holds every fee
    *  of the full cost (decision 4); the pool's own fee stays in the price and its help says so. */
   export const PART_ORDER: CostKey[] = ['impact', 'timing', 'joined', 'fees'];
@@ -121,7 +121,8 @@
       : `The price moved ${amount} your way before your trade landed, so the cost is that much lower.`;
   });
   // The full cost (HANDOFF section 4, CostCard): Fees and tips line by line under the bar, each its own segment.
-  const feeLines = $derived((lines ?? []).filter((l) => l.value > 0));
+  // a line counted and found to be nothing stays, reading "none found" (HANDOFF, cross-check 3)
+  const feeLines = $derived((lines ?? []).filter((l) => l.value > 0 || l.none));
   const full = $derived(!!lines && known && !ink && unit === 'SOL');
   // Every figure of the breakdown at the hero's decimals, rounded as one set so they add up to the hero as printed.
   const bd = $derived.by(() => {
@@ -204,7 +205,7 @@
           <h3 class="bd-h"><span>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></span><span class="fig"><span class="fig-v">{bd.feeSum}</span><span class="fig-u">{THIN}{unit}</span></span></h3>
           <ul>
             {#each bd.fees as { l, w } (l.key)}
-              <li class="has-src"><span class="sw sw-fees"></span><span class="pl">{l.label}{#if l.help !== null}<HelpMark label={l.label} kind="legend" key={l.help} />{/if}{#if l.source}<span class="src">{l.source}</span>{/if}</span><span class="fig"><span class="fig-v">{w}</span><span class="fig-u">{THIN}{unit}</span></span></li>
+              <li class="has-src"><span class="sw sw-fees"></span><span class="pl">{l.label}{#if l.help !== null}<HelpMark label={l.label} kind="legend" key={l.help} />{/if}{#if l.source}<span class="src">{l.source}</span>{/if}</span>{#if l.value > 0}<span class="fig"><span class="fig-v">{w}</span><span class="fig-u">{THIN}{unit}</span></span>{:else}<span class="muted">none found</span>{/if}</li>
             {/each}
           </ul>
         </section>
