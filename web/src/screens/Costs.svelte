@@ -514,7 +514,9 @@
           {#if card.kind === 'swap' && sel}
             {#if canPlan(sel.mint)}<Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(tokenParam(sel))}&size={sel.size_sol == null ? '' : +sel.size_sol.toPrecision(3)}&side={sel.side}">Plan a trade this size</Button>{/if}
           {:else}
-            {#if planHref}<Button variant="primary" glyph="arrow-right" href={planHref}>Plan a cheaper trade</Button>{/if}
+            <!-- A report opened through a share link: read-only, and the main action is the reader's own wallet (review 4, C6). -->
+            {#if session.shared}<Button variant="primary" glyph="arrow-right" href="#/start">Check your own wallet</Button>
+            {:else if planHref}<Button variant="primary" glyph="arrow-right" href={planHref}>Plan a cheaper trade</Button>{/if}
             {#if card.kind === 'all' && !session.shared}<Button onclick={() => (shareOpen = true)}>Share</Button>{/if}
           {/if}
         {/snippet}
