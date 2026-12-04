@@ -39,7 +39,7 @@
       <span class="av"><Icon name={w?.demo ? 'box' : 'wallet'} size={14} /></span>
       <span class="who">
         {#if w}
-          <b>{nameOf(w)}</b><small>{tradesWords(w.swaps_found, w.window_from, w.window_to)}</small>
+          <b>{nameOf(w)}</b><small>{(w.status === 'queued' || w.status === 'reading') && !w.swaps_found ? 'Reading' : tradesWords(w.swaps_found, w.window_from, w.window_to)}</small>
         {:else if session.loaded}
           <b>No wallet yet</b><small>Check a wallet to start</small>
         {:else}

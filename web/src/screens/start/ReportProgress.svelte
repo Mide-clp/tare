@@ -71,16 +71,17 @@
     : w.status === 'error' ? 'This wallet could not be read just now'
     : 'Checking this wallet');
 
-  // Measured on the preview, 3 and 4 Dec 2026 (product review 3, A3): 212 transactions were ready in about 5 minutes,
-  // 1,000 in 5 to 9; the first priced trade came in under a minute. So: about 3 minutes plus 0.45 s a transaction for
-  // the whole report, and the first trades promised at about a minute.
+  // Measured on the preview, 4 Dec 2026 (product review 4, B5): 39 transactions were ready in 50 seconds, 1,000 in
+  // 6 minutes 42; the first priced trade came in 11 to 38 seconds. So: about 30 seconds plus 0.37 s a transaction for
+  // the whole report, promised only once the count is known; before that, only the first trades.
   const mins = (secs: number) => { const m = Math.max(1, Math.round(secs / 60)); return m === 1 ? 'a minute' : `${m} minutes`; };
   function etaWords(x: Wallet): string {
-    const total = x.txs_total || x.max_txs || 1000;
+    const total = x.txs_total;
     if (x.status === 'queued' || (x.status === 'reading' && x.swaps_priced === 0)) {
-      return `Your first trades show in about a minute. The full report takes about ${mins(240 + 0.4 * total)}.`;
+      return total ? `Your first trades show in under a minute. The full report takes about ${mins(30 + 0.37 * total)}.` : 'Your first trades show in under a minute.';
     }
-    if (x.status === 'reading') return `About ${mins(60 + 0.45 * Math.max(0, total - x.txs_read))} left.`;
+    if (x.status === 'reading' && !total) return 'Your first trades are showing.';
+    if (x.status === 'reading') return `About ${mins(30 + 0.37 * Math.max(0, (total ?? 0) - x.txs_read))} left.`;
     const priceLeft = Math.max(0, (x.swaps_found || 0) - (x.swaps_priced || 0));
     return `About ${mins(30 + 2 * priceLeft)} left to check prices.`;
   }
@@ -129,7 +130,7 @@
       <dl class="rows">
         <div class="rows-r"><dt>Transactions read<HelpMark label="Transactions read" kind="figure" /></dt><dd><span class="fig">{num(w.txs_read)}</span>{#if w.txs_total}<span class="muted">of {num(w.txs_total)}</span>{/if}</dd></div>
         <div class="rows-r"><dt>Trades found<HelpMark label="Trades found" kind="figure" /></dt><dd class="fig">{num(w.swaps_found)}</dd></div>
-        <div class="rows-r"><dt>Prices checked<HelpMark label="Prices checked" kind="figure" /></dt><dd><span class="fig">{num(w.swaps_priced)}</span>{#if w.swaps_found}<span class="muted">of {num(w.swaps_found)}</span>{/if}</dd></div>
+        <div class="rows-r"><dt>Prices checked<HelpMark label="Prices checked" kind="figure" /></dt><dd><span class="fig">{num(w.swaps_priced)}</span>{#if w.swaps_found}<span class="muted">of {num(w.swaps_found)}{#if w.status === 'ready' && w.swaps_too_small} · {num(w.swaps_too_small)} too small to measure{/if}</span>{/if}</dd></div>
       </dl>
       {#if w.max_txs && w.txs_total >= w.max_txs}
         <p class="note">Tare reads the latest {num(w.max_txs)} transactions of a wallet.</p>
@@ -140,7 +141,7 @@
         </div>
       {/if}
       {#if partial}
-        <p class="note">{session.me?.signed_in ? `The other ${plural(w.swaps_unchecked, 'trade')} are checked when this report is next read.` : `Visitors get prices for a wallet's latest trades only. Sign in to check the other ${plural(w.swaps_unchecked, 'trade')}.`}</p>
+        <p class="note">{session.me?.signed_in ? `The other ${plural(w.swaps_unchecked, 'trade')} are checked when this report is next read.` : `This report reached its share of price checks. Sign in to check the other ${plural(w.swaps_unchecked, 'trade')}.`}</p>
       {/if}
       {#if noTrades}
         <div class="pc-act">
