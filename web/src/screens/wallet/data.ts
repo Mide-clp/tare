@@ -25,6 +25,31 @@ const withQ = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '
 export const getSummary = (id: string, q: string, signal?: AbortSignal) => api.get<Summary>(withQ(`/api/wallets/${seg(id)}/summary`, q), { signal });
 export const getCosts = (id: string, q: string, extra = '', signal?: AbortSignal) =>
   api.get<Costs>(withQ(`/api/wallets/${seg(id)}/costs${extra ? '?' + extra : ''}`, q), { signal });
+/** GET /api/wallets/{id}/trips (T1): each token bought from nothing and sold back to nothing is one trade. */
+export type Trip = { mint: string; symbol: string; opened_at: string; closed_at: string; hold_s: number; buys: number; sells: number;
+  bought_sol: number; sold_sol: number; fees_sol: number; result_sol: number; cost_sol: number | null; signatures: string[] };
+export type OpenTrip = { mint: string; symbol: string; opened_at: string; buys: number; sells: number; bought_sol: number; sold_sol: number; fees_sol: number; tokens: number; value_sol: number | null };
+export type Trips = { trades: number; range: Range;
+  totals: { closed: number; wins: number; result_sol: number; cost_known: number; cost_sol: number; result_known: number; before_costs_sol: number; open: number; unknown: number; unknown_trades: number };
+  closed: Trip[]; open: OpenTrip[]; unknown: { mint: string; symbol: string; reason: string; trades: number }[] };
+export const getTrips = (id: string, q: string, signal?: AbortSignal) => api.get<Trips>(withQ(`/api/wallets/${seg(id)}/trips`, q), { signal });
+
+/** How long a trade was held, in words: "under a minute", "12 minutes", "3 hours 5 minutes", "2 days 4 hours". */
+export function heldWords(s: number): string {
+  if (s < 60) return 'under a minute';
+  const m = Math.floor(s / 60), h = Math.floor(m / 60), dd = Math.floor(h / 24);
+  const n = (v: number, w: string) => `${v} ${w}${v === 1 ? '' : 's'}`;
+  if (m < 60) return n(m, 'minute');
+  if (h < 24) return m % 60 ? `${n(h, 'hour')} ${n(m % 60, 'minute')}` : n(h, 'hour');
+  return h % 24 ? `${n(dd, 'day')} ${n(h % 24, 'hour')}` : n(dd, 'day');
+}
+
+/** A time in the reader's own time zone: "4 Nov 14:05". */
+export function localClock(iso: string): string {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 export const getToken = (id: string, mint: string, q: string, signal?: AbortSignal) => api.get<TokenView>(withQ(`/api/wallets/${seg(id)}/tokens/${seg(mint)}`, q), { signal });
 export const getSwaps = (id: string, mint: string, q: string, signal?: AbortSignal) =>
   api.get<{ rows: Swap[]; total: number }>(withQ(`/api/wallets/${seg(id)}/swaps?mint=${seg(mint)}&limit=500`, q), { signal });

@@ -1,0 +1,85 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/mide-clp/tare/internal/review"
+)
+
+// fillOf reads a swap as the review does: SOL in or out when the quote is
+// SOL, its fees and tips from the chain, and its full cost when its price
+// was checked.
+func fillOf(x SwapRow) review.Fill {
+	f := review.Fill{Signature: x.Signature, At: x.At, Mint: x.Mint, Side: x.Side, Tokens: x.TokenAmount,
+		SOLQuoted: isSOL(x.quoteMint), FeesSOL: float64(x.baseLam+x.prioLam+x.tipLam+x.paidLam) / 1e9}
+	if x.Symbol != nil {
+		f.Symbol = *x.Symbol
+	}
+	if f.SOLQuoted {
+		f.SOL = x.quoteAmt
+	}
+	if x.priced() {
+		c := x.fullSOL()
+		f.CostSOL = &c
+	}
+	return f
+}
+
+// trips is GET /api/wallets/{id}/trips (T1 round trips): every token
+// bought from nothing and sold back to nothing in the dates read, as one
+// closed trade with its result after costs, hold time, size and the hour
+// it opened; tokens still held apart, valued at the latest price when
+// there is one; and the tokens Tare could not follow, with why.
+func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
+	wl, good := s.walletFor(w, r)
+	if !good {
+		return
+	}
+	ctx := r.Context()
+	rg := rangeOf(r, wl)
+	rows, err := s.swapRows(ctx, `where s.wallet_id = $1 and s.block_time between $2 and $3 order by s.block_time, s.id`, wl.ID, rg.From, rg.To)
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	fills := make([]review.Fill, 0, len(rows))
+	solUSD := 0.0
+	for _, x := range rows {
+		fills = append(fills, fillOf(x))
+		if p := x.solPrice(); p > 0 {
+			solUSD = p
+		}
+	}
+	b := review.Build(fills)
+	// open trades at the latest price Tare holds for the token (USD per token)
+	if len(b.Open) > 0 && solUSD > 0 {
+		marks := map[string]float64{}
+		if mr, err := s.DB.Query(ctx, `select mint, mark_usd from positions where wallet_id = $1 and mark_usd is not null`, wl.ID); err == nil {
+			for mr.Next() {
+				var m string
+				var v float64
+				if mr.Scan(&m, &v) == nil {
+					marks[m] = v
+				}
+			}
+			mr.Close()
+		}
+		for i, o := range b.Open {
+			if v, ok := marks[o.Mint]; ok {
+				sol := v * o.Tokens / solUSD
+				b.Open[i].ValueSOL = &sol
+			}
+		}
+	}
+	if b.Closed == nil {
+		b.Closed = []review.Trip{}
+	}
+	if b.Open == nil {
+		b.Open = []review.Open{}
+	}
+	if b.Unknown == nil {
+		b.Unknown = []review.Unknown{}
+	}
+	ok(w, map[string]any{"range": rg, "trades": len(rows), "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
+		"note": "A closed trade is a token bought from nothing and sold back to nothing. result_sol is after every cost (SOL out less SOL in less fees and tips). cost_sol is null when a trade in it could not be checked; such trades count in the result, not in the cost. Tokens sold with no buy in these dates, sold past what was bought, or traded against another token are left out (unknown)."})
+}

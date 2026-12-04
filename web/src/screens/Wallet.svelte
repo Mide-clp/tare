@@ -37,12 +37,13 @@
   import { MINUS, dayMonth, num, plural, signed, short, windowWords } from '../lib/format';
   import {
     closedWords, dOf, feeWord, feesTogether, walletFees, getCosts, getSummary, groupKey, periodQuery, screenKey, stateWord, stillReading, symIsMint, symOf, tokenHref,
-    whenWords, type TokenRow,
+    whenWords, type TokenRow, getTrips, heldWords, localClock, type Trips,
   } from './wallet/data';
 
   // ---- data ------------------------------------------------------------------------------------------------------
   let sum = $state<Summary | null>(null);
   let costs = $state<Costs | null>(null);
+  let trips = $state<Trips | null>(null);
   let err = $state<string | null>(null);
   let busy = $state(true);
   let reload = $state(0);
@@ -58,8 +59,8 @@
     if (!w) { busy = !session.loaded; return; }
     const ac = new AbortController();
     busy = true; err = null;
-    Promise.all([getSummary(w.id, q, ac.signal), getCosts(w.id, q, 'group=token', ac.signal)])
-      .then(([s, c]) => { sum = s; costs = c; busy = false; })
+    Promise.all([getSummary(w.id, q, ac.signal), getCosts(w.id, q, 'group=token', ac.signal), getTrips(w.id, q, ac.signal).catch(() => null)])
+      .then(([s, c, tr]) => { sum = s; costs = c; trips = tr; busy = false; })
       .catch((e) => { if ((e as Error).name === 'AbortError') return; err = e instanceof ApiError ? e.message : 'Tare could not add up this wallet. Try again.'; busy = false; });
     return () => ac.abort();
   });
@@ -242,6 +243,32 @@
     { key: 'cost', label: 'Trading costs, SOL', align: 'right' as const, figure: true, width: '96px' },
   ];
 
+  // ---- each trade, bought to sold (T1) ----------------------------------------------------------------------------
+  const TRIP_COLS = [
+    { key: 'label', label: 'Token', width: '96px' },
+    { key: 'opened', label: 'Bought', width: '112px' },
+    { key: 'held', label: 'Held for' },
+    { key: 'size', label: 'Put in, SOL', align: 'right' as const, figure: true, width: '84px' },
+    { key: 'result', label: 'Made or lost', align: 'right' as const, figure: true, width: '176px' },
+    { key: 'cost', label: 'Trading costs, SOL', align: 'right' as const, figure: true, width: '96px' },
+  ];
+  const tripRows = $derived((trips?.closed ?? []).map((x) => ({ ...x, key: `${x.mint}:${x.opened_at}`, label: x.symbol || short(x.mint), mono: !x.symbol })).reverse());
+  const tripMeta = $derived.by(() => {
+    const tt = trips?.totals;
+    if (!tt || !tt.closed) return undefined;
+    return `${plural(tt.closed, 'trade')}, ${num(tt.wins)} made money`;
+  });
+  /** What the list leaves out, said once under it (review 5, E7; plan 3f: a count on the page). */
+  const tripFoot = $derived.by(() => {
+    const tt = trips?.totals;
+    if (!tt) return '';
+    const w: string[] = [];
+    if (tt.open) w.push(`${W.S} still ${tt.open === 1 ? 'holds 1 token' : `holds ${num(tt.open)} tokens`}, so ${tt.open === 1 ? 'it is' : 'they are'} not in this list.`);
+    if (tt.unknown) w.push(`Tare left out ${plural(tt.unknown, 'token')} (${plural(tt.unknown_trades, 'trade')}) it could not follow: sold with no buy in these dates, sold past what was bought, or traded for another token.`);
+    if (tt.closed && tt.cost_known < tt.closed) w.push(`${plural(tt.closed - tt.cost_known, 'trade')} ${tt.closed - tt.cost_known === 1 ? 'has' : 'have'} a price Tare could not check, so ${tt.closed - tt.cost_known === 1 ? 'its' : 'their'} cost is not known.`);
+    return w.join(' ');
+  });
+
   // ---- keys (in the tooltips, and in the keys sheet while this page is open) ----------------------------------
   $effect(() => addKeys('Your wallet', [
     { label: 'Next or previous token, day or row', keys: ['→', '←'] },
@@ -364,6 +391,23 @@
     {/snippet}
     {#snippet foot()}{view === 'ready' ? 'Click a row to see that token.' : ''}{/snippet}
   </Table>
+
+  {#if view === 'ready' && trips}
+    <Table title="Each trade, bought to sold" meta={tripMeta} label="Each trade, bought to sold" columns={TRIP_COLS}
+      rows={tripRows} rowKey={(r) => r.key} hideOnPhone={['opened', 'size']}
+      empty={`No token was bought and then sold in full ${when}.`}
+      onopen={(r) => router.go(`#/token/${encodeURIComponent(r.mint)}`)}>
+      {#snippet cell(c, r)}
+        {#if c.key === 'label'}<b class="tok" class:mono={r.mono}>{r.label}</b>
+        {:else if c.key === 'opened'}<span class="muted">{localClock(r.opened_at)}</span>
+        {:else if c.key === 'held'}{heldWords(r.hold_s)}
+        {:else if c.key === 'size'}{num(r.bought_sol, 2)}
+        {:else if c.key === 'result'}<Result value={r.result_sol} none="" />
+        {:else if c.key === 'cost'}{#if r.cost_sol == null}<span class="muted">not known</span>{:else}<span class="is-tare">{partWords(r.cost_sol, 2)}</span>{/if}{/if}
+      {/snippet}
+      {#snippet foot()}{tripFoot || 'Each row is one token, from the first buy to the sale of the last of it. Times are in your time zone.'}{/snippet}
+    </Table>
+  {/if}
   {/if}
 
 </Page>

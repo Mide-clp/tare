@@ -1,0 +1,129 @@
+package review
+
+import (
+	"math"
+	"testing"
+	"time"
+)
+
+var t0 = time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
+
+func at(min int) time.Time { return t0.Add(time.Duration(min) * time.Minute) }
+func p(v float64) *float64 { return &v }
+
+func buy(min int, mint string, tokens, sol, fees float64, cost *float64) Fill {
+	return Fill{Signature: mint + "b" + at(min).Format("1504"), At: at(min), Mint: mint, Symbol: mint, Side: "buy", Tokens: tokens, SOL: sol, SOLQuoted: true, FeesSOL: fees, CostSOL: cost}
+}
+func sell(min int, mint string, tokens, sol, fees float64, cost *float64) Fill {
+	f := buy(min, mint, tokens, sol, fees, cost)
+	f.Side, f.Signature = "sell", mint+"s"+at(min).Format("1504")
+	return f
+}
+
+func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+
+// One buy, one sell, worked by hand: in 1.00 SOL, out 1.20 SOL, fees 0.01 +
+// 0.02 SOL: made 0.17 SOL after costs; held 90 minutes.
+func TestOneRoundTrip(t *testing.T) {
+	b := Build([]Fill{buy(0, "AAA", 1000, 1.00, 0.01, p(0.03)), sell(90, "AAA", 1000, 1.20, 0.02, p(0.04))})
+	if len(b.Closed) != 1 || len(b.Open) != 0 || len(b.Unknown) != 0 {
+		t.Fatalf("%+v", b)
+	}
+	x := b.Closed[0]
+	if !near(x.ResultSOL, 0.17) || x.HoldSec != 90*60 || !near(x.BoughtSOL, 1) || x.CostSOL == nil || !near(*x.CostSOL, 0.07) || !x.Win() {
+		t.Fatalf("%+v", x)
+	}
+}
+
+// Partial sells stay one trade until the last token goes: buy 300 for 0.30,
+// sell 100 for 0.05, sell 200 for 0.20; fees 0.001 each: lost 0.053.
+func TestPartialSells(t *testing.T) {
+	b := Build([]Fill{buy(0, "BBB", 300, 0.30, 0.001, p(0.01)), sell(5, "BBB", 100, 0.05, 0.001, p(0.01)), sell(20, "BBB", 200, 0.20, 0.001, p(0.01))})
+	if len(b.Closed) != 1 {
+		t.Fatalf("%+v", b)
+	}
+	x := b.Closed[0]
+	if x.Buys != 1 || x.Sells != 2 || !near(x.ResultSOL, -0.053) || x.HoldSec != 20*60 || x.Win() {
+		t.Fatalf("%+v", x)
+	}
+}
+
+// Buying again after selling everything starts a new trade; buying more
+// while still holding adds to the same one.
+func TestRebuys(t *testing.T) {
+	b := Build([]Fill{
+		buy(0, "CCC", 100, 1, 0, p(0.01)), buy(10, "CCC", 100, 1, 0, p(0.01)), sell(30, "CCC", 200, 2.5, 0, p(0.01)), // one trade, two buys
+		buy(60, "CCC", 50, 0.5, 0, p(0.01)), sell(61, "CCC", 50, 0.4, 0, p(0.01)), // a second
+	})
+	if len(b.Closed) != 2 {
+		t.Fatalf("%+v", b)
+	}
+	if a := b.Closed[0]; a.Buys != 2 || !near(a.BoughtSOL, 2) || !near(a.ResultSOL, 0.5) || a.HoldSec != 1800 {
+		t.Fatalf("first %+v", a)
+	}
+	if c := b.Closed[1]; c.Buys != 1 || !near(c.ResultSOL, -0.1) || c.HoldSec != 60 || !c.Opened.Equal(at(60)) {
+		t.Fatalf("second %+v", c)
+	}
+	if s := b.Sum(); s.Closed != 2 || s.Wins != 1 || !near(s.ResultSOL, 0.4) || s.CostKnown != 2 || !near(s.CostSOL, 0.05) {
+		t.Fatalf("sum %+v", s)
+	}
+}
+
+// A token still held is open and shown apart, after any closed trades in it.
+func TestOpenPosition(t *testing.T) {
+	b := Build([]Fill{
+		buy(0, "DDD", 10, 1, 0.01, nil), sell(5, "DDD", 10, 2, 0.01, nil),
+		buy(10, "DDD", 40, 4, 0.01, nil), sell(15, "DDD", 10, 1.5, 0.01, nil),
+	})
+	if len(b.Closed) != 1 || len(b.Open) != 1 {
+		t.Fatalf("%+v", b)
+	}
+	o := b.Open[0]
+	if !near(o.Tokens, 30) || !near(o.BoughtSOL, 4) || !near(o.SoldSOL, 1.5) || o.Sells != 1 || !o.Opened.Equal(at(10)) {
+		t.Fatalf("open %+v", o)
+	}
+	// a cost not known on one side: the trade counts in the result, not in the cost
+	if b.Closed[0].CostSOL != nil {
+		t.Fatalf("cost should be unknown: %+v", b.Closed[0])
+	}
+	if s := b.Sum(); s.CostKnown != 0 || !near(s.ResultSOL, 0.98) || s.Open != 1 {
+		t.Fatalf("sum %+v", s)
+	}
+}
+
+// Tokens the review cannot follow are left out with a count.
+func TestLeftOut(t *testing.T) {
+	q := sell(30, "GGG", 5, 0.5, 0, nil)
+	q.SOLQuoted = false
+	b := Build([]Fill{
+		sell(0, "EEE", 100, 1, 0, nil),                                // sold, nothing bought
+		buy(0, "FFF", 100, 1, 0, nil), sell(9, "FFF", 150, 2, 0, nil), // sold past what was bought
+		buy(0, "GGG", 5, 0.5, 0, nil), q, // against another token
+		buy(1, "HHH", 1, 0.1, 0, nil), sell(2, "HHH", 1, 0.2, 0, nil),
+	})
+	if len(b.Closed) != 1 || b.Closed[0].Mint != "HHH" || len(b.Unknown) != 3 {
+		t.Fatalf("%+v", b)
+	}
+	why := map[string]string{}
+	for _, u := range b.Unknown {
+		why[u.Mint] = u.Reason
+	}
+	if why["EEE"] != NoBuy || why["FFF"] != OverSold || why["GGG"] != TokenQuote {
+		t.Fatalf("%v", why)
+	}
+	if s := b.Sum(); s.Unknown != 3 || s.UnknownTrade != 5 {
+		t.Fatalf("sum %+v", s)
+	}
+}
+
+// Dust left by rounding or a transfer fee still closes the trade.
+func TestDustCloses(t *testing.T) {
+	b := Build([]Fill{buy(0, "III", 1000, 1, 0, nil), sell(3, "III", 999.5, 1.1, 0, nil)})
+	if len(b.Closed) != 1 || len(b.Open) != 0 {
+		t.Fatalf("%+v", b)
+	}
+	b = Build([]Fill{buy(0, "JJJ", 1000, 1, 0, nil), sell(3, "JJJ", 900, 1.1, 0, nil)})
+	if len(b.Closed) != 0 || len(b.Open) != 1 {
+		t.Fatalf("10%% left is still held: %+v", b)
+	}
+}

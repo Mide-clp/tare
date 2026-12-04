@@ -105,6 +105,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/wallets/{id}/tokens/{mint}", s.tokenView)
 	m.HandleFunc("GET /api/wallets/{id}/cross-check", s.crossCheck)
 	m.HandleFunc("GET /api/wallets/{id}/pnl-check", s.pnlCheck)
+	m.HandleFunc("GET /api/wallets/{id}/trips", s.trips)
 	m.HandleFunc("GET /api/wallets/{id}/card.png", s.walletCard)
 	m.HandleFunc("GET /r/{code}", s.sharePage)
 	m.HandleFunc("GET /r/{code}/card.png", s.shareCard)
