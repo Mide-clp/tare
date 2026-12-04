@@ -304,8 +304,8 @@
       {:else if reading && reading.cost_sol <= 0}
         {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost about nothing: recent trades this size got the fair price or better.
       {:else if reading}
-        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost about <Fig>{solFig(reading.cost_sol)}</Fig>.
-        {#if splitHelps}In {reading.split.trades} smaller trades it would cost about <Fig>{solFig(reading.split.cost_sol)}</Fig>.{:else}Splitting would not make this cheaper.{/if}
+        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost {reading.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(reading.cost_sol)}</Fig>.
+        {#if reading.cost_sol < 0.001}A trade this small costs the same split or whole.{:else if splitHelps}In {reading.split.trades} smaller trades it would cost {reading.split.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(reading.split.cost_sol)}</Fig>.{:else}Splitting would not make this cheaper.{/if}
       {:else}Working out what <Fig>{sizeWords(size)} SOL</Fig> of {sym || 'this token'} would cost.{/if}
     </Lede>
   {/snippet}
