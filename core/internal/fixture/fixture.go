@@ -201,15 +201,9 @@ func Prepare(ctx context.Context, db *pgxpool.Pool, e *pipeline.Engine, m Manife
 		return 0, errors.New("the replay set names no wallet")
 	}
 	var id int64
-	err := db.QueryRow(ctx, `select id from wallets where address = $1`, m.Wallet).Scan(&id)
+	// a user's live report of the same address is its own row (unique per source)
+	err := db.QueryRow(ctx, `select id from wallets where address = $1 and source = 'replay'`, m.Wallet).Scan(&id)
 	if err == nil {
-		// a user's live report of the same address keeps its row; the demo
-		// is served from it only when it is the replay one
-		var src string
-		_ = db.QueryRow(ctx, `select source from wallets where id = $1`, id).Scan(&src)
-		if src != "replay" {
-			return 0, errors.New("the demo wallet is also a user's live report; the demo is not loaded")
-		}
 		return id, nil
 	}
 	from, to := m.WindowFrom, m.WindowTo

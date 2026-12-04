@@ -51,16 +51,16 @@ func (e *Engine) AddWallet(ctx context.Context, address, label string, demo bool
 		return 0, err
 	}
 	var id int64
-	err = e.DB.QueryRow(ctx, `select id from wallets where address = $1`, a).Scan(&id)
+	err = e.DB.QueryRow(ctx, `select id from wallets where address = $1 and source = $2`, a, e.Cfg.Source).Scan(&id)
 	if err == nil {
 		return id, nil
 	}
 	if err != pgx.ErrNoRows {
 		return 0, err
 	}
-	err = e.DB.QueryRow(ctx, `insert into wallets (address, label, demo, window_from, window_to) values ($1, $2, $3, $4, $5)
-		on conflict (address) do update set label = coalesce(wallets.label, excluded.label) returning id`,
-		a, nullStr(CleanLabel(label)), demo, from, to).Scan(&id)
+	err = e.DB.QueryRow(ctx, `insert into wallets (address, label, demo, window_from, window_to, source) values ($1, $2, $3, $4, $5, $6)
+		on conflict (address, source) do update set label = coalesce(wallets.label, excluded.label) returning id`,
+		a, nullStr(CleanLabel(label)), demo, from, to, e.Cfg.Source).Scan(&id)
 	return id, err
 }
 

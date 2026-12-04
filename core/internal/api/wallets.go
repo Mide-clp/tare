@@ -264,7 +264,7 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	// A report that exists: follow it, unless its owner made it private.
 	var id int64
 	var owner *int64
-	err = s.DB.QueryRow(ctx, `select id, private_owner from wallets where address = $1`, addr).Scan(&id, &owner)
+	err = s.DB.QueryRow(ctx, `select id, private_owner from wallets where address = $1 and source = $2`, addr, s.Engine.Cfg.Source).Scan(&id, &owner)
 	exists := err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		s.dbFail(w, err)
