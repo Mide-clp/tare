@@ -170,7 +170,7 @@
       {:else if view === 'loading'}
         <CheckStrip groups={[{ key: 'sell', name: 'Can you sell it?' }, { key: 'holders', name: 'Who holds it?' }, { key: 'market', name: 'How does it trade?' }]} checks={null} picked={null} only={null} onpick={() => {}} />
       {:else}
-        <p class="wait">{view === 'trouble' ? 'Nothing is shown as passed while Tare cannot read the token.' : 'Each check shows here as a square once a token is checked.'}</p>
+        <p class="wait">{view === 'trouble' ? 'Tare could not read this token, so no check is shown as passed. Try again.' : 'Each check shows here as a square once a token is checked.'}</p>
       {/if}
     {/snippet}
     {#snippet caption()}

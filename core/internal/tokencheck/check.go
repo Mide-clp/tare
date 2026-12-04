@@ -245,7 +245,7 @@ func Run(ctx context.Context, src Sources, mint string) (Report, error) {
 		r.Supply = float64(m.Supply) / math.Pow10(m.Decimals)
 		r.Kind = "Standard Solana token"
 		if m.Token2022 {
-			r.Kind = "Token-2022 token"
+			r.Kind = "Token-2022 (a newer kind of Solana token)"
 		}
 	}
 	sym := r.Symbol
@@ -315,7 +315,7 @@ func Run(ctx context.Context, src Sources, mint string) (Report, error) {
 			if i == 5 {
 				break
 			}
-			r.Pools = append(r.Pools, Pool{Name: p.Name, Exchange: dex(p.Dex), LiquidityUSD: p.ReserveUSD, Volume24USD: p.Volume24USD, CreatedAt: p.CreatedAt})
+			r.Pools = append(r.Pools, Pool{Name: poolName(p, mint), Exchange: dex(p.Dex), LiquidityUSD: p.ReserveUSD, Volume24USD: p.Volume24USD, CreatedAt: p.CreatedAt})
 		}
 	}
 
@@ -632,7 +632,7 @@ func marketChecks(mint string, pools []cg.Pool, now time.Time, dex func(string) 
 		return []Check{liq, vol, ag, fall, burst, trd}
 	}
 	b := busiest
-	in := "In its busiest pool, " + b.Name + ", "
+	in := "In its busiest pool, " + poolName(*b, mint) + ", "
 	h24, h1 := b.PriceChange["h24"], b.PriceChange["h1"]
 	switch {
 	case b.PriceChange == nil:
@@ -745,11 +745,11 @@ func (r *Report) verdict() {
 	}
 	r.Tally = joinAnd(parts) + ", from the " + count(r.Total) + " checks" + tare + "."
 	if r.Ran == r.Total {
-		r.RanWords = count(r.Total) + " checks ran."
+		r.RanWords = "Tare ran " + count(r.Total) + " checks."
 	} else {
-		r.RanWords = count(r.Ran) + " of " + count(r.Total) + " checks ran. A check that could not run is never counted as passed."
+		r.RanWords = "Tare ran " + count(r.Ran) + " of the " + count(r.Total) + " checks. A check that could not run is never counted as passed."
 	}
-	r.NotYetWords = count(r.NotYet) + " more checks are not available yet."
+	r.NotYetWords = "It cannot run " + count(r.NotYet) + " others yet, and never counts those as passed."
 }
 
 func joinAnd(p []string) string {
@@ -776,4 +776,30 @@ func RecordAll(ctx context.Context, src Sources, mints []string, logf func(strin
 		n++
 	}
 	return n
+}
+
+// poolName is the pool's name as CoinGecko gives it ("BONK / SOL"), unless
+// both sides read the same (a tokenized stock's pool can say "AMD / AMD"):
+// then the other side is named from its mint (copy deck bug 6).
+func poolName(p cg.Pool, mint string) string {
+	sides := strings.Split(p.Name, " / ")
+	if len(sides) != 2 || strings.TrimSpace(sides[0]) != strings.TrimSpace(sides[1]) {
+		return p.Name
+	}
+	other := p.QuoteMint
+	if p.QuoteMint == mint {
+		other = p.BaseMint
+	}
+	name := map[string]string{
+		"So11111111111111111111111111111111111111112":  "SOL",
+		"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "USDC",
+		"Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "USDT",
+	}[other]
+	if name == "" && len(other) > 8 {
+		name = other[:4] + "…" + other[len(other)-4:]
+	}
+	if name == "" {
+		return p.Name
+	}
+	return strings.TrimSpace(sides[0]) + " / " + name
 }

@@ -23,7 +23,7 @@
     <span class="w">
       <span class="vw">{word}</span>
       {#if rep}<span class="tally">{rep.tally}</span>
-      {:else if busy}<span class="tally">Each check settles as its answer arrives.</span>{/if}
+      {:else if busy}<span class="tally">Checks fill in one by one.</span>{/if}
     </span>
   </div>
   {#if action}<div class="act">{@render action()}</div>{/if}
