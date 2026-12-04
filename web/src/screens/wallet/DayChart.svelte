@@ -9,7 +9,7 @@
   import { num } from '../../lib/format';
   import { dayMonth } from '../../lib/format';
   import ChartMark from '../../lib/components/ChartMark.svelte';
-  import { firstView, ticks as tickOf } from './data';
+  import { firstView, stepDec, ticks as tickOf } from './data';
   import { reducedMotion } from '../../lib/theme.svelte';
 
   type Day = { day: string; sol_in: number; sol_out: number; txs: number };
@@ -66,10 +66,10 @@
     <svg class="chart" width={w} height={h} viewBox="0 0 {w} {h}" role="group" aria-label="SOL in and out by day, with the balance">
       {#each Y.list as v (v)}
         <line class={v === 0 ? 'wl-zero' : 'grid-line'} x1={box.x} x2={box.x + box.w} y1={px(y(v))} y2={px(y(v))} />
-        <text x={box.x - 10} y={y(v) + 4} text-anchor="end">{num(Math.abs(v), Y.step < 1 ? 1 : 0)}</text>
+        <text x={box.x - 10} y={y(v) + 4} text-anchor="end">{num(Math.abs(v), stepDec(Y.step))}</text>
       {/each}
       {#if showBal}
-        {#each B.list as v (v)}<text x={box.x + box.w + 10} y={yb(v) + 4}>{num(v, B.step < 1 ? 1 : 0)}</text>{/each}
+        {#each B.list as v (v)}<text x={box.x + box.w + 10} y={yb(v) + 4}>{num(v, stepDec(B.step))}</text>{/each}
         <text class="ax-unit" x={w - 52} y={box.y - 18} text-anchor="end">Balance, SOL</text>
       {/if}
       <text class="ax-unit" x="12" y={box.y - 18}>In and out, SOL</text>
