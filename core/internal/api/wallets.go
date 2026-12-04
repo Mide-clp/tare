@@ -139,7 +139,7 @@ func (s *Server) walletFor(w http.ResponseWriter, r *http.Request) (Wallet, bool
 		}
 	}
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !s.canRead(ctx, who, wl, r.URL.Query().Get("share"))) {
-		fail(w, http.StatusNotFound, "not_found", "There is no such report, or it is private.")
+		fail(w, http.StatusNotFound, "not_found", "Tare has no report for this wallet in this browser. Paste the address on Check a wallet to check it again.")
 		return Wallet{}, false
 	}
 	if err != nil {
@@ -519,7 +519,7 @@ func (s *Server) unshare(w http.ResponseWriter, r *http.Request) {
 	}
 	who := whoOf(r)
 	if !who.SignedIn() {
-		fail(w, http.StatusForbidden, "sign_in", "A link made without signing in cannot be taken back. It stops working 30 days after it was made.")
+		fail(w, http.StatusForbidden, "sign_in", "A link made without signing in cannot be turned off. It stops working 30 days after it was made.")
 		return
 	}
 	ct, err := s.DB.Exec(r.Context(), `update shares set revoked_at = now() where token_hash = $1 and wallet_id = $2 and user_id = $3 and revoked_at is null`,

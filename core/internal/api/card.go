@@ -380,7 +380,7 @@ func (s *Server) sharedReport(w http.ResponseWriter, r *http.Request, page bool)
 		_ = goneTpl.Execute(w, nil)
 		return Wallet{}, sh, false
 	}
-	fail(w, http.StatusNotFound, "not_found", "This link was taken back or has ended.")
+	fail(w, http.StatusNotFound, "not_found", "This link was turned off or has ended.")
 	return Wallet{}, sh, false
 }
 
@@ -472,7 +472,7 @@ var goneTpl = template.Must(template.New("gone").Parse(`<!doctype html>
 <title>This link has ended</title>
 </head>
 <body>
-<p>This link was taken back or has ended. <a href="/">Check a wallet on Tare</a></p>
+<p>This link was turned off or has ended. <a href="/">Check a wallet on Tare</a></p>
 </body>
 </html>
 `))

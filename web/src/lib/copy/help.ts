@@ -263,7 +263,7 @@ export const HELP = {
   'Address': ['The wallet’s public name on Solana. It is not a key.', 'address'],
   'Who can see it': ['Private: only you. Public: anyone with the address can open its report.', null],
   'account:Trades': ['How many trades Tare has read for this wallet.', 'trade'],
-  'account:Cost': ['What costs took from this wallet’s trades this month.', 'cost'],
+  'account:Cost': ['What trading cost this wallet in the last month: worse prices, fees and tips.', 'cost'],
   'Private': ['Only you can see this wallet in Tare.', null],
   'Public': ['Anyone with the address can open this wallet’s report.', null],
   'Share links': ['Read-only links to one wallet’s report. They expire, and you can take them back.', 'share link'],

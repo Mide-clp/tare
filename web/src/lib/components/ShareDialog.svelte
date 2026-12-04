@@ -88,7 +88,7 @@
       const l = await makeLink();
       let copied = false;
       try { await navigator.clipboard.writeText(l.url); copied = true; } catch { /* not allowed here */ }
-      const rule = l.can_take_back ? 'It stops working after 30 days. You can take it back on Account.' : 'It stops working after 30 days.';
+      const rule = l.can_take_back ? 'The link stops working after 30 days. You can turn it off sooner on Account.' : 'It stops working after 30 days.';
       toast(copied ? `Link copied. ${rule}` : `Copy this link: ${l.url}. ${rule}`);
     } catch (e) {
       toast(e instanceof ApiError ? e.message : 'The link could not be made. Try again.');
@@ -110,7 +110,7 @@
 
   const shows = $derived(demo ? 'the sample wallet, ' : addressOn ? 'the wallet’s short address, ' : '');
   const linkRule = $derived(session.signedIn
-    ? 'Anyone with the link can open this wallet’s report. It stops working after 30 days, and you can take it back sooner on Account.'
+    ? 'Anyone with the link can open this wallet’s report. It stops working after 30 days, and you can turn it off sooner on Account.'
     : 'Anyone with the link can open this wallet’s report. It stops working after 30 days. Sign in if you want to take a link back sooner.');
 </script>
 

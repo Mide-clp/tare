@@ -30,12 +30,12 @@ export class ApiError extends Error {
 }
 
 const WORDS: Record<number, string> = {
-  400: 'Tare could not read that request.',
+  400: 'Tare did not understand that. Reload the page, then try again.',
   401: 'Sign in to do this.',
-  403: 'You cannot do this from here.',
+  403: "Only the owner of this wallet's report can do this. Sign in with that wallet.",
   404: 'There is nothing at this address.',
   409: 'That cannot be done right now.',
-  415: 'Tare could not read that request.',
+  415: 'Tare did not understand that. Reload the page, then try again.',
   429: 'Too many requests. Wait a minute, then try again.',
 };
 const wordsFor = (status: number) => WORDS[status] ?? (status >= 500 ? 'Tare had a problem answering. Try again.' : 'That did not work. Try again.');

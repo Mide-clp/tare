@@ -58,7 +58,7 @@
     {#if closed}
       {#if sample}<Button variant={large ? 'primary' : 'neutral'} size={large ? 'lg' : 'md'} onclick={openSample}>See the sample wallet</Button>{/if}
     {:else}
-      <Button variant="primary" size={large ? 'lg' : 'md'} type="submit" pending={busy} pendingLabel="Saving" unavailable={capped ? 'Your wallets for now are used up' : undefined}>Save this wallet</Button>
+      <Button variant="primary" size={large ? 'lg' : 'md'} type="submit" pending={busy} pendingLabel="Saving" unavailable={capped ? 'You have saved the most wallets allowed for now' : undefined}>Save this wallet</Button>
     {/if}
   </div>
   <p class="field-msg" id="acct-add-msg" role="status" class:is-danger={bad} class:is-ok={!closed && !error && shown && check.ok === true}>

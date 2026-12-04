@@ -126,7 +126,7 @@
     const sampleOnly = session.status?.mode === 'replay' && !session.status.can_add_wallet;
     if (hour && !sampleOnly) rows.push({ id: 'hour', what: 'Wallets you added this hour', now: `${num(hour.used)} of ${num(hour.limit)}`, how: `Counted for ${windowWords(hour.window_s)}` });
     if (day && !sampleOnly) rows.push({ id: 'day', what: 'Wallets you added today', now: `${num(day.used)} of ${num(day.limit)}`, how: `Counted for ${windowWords(day.window_s)}` });
-    rows.push({ id: 'calls', what: 'Price lookups made for your wallets today', now: num(me.calls_today), how: 'Counted by day' });
+    rows.push({ id: 'calls', what: 'Prices Tare looked up for your wallets today', now: num(me.calls_today), how: 'Counted by day' });
     return rows;
   });
   const keptPick = $derived(kept.find((k) => k.id === pickKept) ?? null);
@@ -191,7 +191,7 @@
               {#if w.status !== 'ready'}<span class="muted">{phone.current ? statusLook(w).word : 'Not yet'}</span>
               {:else if costs[w.id] === undefined}<span class="ring" role="img" aria-label="Loading"></span>
               {:else if costs[w.id]?.totals.cost_bps != null}<span class="is-tare">{pct(costs[w.id]!.totals.cost_bps)}</span>
-              {:else}<span class="muted">None priced</span>{/if}
+              {:else}<span class="muted">None checked yet</span>{/if}
             {:else if c.key === 'status'}{@const l = statusLook(w)}<StateChip tone={l.tone} icon={l.icon}>{l.word}</StateChip>
             {/if}
           {/snippet}
@@ -199,7 +199,7 @@
         </Table>
       {:else if tab === 'shares'}
         <Table title="Share links" label="Share links made on this visit" columns={linkCols} rows={shares.made as LinkRow[]} rowKey={(l) => l.token}
-          onselect={(l) => { pickLink = l.token; sheet = true; }} empty="No links made on this visit. Pick a wallet on the right and make one; a link is shown once, when it is made.">
+          onselect={(l) => { pickLink = l.token; sheet = true; }} empty="You have made no links on this visit. Pick a wallet on the right to make one. Copy it then: Tare shows a link only once.">
           {#snippet cell(c, l)}
             {#if c.key === 'name'}<b class="nm">{l.name}</b>
             {:else if c.key === 'token'}{l.token.slice(0, 4)}…{l.token.slice(-4)}
@@ -270,7 +270,7 @@
             <dl class="rows picked"><div class="rows-r"><dt>{keptPick.what}</dt><dd>{keptPick.now}</dd></div></dl>
             <p class="note">{keptPick.how}.</p>
           {/if}
-          <h2 class="slip-t">Yours to take or delete</h2>
+          <h2 class="slip-t">Your data: copy it or delete it</h2>
           <p class="note slip-sub">Only you see it, unless you make a wallet public or share a link.</p>
           <h3 class="bh-t">Take a copy</h3>
           {#if mine.length}
