@@ -296,6 +296,14 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		s.dbFail(w, err)
 		return
 	}
+	// A report made outside this handler (the demo wallet's 6-hourly read)
+	// may have no token yet: give it one, so the person who pastes it can open it.
+	if exists {
+		if _, err := s.DB.Exec(ctx, `update wallets set token = coalesce(token, $2) where id = $1`, id, accounts.NewToken(12)); err != nil {
+			s.dbFail(w, err)
+			return
+		}
+	}
 	if exists && owner != nil && *owner != who.UserID {
 		fail(w, http.StatusForbidden, "private", "This wallet's owner keeps its report private.")
 		return

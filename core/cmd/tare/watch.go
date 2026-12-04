@@ -5,6 +5,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/mide-clp/tare/internal/accounts"
 	"github.com/mide-clp/tare/internal/pipeline"
 )
 
@@ -49,7 +50,7 @@ func watchOnce(ctx context.Context, e *pipeline.Engine) error {
 	if err != nil {
 		return err
 	}
-	if _, err := e.DB.Exec(ctx, `update wallets set viewed_at = now(), max_txs = greatest(max_txs, 5000) where id = $1`, id); err != nil {
+	if _, err := e.DB.Exec(ctx, `update wallets set viewed_at = now(), max_txs = greatest(max_txs, 5000), token = coalesce(token, $2) where id = $1`, id, accounts.NewToken(12)); err != nil {
 		return err
 	}
 	if err := e.Refresh(ctx, id); err != nil {
