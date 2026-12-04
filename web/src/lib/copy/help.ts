@@ -126,6 +126,7 @@ export const HELP = {
 
   /* ---- Profit and loss ---- */
   'Your trades, cut different ways': ['The trades bought and sold in full, split by how long they were held, their size or the time of day, so you can see which kind made or lost money.', 'sold in full'],
+  'Where it went': ['The groups of trades that made or lost the most SOL, largest first. Only groups of 10 trades or more count.', 'sold in full'],
   'First bought': ['When the first buy of this trade landed, in your time zone.', null],
   'Held for': ['From the first buy to the sale of the last of the token.', null],
   'Put in, SOL': ['The SOL that went into the buys of this trade.', null],

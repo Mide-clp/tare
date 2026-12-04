@@ -398,8 +398,20 @@
     {#snippet foot()}{view === 'ready' ? 'Click a row to see that token.' : ''}{/snippet}
   </Table>
 
-  {#if view === 'ready' && trips && trips.totals.closed}
-    <CutTable cuts={trips.cuts} min={trips.min_trades} foot={tzWords} />
+  {#if view === 'ready' && trips}
+    <section class="card where" aria-label="Where it went">
+      <h2 class="where-t">Where it went<HelpMark label="Where it went" kind="figure" /></h2>
+      {#if trips.where?.length}
+        <ul class="where-l">{#each trips.where as f (f.cut + f.cell)}<li>{f.sentence}</li>{/each}</ul>
+      {:else if !trips.totals.closed}
+        <p>{plural(trips.trades, 'trade')}, none sold in full yet, so there is no result to review.{#if costs?.totals?.cost_sol} {trips.trades === 1 ? 'It' : 'They'} cost <Fig>{sol(costs.totals.cost_sol)}</Fig>.{/if}</p>
+        <Button variant="neutral" glyph="arrow-right" href="#/costs">See what it cost</Button>
+      {:else}
+        <p>{plural(trips.totals.closed, 'trade')} bought and sold in full: too few in any group to say where the money went. A group needs {plural(trips.min_trades, 'trade')} before Tare reads anything into it.</p>
+      {/if}
+    </section>
+    <!-- a cut table with every row too few to judge is not shown (review 5, E3) -->
+    {#if trips.cuts.some((c) => c.cells.some((x) => !x.too_few))}<CutTable cuts={trips.cuts} min={trips.min_trades} foot={tzWords} />{/if}
   {/if}
   {#if view === 'ready' && trips}
     <Table title="Each trade, bought to sold" meta={tripMeta} label="Each trade, bought to sold" columns={TRIP_COLS}
@@ -427,5 +439,9 @@
   .pad { padding: 24px; }
   .lg { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; white-space: nowrap; }
   .tok { font-weight: 500; }
+  .where { padding: 20px 24px; margin-top: 16px; }
+  .where-t { margin: 0 0 8px; font: 600 18px/1.3 var(--font-sans); }
+  .where p { margin: 0 0 12px; }
+  .where-l { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
   .tok.mono { font-weight: 400; }
 </style>

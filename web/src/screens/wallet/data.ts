@@ -31,7 +31,8 @@ export type Trip = { mint: string; symbol: string; opened_at: string; closed_at:
 export type OpenTrip = { mint: string; symbol: string; opened_at: string; buys: number; sells: number; bought_sol: number; sold_sol: number; fees_sol: number; tokens: number; value_sol: number | null };
 export type CutCell = { key: string; label: string; trades: number; wins: number; result_sol: number; avg_sol: number; bought_sol: number; cost_known: number; cost_sol: number; cost_share: number | null; too_few: boolean };
 export type Cut = { key: string; label: string; cells: CutCell[] };
-export type Trips = { trades: number; range: Range; cuts: Cut[]; min_trades: number; tz_min: number;
+export type Finding = { cut: string; cell: string; trades: number; result_sol: number; sentence: string };
+export type Trips = { trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; min_trades: number; tz_min: number;
   totals: { closed: number; wins: number; result_sol: number; cost_known: number; cost_sol: number; result_known: number; before_costs_sol: number; open: number; unknown: number; unknown_trades: number };
   closed: Trip[]; open: OpenTrip[]; unknown: { mint: string; symbol: string; reason: string; trades: number }[] };
 /** The hour cut is in the reader's time zone (tz: minutes east of UTC). */

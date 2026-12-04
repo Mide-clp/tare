@@ -181,3 +181,85 @@ func solWords(v float64) string {
 	}
 	return s
 }
+
+// Finding is one line of "where it went" (T4): a cut's cell that moved the
+// most SOL, as a plain sentence with its count.
+type Finding struct {
+	Cut       string  `json:"cut"`
+	Cell      string  `json:"cell"`
+	Trades    int     `json:"trades"`
+	ResultSOL float64 `json:"result_sol"`
+	Sentence  string  `json:"sentence"` // "Trades held under 2 minutes: 41 trades, lost 0.38 SOL."
+}
+
+// cutNoun words a cell as the trades it holds.
+func cutNoun(cut, cell, label string) string {
+	switch cut {
+	case "hold":
+		if cell == "over_4h" {
+			return "Trades held longer than 4 hours"
+		}
+		return "Trades held " + lower(label)
+	case "size":
+		if len(label) > 6 && label[:6] == "Under " {
+			return "Trades under " + label[6:]
+		}
+		if label == "Every size" {
+			return "Trades of every size"
+		}
+		return "Trades of " + label
+	case "hour":
+		return "Trades opened at " + lower(label)
+	}
+	return label
+}
+
+func lower(s string) string {
+	if s == "" {
+		return s
+	}
+	b := []byte(s)
+	if b[0] >= 'A' && b[0] <= 'Z' {
+		b[0] += 'a' - 'A'
+	}
+	return string(b)
+}
+
+// WhereItWent picks up to n findings: the cells with at least MinTrades
+// trades, largest result by absolute SOL first, one per cut and cell; no
+// AI, only this rule.
+func WhereItWent(cuts []Cut, n int) []Finding {
+	var all []Finding
+	for _, c := range cuts {
+		for _, x := range c.Cells {
+			if x.TooFew || x.Trades == 0 || x.ResultSOL == 0 {
+				continue
+			}
+			verb := "lost"
+			if x.ResultSOL > 0 {
+				verb = "made"
+			}
+			all = append(all, Finding{Cut: c.Key, Cell: x.Key, Trades: x.Trades, ResultSOL: x.ResultSOL,
+				Sentence: fmt.Sprintf("%s: %d trades, %s %s SOL.", cutNoun(c.Key, x.Key, x.Label), x.Trades, verb, solFig(math.Abs(x.ResultSOL)))})
+		}
+	}
+	sort.SliceStable(all, func(i, j int) bool { return math.Abs(all[i].ResultSOL) > math.Abs(all[j].ResultSOL) })
+	if len(all) > n {
+		all = all[:n]
+	}
+	return all
+}
+
+// solFig is the number rule for SOL in a sentence: 2 decimals from 1, 3
+// below 1, "under 0.001" below that.
+func solFig(v float64) string {
+	switch {
+	case v >= 1000:
+		return fmt.Sprintf("%.0f", v)
+	case v >= 1:
+		return fmt.Sprintf("%.2f", v)
+	case v >= 0.001:
+		return fmt.Sprintf("%.3f", v)
+	}
+	return "under 0.001"
+}

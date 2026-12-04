@@ -195,3 +195,28 @@ func TestCutByHour(t *testing.T) {
 		t.Fatalf("utc %+v", c.Cells)
 	}
 }
+
+// T4: the largest cells by absolute SOL, never one under MinTrades.
+func TestWhereItWent(t *testing.T) {
+	var ts []Trip
+	for i := 0; i < 12; i++ {
+		ts = append(ts, trip(1, 0.5, -0.2, nil, t0)) // quick and small: lost 2.4
+	}
+	for i := 0; i < 11; i++ {
+		ts = append(ts, trip(300, 3, 0.1, nil, t0)) // long and big: made 1.1
+	}
+	ts = append(ts, trip(60, 9, -50, nil, t0)) // one huge loss: never a finding alone
+	cuts := []Cut{ByHold(ts), BySize(ts)}
+	f := WhereItWent(cuts, 3)
+	if len(f) != 3 || f[0].Sentence != "Trades of 3 SOL and over: 12 trades, lost 48.90 SOL." || f[1].Sentence != "Trades held under 2 minutes: 12 trades, lost 2.40 SOL." {
+		t.Fatalf("%+v", f)
+	}
+	for _, x := range f {
+		if x.Trades < MinTrades {
+			t.Fatalf("too few: %+v", x)
+		}
+	}
+	if len(WhereItWent([]Cut{ByHold(ts[:3])}, 3)) != 0 {
+		t.Fatal("a light wallet has no findings")
+	}
+}
