@@ -134,8 +134,8 @@ export function price(v: number | null | undefined): string {
 
 /** Share of the cost from size alone, as words for the lede. */
 export function shareWords(share: number): string {
-  return share > 0.85 ? 'Nearly all' : share > 0.7 ? 'About three quarters' : share > 0.58 ? 'About two thirds' : share > 0.45 ? 'About half'
-    : share > 0.3 ? 'About a third' : 'A small part';
+  return share > 0.85 ? 'Nearly all' : share > 0.7 ? 'About three quarters' : share > 0.58 ? 'About two thirds' : share > 0.47 ? 'About half'
+    : share > 0.4 ? 'Almost half' : share > 0.28 ? 'About a third' : share > 0.2 ? 'About a quarter' : 'A small part';
 }
 
 /**

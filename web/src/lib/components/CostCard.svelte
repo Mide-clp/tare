@@ -318,7 +318,7 @@
   .bd-l { margin: 6px 0 0; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); }
   .bd-m { margin: 8px 0 0; font-size: 13px; color: var(--fg-muted); }
   .sum { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid var(--border-subtle); font-size: var(--text-small); font-variant-numeric: tabular-nums; text-align: right; }
-  .total-sum { margin: 6px 0 0; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
+  .total-sum { flex-basis: 100%; margin: -10px 0 0; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
   .sums { display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
   .favour { grid-area: favour; margin: 10px 0 0; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); }
   .read { grid-area: read; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
@@ -351,6 +351,7 @@
     .cost { grid-template-columns: minmax(0, 1fr); grid-template-areas: "read" "legend" "favour" "bar" "act" "bd" "foot"; }
     .bd { grid-template-columns: minmax(0, 1fr); }
     .read { display: block; }
+    .total-sum { margin-top: 4px; }
     .sub { margin-top: 10px; }
     .legend { flex-direction: column; gap: 8px; }
     .act { margin: 16px 0 0; width: 100%; }
