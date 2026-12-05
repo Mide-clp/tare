@@ -306,7 +306,9 @@ func WhereItWent(cuts []Cut, n int) []Finding {
 		}
 		for _, x := range c.Cells {
 			// a token of unknown age says nothing about age: no finding
-			if x.TooFew || x.Trades == 0 || x.ResultSOL == 0 || (c.Key == "age" && x.Key == "unknown") {
+			if x.TooFew || x.Trades == 0 || x.ResultSOL == 0 || (c.Key == "age" && x.Key == "unknown") ||
+				// a group holding every buy has nothing to be compared with: no finding
+				x.Trades == total {
 				continue
 			}
 			verb := "lost"

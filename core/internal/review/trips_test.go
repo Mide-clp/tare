@@ -328,3 +328,13 @@ func TestCutByAge(t *testing.T) {
 		t.Fatalf("cells %v", got)
 	}
 }
+
+func TestNoFindingForEveryBuy(t *testing.T) {
+	var trips []Trip
+	for i := 0; i < 15; i++ {
+		trips = append(trips, Trip{App: "Pump.fun app", BoughtSOL: 1, ResultSOL: -0.1})
+	}
+	if f := WhereItWent([]Cut{ByApp(trips)}, 3); len(f) != 0 {
+		t.Fatalf("a group of every buy made a finding: %+v", f)
+	}
+}
