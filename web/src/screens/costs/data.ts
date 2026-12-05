@@ -26,7 +26,7 @@ export const periodWords = (p: Period) => (p === 'day' ? 'in the last day' : p =
 const q = (...parts: string[]) => { const s = parts.filter(Boolean).join('&'); return s ? `?${s}` : ''; };
 
 export const getCosts = (id: string, group: Tab, range: string, signal?: AbortSignal) =>
-  api.get<Costs>(`/api/wallets/${seg(id)}/costs${q(group === 'all' ? '' : `group=${group}`, range)}`, { signal });
+  api.get<Costs>(`/api/wallets/${seg(id)}/costs${q(group === 'all' ? '' : group === 'hour' ? `group=hour&tz=${-new Date().getTimezoneOffset()}` : `group=${group}`, range)}`, { signal });
 
 /** Every swap in the range, newest first, read in pages of 500. */
 export async function getAllSwaps(id: string, range: string, signal?: AbortSignal): Promise<{ rows: Swap[]; total: number }> {
@@ -97,14 +97,13 @@ export const unescape = (v: string) => v.replace(/&(amp|lt|gt|quot|#39);/g, (m) 
 export const sideWord = (x: { side: string }) => (x.side === 'buy' ? 'Buy' : 'Sell');
 /** The By exchange group key, as the API names it (its key for no exchange is "Unknown venue"; groupLabel words it). */
 export const venueOf = (x: Swap) => x.venue || 'Unknown venue';
-export const hourOf = (x: Swap) => `${String(new Date(x.at).getUTCHours()).padStart(2, '0')}:00`;
+/** the hour a trade landed, in the reader's own time zone (HANDOFF 5 Dec, E5), as the API's hour groups key it */
+export const hourOf = (x: Swap) => `${String(new Date(x.at).getHours()).padStart(2, '0')}:00`;
 export const exchangeOf = (x: Swap) => x.route_label || x.venue || 'Exchange not known';
 /** T3 (HANDOFF 5 Dec, redraw item 5): the trading app a trade paid a fee to, or "Direct or unknown". */
 export const DIRECT = 'Direct or unknown';
 export const DIRECT_HOVER = 'Tare found no fee to a trading app it knows. The trade went straight to the pool, or through an app Tare does not recognise.';
 export const appOf = (x: Swap) => x.app || DIRECT;
-/** the trade detail's kicker part: "through Pump.fun app" or "Direct or unknown app" */
-export const throughWords = (x: Swap) => (x.app ? `through ${x.app}` : 'Direct or unknown app');
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "30 Nov 13:17", in the reader's own time zone. */
@@ -149,4 +148,3 @@ export function weigh(x: Swap): { gross: number; net: number; unit: string } | n
 }
 
 /** Decimals for an amount that may be a token count in the millions or a few SOL: none from 1000 up. */
-export const amountD = (v: number | null | undefined) => (v == null ? 2 : Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 1 ? 4 : dFor(v, 4));

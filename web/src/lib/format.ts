@@ -62,6 +62,15 @@ export function partWords(x: number | null | undefined, d: number): string {
   if (x !== 0 && Math.abs(x) < 10 ** -d / 2) return `under ${num(10 ** -d, d)}`;
   return num(x, d);
 }
+/** One count of decimals for a list of SOL figures, from its largest (HANDOFF 5 Dec, B1; the prototype's fmt.dec). */
+export const listD = (xs: (number | null | undefined)[]): number => solD(Math.max(0, ...xs.map((v) => Math.abs(v ?? 0))));
+/** A SOL figure in such a list: at the list's decimals, "under 0.001 SOL" (or under the smallest it can show). */
+export function solIn(x: number | null | undefined, d: number): string {
+  if (x == null || Number.isNaN(x)) return '';
+  if (x === 0) return `0${THIN}SOL`;
+  if (Math.abs(x) < 0.001) return `under 0.001${THIN}SOL`;
+  return `${partWords(x, d)}${THIN}SOL`;
+}
 /** Dollars by size: "$1.2 million" from a million, whole dollars from 100, cents under 100; usd(x, d) for exact. */
 export function usd(x: number | null | undefined, d?: number): string {
   if (x == null || Number.isNaN(x)) return '';

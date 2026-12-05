@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/mide-clp/tare/internal/limits"
@@ -195,6 +196,15 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 		s.dbFail(w, err)
 		return
 	}
+	// a day starts at midnight in the reader's time zone (HANDOFF 5 Dec, E5): tz is minutes east of UTC
+	tz, _ := strconv.Atoi(q.Get("tz"))
+	if tz < -14*60 || tz > 14*60 {
+		tz = 0
+	}
+	loc := time.FixedZone("", tz*60)
+	for i := range closes {
+		closes[i].At = closes[i].At.In(loc)
+	}
 	readings, breaks := limits.Read(body.Set, trades, closes)
 	can, why := s.limitsAccess(wl)
 	ok(w, map[string]any{
@@ -204,7 +214,7 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 		"bounds": map[string]any{"max_sol": limits.MaxSOL, "max_pct": limits.MaxPct},
 		"note": "Every trade over the dates read is weighed against the limits in force now. value is the most any trade reached: its size in SOL; " +
 			"its size as a percent of its pool's money, from the pool's size as CoinGecko last gave it, only for trades within 7 days of when that size was read; its price impact in percent, from the trades Tare checked; " +
-			"and the most lost in one UTC day on tokens sold in full, after slippage, fees and tips. A value at the limit is inside it. " +
+			"and the most lost in one day (midnight to midnight in the reader's time zone) on tokens sold in full, after slippage, fees and tips. A value at the limit is inside it. " +
 			"A daily loss break is the sell that took the day past the limit, with the whole day's loss. Nothing is ever blocked.",
 	})
 }

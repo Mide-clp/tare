@@ -43,7 +43,7 @@
   import NoTrades from './start/NoTrades.svelte';
   import {
     FEE_LINES, LINE_WORDS, PRICE_SOURCE, PART_ORDER, csvHref, dFor, getAllSwaps, getCosts, getSwap, hourOf, periodWords, rangeQuery, shareWords,
-    sideWord, symbolOf, venueOf, when, exchangeOf, appOf, throughWords, DIRECT_HOVER, price, unescape, type Costs, type Group, type Swap, type SwapDetail, type Tab,
+    sideWord, symbolOf, venueOf, when, exchangeOf, appOf, DIRECT_HOVER, price, unescape, type Costs, type Group, type Swap, type SwapDetail, type Tab,
   } from './costs/data';
   import './costs/costs.css';
   import { getPlanPick, pickHref, type PlanPick } from './planner/pick';
@@ -284,7 +284,7 @@
   /** "from 3 Nov to 3 Dec", or "on 3 Dec" for one day (the lede, HANDOFF 5 Dec cost terms) */
   const ledeDates = (from: string, to: string) => { const a = dayMonth(from), c = dayMonth(to); return a === c ? `on ${a}` : `from ${a} to ${c}`; };
   const kicker = $derived([wallet ? walletName(wallet) : null, costs ? rangeWords(costs.range.from, costs.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
-  const panelKind = $derived(sel ? `${when(sel.at)} · ${exchangeOf(sel)} · ${throughWords(sel)}` : costs && !empty && !isReading && t?.priced ? rangeWords(costs.range.from, costs.range.to) : 'Trade details');
+  const panelKind = $derived(sel ? `${when(sel.at)} ${zoneWords} · ${exchangeOf(sel)}` : costs && !empty && !isReading && t?.priced ? rangeWords(costs.range.from, costs.range.to) : 'Trade details');
   /** What Plan a trade reads as the token: the symbol when it has one, else the token's address. */
   const tokenParam = (x: Swap) => (x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
   // Trades not priced for a reason the user can act on or should know (product review 3, A1 and A2)
@@ -570,7 +570,7 @@
     {/snippet}
     {#snippet caption()}
       {#if first}Dots appear as each trade is checked.
-      {:else if tab === 'hour'}Hours are in your time zone ({zoneWords}). Each dot is what a typical trade in that hour cost. The dashed line is the typical trade overall. <CoinGeckoAttribution variant="compact" />
+      {:else if tab === 'hour'}Hours are in your time zone ({zoneWords}), in clock order. Each dot is what a typical trade in that hour cost. The dashed line is the typical trade overall. <CoinGeckoAttribution variant="compact" />
       {:else if tab !== 'all'}Most costly first. Each dot is what a typical trade in that group cost. The dashed line is the typical trade overall. Click a row to see its trades. <CoinGeckoAttribution variant="compact" />
       {:else if close && sel}Other people's trades in the same pool, 5 minutes either side. The dashed line is the market price{#if detail?.arrival?.gap_s != null}, from a trade <Fig value={detail.arrival.gap_s} d={0} unit={detail.arrival.gap_s === 1 ? 'second' : 'seconds'} /> before yours{/if}. <CoinGeckoAttribution variant="compact" />
       {:else if isReading}Dots appear as each trade is checked.

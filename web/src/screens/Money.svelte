@@ -26,7 +26,7 @@
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { MINUS, dayMonth, num, plural, signed, solD, THIN, walletName } from '../lib/format';
-  import { getTrips, heldWords, localClock, periodQuery, resultSplit, screenKey, stillReading, type Trip, type Trips } from './wallet/data';
+  import { getTrips, heldWords, localClock, periodQuery, resultSplit, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
 
   // ---- data: the review's own source ----------------------------------------------------------------------------
   let live = $state<Wallet | null>(null);
@@ -179,8 +179,8 @@
       <h3 class="p-t">Sold {r.label}</h3>
       <p class="muted p-s">{num(r.bought_sol, 2)}{THIN}SOL put in, held {heldWords(r.hold_s)}</p>
       <dl class="rows">
-        <dt>Bought</dt><dd>{localClock(r.opened_at)}</dd>
-        <dt>Sold</dt><dd>{localClock(r.closed_at)}</dd>
+        <dt>Bought</dt><dd>{localClock(r.opened_at)} {zoneName()}</dd>
+        <dt>Sold</dt><dd>{localClock(r.closed_at)} {zoneName()}</dd>
         {#if r.cost_sol != null}<dt>From the price change</dt><dd>{sgn(r.result_sol + r.cost_sol, 3)}{THIN}SOL</dd>
           <dt>Slippage, fees and tips</dt><dd class="is-tare">{sgn(-r.cost_sol, 3)}{THIN}SOL</dd>{/if}
         <dt class="tot">Made or lost on it</dt><dd class="tot"><Result value={r.result_sol} none="" /></dd>

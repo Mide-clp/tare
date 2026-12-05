@@ -25,8 +25,8 @@ export type Limits = {
   bounds: { max_sol: number; max_pct: number }; note: string;
 };
 
-const withQ = (path: string, q: string) => (q ? `${path}?${q}` : path);
-export const getLimits = (id: string, q = '', signal?: AbortSignal) => api.get<Limits>(withQ(`/api/wallets/${seg(id)}/limits`, q), { signal });
+const withQ = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
+export const getLimits = (id: string, q = '', signal?: AbortSignal) => api.get<Limits>(withQ(`/api/wallets/${seg(id)}/limits?tz=${-new Date().getTimezoneOffset()}`, q), { signal });
 export const putLimits = (id: string, set: LimitSet, q = '') => api.put<Limits>(withQ(`/api/wallets/${seg(id)}/limits`, q), set);
 
 export const KEYS: Key[] = ['largest_trade', 'pool_share', 'daily_loss', 'price_impact'];
@@ -37,7 +37,7 @@ export const UNIT: Record<Key, 'SOL' | '%'> = { largest_trade: 'SOL', pool_share
 export const SAYS: Record<Key, string> = {
   largest_trade: 'No single trade bigger than this.',
   pool_share: 'No trade that takes more than this share of a pool’s money.',
-  daily_loss: 'Stop for the day once this much is lost on tokens sold in full. The day starts at 00:00 UTC.',
+  daily_loss: 'Stop for the day once this much is lost on tokens sold in full. The day starts at midnight, your time.',
   price_impact: 'The most price impact one trade may have.',
 };
 

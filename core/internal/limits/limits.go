@@ -17,7 +17,7 @@ import (
 type Set struct {
 	MaxTradeSOL  float64 `json:"max_trade_sol"`  // the largest single trade, SOL
 	MaxPoolPct   float64 `json:"max_pool_pct"`   // the largest share of a pool one trade may be, percent
-	DailyLossSOL float64 `json:"daily_loss_sol"` // the most lost in one UTC day on tokens sold in full, SOL
+	DailyLossSOL float64 `json:"daily_loss_sol"` // the most lost in one day (the reader's) on tokens sold in full, SOL
 	MaxImpactPct float64 `json:"max_impact_pct"` // the most price impact one trade may have, percent
 }
 
@@ -152,7 +152,7 @@ type Reading struct {
 	At        *time.Time `json:"at"`
 	Mint      *string    `json:"mint"`
 	Symbol    *string    `json:"symbol"`
-	// Day is the worst day (daily loss only), YYYY-MM-DD in UTC.
+	// Day is the worst day (daily loss only), YYYY-MM-DD in the sales' zone.
 	Day string `json:"day,omitempty"`
 	// Counted is how many trades (days, for daily loss) Value is worked from.
 	Counted int `json:"counted"`
@@ -241,8 +241,9 @@ func keyOrder(k string) int {
 	return len(Keys)
 }
 
-// readDays adds up what the tokens sold in full made or lost by the UTC day
-// they were sold, in order: the worst day is the daily loss reading, and a
+// readDays adds up what the tokens sold in full made or lost by the day
+// they were sold, in the zone each sale's time carries (the API puts them in
+// the reader's time zone, HANDOFF 5 Dec E5; UTC when it does not), in order: the worst day is the daily loss reading, and a
 // day that lost past the limit is a break at the sell that took it past.
 func readDays(s Set, r *Reading, closes []Close, trades []Trade, breaks *[]Break) {
 	cs := append([]Close{}, closes...)
@@ -259,7 +260,7 @@ func readDays(s Set, r *Reading, closes []Close, trades []Trade, breaks *[]Break
 	var order []string
 	for i := range cs {
 		c := cs[i]
-		k := c.At.UTC().Format("2006-01-02")
+		k := c.At.Format("2006-01-02")
 		d, found := days[k]
 		if !found {
 			d = &day{}

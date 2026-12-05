@@ -5,7 +5,7 @@
   Reads GET /api/wallets/{id}/swaps/{sig}; until it answers, the row's own figures show with rings for the rest.
 -->
 <script lang="ts">
-  import { partsAt, partWords, pct, solD } from '../../lib/format';
+  import { listD, partsAt, partWords, pct, solD, solIn } from '../../lib/format';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import CostBar from '../../lib/components/CostBar.svelte';
   import Disclosure from '../../lib/components/Disclosure.svelte';
@@ -14,7 +14,7 @@
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import { num, plural, short, sol, usd, THIN } from '../../lib/format';
   import { session } from '../../lib/session.svelte';
-  import { FEE_WORDS, PART_HELP, PART_WORDS, SURE, amountD, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
+  import { DIRECT_HOVER, FEE_WORDS, PART_HELP, PART_WORDS, SURE, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
 
   let { swap, detail, error = null, onclose: onmoment, canPlan = true }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void; canPlan?: boolean } = $props();
   const x = $derived(detail?.swap ?? swap);
@@ -56,7 +56,7 @@
     <Disclosure summary="Fees and tips, line by line">
       <dl class="rows">
         {#each detail.fees as f (f.kind)}
-          <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}<HelpMark label={FEE_WORDS[f.kind] ?? f.kind} kind="figure" />{#if f.source}<span class="src">{f.source}</span>{/if}</dt><dd>{#if f.sol}<Fig>{sol(f.sol)}</Fig>{#if solUsd}<span class="muted">, {f.sol * solUsd < 0.005 ? 'under $0.01' : usd(f.sol * solUsd, 2)}</span>{/if}{:else}<span class="muted">none</span>{/if}</dd></div>
+          <div class="rows-r"><dt>{FEE_WORDS[f.kind] ?? f.kind}<HelpMark label={FEE_WORDS[f.kind] ?? f.kind} kind="figure" />{#if f.source}<span class="src">{f.source}</span>{/if}</dt><dd>{#if f.sol}<Fig>{solIn(f.sol, listD(detail.fees.map((g) => g.sol)))}</Fig>{#if solUsd}<span class="muted">, {f.sol * solUsd < 0.005 ? 'under $0.01' : usd(f.sol * solUsd, 2)}</span>{/if}{:else}<span class="muted">none</span>{/if}</dd></div>
         {/each}
       </dl>
       <p class="note">{detail.pool_fee_note}</p>
@@ -72,6 +72,8 @@
       {#if x.status === 'left_out'}<StateChip tone="muted">{x.left_out_reason === 'call_budget' ? 'Not checked yet' : x.left_out_reason === 'too_small' ? 'Too small to check' : 'Could not be checked'}</StateChip>{/if}
     </h2>
     {#if x.size_sol != null}<p class="slip-sub">{x.size_sol < 0.01 ? 'under 0.01 SOL' : `${num(x.size_sol, 2)} SOL`}</p>{/if}
+    <!-- the trading app in its own place, never in the exchange's line (HANDOFF 5 Dec, E4) -->
+    <p class="slip-sub" title={x.app ? undefined : DIRECT_HOVER}>{x.app ? `Through ${x.app}` : 'Direct or unknown app'}</p>
   </header>
 
   {#if error}
@@ -89,7 +91,7 @@
     <p class="note">Tare is still getting this pool's prices. This trade's cost shows when they arrive.</p>
   {:else}
     <div class="gtn">
-      <div class="gtn-r"><span class="gtn-l">You got<HelpMark label="You got" kind="figure" /></span>{#if w}<Fig value={w.net} d={amountD(w.net)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
+      <div class="gtn-r"><span class="gtn-l">You got<HelpMark label="You got" kind="figure" /></span>{#if w}<Fig value={w.net} d={solD(w.net)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
       <div class="gtn-r gtn-t"><span class="gtn-l">Cost<HelpMark label="Cost" kind="figure" /></span><Fig value={x.cost_sol} {d} unit="SOL" /></div>
       <div class="gtn-r gtn-n"><span class="gtn-l">Of the trade<HelpMark label="Of the trade" kind="figure" /></span><span class="fig">{pct(x.cost_bps)}</span></div>
     </div>

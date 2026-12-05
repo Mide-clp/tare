@@ -2,6 +2,7 @@
  * Check a token's data: GET /api/token-check/{mint} (core/internal/api/tokencheck.go, core/internal/tokencheck).
  * Every sentence comes from the API in the product's words; this file only names shapes, tones and glyphs.
  */
+import { zoneName } from '../wallet/data';
 import { api, ApiError, seg } from '../../lib/api';
 import type { IconName } from '../../lib/components/Icon.svelte';
 
@@ -47,10 +48,10 @@ export const VERDICT: Record<Report['verdict'] | 'pending', { tone: Tone; icon: 
 /** The order of the result words, worst first (the panel's counts, the reasons). */
 export const ORDER: Result[] = ['failed', 'warning', 'passed', 'not_known'];
 
-/** "3 Dec 2026, 09:13 UTC" */
+/** "3 Dec 2026, 10:13 UTC+1": in the reader's time zone, named (HANDOFF 5 Dec, E5) */
 export function checkedWords(iso: string): string {
   const d = new Date(iso);
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`;
+  return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())} ${zoneName()}`;
 }

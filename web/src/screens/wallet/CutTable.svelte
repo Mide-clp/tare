@@ -9,11 +9,11 @@
   import { num, pct, plural } from '../../lib/format';
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import Result from './Result.svelte';
-  import type { Cut } from './data';
+  import { zoneName, type Cut } from './data';
 
   let { cuts, min = 10, tz = '', total = 0, whose = 'This wallet’s' }: { cuts: Cut[]; min?: number; tz?: string; total?: number; whose?: string } = $props();
   /** one line per split (HANDOFF 5 Dec) */
-  const ABOUT: Record<string, string> = { hold: 'From each buy to the sale of the last of it.', size: 'Four bands cut from this wallet’s own buys, so each holds about a quarter of them.', hour: 'When each buy was made.', age: 'How old the token was when it was bought, from its first pool Tare knows.', app: 'The trading app each buy paid a fee to. Direct or unknown: no fee to an app Tare knows.' };
+  const ABOUT: Record<string, string> = { hold: 'From each buy to the sale of the last of it.', size: 'Four bands cut from this wallet’s own buys, so each holds about a quarter of them.', hour: `When each buy was made, in your time zone (${zoneName()}).`, age: 'How old the token was when it was bought, from its first pool Tare knows.', app: 'The trading app each buy paid a fee to. Direct or unknown: no fee to an app Tare knows.' };
 
   let key = $state('hold');
   const cut = $derived(cuts.find((c) => c.key === key) ?? cuts[0]);
@@ -69,7 +69,7 @@
         {/each}
       </tbody>
     </table>
-    <p class="note">The rows add up to the {plural(total, 'buy')} sold. A row under {min} buys shows its count only. {ABOUT[cut.key] ?? ''}{cut.key === 'hour' && tz ? ` ${tz}` : ''}</p>
+    <p class="note">The rows add up to the {plural(total, 'buy')} sold. A row under {min} buys shows its count only. {ABOUT[cut.key] ?? ''}</p>
   </section>
 {/if}
 

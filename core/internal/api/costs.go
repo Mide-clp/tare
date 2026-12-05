@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -560,7 +561,13 @@ func (s *Server) costs(w http.ResponseWriter, r *http.Request) {
 	case "venue":
 		groups = groupBy(rows, venueOf)
 	case "hour":
-		groups = groupBy(rows, func(x SwapRow) string { return fmt.Sprintf("%02d:00", x.At.UTC().Hour()) })
+		// in the reader's time zone (HANDOFF 5 Dec, E5): tz is minutes east of UTC, as the browser knows it
+		tz, _ := strconv.Atoi(r.URL.Query().Get("tz"))
+		if tz < -14*60 || tz > 14*60 {
+			tz = 0
+		}
+		loc := time.FixedZone("", tz*60)
+		groups = groupBy(rows, func(x SwapRow) string { return fmt.Sprintf("%02d:00", x.At.In(loc).Hour()) })
 		sort.Slice(groups, func(i, j int) bool { return groups[i].Key < groups[j].Key })
 	}
 	if groups != nil && r.URL.Query().Get("group") != "hour" {

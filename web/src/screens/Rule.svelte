@@ -23,7 +23,7 @@
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { MINUS, dayMonth, num, plural, THIN, walletName } from '../lib/format';
-  import { getTrips, heldWords, localClock, periodQuery, screenKey, stillReading, type Trip, type Trips } from './wallet/data';
+  import { getTrips, heldWords, localClock, periodQuery, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
 
   // ---- data: the review's own source ----------------------------------------------------------------------------
   let live = $state<Wallet | null>(null);
@@ -123,7 +123,7 @@
     {:else if pickedRow}
       {@const x = pickedRow}
       <h3 class="p-t">Buy of {x.label}</h3>
-      <p class="muted p-s">{localClock(x.opened_at)}, {num(x.bought_sol, 2)}{THIN}SOL. {you ? 'You' : 'It'} held it {heldWords(x.hold_s)}.</p>
+      <p class="muted p-s">{localClock(x.opened_at)} {zoneName()}, {num(x.bought_sol, 2)}{THIN}SOL. {you ? 'You' : 'It'} held it {heldWords(x.hold_s)}.</p>
       <dl class="rows">
         <dt>{YOU} made or lost</dt><dd><Result value={x.result_sol} none="" /></dd>
         <dt>Selling at {hold} hours would have</dt><dd><Result value={x.rule} none="" /></dd>

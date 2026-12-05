@@ -3,6 +3,7 @@
  * and the two checks of one report against CoinGecko (GET /api/wallets/{id}/cross-check, cross.go; GET
  * /api/wallets/{id}/pnl-check, pnl.go). Users never see call counts, credits, hosts or versions: those are on Admin.
  */
+import { zoneName } from '../wallet/data';
 export type Source = { name: string; kind: 'coingecko' | 'rpc' | string; provides: string; last_read: string | null; ok: boolean };
 export type Sources = {
   sources: Source[];
@@ -43,13 +44,14 @@ export const kindOf = (k: string) => KIND[k] ?? { what: 'Data', icon: 'database'
 /** A source's name in running text: "CoinGecko API" reads as "CoinGecko". */
 export const plainName = (n: string) => n.replace(/\s+API$/i, '');
 
-/** When something was last read: "16:31 UTC" today, else "3 December 2026, 16:31 UTC". */
+/** When something was last read, in the reader's time zone, named (HANDOFF 5 Dec, E5): "17:31 UTC+1" today, else
+ *  "3 December 2026, 17:31 UTC+1". */
 export function readAt(iso: string | null | undefined): string {
   if (!iso) return 'Not read yet';
   const d = new Date(iso), now = new Date();
-  const hm = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
-  const same = d.getUTCFullYear() === now.getUTCFullYear() && d.getUTCMonth() === now.getUTCMonth() && d.getUTCDate() === now.getUTCDate();
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} ${zoneName()}`;
+  const same = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
   if (same) return hm;
   const M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  return `${d.getUTCDate()} ${M[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${hm}`;
+  return `${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()}, ${hm}`;
 }

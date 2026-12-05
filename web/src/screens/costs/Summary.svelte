@@ -4,7 +4,8 @@
   Reads costs.totals, grades, left_out_by_reason and priced_back_to.
 -->
 <script lang="ts">
-  import { partsAt, partWords, solD, THIN } from '../../lib/format';
+  import { listD, partsAt, partWords, solD, solIn, THIN } from '../../lib/format';
+  import { zoneName } from '../wallet/data';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import Disclosure from '../../lib/components/Disclosure.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
@@ -95,7 +96,7 @@
     <Disclosure summary={`The ${failedRows.length === 1 ? 'failed transaction' : `${num(failedRows.length)} failed transactions`}`}>
       <dl class="rows">
         {#each failedRows as f (f.signature)}
-          <div class="rows-r"><dt>{when(f.at)} UTC<span class="src">{f.tried}. {f.why}</span></dt><dd><Fig value={f.fee_sol} d={6} unit="SOL" />{#if f.fee_usd != null}<span class="muted">, {usd(f.fee_usd)}</span>{/if}</dd></div>
+          <div class="rows-r"><dt>{when(f.at)} {zoneName()}<span class="src">{f.tried}. {f.why}</span></dt><dd><Fig>{solIn(f.fee_sol, listD(failedRows.map((x) => x.fee_sol)))}</Fig>{#if f.fee_usd != null}<span class="muted">, {usd(f.fee_usd)}</span>{/if}</dd></div>
         {/each}
       </dl>
       <p class="note">No trade happened, but each paid its fees. Read from Solana.</p>
