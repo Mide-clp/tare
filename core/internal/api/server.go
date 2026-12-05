@@ -482,7 +482,7 @@ func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
 		"trade": trade, "cost_sol": fullCost, "next": next,
 		"wallet": wl.Token, "label": wl.Label, "swaps": swaps, "swaps_priced": priced, "swaps_left_out": left, "share_grade_a": share,
 		"txs_read": wl.TxsRead, "window_from": wl.WindowFrom, "window_to": wl.WindowTo,
-		"practice_mode": st["practice"], "stopped": st["stopped"],
+		"stopped": st["stopped"],
 	})
 }
 

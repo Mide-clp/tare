@@ -51,7 +51,7 @@
   // ---- live figures --------------------------------------------------------------------------------------------------
   type GuideLive = {
     wallet: string; label: string | null; swaps: number; swaps_priced: number; swaps_left_out: number; share_grade_a: number | null;
-    txs_read: number; window_from: string | null; window_to: string | null; stopped: boolean; practice_mode: boolean;
+    txs_read: number; window_from: string | null; window_to: string | null; stopped: boolean;
   };
   type SwapRow = Trade & { status: string; impact_timing_joined: boolean };
   type Costs = { totals: { cost_sol: number; swaps: number; impact_sol: number; timing_sol: number; impact_timing_joined_sol: number } | null; range?: { from: string; to: string } };
