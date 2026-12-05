@@ -78,6 +78,12 @@ func (s *Server) exitTrades(ctx context.Context, wl Wallet, mint string) (map[st
 // exitTokens matches each token's plan (the example on the sample) to its
 // trades.
 func (s *Server) exitTokens(ctx context.Context, wl Wallet, mint string) ([]exitToken, error) {
+	return s.exitTokensOf(ctx, wl, mint, mint == "")
+}
+
+// exitTokensOf is exitTokens; trim keeps the list to exitsListMax tokens
+// (every token with a plan stays).
+func (s *Server) exitTokensOf(ctx context.Context, wl Wallet, mint string, trim bool) ([]exitToken, error) {
 	by, sym, err := s.exitTrades(ctx, wl, mint)
 	if err != nil {
 		return nil, err
@@ -119,7 +125,7 @@ func (s *Server) exitTokens(ctx context.Context, wl Wallet, mint string) ([]exit
 		}
 		return out[i].last.After(out[j].last)
 	})
-	if mint == "" {
+	if trim {
 		keep := out[:0]
 		for _, x := range out {
 			if len(keep) < exitsListMax || (x.Plan != nil && !wl.Demo) {

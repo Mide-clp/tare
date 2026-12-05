@@ -117,6 +117,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("PUT /api/wallets/{id}/exits/{mint}", s.exitsPut)
 	m.HandleFunc("GET /api/wallets/{id}/limits", s.limitsGet)
 	m.HandleFunc("PUT /api/wallets/{id}/limits", s.limitsPut)
+	m.HandleFunc("GET /api/wallets/{id}/ready", s.ready)
 	m.HandleFunc("GET /r/{code}", s.sharePage)
 	m.HandleFunc("GET /r/{code}/card.png", s.shareCard)
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
