@@ -2,9 +2,9 @@
   Where the data comes from (#/sources?tab=checks&pick=), HANDOFF sections 3 and 5; prototype js/screens/sources.js;
   frame FR24. Every price comes from CoinGecko, every trade from the wallet's own record on Solana, and the report in
   view is checked against CoinGecko's own records. Users never see call counts, credits, hosts or versions here.
-  Reads GET /api/sources (sources[] name, kind, provides, last_read, ok; cross_check, pnl_check; data_label) and, for
+  Reads GET /api/sources (sources[] name, kind, provides, last_read, ok; cross_check, pnl_check) and, for
   the report in view, GET /api/wallets/{id}/cross-check and GET /api/wallets/{id}/pnl-check.
-  States: loading, ready, a source not answering, a check not run (pending, not in the recording, unavailable), no
+  States: loading, ready, running late, a check not run (pending, unavailable), no
   report in view, error. Keys: 1 and 2 the views, J and K the next or previous part, Esc clears the pick.
 -->
 <script lang="ts">
@@ -122,10 +122,10 @@
 <Page>
   {#snippet lede()}
     <Lede kicker={[session.wallet?.label ?? (session.wallet ? short(session.wallet.address) : null), 'Where the data comes from']}
-      meta={src?.data_label ? (session.replay ? `Sample data, ${src.data_label.charAt(0).toLowerCase()}${src.data_label.slice(1)}.` : `${src.data_label}.`) : cg?.last_read ? `Last read ${readAt(cg.last_read)}.` : undefined}>
+      meta={cg?.last_read ? `Last read ${readAt(cg.last_read)}.` : undefined}>
       {#if srcErr}Tare could not say where its data comes from just now.
       {:else if !src}Checking where your numbers come from.
-      {:else if down.length}{plainName(down[0].name)} is not answering right now. Numbers already shown stay; new ones wait for it.
+      {:else if down.length}{down[0].kind === 'coingecko' ? 'Prices are running late.' : 'Reading new trades is running late.'} Numbers already shown stay; new ones follow on their own.
       {:else}
         {#if cg}Every price comes from {plainName(cg.name)}.{/if}
         {#if rpc}Every trade comes from your wallet's own record on {plainName(rpc.name)}.{/if}
@@ -222,7 +222,6 @@
         <dl class="rows">
           <div class="rows-r"><dt>State<HelpMark label="State" kind="figure" /></dt><dd>{#if picked.ok}<StateChip tone="ok" help="Answering">Working</StateChip>{:else}<StateChip tone="danger">Not working</StateChip>{/if}</dd></div>
           <div class="rows-r"><dt>Last read<HelpMark label="Last read" kind="figure" /></dt><dd>{readAt(picked.last_read)}</dd></div>
-          {#if src?.data_label}<div class="rows-r"><dt>Data<HelpMark label="Data" kind="figure" /></dt><dd>{src.data_label}</dd></div>{/if}
         </dl>
         {#if picked.kind === 'coingecko'}<p class="note">{src?.cross_check.reason} {src?.pnl_check.reason}</p>{/if}
       {:else if pick === 'check:trades'}
@@ -285,7 +284,6 @@
         <Disclosure summary="How fresh is it?">
           <dl class="rows">
             {#each src?.sources ?? [] as s (s.kind)}<div class="rows-r"><dt>{kindOf(s.kind).what}, last read<HelpMark label="{kindOf(s.kind).what}, last read" kind="figure" /></dt><dd>{readAt(s.last_read)}</dd></div>{/each}
-            {#if src?.data_label}<div class="rows-r"><dt>Data<HelpMark label="Data" kind="figure" /></dt><dd>{src.data_label}</dd></div>{/if}
           </dl>
         </Disclosure>
       {/if}

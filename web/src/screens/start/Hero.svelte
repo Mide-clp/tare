@@ -2,19 +2,18 @@
   Hero (HANDOFF section 4, Start): the brand, the promise line (36/44), the address field (48 px, r16) with its one
   large primary button, and one line under it: the field's check as you type, the API's own words when it refused,
   or a reassurance. When a new wallet cannot be checked (paused, or today's wallets used up) the field is off, the
-  line says why, and the button offers what can be done instead. On sample data only ('sample') there is no field at
-  all: one button (Open the sample wallet) over the line. While a wallet is being read (`reading`, its address) the
+  line says why, and the button offers what can be done instead. While a wallet is being read (`reading`, its address) the
   field shows that address, locked, and the line says so.
 
   Props
     value (bindable)   the field
-    mode               'open' | 'sample' (sample data only) | 'closed' (can_add_wallet false or paused) | 'capped' (an allowance is used up)
+    mode               'open' | 'closed' (can_add_wallet false or paused) | 'capped' (an allowance is used up)
     reading            the address being read, or null
     words              the line for closed and capped
     reassure           the line while the field is empty
     error              the API's words after a refused POST /api/wallets
     busy               the POST is on its way
-    action             { label, run } for sample, closed and capped
+    action             { label, run } for closed and capped
     onsubmit(address)  Check this wallet, with a valid address
 -->
 <script lang="ts">
@@ -23,7 +22,7 @@
   import { checkAddress } from './reports';
 
   let { value = $bindable(''), mode = 'open', reading = null, words = '', reassure = '', error = $bindable(null), busy = false, action, onsubmit, field = $bindable(null) }: {
-    value?: string; mode?: 'open' | 'sample' | 'closed' | 'capped'; reading?: string | null; words?: string; reassure?: string; error?: string | null; busy?: boolean;
+    value?: string; mode?: 'open' | 'closed' | 'capped'; reading?: string | null; words?: string; reassure?: string; error?: string | null; busy?: boolean;
     action?: { label: string; run: () => void }; onsubmit: (address: string) => void; field?: HTMLInputElement | null;
   } = $props();
 
@@ -46,14 +45,14 @@
 <section class="hero" aria-labelledby="hero-t">
   <p class="hero-k"><span class="brand-mark"><Icon name="scale" size={16} /></span>Tare</p>
   <h1 class="hero-t" id="hero-t">See where your Solana trading makes and loses money, and what it really costs.</h1>
-  <form class="hero-form" class:is-sample={mode === 'sample'} onsubmit={submit} novalidate>
+  <form class="hero-form" onsubmit={submit} novalidate>
     {#if locked}
       <label class="field field-lg is-off is-reading">
         <Icon name="lock" size={18} />
         <span class="sr">Reading</span>
         <input type="text" id="start-in" class="mono" value={reading} readonly aria-readonly="true" aria-describedby="start-msg" />
       </label>
-    {:else if mode !== 'sample'}
+    {:else}
     <label class="field field-lg" class:is-bad={bad} class:is-off={mode !== 'open'}>
       <Icon name={mode === 'open' ? 'wallet' : 'lock'} size={18} />
       <span class="sr">Solana wallet address</span>

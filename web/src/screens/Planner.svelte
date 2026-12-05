@@ -5,7 +5,7 @@
   (pnl_by_token: mint, symbol) for the tokens of the wallet in view; a pasted token address works too. `token` in the
   address is a symbol of the wallet's tokens or a token address.
   States: loading, ready (with the split, beyond the pool's recent trades, a busy pool read in part), too few trades,
-  not in the recording (409), no SOL pool (404), too many plans (429, with when to try again), the source not
+  no SOL pool (404), too many plans (429, with when to try again), the source not
   answering, no token yet. Keys: [ and ] (or the slider's arrows) step the size, B buy or sell, X split, 1 to 7 tokens.
 -->
 <script lang="ts">
@@ -79,7 +79,7 @@
       .catch((e) => { if ((e as Error).name !== 'AbortError') picksDone = true; });
     return () => ctl.abort();
   });
-  // Your limits (HANDOFF 5 Dec): the wallet's saved limits, or the sample's example ones. Starting limits nobody
+  // Your limits (HANDOFF 5 Dec): the wallet's saved limits. Starting limits nobody
   // saved weigh nothing here. Reading them spends no plan and asks CoinGecko for nothing.
   let lim = $state<Limits | null>(null);
   $effect(() => {
@@ -90,8 +90,8 @@
     getLimits(id, '', ctl.signal).then((x) => (lim = x)).catch(() => {});
     return () => ctl.abort();
   });
-  const limActive = $derived(!!lim && (lim.saved || lim.example));
-  const mine = $derived(!!session.wallet?.yours && !session.wallet?.demo && !session.shared);
+  const limActive = $derived(!!lim && lim.saved);
+  const mine = $derived(!!session.wallet?.yours && !session.shared);
 
   /** A token the planner can estimate, other than the one in view: offered when the one in view cannot be. */
   const otherToken = $derived.by(() => {
@@ -233,7 +233,7 @@
     : []);
   const overLine = $derived(overWords(checks, mine));
   const lane = $derived(limActive && lim && plan?.bands ? laneLimits(lim.limits, plan.bands, plan.max_sol ?? 0, plan.pool_reserve_sol) : []);
-  const laneWho = $derived(mine ? ['Your limits', 'Your limit'] : lim?.example ? ['Example limits', 'Example limit'] : ['Its limits', 'Its limit']);
+  const laneWho = $derived(mine ? ['Your limits', 'Your limit'] : ['Its limits', 'Its limit']);
 
   type SizeRow = { id: string; size: number; cost: number; bps: number; low: number; high: number; beyond: boolean; at: boolean };
   const rows = $derived<SizeRow[]>((reading?.sizes ?? []).map((e) => ({
@@ -302,10 +302,10 @@
   {#if err}
     <div class="err" role="alert">
       {#if err.code !== 'no_pool'}
-        <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? 'You have planned a lot of trades. Wait a minute, then try again.' : err.code === 'replay' ? 'Not in the sample data' : err.code === 'source' || err.status === 0 ? 'Tare could not reach CoinGecko just now.' : 'Tare has no estimate for this yet'}</p>
+        <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? 'Try again later.' : err.code === 'source' || err.status === 0 ? 'Tare could not get prices just now.' : 'Tare has no estimate for this yet'}</p>
         <p>{err.words}</p>
       {/if}
-      {#if err.code === 'replay' || err.code === 'no_pool'}
+      {#if err.code === 'no_pool'}
         {#if otherToken}<Button variant="neutral" onclick={() => pick(otherToken.mint)}>Plan {otherToken.label} instead</Button>{/if}
       {:else if err.code !== 'bad_mint'}
         <Button variant="neutral" glyph="rotate-cw" unavailable={waiting ? 'Wait until the time above, then try again.' : undefined} onclick={() => load(true)}>Try again</Button>
@@ -317,7 +317,7 @@
 <Page>
   {#snippet lede()}
     <PlanTabs here="plan" mint={mint} />
-    <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', session.replay ? "Sample data, based on this pool's trades in the last 24 hours" : "Based on this pool's trades in the last 24 hours"]}
+    <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', "Based on this pool's trades in the last 24 hours"]}
       meta={reading ? 'An estimate only. Nothing is sent.' : undefined}>
       {#if !mint && tokensDone}Pick a token to see what a trade of it would cost.
       {:else if err && err.code === 'no_pool'}{err.words}
@@ -438,7 +438,6 @@
             <div class="rows-r"><dt>{side === 'buy' ? 'Buys' : 'Sells'} among them<HelpMark label="{side === 'buy' ? 'Buys' : 'Sells'} among them" kind="figure" /></dt><dd><span class="fig">{num(plan.side_trades)}</span></dd></div>
             {#if plan.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" /></dt><dd><span class="mono" title={plan.pool}>{short(plan.pool)}</span></dd></div>{/if}
           </dl>
-          {#if plan.recorded_words}<p class="note">{session.replay ? `Sample data: the pool's trades in the 24 hours up to its latest trade${window24 ? `, ${window24}` : ''}.` : plan.recorded_words}</p>{/if}
           {#if plan.partial_words}<p class="note">{plan.partial_words}</p>{/if}
         </Disclosure>
       {/if}

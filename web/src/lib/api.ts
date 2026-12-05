@@ -16,7 +16,7 @@
 export class ApiError extends Error {
   /** HTTP status; 0 when the server did not answer. */
   readonly status: number;
-  /** The API's machine code (e.g. "not_found", "rate_limited", "replay"), when it sent one. */
+  /** The API's machine code (e.g. "not_found", "rate_limited"), when it sent one. */
   readonly code: string | null;
   /** Seconds to wait before trying again (429). */
   readonly retryAfter: number | null;
@@ -98,12 +98,11 @@ export const seg = (s: string | number) => encodeURIComponent(String(s));
 
 /** GET /api/status: what any user may see about the service. */
 export type Status = {
-  mode: 'live' | 'replay';
-  /** "Recorded on 3 December 2026", "Synthetic data"; null in live. */
-  data_label: string | null;
-  demo_label?: string | null;
-  recorded_on: string | null;
-  synthetic: boolean;
+  /** Tare is waiting for its keys: the only page is Setup, naming them (needs). */
+  setup?: boolean;
+  needs?: string[];
+  /** Which keys are set, yes or no (never their values). */
+  keys?: { coingecko: boolean; solana_rpc: boolean };
   /** Paused for everyone (the operator's switch). */
   stopped: boolean;
   signed_in: boolean;
@@ -130,13 +129,11 @@ export type Me = {
   price_lookups_per_report: number;
 };
 
-/** One report (a wallet Tare read). id is the report's token; the sample's id is "demo". */
+/** One report (a wallet Tare read). id is the report's token. */
 export type Wallet = {
   id: string;
   address: string;
   label: string | null;
-  demo: boolean;
-  data_label: string | null;
   public: boolean;
   private: boolean;
   yours: boolean;

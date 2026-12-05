@@ -6,8 +6,7 @@
   shows every limit, or the picked one with its trades over it and its earlier versions; the table lists every trade
   that went over a limit, with the limit, the trade's figure, the limit and the trading cost.
   Plan a trade weighs each size against the same limits. Limits never stop anything.
-  The sample wallet shows example limits and is read only; a wallet the reader did not add shows its limits without
-  the controls. Everything is read from what Tare stored: the page asks CoinGecko for nothing.
+  A wallet the reader did not add shows its limits without the controls. Everything is read from what Tare stored: the page asks CoinGecko for nothing.
   Reads GET /api/wallets/{id}/limits (from, to as the period switch); writes PUT /api/wallets/{id}/limits.
 -->
 <script lang="ts">
@@ -53,8 +52,8 @@
     return () => ac.abort();
   });
   const view = $derived<'none' | 'loading' | 'error' | 'ready'>(session.loaded && !wallet ? 'none' : err ? 'error' : !data ? 'loading' : 'ready');
-  // "you" on a wallet the reader added; "this wallet" on the sample and a share link (PRODUCT-VOICE)
-  const you = $derived(!!wallet?.yours && !wallet?.demo && !session.shared);
+  // "you" on a wallet the reader added; "this wallet" on a share link (PRODUCT-VOICE)
+  const you = $derived(!!wallet?.yours && !session.shared);
   const your = $derived(you ? 'your' : 'its');
   const dates = $derived(data ? `from ${dayMonth(data.range.from)} to ${dayMonth(data.range.to)}` : '');
   const canEdit = $derived(!!data?.can_edit);
@@ -125,10 +124,10 @@
   }
 
   // ---- the lede ----------------------------------------------------------------------------------------------------
-  const whose = $derived(data?.example ? 'these example limits' : you ? (data?.saved ? 'your limits' : 'these starting limits') : 'its limits');
+  const whose = $derived(you ? (data?.saved ? 'your limits' : 'these starting limits') : 'its limits');
   const kicker = $derived([
     wallet ? walletName(wallet) : null,
-    !data ? null : data.example ? 'Example limits' : data.saved && data.limits.created_at ? `Saved ${dateLong(data.limits.created_at)}` : 'Not saved yet',
+    !data ? null : data.saved && data.limits.created_at ? `Saved ${dateLong(data.limits.created_at)}` : 'Not saved yet',
     data ? `${dayMonth(data.range.from)} to ${dayMonth(data.range.to)}` : null,
   ]);
 
@@ -210,8 +209,8 @@
         </Disclosure>
       {/if}
     {:else}
-      <h3 class="pt">{changed ? `${you ? 'Your limits' : 'These limits'}, not saved` : data.example ? 'Example limits' : you ? 'Your limits' : 'Its limits'}</h3>
-      <p class="note">{data.example ? 'An example on the sample wallet.' : data.saved && data.limits.created_at ? `Version ${data.limits.version}, saved ${dateLong(data.limits.created_at)}.` : 'Starting limits, not saved yet.'} Pick a limit to see the trades that went over it.</p>
+      <h3 class="pt">{changed ? `${you ? 'Your limits' : 'These limits'}, not saved` : you ? 'Your limits' : 'Its limits'}</h3>
+      <p class="note">{data.saved && data.limits.created_at ? `Version ${data.limits.version}, saved ${dateLong(data.limits.created_at)}.` : 'Starting limits, not saved yet.'} Pick a limit to see the trades that went over it.</p>
       <dl class="rows">
         {#each KEYS as k (k)}
           {@const r = readingOf(k)}
@@ -280,7 +279,6 @@
             <Button variant="primary" glyph="arrow-right" href="#/planner">Plan a trade</Button>
           {:else}
             <span class="lm-foot-t">{data.edit_words}</span>
-            {#if data.example}<Button variant="primary" glyph="arrow-right" href="#/review">Check your own wallet</Button>{/if}
           {/if}
           {#if saveErr}<p class="field-msg is-danger" role="alert">{saveErr}</p>{/if}
         </div>

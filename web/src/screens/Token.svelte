@@ -90,8 +90,8 @@
   const sym = $derived(tok ? symOf(tok) : row ? symOf(row) : arg && !looksLikeMint(arg) ? arg : 'this token');
   const when = $derived(whenWords(sum?.range ?? null));
   const wallet = $derived(session.wallet);
-  // "you" for a wallet the person pasted or saved; "this wallet" on the sample and a share link (UI.who, HANDOFF item 7)
-  const you = $derived(!!wallet?.yours && !wallet?.demo && !session.shared);
+  // "you" for a wallet the person pasted or saved; "this wallet" on a share link (UI.who, HANDOFF item 7)
+  const you = $derived(!!wallet?.yours && !session.shared);
   /** "Your trades" on your own wallet, "This wallet’s trades" on any other (UI.who) */
   const yw = (x: string) => (you ? x : x.replace(/^Your /, 'This wallet’s ').replace(/\byour\b/g, 'its'));
   const kicker = $derived([wallet ? walletName(wallet) : null, sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null, sym]);

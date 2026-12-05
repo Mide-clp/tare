@@ -86,7 +86,7 @@
       </dl>
       <div style="margin: 14px 0"><Tip>Most of it came from size. Splitting bigger trades would have cost less.</Tip></div>
       <Disclosure summary="How sure are these numbers?"><p class="note">An example disclosure body.</p></Disclosure>
-      <p class="note" style="margin-top: 8px"><StateChip tone="ok">Very sure</StateChip> <StateChip tone="warning">Rough</StateChip> <StateChip tone="danger">Stopped</StateChip> <StateChip tone="muted" icon="box">Sample data</StateChip></p>
+      <p class="note" style="margin-top: 8px"><StateChip tone="ok">Very sure</StateChip> <StateChip tone="warning">Rough</StateChip> <StateChip tone="danger">Stopped</StateChip> </p>
       <p class="note" style="margin-top: 8px"><span class="mono">2QUf…zRuR</span> <CoinGeckoAttribution variant="compact" /></p>
     </DetailPanel>
   {/snippet}

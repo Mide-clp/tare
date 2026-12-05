@@ -51,7 +51,7 @@
   // ---- live figures --------------------------------------------------------------------------------------------------
   type GuideLive = {
     wallet: string; label: string | null; swaps: number; swaps_priced: number; swaps_left_out: number; share_grade_a: number | null;
-    txs_read: number; window_from: string | null; window_to: string | null; data_label: string | null; stopped: boolean; practice_mode: boolean;
+    txs_read: number; window_from: string | null; window_to: string | null; stopped: boolean; practice_mode: boolean;
   };
   type SwapRow = Trade & { status: string; impact_timing_joined: boolean };
   type Costs = { totals: { cost_sol: number; swaps: number; impact_sol: number; timing_sol: number; impact_timing_joined_sol: number } | null; range?: { from: string; to: string } };
@@ -69,13 +69,7 @@
   let estTried = '';
   let n = $state(0); // bumps on Try again
 
-  /** The sample's date, said as sample data: "Sample data, recorded on 3 December 2026." (PRODUCT-VOICE section 6). */
-  const dataLine = $derived.by(() => {
-    const l = live?.data_label;
-    if (!l) return null;
-    return /^Recorded on /.test(l) ? `Sample data, recorded on ${l.slice('Recorded on '.length)}.` : `${l}.`;
-  });
-  const walletId = $derived(session.loaded ? (session.wallet?.id ?? 'demo') : null);
+  const walletId = $derived(session.loaded ? (session.wallet?.id ?? null) : null);
   $effect(() => {
     void n;
     const id = walletId;
@@ -109,7 +103,6 @@
     return [...pool].sort((a, b) => score(b) - score(a) || b.size_sol - a.size_sol)[0] ?? null;
   }
   const facts = $derived<Facts>({
-    demo: session.wallet ? session.wallet.demo : true,
     label: live?.label ?? null, swaps: live?.swaps, priced: live?.swaps_priced, leftOut: live?.swaps_left_out, shareA: live?.share_grade_a,
     txsRead: live?.txs_read,
     days: live?.window_from && live?.window_to ? Math.max(1, Math.round((+new Date(live.window_to) - +new Date(live.window_from)) / 864e5)) : null,
@@ -505,8 +498,7 @@
         {@const figs = p.live(facts)}
         {#if figs.length}
           <section class="gd-sec">
-            <h3>{facts.demo === false ? 'In your report, now' : 'In the example, now'}</h3>{@render rows(figs)}
-            {#if dataLine}<p class="gd-hint gd-label">{dataLine}</p>{/if}
+            <h3>In this report, now</h3>{@render rows(figs)}
           </section>
         {/if}
         {#if p.id === 'coingecko'}<p class="gd-hint"><CoinGeckoAttribution variant="compact" /></p>{/if}
@@ -530,7 +522,6 @@
                 <div><dt><i class="gd-sw gd-split-fees"></i>Fees and tips</dt><dd class="gd-num">{pct(trade.fees_bps)}</dd></div>
                 <div><dt>Trading cost, {sureWord(trade.grade)}</dt><dd><b class="gd-num gd-tare">{pct(trade.cost_bps)}</b></dd></div>
               </dl>
-              {#if dataLine}<p class="gd-hint gd-label">{dataLine}</p>{/if}
             {:else}
               <h3>One trade</h3>
             {/if}

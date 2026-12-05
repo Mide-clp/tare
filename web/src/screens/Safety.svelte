@@ -5,8 +5,7 @@
   panel for the picked check (or the token, with the picker, when none is picked).
   Reads GET /api/token-check/{mint} (core/internal/api/tokencheck.go) and, for the picker and to read a symbol in the
   address, GET /api/wallets/{id}/summary (pnl_by_token) of the wallet in view. A pasted token address works too.
-  States: checking, the answer, Tare could not check it (try again), the hourly limit, an address that is no token,
-  and sample data (only the sample wallet's tokens can be checked).
+  States: checking, the answer, Tare could not check it (try again), a limit, and an address that is no token.
 -->
 <script lang="ts">
   import PlanTabs from '../lib/components/PlanTabs.svelte';
@@ -58,7 +57,6 @@
     const bySym = tokens.filter((t) => t.label.toLowerCase() === arg.toLowerCase());
     return bySym[0]?.mint ?? '';
   });
-  const sample = $derived(session.status?.mode === 'replay');
 
   // ---- the check ------------------------------------------------------------------------------------------------
   let reply = $state<Reply | null>(null);
@@ -148,14 +146,14 @@
       {#if view === 'ready' && rep}{rep.sentence}
       {:else if view === 'loading'}Checking {sym} now: its record on Solana and its pools on CoinGecko.
       {:else if view === 'trouble' && trouble}{trouble.message}
-      {:else if view === 'nosuch'}{sample ? 'Tare is showing sample data here, so it can check only the tokens the sample wallet traded.' : `This wallet has no token called ${arg}. Paste the token's address to check it.`}
+      {:else if view === 'nosuch'}{`This wallet has no token called ${arg}. Paste the token's address to check it.`}
       {:else}Paste a token address to see what Tare can check about it before you buy.
       {/if}
     </Lede>
   {/snippet}
 
   {#snippet top()}
-    <VerdictCard rep={view === 'ready' ? rep : null} busy={view === 'loading'} hint={trouble?.kind === 'sample' || (view === 'nosuch' && sample) ? "Pick one of the sample wallet's tokens to check it." : trouble?.kind === 'limit' ? 'Tokens checked in the last 10 minutes still open.' : null}>
+    <VerdictCard rep={view === 'ready' ? rep : null} busy={view === 'loading'} hint={trouble?.kind === 'limit' ? 'Tokens already checked still open.' : null}>
       {#snippet action()}
         {#if view === 'trouble' && trouble?.kind === 'error'}<Button variant="primary" glyph="rotate-cw" onclick={() => (reload += 1)}>Check {sym} again</Button>
         {:else if view !== 'loading'}<Button variant="primary" glyph="search" onclick={another}>Check another token</Button>{/if}
@@ -198,7 +196,7 @@
   {#snippet aside()}
     <DetailPanel kind={sel ? 'The check' : 'The token'} bind:open={sheet} onclose={() => (sheet = false)}>
       <CheckPanel rep={view === 'ready' ? rep : null} {sel} {sym} busy={view === 'loading'}
-        {tokens} mint={mint || null} {sample} onpick={pickToken} bind:input={pasteInput} />
+        {tokens} mint={mint || null} onpick={pickToken} bind:input={pasteInput} />
     </DetailPanel>
   {/snippet}
 </Page>

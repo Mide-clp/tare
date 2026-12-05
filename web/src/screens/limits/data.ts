@@ -18,9 +18,9 @@ export type Break = {
 };
 export type Limits = {
   range: { from: string; to: string };
-  /** The limits in force; version 0 (created_at null) when none were saved: the example, or the starting limits. */
+  /** The limits in force; version 0 (created_at null) when none were saved: the starting limits. */
   limits: LimitSet & { version: number; created_at: string | null };
-  saved: boolean; example: boolean; can_edit: boolean; edit_words: string;
+  saved: boolean; can_edit: boolean; edit_words: string;
   history: Version[]; readings: Reading[]; breaks: Break[]; trades: number; sold_in_full: number;
   bounds: { max_sol: number; max_pct: number }; note: string;
 };

@@ -9,12 +9,11 @@ export type Sources = {
   sources: Source[];
   cross_check: { status: string; reason: string };
   pnl_check: { status: string; reason: string };
-  data_label: string | null;
 };
 
 export type CrossRow = { signature: string; at: string; token: string; detail: string };
 export type Cross = {
-  status: 'done' | 'pending' | 'not_in_recording' | 'unavailable' | string;
+  status: 'done' | 'pending' | 'unavailable' | string;
   checked_at: string | null; note: string; data_source: string; words?: string;
   /** In trades, as every other page counts them: Tare's trades, those whose transaction CoinGecko lists, the ones only
    *  CoinGecko lists, and CoinGecko's list in trades (both plus its own). `words` is the one headline with both sides. */
@@ -28,7 +27,7 @@ export type PnlToken = {
   comparable: boolean; why?: string; gap_usd?: number; gap_pct?: number | null; marked: boolean;
 };
 export type PnlCheck = {
-  status: 'done' | 'pending' | 'not_in_recording' | 'unavailable' | string;
+  status: 'done' | 'pending' | 'unavailable' | string;
   checked_at: string | null; note: string; data_source: string; words?: string;
   totals?: { tokens: number; tare_realised_usd: number; coingecko_realised_usd: number; gap_pct: number | null; marked: number };
   tokens?: PnlToken[];

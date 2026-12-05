@@ -19,16 +19,16 @@ export type Report = {
   counts: Record<Result, number>; checks: Check[]; groups: { key: string; name: string }[]; pools: Pool[];
   not_yet: number; not_yet_words: string; not_yet_list: string[];
 };
-export type Reply = { report: Report; cached: boolean; sample: boolean; data_label?: string | null; data_source: string };
+export type Reply = { report: Report; cached: boolean; data_source: string };
 
 /** What went wrong, for the page's states: the API's own words in message. */
-export type Trouble = { kind: 'limit' | 'sample' | 'unknown' | 'bad' | 'error'; message: string };
+export type Trouble = { kind: 'limit' | 'unknown' | 'bad' | 'error'; message: string };
 
 export const getCheck = (mint: string, signal?: AbortSignal) => api.get<Reply>(`/api/token-check/${seg(mint)}`, { signal });
 
 export function troubleOf(e: unknown): Trouble {
-  if (!(e instanceof ApiError)) return { kind: 'error', message: 'Tare could not check this token just now. Try again in a minute.' };
-  const kind: Trouble['kind'] = e.status === 429 ? 'limit' : e.code === 'sample_only' ? 'sample'
+  if (!(e instanceof ApiError)) return { kind: 'error', message: 'Tare could not check this token just now. Try again later.' };
+  const kind: Trouble['kind'] = e.status === 429 ? 'limit'
     : e.code === 'no_token' || e.code === 'not_token' ? 'unknown' : e.status === 400 ? 'bad' : 'error';
   return { kind, message: e.message };
 }

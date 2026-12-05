@@ -26,6 +26,7 @@
   import { router } from './lib/router.svelte';
   import { theme } from './lib/theme.svelte';
   import { PAGES, hrefOf, pageById } from './lib/pages';
+  import Setup from './screens/Setup.svelte';
 
   ui.showKeys = true; // keys live in tooltips and the keys sheet, never as chips on the page
 
@@ -113,6 +114,9 @@
 <svelte:window onkeydown={onkey} onclickcapture={termLink} />
 
 <UiProvider>
+  {#if session.setup}
+  <main id="main"><Setup keys={session.status?.keys ?? { coingecko: false, solana_rpc: false }} /></main>
+  {:else}
   <a class="skip" href="#main" onclick={(e) => { e.preventDefault(); main?.focus(); }}>Skip to the page</a>
   <div class="app">
     <Sidebar />
@@ -130,9 +134,6 @@
           <p class="gone-p">Paste the address to check it again, or sign in to keep your reports.</p>
           <div class="gone-acts">
             <Button variant="primary" onclick={() => router.go('#/review')}>Check a wallet</Button>
-            {#if session.wallets.some((w) => w.demo)}
-              <Button variant="neutral" onclick={() => { const d = session.wallets.find((w) => w.demo); if (d) session.useWallet(d.id); }}>Open the sample wallet</Button>
-            {/if}
           </div>
         </Page>
       {:else if Screen}
@@ -147,6 +148,7 @@
   <Keys />
   <Terms />
   <Toast />
+  {/if}
 </UiProvider>
 
 <style>

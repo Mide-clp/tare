@@ -6,8 +6,7 @@
   detail panel (the plan, or the picked target, and every earlier version of the plan).
   A plan is up to 8 targets: a price as a multiple of the average buy price, and how much to sell. Tare never sells.
   Every price is the wallet's own (its trades' SOL over tokens): the page asks CoinGecko for nothing.
-  The sample wallet is read only: it shows an example plan on its tokens, and says so. A wallet the reader did not add
-  shows its plans without the edit button.
+  A wallet the reader did not add shows its plans without the edit button.
   Reads GET /api/wallets/{id}/exits and GET /api/wallets/{id}/exits/{mint}; writes PUT /api/wallets/{id}/exits/{mint}.
 -->
 <script lang="ts">
@@ -52,8 +51,8 @@
     return () => ac.abort();
   });
   const view = $derived<'loading' | 'error' | 'empty' | 'ready'>(err ? 'error' : !list ? 'loading' : !list.tokens.length ? 'empty' : 'ready');
-  // "you" on a wallet the reader added; "this wallet" on the sample and a share link (PRODUCT-VOICE)
-  const you = $derived(!!wallet?.yours && !wallet?.demo && !session.shared);
+  // "you" on a wallet the reader added; "this wallet" on a share link (PRODUCT-VOICE)
+  const you = $derived(!!wallet?.yours && !session.shared);
   const your = $derived(you ? 'your' : 'its');
 
   // ---- the token in view: ?token=<mint>, else the first ----------------------------------------------------------
@@ -63,12 +62,12 @@
   const tabs = $derived((list?.tokens ?? []).map((t) => ({ key: t.mint, label: symOf(t) })));
   function setTab(k: string) { picked = null; editing = false; router.setQuery({ token: k, step: null }); }
 
-  // every version of the plan, for the panel (none on the sample: its plan is an example)
+  // every version of the plan, for the panel
   let one = $state<ExitOne | null>(null);
   $effect(() => {
     const w = session.wallet, t = token;
     one = null;
-    if (!w || !t || w.demo) return;
+    if (!w || !t) return;
     const ac = new AbortController();
     getExit(w.id, t.mint, ac.signal).then((x) => (one = x)).catch(() => {});
     return () => ac.abort();
@@ -82,10 +81,9 @@
   const lateAvg = $derived(lates.length ? lates.reduce((a, b) => a + b, 0) / lates.length : null);
   /** the lede: "2 of your 5 planned sales went to plan. The other 3 came early. 1 target is still waiting." */
   const head = $derived.by(() => {
-    const ex = !!list?.example, all = c.FILLED === settled;
+    const all = c.FILLED === settled;
     let pre = all ? (settled === 1 ? `${your} ` : 'All ') : '', post = all ? (settled === 1 ? ' planned sale went to plan.' : ` of ${your} planned sales went to plan.`) : ` of ${your} ${plural(settled, 'planned sale')} went to plan.`;
-    if (ex) pre = `On this example plan, ${pre}`;
-    else pre = pre.charAt(0).toUpperCase() + pre.slice(1);
+    pre = pre.charAt(0).toUpperCase() + pre.slice(1);
     const off = c['SOLD EARLY'] + c.MISSED;
     if (c['SOLD EARLY'] && c.MISSED) post += ` ${num(off)} did not: ${num(c['SOLD EARLY'])} came early and ${num(c.MISSED)} never happened.`;
     else if (off) post += ` The other ${num(off)} ${c.MISSED ? 'never happened' : 'came early'}.`;
@@ -112,7 +110,7 @@
 
   const offPlan = $derived((token?.match.sells ?? []).filter((s) => !s.step));
   const heldPct = $derived(token && token.match.bought_tokens > 0 ? (100 * token.match.held_tokens) / token.match.bought_tokens : 0);
-  const kicker = $derived([wallet ? walletName(wallet) : null, list?.example ? 'Example plan' : 'Exits', sym || null]);
+  const kicker = $derived([wallet ? walletName(wallet) : null, 'Exits', sym || null]);
 
   // ---- the table ---------------------------------------------------------------------------------------------------
   const COLS = [
@@ -221,7 +219,7 @@
       {:else if view === 'error'}{err}
       {:else if view === 'empty'}{you ? 'You have' : 'This wallet has'} no buys Tare can match a plan to yet.
       {:else if list && !list.planned}{you ? 'You have' : 'This wallet has'} no exit plan yet. A plan written before the price moves is easier to follow.
-      {:else if !settled}{#if list?.example}On this example plan, none{:else}None{/if} of {your} planned sales has happened yet. {plural(c.WAITING, 'target')} {c.WAITING === 1 ? 'is' : 'are'} waiting.
+      {:else if !settled}None of {your} planned sales has happened yet. {plural(c.WAITING, 'target')} {c.WAITING === 1 ? 'is' : 'are'} waiting.
       {:else}{head.pre}<Fig value={c.FILLED} d={0} />{head.post}
       {/if}
     </Lede>
@@ -245,7 +243,6 @@
         </div>
         <div class="act">
           {#if canEdit && token}<Button variant="primary" onclick={edit}>{token.plan ? `Edit the plan for ${sym}` : `Write a plan for ${sym}`}</Button>
-          {:else if list?.example}<p class="note">{list.edit_words}</p><Button variant="neutral" glyph="arrow-right" href="#/review">Check your own wallet</Button>
           {:else if list && !list.can_edit}<p class="note">{list.edit_words}</p>{/if}
         </div>
         {#if view === 'ready' && settled + c.WAITING}

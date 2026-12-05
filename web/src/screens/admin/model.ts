@@ -10,7 +10,7 @@ export type SourceUse = {
   calls_today: number; credits_today?: number; errors_today: number; last_error: string | null; ok: boolean; endpoints: Endpoint[];
 };
 export type Service = {
-  mode: 'live' | 'replay' | string;
+  mode: 'live' | string;
   cg: { plan: string | null; calls_today: number; credits_today: number; monthly_limit: number | null; used: number | null; remaining: number | null; analyst: boolean };
   rpc_ok: boolean; rpc_host: string; version: string; stopped: boolean;
   sources: SourceUse[];
@@ -29,7 +29,7 @@ export const setBlocked = (address: string, blocked: boolean) => admin.post<{ ch
 
 /** Who an owner is, without an address: "user:12", "visitor:<hash>", "ip:<hash>", or "" (the service's own reads). */
 export function ownerOf(o: string): { kind: string; id: string; mono: boolean } {
-  if (!o) return { kind: 'Tare itself', id: 'The sample and Tare\'s own reads', mono: false };
+  if (!o) return { kind: 'Tare itself', id: 'Tare\'s own reads', mono: false };
   const [k, v = ''] = o.split(/:(.*)/s);
   if (k === 'user') return { kind: 'Signed in', id: `User ${v}`, mono: false };
   if (k === 'visitor') return { kind: 'Visitor', id: v.slice(0, 10), mono: true };

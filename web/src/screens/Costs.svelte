@@ -76,8 +76,8 @@
 
   // ---- the wallet, the period and the data ------------------------------------------------------------------------
   const wallet = $derived(session.wallet);
-  // "You" for a wallet the person pasted or saved; "this wallet" on the sample and on a share link (PRODUCT-VOICE).
-  const you = $derived(!!wallet?.yours && !wallet?.demo && !session.shared);
+  // "You" for a wallet the person pasted or saved; "this wallet" on a share link (PRODUCT-VOICE).
+  const you = $derived(!!wallet?.yours && !session.shared);
   const wid = $derived(wallet?.id ?? null);
   const range = $derived(rangeQuery(wallet, shell.period));
   const reading = (w: Wallet | null) => !!w && (w.status === 'queued' || w.status === 'reading' || w.status === 'pricing');
@@ -514,7 +514,7 @@
         {#snippet note()}{live && reading(live) ? `${num(live.swaps_priced)} of ${num(live.swaps_found)} checked` : 'Adding up'}{/snippet}
       </CostCard>
     {:else if empty}
-      <NoTrades sample={!!wallet?.demo} dates={costs ? rangeWords(costs.range.from, costs.range.to) : ''} />
+      <NoTrades dates={costs ? rangeWords(costs.range.from, costs.range.to) : ''} />
     {:else if card}
       <CostCard its={!you} value={card.value} d={card.d} sub={card.sub} parts={card.parts} subject={card.subject} lines={card.kind === 'all' ? card.lines : undefined} priceSource={PRICE_SOURCE}
         label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={card.kind === 'swap' && sel?.fair_price != null ? weighFoot : undefined}>
@@ -630,7 +630,7 @@
     </DetailPanel>
 {/snippet}
 
-{#if wallet}<ShareDialog walletId={wallet.id} bind:open={shareOpen} demo={!!wallet.demo} canShowAddress={!!wallet.yours} />{/if}
+{#if wallet}<ShareDialog walletId={wallet.id} bind:open={shareOpen} canShowAddress={!!wallet.yours} />{/if}
 
 <style>
   .fill { position: absolute; inset: 0; }

@@ -1,14 +1,13 @@
 <!--
   Check a token's picker: the tokens of the wallet in view (most traded first), or a pasted token address. Nothing is
   checked from here; onpick(mint) changes the page's address and the page checks it.
-  Props: tokens ({ mint, label }), mint (the token in view), sample (the install shows sample data: the paste line says
-  which tokens it can check), idp (ids), onpick.
+  Props: tokens ({ mint, label }), mint (the token in view), idp (ids), onpick.
 -->
 <script lang="ts">
   import { looksLikeMint } from './model';
 
-  let { tokens, mint, sample = false, idp = 'sf', onpick, input = $bindable(null) }: {
-    tokens: { mint: string; label: string }[]; mint: string | null; sample?: boolean; idp?: string;
+  let { tokens, mint, idp = 'sf', onpick, input = $bindable(null) }: {
+    tokens: { mint: string; label: string }[]; mint: string | null; idp?: string;
     onpick: (mint: string) => void; input?: HTMLInputElement | null;
   } = $props();
 
@@ -37,11 +36,11 @@
   {/if}
   <form class="paste" onsubmit={paste}>
     <label class="sr" for="{idp}-paste">Or paste a token address</label>
-    <div class="field"><input id="{idp}-paste" bind:this={input} placeholder={tokens.length ? 'Or paste a token address' : 'Paste a token address'} autocomplete="off" spellcheck="false" bind:value={typed} aria-describedby={msg ? `${idp}-paste-msg` : sample ? `${idp}-paste-note` : undefined} /></div>
+    <div class="field"><input id="{idp}-paste" bind:this={input} placeholder={tokens.length ? 'Or paste a token address' : 'Paste a token address'} autocomplete="off" spellcheck="false" bind:value={typed} aria-describedby={msg ? `${idp}-paste-msg` : undefined} /></div>
     <button class="go" type="submit">Check</button>
   </form>
   {#if msg}<p class="field-msg is-danger" id="{idp}-paste-msg" role="alert">{msg}</p>
-  {:else if sample}<p class="note" id="{idp}-paste-note">Sample data: Tare can check the tokens the sample wallet traded.</p>{/if}
+  {/if}
 </div>
 
 <style>
@@ -56,6 +55,4 @@
   .go { height: var(--control-md); padding: 0 14px; border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--bg-card); color: var(--fg); font: 500 var(--text-small)/1 var(--font-sans); cursor: pointer; box-shadow: var(--shadow-card); }
   .go:hover { background: var(--bg-hover); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .field-msg, .note { margin: 0; }
-  .note { font-size: var(--text-small); color: var(--fg-muted); }
 </style>

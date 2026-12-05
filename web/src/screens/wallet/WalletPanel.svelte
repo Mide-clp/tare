@@ -66,7 +66,7 @@
   <div class="acts"><Button variant="primary" href="#/review">Check a wallet</Button></div>
 {:else if view === 'empty'}
   {@render title(`No trades ${when}`, null)}
-  <p class="note">Check that the address was copied whole, or look at the sample wallet to see what Tare shows.</p>
+  <p class="note">Check that the address was copied whole. Sends and other moves are not trades.</p>
   <div class="acts"><Button variant="primary" href="#/review">Check another wallet</Button></div>
 {:else if view === 'loading'}
   {@render title(wallet?.label ?? 'This wallet', wallet && wallet.status !== 'ready' ? 'This takes about a minute.' : null)}

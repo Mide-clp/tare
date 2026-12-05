@@ -36,7 +36,6 @@ export const WORDS = {
     ['address', 'A wallet’s public name on Solana. Anyone can read what it did. It is not a key.'],
     ['sign in', 'Proving a wallet is yours by signing a message in it. It is not a trade and costs nothing.'],
     ['share link', 'A read-only link to one wallet’s report. It stops working after 30 days, and you can turn it off sooner.'],
-    ['sample wallet', 'A sample wallet with a month of real trades, so you can try Tare without your own.']
   ]
 } as const satisfies Record<string, readonly (readonly [string, string])[]>;
 

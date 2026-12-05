@@ -123,11 +123,6 @@
       { id: 'addresses', what: 'The wallet addresses you signed in with', now: plural(me.addresses.length, 'address', 'addresses'), how: 'Until you delete your data' },
       { id: 'practice', what: 'Practice mode', now: me.practice ? 'On' : 'Off', how: 'Until you delete your data' },
     ];
-    // On sample data only no wallet can be added, so the counts of wallets added are left out (product review 15).
-    const sampleOnly = session.status?.mode === 'replay' && !session.status.can_add_wallet;
-    if (hour && !sampleOnly) rows.push({ id: 'hour', what: 'Wallets you added this hour', now: `${num(hour.used)} of ${num(hour.limit)}`, how: `Counted for ${windowWords(hour.window_s)}` });
-    if (day && !sampleOnly) rows.push({ id: 'day', what: 'Wallets you added today', now: `${num(day.used)} of ${num(day.limit)}`, how: `Counted for ${windowWords(day.window_s)}` });
-    rows.push({ id: 'calls', what: 'Prices Tare looked up for your wallets today', now: num(me.calls_today), how: 'Counted by day' });
     return rows;
   });
   const keptPick = $derived(kept.find((k) => k.id === pickKept) ?? null);
@@ -232,12 +227,7 @@
             <h2 class="slip-t">{mine.length ? 'Save another wallet' : 'Save your first wallet'}</h2>
             <p class="note slip-sub">Tare reads its trades and works out what each one cost.</p>
             <AddWallet bind:field={addField} onsaved={(w) => { pickId = w.id; toast('Saved. Tare is reading it now.'); }} />
-            <Disclosure summary="Or look around first">
-              <div class="acts">
-                <Button variant="neutral" onclick={() => { const d = session.wallets.find((w) => w.demo); if (d) { session.useWallet(d.id); router.go('#/costs'); } }}>See the sample wallet</Button>
-                <Button variant="neutral" onclick={() => router.go('#/guide')}>How it works</Button>
-              </div>
-            </Disclosure>
+            <div class="acts"><Button variant="neutral" onclick={() => router.go('#/guide')}>How it works</Button></div>
           {/if}
         {:else if tab === 'shares'}
           {#if link}

@@ -20,7 +20,6 @@ class Session {
   error = $state<string | null>(null);
   /** The operator's token works (GET /api/admin/service answered). */
   isAdmin = $state(false);
-  /** The report wallet pages show: a report id ("demo" is the sample). A share link opens on its report. */
   /** Kept on this browser: the report last picked, used when the address names none. */
   private stored = $state<string | null>(read(WALLET_KEY));
   /** The report in view: the address's wallet=, else a share link's report, else the one last picked. */
@@ -30,8 +29,8 @@ class Session {
   /** The API's words when the share link's report did not open (turned off, or never made); null when it did. */
   shareError = $state<string | null>(null);
 
-  /** Recorded data: the "Sample data" chip shows. */
-  readonly replay = $derived(this.status?.mode === 'replay');
+  /** Tare is waiting for its keys: only the setup page shows. */
+  readonly setup = $derived(!!this.status?.setup);
   readonly signedIn = $derived(!!this.me?.signed_in);
   /** This user's own stop switch is on. */
   /** Practice mode: Plan a trade never opens the wallet. On for a visitor and by default. */
@@ -53,7 +52,7 @@ class Session {
       return null;
     }
     // Only a stale pick kept on this browser falls back.
-    return all.find((w) => w.yours) ?? all.find((w) => w.demo) ?? all[0];
+    return all.find((w) => w.yours) ?? all[0];
   }
   /** Reports asked for by id: 'asking' while the API answers, 'gone' when it did not open (private or removed). */
   private lookups = $state(new Map<string, 'asking' | 'gone'>());
@@ -63,7 +62,7 @@ class Session {
     if (this.lookups.has(id)) return;
     this.lookups = new Map(this.lookups).set(id, 'asking');
     try {
-      const w = named(await getWallet(id));
+      const w = await getWallet(id);
       this.opened = [w, ...this.opened.filter((x) => x.id !== w.id)];
       if (!this.wallets.some((x) => x.id === w.id)) this.wallets = [...this.wallets, w];
       const next = new Map(this.lookups); next.delete(id); this.lookups = next;
@@ -83,7 +82,7 @@ class Session {
 
   /** Switches the report wallet pages show; kept on this browser (not when looking through a share link). */
   useWallet(id: string, known?: Wallet) {
-    if (known && !this.wallets.some((w) => w.id === known.id)) this.wallets = [named(known), ...this.wallets];
+    if (known && !this.wallets.some((w) => w.id === known.id)) this.wallets = [known, ...this.wallets];
     if (!this.shared) { this.stored = id; write(WALLET_KEY, id); }
     router.setCarry('wallet', id);
   }
@@ -94,21 +93,21 @@ class Session {
     if (st.status === 'fulfilled') this.status = st.value;
     if (me.status === 'fulfilled') this.me = me.value;
     if (ws.status === 'fulfilled') {
-      const rows = ws.value.rows.map(named);
+      const rows = ws.value.rows;
       // reports opened by id stay in view; a fresh copy from the list wins
       this.wallets = [...rows, ...this.opened.filter((o) => !rows.some((r) => r.id === o.id))];
     }
     // The shared report is not in the visitor's list: add it, so the wallet pages and the switcher show it.
     if (sh) {
       if (one.status === 'fulfilled' && one.value) {
-        const w = named(one.value);
+        const w = one.value;
         this.wallets = [w, ...this.wallets.filter((x) => x.id !== w.id)];
         this.shareError = null;
       } else if (one.status === 'rejected') {
         this.shareError = one.reason instanceof ApiError ? one.reason.message : 'This share link did not open.';
       }
     }
-    const bad = [st, me, ws].find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
+    const bad = this.setup ? undefined : [st, me, ws].find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
     this.error = bad ? (bad.reason instanceof ApiError ? bad.reason.message : 'Tare did not answer. Try again.') : null;
     this.loaded = true;
     void this.checkAdmin();
@@ -132,8 +131,3 @@ class Session {
 }
 
 export const session = new Session();
-
-/** The sample wallet has one name everywhere a person reads it: "Sample wallet" (PRODUCT-VOICE section 7; the API's
- *  label for it is the operator's). */
-export const SAMPLE_WALLET = 'Sample wallet';
-function named(w: Wallet): Wallet { return w.demo ? { ...w, label: SAMPLE_WALLET } : w; }

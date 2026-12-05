@@ -55,7 +55,7 @@
   const view = $derived<'ready' | 'loading' | 'empty' | 'error' | 'none'>(
     session.loaded && !session.wallet ? 'none' : failed ? 'error' : !trips ? 'loading' : !trips.totals.closed ? 'empty' : 'ready');
 
-  const you = $derived(!!wallet?.yours && !wallet?.demo && !session.shared);
+  const you = $derived(!!wallet?.yours && !session.shared);
   const W = $derived(you ? { S: 'You', s: 'you', poss: 'Your', has: 'you have' } : { S: 'This wallet', s: 'it', poss: 'Its', has: 'it has' });
   const tt = $derived(trips?.totals ?? null);
   const money = $derived(trips?.money ?? null);

@@ -44,8 +44,6 @@ export type Trade = {
   impact_bps: number; timing_bps: number; fees_bps: number; grade: string | null; mint: string;
 };
 export type Facts = {
-  /** False when the report in view is the user's own, not the sample. */
-  demo?: boolean;
   label?: string | null;
   swaps?: number; priced?: number; leftOut?: number; shareA?: number | null; txsRead?: number; days?: number | null;
   costSol?: number | null;
@@ -278,14 +276,14 @@ export const PARTS: Part[] = [
     does: 'Paste its address. That is all Tare needs.',
     words: 'Paste your wallet’s address on the Review and Tare reads the trades it made. No sign-in, and never your key.',
     use: { action: 'Paste your wallet', href: '#/review', where: 'Review' },
-    live: (f) => [...(f.label ? [[f.demo === false ? 'Wallet' : 'In the example', f.label] as [string, string]] : []), ...(f.swaps != null ? [['Trades it made', num(f.swaps)] as [string, string]] : [])],
+    live: (f) => [...(f.label ? [['Wallet', f.label] as [string, string]] : []), ...(f.swaps != null ? [['Trades it made', num(f.swaps)] as [string, string]] : [])],
     ex: [-8, 0, 4], lab: [-96, 22, 13.6], labDir: [-0.5, -1], rest: [-96, 25, 16.5],
     prims: walletForm(WAL[0], WAL[1], WAL[2], WAL[3], WAL[4]) },
   { n: 2, id: 'solana', kind: 'source', name: 'Solana', short: 'Solana', at: 'Solana',
     does: 'Where every trade is recorded, for anyone to read.',
     words: 'Every trade you make is written to Solana’s public record. Tare reads your wallet’s trades from there, and writes nothing back.',
     use: { action: 'See where the data comes from', href: '#/sources', where: 'Where the data comes from' },
-    live: (f) => [...(f.txsRead != null ? [[f.demo === false ? 'Transactions read' : 'Transactions read for the example', num(f.txsRead)] as [string, string]] : []), ...(f.days ? [['Days covered', num(f.days)] as [string, string]] : [])],
+    live: (f) => [...(f.txsRead != null ? [['Transactions read', num(f.txsRead)] as [string, string]] : []), ...(f.days ? [['Days covered', num(f.days)] as [string, string]] : [])],
     ex: [-6, 0, 4], lab: [-62, 23, SOLF.top], labDir: [-0.3, -1], rest: [-62, 23, SOLF.top + 2.4],
     prims: SOLF.prims },
   { n: 3, id: 'coingecko', kind: 'source', name: 'Market trades from CoinGecko', short: 'CoinGecko', at: 'CoinGecko',
@@ -307,7 +305,7 @@ export const PARTS: Part[] = [
     words: 'What your buys made or lost once sold, and where it went. Then the trading cost: slippage (price impact, delay, not sure which) plus fees and tips. Share it as an image or a link.',
     use: { action: 'See the review', href: '#/review', where: 'Review' },
     live: (f) => [
-      ...(f.reviewSol != null ? [[`${f.demo === false ? 'You' : 'The example'} ${f.reviewSol < 0 ? 'lost' : 'made'}, on buys since sold${f.reviewDates ? `, ${f.reviewDates}` : ''}`, sol(Math.abs(f.reviewSol))] as [string, string]] : []),
+      ...(f.reviewSol != null ? [[`This wallet ${f.reviewSol < 0 ? 'lost' : 'made'}, on buys since sold${f.reviewDates ? `, ${f.reviewDates}` : ''}`, sol(Math.abs(f.reviewSol))] as [string, string]] : []),
       ...(f.costSol != null ? [[`Trading cost, every trade${f.costDates ? `, ${f.costDates}` : ''}`, sol(f.costSol)] as [string, string]] : []),
     ],
     ex: [0, -3, 8], lab: [25, 22, 1.6 + REP.h], labDir: [0.1, -1], rest: [25, 21, 1.6 + REP.h + 2.4],
@@ -433,7 +431,7 @@ export const LAYERS: Layer[] = [
 /* ---------- the rest, short ---------- */
 export const NEVER = 'Tare only reads. Every trade is signed by you, in your own wallet.';
 /* the words that open in place when they show in the Guide's sentences */
-export const MARKED = ['market price', 'max slippage', 'slippage', 'price impact', 'delay', 'pool', 'fees and tips', 'could not be checked', 'how sure', 'priority fee', 'sample wallet', 'share link'];
+export const MARKED = ['market price', 'max slippage', 'slippage', 'price impact', 'delay', 'pool', 'fees and tips', 'could not be checked', 'how sure', 'priority fee', 'share link'];
 /* the glossary lives in lib/copy/glossary.ts (shared with every page's help marks); the Guide reads it as before */
 export const WORDS: Record<string, [string, string][]> = Object.fromEntries(GROUPS.map((g) => [g, termsIn(g).map((t) => [t.word, t.meaning] as [string, string])]));
 export const DEF: Record<string, string> = Object.fromEntries(Object.values(WORDS).flat().map(([w, d]) => [w, d]));

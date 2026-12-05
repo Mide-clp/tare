@@ -1,6 +1,6 @@
 <!--
   The wallet switcher (where BoardUI puts its team menu): the report wallet pages show, with its trade count, on the
-  platform Menu. Lists the user's reports, then the sample, then Check another wallet and Manage your wallets (or
+  platform Menu. Lists the user's reports, then Check another wallet and Manage your wallets (or
   Sign in to save wallets). Choosing a report makes it the one every wallet page reads (session.wallet).
 -->
 <script lang="ts">
@@ -18,12 +18,10 @@
     w.status === 'queued' ? 'Waiting to be read' : w.status === 'reading' || w.status === 'pricing' ? 'Being read' : plural(w.swaps_found, 'trade');
   const w = $derived(session.wallet);
   const items = $derived.by<MenuEntry[]>(() => {
-    const mine = session.wallets.filter((x) => x.yours && !x.demo);
-    const sample = session.wallets.filter((x) => x.demo);
+    const mine = session.wallets.filter((x) => x.yours);
     const pick = (x: Wallet): MenuEntry => ({ key: x.id, title: nameOf(x), description: stateOf(x), onselect: () => session.useWallet(x.id) });
     return [
       ...(mine.length ? [{ heading: 'Your wallets', key: 'h-mine' } as MenuEntry, ...mine.map(pick)] : []),
-      ...(sample.length ? [{ heading: 'Sample', key: 'h-sample' } as MenuEntry, ...sample.map(pick)] : []),
       { separator: true, key: 'sep' },
       { key: 'add', title: 'Check another wallet', href: '#/review' },
       session.signedIn
@@ -36,7 +34,7 @@
 <Menu label="Choose a wallet" {items}>
   {#snippet trigger({ props })}
     <button {...props} type="button" class="side-wallet" class:compact>
-      <span class="av"><Icon name={w?.demo ? 'box' : 'wallet'} size={14} /></span>
+      <span class="av"><Icon name="wallet" size={14} /></span>
       <span class="who">
         {#if w}
           <b>{session.shared ? 'Shared report' : nameOf(w)}</b><small>{(w.status === 'queued' || w.status === 'reading') && !w.swaps_found ? 'Reading' : tradesWords(w.swaps_found, w.window_from, w.window_to)}</small>

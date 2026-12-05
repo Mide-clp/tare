@@ -8,7 +8,7 @@
   - The link: POST /api/wallets/{id}/share {show_address} answers {code, url, card_url, expires_at, can_take_back}.
     A visitor can make one too (C5); it stops working after 30 days, and only a signed-in user can take it back on
     Account. /r/<code> opens the report read only and is the link preview (its og:image is the wide card).
-  Props: walletId, open (bindable), demo (the sample wallet: no address choice), canShowAddress (the person follows
+  Props: walletId, open (bindable), canShowAddress (the person follows
   this report, so the short address may go on the image).
 -->
 <script lang="ts">
@@ -22,8 +22,8 @@
   type Size = 'wide' | 'square';
   type Made = { code: string; url: string; card_url: string; expires_at: string | null; can_take_back: boolean; show_address: boolean };
 
-  let { walletId, open = $bindable(false), demo = false, canShowAddress = false }: {
-    walletId: string; open?: boolean; demo?: boolean; canShowAddress?: boolean;
+  let { walletId, open = $bindable(false), canShowAddress = false }: {
+    walletId: string; open?: boolean; canShowAddress?: boolean;
   } = $props();
 
   let size = $state<Size>('wide');
@@ -100,7 +100,7 @@
     const a = document.createElement('a');
     const url = URL.createObjectURL(blob);
     a.href = url;
-    a.download = `tare-${demo ? 'sample' : 'report'}-${size}.png`;
+    a.download = `tare-report-${size}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -108,11 +108,9 @@
     toast(`${a.download} downloaded.`);
   }
 
-  const shows = $derived(demo ? 'the sample wallet’s month' : 'this wallet’s dates');
+  const shows = 'this wallet’s dates';
   // What the link opens, said truthfully either way (review 5, D2 and wording 6).
-  const linkRule = $derived(demo
-    ? 'Anyone with the link can open the sample wallet’s report. The link does not end.'
-    : `Anyone with the link can open this report: its trades, their costs and the dates. Never the wallet’s address. ${session.signedIn
+  const linkRule = $derived(`Anyone with the link can open this report: its trades, their costs and the dates. Never the wallet’s address. ${session.signedIn
       ? 'The link stops working after 30 days; you can turn it off sooner on Account.'
       : 'The link stops working after 30 days; sign in to turn it off sooner.'}`);
 </script>

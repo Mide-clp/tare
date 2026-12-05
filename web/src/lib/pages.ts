@@ -12,8 +12,7 @@
  *   stand     a tab that stands in while a main tab's page is not built: Add (Check a wallet) holds the fourth tab
  *             until Check a token (safety) drops soon, then leaves the bar (tabPages)
  *   href      where the nav links (default #/<id>); pages with a parameter link to their picker
- *   wallet    a wallet page: it shows one report (session.wallet), the period switch and the "Sample data" chip
- *   sample    shows the "Sample data" chip in replay (default: same as wallet, plus planner and sources)
+ *   wallet    a wallet page: it shows one report (session.wallet)
  *   keys      the letter after G that jumps here (listed in the keys sheet)
  *   soon      a page not built yet: it is in no list a person picks pages from (sidebar, tab bar, More sheet,
  *             search, keys sheet). Use navPages() for those lists. Every page is built today; none carries it.
@@ -41,7 +40,6 @@ export type PageDef = {
   wallet?: boolean;
   /** an old address that opens another page (App.svelte redirects it): never listed */
   moved?: boolean;
-  sample?: boolean;
   keys?: string;
   /** shows the period switch (Day, Week, Month): only pages whose figures follow it (HANDOFF 5 Dec) */
   period?: boolean;
@@ -55,12 +53,12 @@ export const PAGES: PageDef[] = [
   { id: 'review', name: 'Review', icon: 'lightbulb', place: 'main', tab: 'Review', wallet: true, keys: 'r', screen: () => import('../screens/Review.svelte') },
   { id: 'costs', name: 'What it cost', icon: 'scale', place: 'main', tab: 'Cost', wallet: true, keys: 'c', period: true, screen: () => import('../screens/Costs.svelte') },
   { id: 'token', name: 'Trades', icon: 'chart-line', place: 'main', tab: 'Trades', wallet: true, keys: 'k', period: true, screen: () => import('../screens/Token.svelte') },
-  { id: 'planner', name: 'Plan a trade', icon: 'ruler', place: 'main', tab: 'Plan', sample: true, keys: 'p', screen: () => import('../screens/Planner.svelte') },
+  { id: 'planner', name: 'Plan a trade', icon: 'ruler', place: 'main', tab: 'Plan', keys: 'p', screen: () => import('../screens/Planner.svelte') },
   { id: 'guide', name: 'How it works', icon: 'drafting-compass', place: 'main', tab: 'How it works', keys: 'h', screen: () => import('../screens/Guide.svelte') },
   // Outside the five: each lights the place it belongs to (under), while aria-current stays on the exact page.
   // Your wallet became Review (PLAN-v3 3b): #/wallet opens Review (App.svelte), so one page says what the wallet made or lost.
   { id: 'wallet', name: 'Review', icon: 'lightbulb', place: 'none', under: 'review', wallet: true, moved: true, screen: () => import('../screens/Review.svelte') },
-  { id: 'safety', name: 'Check a token', icon: 'shield-check', place: 'none', under: 'planner', sample: true, keys: 't', screen: () => import('../screens/Safety.svelte') },
+  { id: 'safety', name: 'Check a token', icon: 'shield-check', place: 'none', under: 'planner', keys: 't', screen: () => import('../screens/Safety.svelte') },
   { id: 'account', name: 'Account', icon: 'circle-user', place: 'none', under: 'guide', keys: 'a', screen: () => import('../screens/Account.svelte') },
   // More (operator decision 5 Dec; HANDOFF section 4, More): a disclosure under the five on the rail, the fifth tab on the
   // phone. In this order; a page in More lights its own row and opens the group.
@@ -70,7 +68,7 @@ export const PAGES: PageDef[] = [
   { id: 'moves', name: 'Unexpected moves', icon: 'trending-down', place: 'more', wallet: true, keys: 'v', period: true, screen: () => import('../screens/Moves.svelte') },
   { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'more', wallet: true, keys: 'l', period: true, screen: () => import('../screens/Limits.svelte') },
   { id: 'ready', name: 'Ready for bigger trades?', icon: 'circle-check', place: 'more', wallet: true, keys: 'b', screen: () => import('../screens/Ready.svelte') },
-  { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'more', sample: true, keys: 'd', screen: () => import('../screens/Sources.svelte') },
+  { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'more', keys: 'd', screen: () => import('../screens/Sources.svelte') },
   // The old Check a wallet: #/review opens Review (App.svelte), keeping its ?report.
   { id: 'start', name: 'Review', icon: 'plus', place: 'none', under: 'review', moved: true, screen: () => import('../screens/Review.svelte') },
   { id: 'admin', name: 'Admin', icon: 'lock', place: 'admin', screen: () => import('../screens/Admin.svelte') },
@@ -89,4 +87,3 @@ export const sheetPages = (): PageDef[] => navPages().filter((p) => p.id === 'gu
 export const placeOf = (id: string) => { const p = pageById(id); return p?.place === 'main' ? p.id : p?.under ?? id; };
 /** A page's link: its last address on this visit (its tab and pick come back), with the wallet and period in view. */
 export const hrefOf = (p: PageDef) => router.withCarry(router.last[p.id] ?? p.href ?? `#/${p.id}`, true);
-export const showsSample = (p: PageDef | undefined) => !!p && (p.sample ?? p.wallet ?? false);

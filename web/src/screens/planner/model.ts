@@ -20,7 +20,6 @@ export type Plan = {
   mint: string; side: Side; size_sol: number; pool: string;
   window_from: string | null; window_to: string | null; trades_read: number; side_trades: number;
   partial: boolean; partial_words?: string; note: string; data_source: string;
-  data_label?: string; recorded_words?: string;
   enough: boolean; words?: string; trades: number;
   estimate?: Est; cost_sol?: number; split?: Split; sizes?: Est[]; curve?: Est[]; bands?: Band[]; beyond_words?: string;
   /** The largest recent trade the fit used: a size above it is bigger than any recent trade. */

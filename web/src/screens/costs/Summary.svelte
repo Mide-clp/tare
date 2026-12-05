@@ -69,7 +69,7 @@
     <div class="rows-r is-total"><dt>Trading cost<HelpMark label="Trading cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} {d} unit="SOL" /></dd></div>
   </dl>
   <div class="gtn">
-    <div class="gtn-r"><span class="gtn-l">{costs.wallet.yours && !costs.wallet.demo ? 'You traded, in all' : 'Traded, in all'}<HelpMark label="You traded" kind="figure" /></span><Fig value={t.volume_sol} d={solD(t.volume_sol)} unit="SOL" /></div>
+    <div class="gtn-r"><span class="gtn-l">{costs.wallet.yours ? 'You traded, in all' : 'Traded, in all'}<HelpMark label="You traded" kind="figure" /></span><Fig value={t.volume_sol} d={solD(t.volume_sol)} unit="SOL" /></div>
     <div class="gtn-r gtn-t"><span class="gtn-l">Trading cost<HelpMark label="Trading cost" kind="figure" /></span><Fig value={t.cost_sol} {d} unit="SOL" /></div>
     <div class="gtn-r gtn-n"><span class="gtn-l">Trades checked<HelpMark label="Trades checked" kind="figure" /></span><span class="fig">{num(t.priced)} of {num(t.swaps)}</span></div>
   </div>

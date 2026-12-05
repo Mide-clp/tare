@@ -58,7 +58,7 @@
     if (w.status === 'ready') return 1;
     return null;
   });
-  const you = $derived(!!w?.yours && !w?.demo);
+  const you = $derived(!!w?.yours);
   const noTrades = $derived(!!w && w.status === 'ready' && w.swaps_found === 0);
   const partial = $derived(!!w && w.status === 'ready' && (w.swaps_unchecked ?? 0) > 0);
   const title = $derived(!w ? 'Checking this wallet'

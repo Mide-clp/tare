@@ -18,7 +18,7 @@
       value: `page:${p.id}`, trail: [p.name], keywords: ['page'], kbd: p.keys ? `g ${p.keys}` : undefined, run: () => router.go(hrefOf(p)),
     }));
     const wallets: CommandItem[] = session.wallets.map((w) => ({
-      value: `wallet:${w.id}`, trail: ['Wallets', w.label || short(w.address)], keywords: [w.address, w.demo ? 'sample' : 'yours'],
+      value: `wallet:${w.id}`, trail: ['Wallets', w.label || short(w.address)], keywords: [w.address, w.yours ? 'yours' : ''],
       run: () => { session.useWallet(w.id); if (!pageOf()?.wallet) router.go('#/costs'); },
     }));
     const actions: CommandItem[] = [

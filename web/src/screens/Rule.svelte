@@ -53,7 +53,7 @@
   const view = $derived<'ready' | 'loading' | 'empty' | 'error' | 'none'>(
     session.loaded && !session.wallet ? 'none' : failed ? 'error' : !trips ? 'loading' : !trips.rule.trades ? 'empty' : 'ready');
 
-  const you = $derived(!!wallet?.yours && !wallet?.demo && !session.shared);
+  const you = $derived(!!wallet?.yours && !session.shared);
   const YOU = $derived(you ? 'You' : 'This wallet');
   const hold = $derived(trips?.rule_hold_h ?? 2);
   const dates = $derived(trips ? `from ${dayMonth(trips.range.from)} to ${dayMonth(trips.range.to)}` : '');
@@ -173,7 +173,7 @@
         <div class="cmp-read">
           <p class="cmp-fig"><span class="fig-v">{num(Math.abs(r.diff_sol), 2)}</span><span class="fig-u">{THIN}SOL</span></p>
           <p class="muted cmp-w">{unsure ? 'apart from the rule; no clear winner' : ahead ? 'better than the rule' : 'worse than the rule'}, on {plural(r.trades, 'buy')}</p>
-          {#if r.trades < 30}<p class="small-s" title="Tare wants 30 buys before it calls it.">Small sample: {r.trades} buys</p>{/if}
+          {#if r.trades < 30}<p class="small-s" title="Tare wants 30 buys before it calls it.">Only {r.trades} buys</p>{/if}
           <Button variant="primary" glyph="arrow-right" href="#/exits">Plan when to sell</Button>
         </div>
         <div class="rule-bars">

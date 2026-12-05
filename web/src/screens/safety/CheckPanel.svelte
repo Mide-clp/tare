@@ -13,9 +13,9 @@
   import { short, usd, dateLong } from '../../lib/format';
   import { GLYPH, ORDER, TONE, VERDICT, checkedWords, type Check, type Report } from './model';
 
-  let { rep, sel, sym, busy, tokens, mint, sample, onpick, input = $bindable(null) }: {
+  let { rep, sel, sym, busy, tokens, mint, onpick, input = $bindable(null) }: {
     rep: Report | null; sel: Check | null; sym: string; busy: boolean;
-    tokens: { mint: string; label: string }[]; mint: string | null; sample: boolean; onpick: (mint: string) => void;
+    tokens: { mint: string; label: string }[]; mint: string | null; onpick: (mint: string) => void;
     input?: HTMLInputElement | null;
   } = $props();
 
@@ -77,7 +77,7 @@
   {/if}
   <section class="blk another" aria-label="Check another token">
     <h3 class="sub-t">Check another token</h3>
-    <TokenPicker {tokens} {mint} {sample} {onpick} bind:input />
+    <TokenPicker {tokens} {mint} {onpick} bind:input />
   </section>
 {/if}
 

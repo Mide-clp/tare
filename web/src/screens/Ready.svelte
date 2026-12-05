@@ -51,8 +51,8 @@
   });
   // a new size keeps the last answer on show until the next one lands, so the blocks do not blink
   const view = $derived<'none' | 'loading' | 'error' | 'ready'>(session.loaded && !wallet ? 'none' : err ? 'error' : !data ? 'loading' : 'ready');
-  // "you" on a wallet the reader added; "this wallet" on the sample and a share link (PRODUCT-VOICE)
-  const you = $derived(data ? data.you : !!wallet?.yours && !wallet?.demo && !session.shared);
+  // "you" on a wallet the reader added; "this wallet" on a share link (PRODUCT-VOICE)
+  const you = $derived(data ? data.you : !!wallet?.yours && !session.shared);
   const yours = $derived(you ? 'your' : 'this wallet’s');
   const checks = $derived<Check[]>(data?.checks ?? []);
   const shown = $derived(data?.size_sol ?? size);

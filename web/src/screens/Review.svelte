@@ -1,17 +1,14 @@
 <!--
   Review (#/review), the home (PLAN-v3 T7; HANDOFF redraw items 1, 7 and 8, 5 Dec in plain words): the promise line
-  and the paste box, then the answer for the wallet in view (the sample before any paste): the sentence "This wallet
+  and the paste box, then the answer for the wallet in view: the sentence "This wallet
   made 9.76 SOL on the buys it has since sold, from 1 Nov to 30 Nov.", the split sentence whose two numbers make the
   result, the bar, the count said once, What this counts, three actions; then Where it went, the simple rule, the
   splits and Buys since sold (ReviewBlocks). #/start (the old Check a wallet) opens this page.
-  Was Check a wallet: the promise line, the address
-  field and one finished example answer. #/start?report=<id> follows the report the user asked for (queued, reading,
-  checking prices, ready, or failed); while it is read the field shows its address, locked. On sample data only
-  (replay, can_add_wallet false) there is no field: one button, Open the sample wallet. The field is off, and says
-  why, when can_add_wallet is false otherwise or the service is paused; when the user's own allowance is used up
-  (GET /api/me allowances, or a 429 from POST /api/wallets) it says so and offers Sign in or Your wallets.
-  Reads: GET /api/status, GET /api/me, GET /api/wallets (session), POST /api/wallets, GET /api/wallets/{id},
-  GET /api/wallets/{sample}/costs.
+  #/start?report=<id> follows the report the user asked for (queued, reading,
+  checking prices, ready, or failed); while it is read the field shows its address, locked. The field is off, and says
+  why, when can_add_wallet is false or the service is paused; at a limit (GET /api/me allowances, or a 429 from
+  POST /api/wallets) it says one short neutral line and offers Sign in or Your wallets.
+  Reads: GET /api/status, GET /api/me, GET /api/wallets (session), POST /api/wallets, GET /api/wallets/{id}.
 -->
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity';
@@ -21,11 +18,11 @@
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import Hero from './start/Hero.svelte';
-  import ExampleAnswer from './start/ExampleAnswer.svelte';
   import ReportProgress from './start/ReportProgress.svelte';
   import YourWallets from './start/YourWallets.svelte';
-  import { allowanceWords, cappedBy, working } from './start/reports';
+  import { cappedBy, working } from './start/reports';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import Icon from '../lib/components/Icon.svelte';
   import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
   import Fig from '../lib/components/Fig.svelte';
   import ShareDialog from '../lib/components/ShareDialog.svelte';
@@ -44,19 +41,14 @@
   const status = $derived(session.status);
   const reportId = $derived(router.route.query.get('report'));
   const capped = $derived(cappedBy(session.me));
-  const sample = $derived(session.wallets.find((w) => w.demo) ?? null);
-  const mine = $derived(session.wallets.filter((w) => w.yours && !w.demo && w.id !== reportId));
+  const mine = $derived(session.wallets.filter((w) => w.yours && w.id !== reportId));
 
-  // Sample data only: no address field at all, one button to the sample wallet (product review finding 8).
-  const sampleOnly = $derived(!!status && status.mode === 'replay' && !status.can_add_wallet);
   const closed = $derived(!!status && (!status.can_add_wallet || status.stopped));
-  const mode = $derived<'open' | 'sample' | 'closed' | 'capped'>(sampleOnly ? 'sample' : closed ? 'closed' : capped || refused ? 'capped' : 'open');
+  const mode = $derived<'open' | 'closed' | 'capped'>(closed ? 'closed' : capped || refused ? 'capped' : 'open');
 
   const closedWords = $derived.by(() => {
     if (!status) return '';
-    if (sampleOnly) return 'Tare is running on sample data here, so it cannot check a wallet. The sample wallet below shows what Tare would tell you.';
-    if (status.stopped) return 'New wallets cannot be read for now. Reports already made stay open.';
-    return 'Tare is not taking new wallets right now. Wallets already checked still open.';
+    return 'Not reading new wallets right now. Every report already made stays open.';
   });
 
   // The wallet being read: its address stays in the field, locked, until the report is ready.
@@ -70,27 +62,15 @@
   const cappedWords = $derived.by(() => {
     if (refused) return refused;
     if (!capped) return '';
-    const hour = capped.kind === 'report_hour';
-    return session.signedIn
-      ? `You have checked ${capped.limit} wallets ${hour ? 'this hour' : 'today'}. You can check more ${hour ? 'within the hour' : 'tomorrow'}; everything already read stays open.`
-      : `You have checked ${capped.limit} wallets ${hour ? 'this hour' : 'today'}, the most without signing in. Sign in to check more, or come back ${hour ? 'within the hour' : 'tomorrow'}.`;
+    return 'Try again later. Wallets already checked still open.';
   });
   const reassure = $derived(session.signedIn
     ? 'Tare saves this wallet to your account. It only reads trades that are already public, and never asks for your key.'
-    : `You don't need to sign in. Tare only reads trades that are already public, and never asks for your key.${allowanceWords(session.me) ? ` Without signing in you can check ${allowanceWords(session.me).replace(/^(\d+) /, '$1 wallets ').replace(' and ', ', ')}.` : ''}`);
+    : 'You don’t need to sign in. Tare only reads trades that are already public, and never asks for your key.');
 
-  // On sample data only the sample is right below: no button (HANDOFF 5 Dec, item 16)
-  const action = $derived(mode === 'sample' ? undefined
-    : mode === 'closed'
-    ? (sample && session.wallet?.id !== sample.id ? { label: 'See the sample wallet', run: openSample } : undefined)
-    : mode === 'capped'
+  const action = $derived(mode === 'capped'
       ? (session.signedIn ? { label: 'Your wallets', run: () => router.go('#/account') } : { label: 'Sign in', run: () => (shell.signIn = true) })
       : undefined);
-
-  function openSample() {
-    if (!sample) return;
-    session.useWallet(sample.id);
-  }
 
   async function check(address: string) {
     busy = true; error = null;
@@ -103,7 +83,6 @@
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
       if (err?.status === 429) refused = err.message;
-      else if (err?.code === 'replay') { error = err.message; void session.refreshMe(); }
       else error = err ? err.message : 'That did not work. Try again.';
     } finally { busy = false; }
   }
@@ -149,8 +128,8 @@
     getTrips(w.id, q, ac.signal).then((t) => (trips = t)).catch((e) => { if ((e as Error).name !== 'AbortError') tripsErr = true; });
     return () => ac.abort();
   });
-  // "You" for a wallet the person pasted or saved; "this wallet" on the sample and on a share link (PRODUCT-VOICE).
-  const you = $derived(!!wallet?.yours && !wallet?.demo && !session.shared);
+  // "You" for a wallet the person pasted or saved; "this wallet" on a share link (PRODUCT-VOICE).
+  const you = $derived(!!wallet?.yours && !session.shared);
   const tt = $derived(trips?.totals ?? null);
   const dates = $derived(trips ? `from ${dayMonth(trips.range.from)} to ${dayMonth(trips.range.to)}` : '');
   // Read from its latest transactions only (product review 5, E7): the sentence and a line under the bar say so.
@@ -182,7 +161,7 @@
 
 <Page>
   <div class="start">
-    <Hero bind:value bind:error bind:field {mode} reading={readingWallet} words={mode === 'sample' || mode === 'closed' ? closedWords : cappedWords} {reassure} {busy} {action} onsubmit={check} />
+    <Hero bind:value bind:error bind:field {mode} reading={readingWallet} words={mode === 'closed' ? closedWords : cappedWords} {reassure} {busy} {action} onsubmit={check} />
     {#if reportId}
       <ReportProgress id={reportId} initial={made} onclose={another} onchange={(w) => (current = w)} />
     {:else if wallet && stillReading(wallet)}
@@ -197,7 +176,7 @@
       </section>
     {:else if wallet && tt}
       <section class="ans-wrap" aria-label="The review">
-        <p class="ans-k">{#if wallet.demo}<span class="chip">Sample data</span>{/if}<span>{walletName(wallet)}</span>{#if dates}<span class="muted">{dates}</span>{/if}</p>
+        <p class="ans-k"><span>{walletName(wallet)}</span>{#if dates}<span class="muted">{dates}</span>{/if}</p>
         {#if !tt.closed}
           {@const nb = (trips?.open ?? []).reduce((a, o) => a + o.buys, 0)}
           <div class="card ans">
@@ -206,14 +185,14 @@
             <Button variant="primary" glyph="arrow-right" href="#/costs">See what it cost</Button>
           </div>
         {:else}
-          <p class="ans-s">{you ? 'You' : 'This wallet'} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)} SOL</Fig> on the {plural(tt.closed, 'buy')} {you ? 'you have' : 'it has'} since sold, {#if readCapped && trips}in {you ? 'your' : 'its'} latest {num(wallet.max_txs)} transactions, {dayMonth(trips.range.from)} to {dayMonth(trips.range.to)}{:else}{dates}{/if}.</p>
+          <p class="ans-s">{you ? 'You' : 'This wallet'} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)} SOL</Fig> on the {plural(tt.closed, 'buy')} {you ? 'you have' : 'it has'} since sold, {dates}.</p>
           <p class="ans-split">{#if rest === 0}{#if tt.result_sol >= 0 && before > 0}<Fig>{num(before, d)} SOL</Fig> because the tokens rose in price, less <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{:else if before > 0}The tokens rose <Fig>{num(before, d)} SOL</Fig> in price, but slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>.{:else}<Fig>{num(-before, d)} SOL</Fig> because the tokens fell in price, and <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{/if}
             {:else}On the {plural(tt.cost_known, 'buy')} Tare checked, the tokens {before > 0 ? 'rose' : 'fell'} <Fig>{num(Math.abs(before), d)} SOL</Fig> in price and slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>. The other {plural(rest, 'buy')} {restSol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(restSol), d)} SOL</Fig>, and Tare could not check their slippage{#if wider && wallet.window_from}: most were before {dayMonth(wallet.window_from)}, too early to compare with other trades{/if}.{/if}</p>
           <CostCard label="Made or lost on the buys since sold" value={Math.abs(tt.result_sol)} {d} {parts} subject={wallet.id} help="wallet:Made"
             sub={[`Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`]}>
             {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">{costButton}</Button>{/snippet}
           </CostCard>
-          {#if readCapped && trips}<p class="muted cap">Tare reads up to {num(wallet.max_txs)} transactions for each wallet. {you ? 'Your' : 'Its'} latest {num(wallet.max_txs)} go back to {longDay(trips.range.from)}, so trades before that are not in this review.</p>{/if}
+          {#if readCapped && trips}<p class="muted cap">This review starts on {longDay(trips.range.from)}. Trades before that are not in it.</p>{/if}
           <p class="ans-acts">
             <Button variant="neutral" glyph="arrow-right" href="#/planner">Plan the next trade</Button>
             <Button variant="neutral" onclick={() => (shareOpen = true)}>Share this result</Button>
@@ -234,22 +213,34 @@
           <ReviewBlocks trips={trips!} {you} />
         {/if}
       </section>
-      {#if wallet}<ShareDialog walletId={wallet.id} bind:open={shareOpen} demo={!!wallet.demo} canShowAddress={!!wallet.yours} />{/if}
+      {#if wallet}<ShareDialog walletId={wallet.id} bind:open={shareOpen} canShowAddress={!!wallet.yours} />{/if}
     {:else if tripsErr}
       <section class="card ans"><p>Tare could not add up this wallet just now. Try again in a minute.</p></section>
-    {:else if !wallet}
-      <ExampleAnswer link={mode !== 'sample' && mode !== 'closed'} />
+    {:else if !wallet && session.loaded}
+      <!-- first visit (HANDOFF 5 Dec, live only): what Tare will show, with no figures, and when the first results come -->
+      <section class="card ans will" aria-label="What Tare shows you">
+        <h2 class="will-h">What Tare shows you</h2>
+        <ul>
+          <li><span class="will-i"><Icon name="scale" size={18} /></span><span>What you made or lost, and how much of it trading took</span></li>
+          <li><span class="will-i"><Icon name="layers" size={18} /></span><span>Where it went: by hold time, size, hour, token age and trading app</span></li>
+          <li><span class="will-i"><Icon name="git-compare" size={18} /></span><span>How your selling did against a simple rule</span></li>
+        </ul>
+        <p class="muted">Your first results show in about a minute.</p>
+      </section>
     {/if}
-    {#if mine.length && !sampleOnly}<YourWallets wallets={mine} />{/if}
+    {#if mine.length}<YourWallets wallets={mine} />{/if}
   </div>
 </Page>
 
 <style>
   .ans-wrap { display: flex; flex-direction: column; gap: 12px; }
+  .will-h { margin: 0 0 12px; font: 600 18px/1.3 var(--font-sans); }
+  .will ul { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .will li { display: flex; align-items: center; gap: 12px; }
+  .will-i { width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--bg-sunk); display: inline-flex; align-items: center; justify-content: center; flex: none; }
   .ans { padding: 20px 24px; }
   .ans p { margin: 0 0 12px; }
   .ans-k { display: flex; gap: 12px; align-items: center; margin: 0; font-size: var(--text-small); }
-  .chip { padding: 2px 8px; border-radius: 999px; background: var(--bg-sunk); }
   .ans-s { margin: 0; font: 600 22px/1.35 var(--font-sans); }
   .ans-split { margin: 0; }
   .cap { margin: 0; font-size: var(--text-small); }

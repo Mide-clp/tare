@@ -138,7 +138,7 @@
   // The hero's decimals: given, else by size (lib/format).
   const hd = $derived(d ?? (unit === 'SOL' ? solD(value) : 2));
   const baseName = (p: CostPart) => p.label ?? (p.key === 'ink' ? '' : PART_NAMES[tense][p.key]);
-  /** The part names follow the report's subject (HANDOFF 5 Dec, UI.who): "Price impact" on sample
+  /** The part names follow the report's subject (HANDOFF 5 Dec, UI.who): "Price impact" on a shared report
    *  data or a share link, "Your …" on a wallet the person pasted. The help is the same either way. */
   const nameOf = (p: CostPart) => (its ? whose(baseName(p)) : baseName(p));
   /** A part's help: its own key when given; else the term's key (Plan a trade's present tense has its own). */

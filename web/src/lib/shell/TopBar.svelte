@@ -1,37 +1,29 @@
 <!--
-  Top bar (HANDOFF section 3): the page name (not a heading: the page's one h1 is its verdict, the Lede), and the "Sample data" chip when the API's status says replay (desk
-  only, on pages that show the sample's data); the period switch on wallet pages; light or dark; then Sign in (desk; the sidebar holds the account).
+  Top bar (HANDOFF section 3): the page name (not a heading: the page's one h1 is its verdict, the Lede); the period switch on wallet pages; light or dark; then Sign in (desk; the sidebar holds the account).
   On the phone (HANDOFF 5 Dec, design review 3): the mark, the page name, the period switch on wallet pages, and one menu button (PhoneMenu).
   No status line: service figures live on Admin only.
 -->
 <script lang="ts">
   import { Button, Tip } from '@platform/ui/components';
   import Icon from '../components/Icon.svelte';
-  import StateChip from '../components/StateChip.svelte';
   import PhoneMenu from './PhoneMenu.svelte';
   import { shell } from './shell.svelte';
   import { session } from '../session.svelte';
   import { theme } from '../theme.svelte';
   import { router } from '../router.svelte';
-  import { pageById, showsSample } from '../pages';
+  import { pageById } from '../pages';
   import Period from './Period.svelte';
 
   const page = $derived(pageById(router.route.id));
   const name = $derived(page?.name ?? 'Tare');
-  // a wallet page whose report is not available here shows no report: no chip, no period
+  // a wallet page whose report is not available here shows no report: no period
   const gone = $derived(!!page?.wallet && session.unavailable);
-  const sample = $derived(session.replay && showsSample(page) && !gone);
 </script>
 
 <header class="topbar">
   <a class="mark hand-only" href="#/review" aria-label="Tare, Review"><Icon name="scale" size={16} /></a>
   <div class="tb-title">
     <span class="tb-name">{name}</span>
-    {#if sample}
-      <span class="no-hand">
-        <StateChip tone="muted" icon="box">Sample data</StateChip>
-      </span>
-    {/if}
   </div>
   <div class="tb-grow"></div>
   {#if page?.period && !gone}

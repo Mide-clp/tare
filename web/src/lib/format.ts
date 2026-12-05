@@ -119,10 +119,10 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} $
 export const short = (a: string | null | undefined) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '');
 /** A sentence with "your" made about the wallet: "Price impact" to "Price impact". */
 export const whose = (s: string) => s.replace(/^Your /, 'Its ').replace(/\byour\b/g, 'its').replace(/^You /, 'It ');
-/** A report's name: its label, "Sample wallet", the short address, or "Shared report" when a share link hides the
+/** A report’s name: its label, the short address, or "Shared report" when a share link hides the
  *  address (review 5, D2). */
-export const walletName = (w: { label: string | null; demo: boolean; address: string }) =>
-  w.label || (w.demo ? 'Sample wallet' : w.address ? short(w.address) : 'Shared report');
+export const walletName = (w: { label: string | null; address: string }) =>
+  w.label || (w.address ? short(w.address) : 'Shared report');
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON = MONTHS.map((m) => m.slice(0, 3));

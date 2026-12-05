@@ -5,7 +5,7 @@
   dates as a strip with each move pinned to its day (tabs To look at, Known, All), the table and the detail panel.
   Shown on this page only: Tare sends no message about a move anywhere.
   Reads GET /api/wallets/{id}/moves (the report's dates; ?reach=review back to the first transaction read) and marks
-  with POST /api/wallets/{id}/moves/{sig}/known (the server says when the reader may not: the sample wallet, a report
+  with POST /api/wallets/{id}/moves/{sig}/known (the server says when the reader may not: a report
   they do not follow).
 -->
 <script lang="ts">
@@ -41,8 +41,8 @@
   $effect(() => { const q = { tab: tab === 'look' ? null : tab, move: picked, reach: reach ? 'review' : null }; untrack(() => router.setQuery(q)); });
 
   const wallet = $derived(session.wallet);
-  // "you" for a wallet the person pasted or saved; "this wallet" on the sample and a share link (UI.who)
-  const you = $derived(!!wallet?.yours && !wallet?.demo && !session.shared);
+  // "you" for a wallet the person pasted or saved; "this wallet" on a share link (UI.who)
+  const you = $derived(!!wallet?.yours && !session.shared);
   const query = $derived([periodQuery(wallet, shell.period), reach ? 'reach=review' : ''].filter(Boolean).join('&'));
 
   let data = $state<Moves | null>(null);

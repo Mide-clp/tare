@@ -22,14 +22,14 @@ export type Check = {
 export type Ready = {
   range: { from: string; to: string };
   size_sol: number; sizes: number[]; checks: Check[]; met: number; total: number; ready: boolean;
-  example: boolean; you: boolean; note: string;
+  you: boolean; note: string;
 };
 
 const withQ = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
 export const getReady = (id: string, size: number, q = '', signal?: AbortSignal) =>
   api.get<Ready>(withQ(`/api/wallets/${seg(id)}/ready?size=${size}`, q), { signal });
 
-/** Each check's help, by key: the designer's sentence for its full name (the "its" names on the sample share it). */
+/** Each check's help, by key: the designer's sentence for its full name. */
 export const HELP_OF: Record<CheckKey, HelpKey> = {
   history: 'A month of trading history',
   checked: 'At least 100 trades with a market price',

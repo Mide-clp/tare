@@ -16,9 +16,9 @@ export type Match = { bought: boolean; opened_at: string | null; sold_out_at: st
   count: Record<Status, number> };
 export type Plan = { mint: string; version: number; created_at: string; replaced_at: string | null; steps: Step[]; sentence: string };
 export type ExitToken = { mint: string; symbol: string; held: boolean; plan: Plan | null; match: Match };
-export type ExitList = { tokens: ExitToken[]; planned: number; count: Record<Status, number>; example: boolean; can_edit: boolean;
+export type ExitList = { tokens: ExitToken[]; planned: number; count: Record<Status, number>; can_edit: boolean;
   edit_words: string; max_steps: number };
-export type ExitOne = { token: ExitToken; history: Plan[]; example: boolean; can_edit: boolean; edit_words: string; max_steps: number };
+export type ExitOne = { token: ExitToken; history: Plan[]; can_edit: boolean; edit_words: string; max_steps: number };
 
 export const getExits = (id: string, signal?: AbortSignal) => api.get<ExitList>(`/api/wallets/${seg(id)}/exits`, { signal });
 export const getExit = (id: string, mint: string, signal?: AbortSignal) => api.get<ExitOne>(`/api/wallets/${seg(id)}/exits/${seg(mint)}`, { signal });

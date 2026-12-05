@@ -37,8 +37,7 @@ export function statusLook(w: Pick<Wallet, 'status' | 'queue_position'> & Partia
 }
 
 /** Who can open a report, as a chip. */
-export function standing(w: Pick<Wallet, 'private' | 'demo'>): StatusLook & { title: string } {
-  if (w.demo) return { tone: 'muted', icon: 'box', word: 'Sample', title: 'A recorded wallet to look around with' };
+export function standing(w: Pick<Wallet, 'private'>): StatusLook & { title: string } {
   if (w.private) return { tone: 'muted', icon: 'lock', word: 'Private', title: 'Only you, and anyone you send a link to' };
   return { tone: 'warning', icon: 'eye', word: 'Public', title: 'Anyone who pastes this address into Tare can open its report' };
 }

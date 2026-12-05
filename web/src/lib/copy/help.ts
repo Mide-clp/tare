@@ -10,8 +10,7 @@
  * went") match PATTERNS; labels that are data (token names, dates, ids) match VALUES and take no mark.
  * Each entry: [sentence, glossary word or null].
  *
- * Tare's own labels the designer has no sentence for yet sit in the last block, each marked
- * `// draft: awaiting designer`. When copy.js changes, port it again and drop any draft it now covers.
+ * Tare's own labels sit in the last block, in the designer's words (5 Dec). When copy.js changes, port it again.
  */
 export const HELP = {
   /* ---- shared: the cost split, wherever it shows (product review 1, wording table rows 1 to 11). The parts, in
@@ -42,16 +41,13 @@ export const HELP = {
   'Too small to check': ['Trades under 0.01 SOL are too small to compare prices fairly. Their fees and tips are still counted.', 'too small to check'],
   'Image size': ['Wide fits posts and link previews. Square fits chats and stories.', 'share card'],
   'Cost': ['What this trade lost to slippage, fees and tips.', 'trading cost'],
-  'Costs': ['What costs took from these trades, in SOL.', 'cost'],
-  '% of trade': ['The cost as a share of the trade’s size, so trades of different sizes compare.', 'cost'],
+  'Costs': ['What slippage, fees and tips took from these trades, in SOL.', 'trading cost'],
+  '% of trade': ['The cost as a share of the trade’s size, so trades of different sizes compare.', 'trading cost'],
   'Pool': ['The market your trade went through.', 'pool'],
   'Exchange': ['The program that ran the trade, such as Raydium or Orca.', 'exchange'],
   'Size': ['How much SOL the trade was worth.', null],
   'When': ['When it happened, in your own time zone.', null],
   'Trade': ['One swap of one token for another.', 'trade'],
-  'Sample data': ['These pages show a sample wallet with a month of real trades, so you can try Tare. Nothing here is your money.', 'sample wallet'], // draft: awaiting designer
-  'Example': ['A sample wallet with a month of real trades, shown so you can see what Tare tells you before you check your own.', 'sample wallet'], // draft: awaiting designer
-  'Sample wallet': ['A sample wallet with a month of real trades, so you can try Tare without your own.', 'sample wallet'],
 
   /* ---- how sure ---- */
   'Very sure': ['Other trades landed within seconds of yours, so the market price is close.', 'how sure'],
@@ -61,7 +57,6 @@ export const HELP = {
   'How sure': ['How close the market price behind this number is, from very sure to rough.', 'how sure'],
 
   /* ---- Check a wallet ---- */
-  'start:Example': ['A sample wallet with a month of real trades, shown so you can see what Tare tells you before you check your own.', 'sample wallet'], // draft: awaiting designer
 
   /* ---- Your wallet ---- */
   'Your tokens': ['Every token you bought or sold, and what you made or lost on each.', null],
@@ -77,7 +72,7 @@ export const HELP = {
   'You lost': ['What you lost on these tokens, with slippage, fees and tips included.', null],
   'Trading costs, SOL': ['What trading this token cost you in slippage, fees and tips, in SOL.', 'trading cost'],
   'Trading costs on this token': ['What trading this token cost you in slippage, fees and tips, in SOL.', 'trading cost'],
-  'Costs took': ['What costs took out of these trades, in SOL.', 'cost'],
+  'Costs took': ['What slippage, fees and tips took from these trades, in SOL.', 'trading cost'],
 
   'What it is': ['What kind of address the wallet traded with, where Tare knows.', 'address'],
   'Wallet': ['The address on the other side.', 'address'],
@@ -90,12 +85,12 @@ export const HELP = {
   'Where the costs went': ['How the cost splits: price impact, delay, and fees and tips.', 'trading cost'],
   'Where the cost went': ['Each trade’s cost, split into price impact, delay and fees and tips, in the same colours as above.', 'cost'],
   'Trade size, SOL': ['How big each trade was, in SOL. Bigger trades sit further right.', null],
-  'costs:Cost': ['What each trade lost to slippage, fees and tips, in SOL.', 'cost'],
-  'costs:figure:Cost': ['What this trade lost to costs, in SOL and as a share of the trade.', 'cost'],
+  'costs:Cost': ['What each trade lost to slippage, fees and tips, in SOL.', 'trading cost'],
+  'costs:figure:Cost': ['What this trade lost to costs, in SOL and as a share of the trade.', 'trading cost'],
   'planner:axis:Trade size, SOL': ['The size you might trade, in SOL. Further right is bigger.', null],
-  'costs:axis:Cost': ['How much each trade lost to costs, as a share of the trade. Higher dots cost more.', 'cost'],
-  'Cost, SOL': ['Costs in SOL for each group.', 'cost'],
-  'Cost, %': ['Costs as a share of what each group traded.', 'cost'],
+  'costs:axis:Cost': ['How much each trade lost to costs, as a share of the trade. Higher dots cost more.', 'trading cost'],
+  'Cost, SOL': ['Costs in SOL for each group.', 'trading cost'],
+  'Cost, %': ['Costs as a share of what each group traded.', 'trading cost'],
   'Trading cost': ['What slippage, fees and tips took, in these dates.', 'trading cost'],
   'Trades your size, typical cost': ['What trades about this size usually cost in this pool. Compare yours with it.', 'cost'],
   'Pool fee': ['The fee the pool charges every trade.', 'fees and tips'],
@@ -110,7 +105,7 @@ export const HELP = {
   'Price': ['The token’s price in these dates, in SOL.', null],
   'token:Price': ['The token’s price in these dates, in SOL, with your trades on it.', null],
   'Traded': ['How much of this token you traded in these dates, in SOL.', null],
-  'Your typical trade cost': ['Half your trades in this token cost more than this share of the trade, half cost less.', 'cost'],
+  'Your typical trade cost': ['Half your trades in this token cost more than this share of the trade, half cost less.', 'trading cost'],
   'A typical trade cost': ['The middle cost of your trades in this token: half cost more, half less.', 'cost'], // kept: One token's panel still prints this label; copy.js now calls it "A trade in the middle cost"
   '5 min later, typically': ['How the price usually moved in the 5 minutes after your trades.', null],
   '1 hour later, typically': ['How the price usually moved in the hour after your trades.', null],
@@ -155,7 +150,6 @@ export const HELP = {
   'You made': ['What your own selling made on this buy, after slippage, fees and tips.', null],
   'The rule': ['What selling 2 hours after the buy would have made.', 'simple rule'],
   'Difference': ['You minus the rule. Above zero, you did better.', null],
-  'Small sample': ['Too few buys to be sure. Read the result as a sign, not proof.', null],
   'What you made': ['What your own selling made, after slippage, fees and tips.', null],
   'On the buys compared, you made': ['What your own selling made on the buys the rule is compared with, after slippage, fees and tips.', null],
   'The rule would have made': ['What selling 2 hours after each of the same buys would have made.', 'simple rule'],
@@ -182,12 +176,12 @@ export const HELP = {
   'exits:Now': ['The token’s price now, as a multiple of your average buy price.', null],
   'Average buy price': ['What you paid per token on average. The plan’s targets are multiples of it.', null],
   'Plan version': ['Each change to the plan is kept, so you can see what it said when you sold.', 'exit plan'],
-  'exits:Last trade': ['The price of your latest trade in this token, as a multiple of your average buy price. Tare uses your own trades, not a market feed.', null], // draft: awaiting designer
-  'exits:Planned price': ['The price this target sells at: its multiple times your average buy price, in SOL per token.', 'exit plan'], // draft: awaiting designer
-  'exits:Price got': ['What your sell got per token, in SOL.', null], // draft: awaiting designer
-  'exits:Share sold': ['How much of what you bought this sell sold.', null], // draft: awaiting designer
-  'exits:Why': ['Why the sell matched no target: it came before the price reached one, or after every target was sold.', 'exit plan'], // draft: awaiting designer
-  'Sales off the plan': ['Sales of this token that matched no target in the plan.', 'exit plan'], // draft: awaiting designer
+  'exits:Last trade': ['The price of your latest trade in this token, as a multiple of your average buy price. It comes from your own trades, not a market feed.', null],
+  'exits:Planned price': ['The price this target sells at: its multiple of your average buy price, in SOL per token.', 'exit plan'],
+  'exits:Price got': ['What the sale got per token, in SOL.', null],
+  'exits:Share sold': ['How much of what you bought this sale sold.', null],
+  'exits:Why': ['Why the sale matched no target: it came before the price reached one, or after every target was already sold.', 'exit plan'],
+  'Sales off the plan': ['Sales of this token that matched no target in the plan.', 'exit plan'],
 
   /* ---- Unexpected moves ---- */
   'Flagged moves': ['Things in your wallet that were not trades and may need a look.', null],
@@ -195,8 +189,8 @@ export const HELP = {
   'moves:State': ['Whether this needs you now, looks harmless, or is something Tare knows.', null],
   'What happened': ['The move, in plain words.', null],
   'To look at': ['Moves that may need you.', null],
-  'moves:What': ['Which of the four kinds of move this is.', null], // draft: awaiting designer
-  'moves:Known': ['Marked as known on this report. It stays listed but no longer counts as needing a look.', null], // draft: awaiting designer
+  'moves:What': ['Which kind of move this is: an open permission, a send to a new address, an unknown program, or tokens sent without asking.', null],
+  'moves:Known': ['You marked this as known. It stays listed, but no longer counts as needing a look.', null],
   'Look now': ['This could cost you. Look at it today.', null],
   'Probably harmless': ['Unusual but unlikely to cost you. Nothing needs doing.', null],
   'Known': ['Tare knows this address or program. Nothing needs doing.', null],
@@ -209,23 +203,23 @@ export const HELP = {
   'Unknown program': ['A program Tare does not know was called by your wallet.', null],
 
   /* ---- Plan a trade ---- */
-  'What each size would cost': ['The estimated cost at each trade size, so you can pick a cheaper one.', 'cost'],
+  'What each size would cost': ['The estimated cost at each trade size, so you can pick a cheaper one.', 'trading cost'],
   'Where the cost goes': ['The estimate split into price impact, delay, and fees and tips.', 'trading cost'],
-  'Of the trade': ['The estimated cost as a share of the trade.', 'cost'],
-  'Likely range': ['Where the real cost will most likely fall.', 'cost'],
+  'Of the trade': ['The estimated cost as a share of the trade.', 'trading cost'],
+  'Likely range': ['Where the real cost will most likely fall.', 'trading cost'],
   'You would get about': ['What you would likely get, after slippage, fees and tips.', null],
-  'In one trade': ['The estimated cost if you trade it all at once.', 'cost'],
-  'Splitting saves': ['What splitting the trade into smaller ones would likely save.', 'cost'],
+  'In one trade': ['The estimated cost if you trade it all at once.', 'trading cost'],
+  'Splitting saves': ['What splitting the trade into smaller ones would likely save.', 'trading cost'],
   'Largest size': ['The largest single trade your limits allow.', 'limit'],
   'Share of the pool': ['How big your trade is next to the pool. Above a few percent, costs climb fast.', 'pool'],
   'Daily loss': ['The most you allowed yourself to lose in a day.', 'limit'],
   'Chance it goes through': ['How likely the trade lands at your max slippage.', 'max slippage'],
-  'Cost under 1%': ['Whether the estimated cost stays under 1% of the trade.', 'cost'],
+  'Cost under 1%': ['Whether the estimated cost stays under 1% of the trade.', 'trading cost'],
   'Price you would get': ['The price on offer right now for this trade.', null],
   'planner:Difference': ['How far the price on offer is from the market price.', 'market price'],
   'Ok': ['Within your limit.', 'limit'],
   'planner:Size': ['The trade size this row estimates.', null],
-  'planner:Cost': ['What a trade of this size would likely cost, in SOL.', 'cost'],
+  'planner:Cost': ['What a trade of this size would likely cost, in SOL.', 'trading cost'],
 
   /* ---- Check a token ---- */
   'Every check': ['Each safety check run on this token, with what was found.', null],
@@ -254,12 +248,12 @@ export const HELP = {
   'The order': ['What would go to your wallet: the side, the token, the size and the pools it goes through.', null],
   'Inside your limits': ['Whether this trade stays inside every limit you set.', 'limit'],
   'Trial run': ['A test of the order on Solana that changes nothing, run before your wallet opens.', 'trial run'],
-  'limits:Over': ['Trades went past this limit in the dates shown.', 'limit'], // draft: awaiting designer
-  'limits:The trade': ['How far the trade went: its size, its share of the pool or its price impact. For daily loss, what the day lost.', 'limit'], // draft: awaiting designer
-  'Set at': ['The limit the trade is weighed against.', 'limit'], // draft: awaiting designer
-  'limits:Trading cost': ['What slippage, fees and tips took on this trade.', 'trading cost'], // draft: awaiting designer
-  'Not saved': ['A change made here that is not saved yet. Nothing uses it until it is saved.', 'limit'], // draft: awaiting designer
-  'Over the limit': ['This size goes past a limit on Your limits. Tare still estimates it, and nothing is blocked.', 'limit'], // draft: awaiting designer
+  'limits:Over': ['How many trades went past this limit in the dates shown.', 'limit'],
+  'limits:The trade': ['How far the trade went: its size, its share of the pool or its price impact. For daily loss, what the day lost.', 'limit'],
+  'Set at': ['The limit as it was when the trade was made.', 'limit'],
+  'limits:Trading cost': ['What slippage, fees and tips took on this trade.', 'trading cost'],
+  'Not saved': ['A change you made here that is not saved yet. Nothing uses it until you save it.', 'limit'],
+  'Over the limit': ['This size goes past one of your limits. Tare still works out the cost, and nothing is blocked.', 'limit'],
 
   /* ---- Ready for bigger trades? ---- */
   'All eight': ['The eight things Tare looks for before it calls you ready for a bigger size.', null],
@@ -268,8 +262,8 @@ export const HELP = {
   'Not yet': ['This one is not met yet.', null],
   'Record': ['The id of this check, so it can be looked up again.', null],
   'A month of trading history': ['Tare needs a month of your trades to judge your costs.', null],
-  'Your usual trades cost under 1.5%': ['Your trades at your usual size cost little.', 'cost'],
-  '10 SOL trades cost under 2%': ['A trade of the bigger size would cost little in the pools you use.', 'cost'],
+  'Your usual trades cost under 1.5%': ['Your trades at your usual size cost little.', 'trading cost'],
+  '10 SOL trades cost under 2%': ['A trade of the bigger size would cost little in the pools you use.', 'trading cost'],
   'Placed one planned trade and it landed near its estimate': ['A trade you planned here and placed from your wallet cost close to the estimate. Placing trades from Tare is coming soon.', 'place a trade'],
   'No trades over your limits for 14 days': ['You kept to your own limits for two weeks.', 'limit'],
   'Tried practice mode': ['You have planned a trade in practice mode, so you know what Tare checks before your wallet opens.', 'practice mode'],
@@ -279,9 +273,9 @@ export const HELP = {
   'At least 100 trades with a market price': ['Enough checked trades for the numbers to mean something.', 'market price'], // copy.js, with "priced" and "figures" in today's words
   'An exit plan for every token held': ['Every token still held has a written plan for when to sell. Tare never sells; the plan is yours to follow.', 'exit plan'],
   'Made one planned trade in your own wallet, and it landed near its estimate': ['A trade planned in Tare, made in your own wallet, whose cost came within 0.25% of the estimate.', 'trading cost'],
-  'ready:Trades of this size cost under 2%': ['Your own trades near this size cost little, so a bigger trade is less of a jump.', 'trading cost'], // draft: awaiting designer
-  'ready:It has': ['Where this wallet’s own record stands.', null], // draft: awaiting designer
-  'Still to do': ['The checks not in place yet, each with the page that helps.', null], // draft: awaiting designer
+  'ready:Trades of this size cost under 2%': ['Your own trades near this size lost under 2% to slippage, fees and tips, so a bigger trade is less of a jump.', 'trading cost'],
+  'ready:It has': ['Where this wallet’s own record stands on this check.', null],
+  'Still to do': ['The checks not in place yet, each with the page that helps.', null],
 
   /* ---- Where the data comes from ---- */
   'Where your numbers come from': ['Every number in Tare comes from Solana or CoinGecko. Here is which.', null],
@@ -319,62 +313,60 @@ export const HELP = {
   'New reads': ['Whether Tare is taking new wallets to read.', null],
   'Database': ['Where Tare keeps its records.', null],
 
-  /* ---- Tare's own: labels on the built screens that copy.js does not have yet ---- */
-  // Drafts: each awaits the designer's sentence; replace it when HELP.md has one.
-  'costs:You traded': ['The SOL value of every trade Tare checked, buys and sells together. Every percent on this page is a share of this.', 'trade'], // draft: awaiting designer
-  'Trades checked': ['Trades Tare could compare with the market price. Only these have slippage.', 'market price'], // draft: awaiting designer
-  'Still being checked': ['Tare is still getting prices for these trades. They are added when it has them.', 'market price'], // draft: awaiting designer
-  'costs:Your typical cost': ['Half your trades of this size cost more than this, half cost less.', 'cost'], // draft: awaiting designer
-  'costs:Trades your size compared': ['How this trade’s cost compares with your other trades of about the same size.', 'cost'], // draft: awaiting designer
-  'costs:Prices in your trade\'s block': ['Other trades in the same pool at the same moment as yours: the prices the market saw then.', 'market price'], // draft: awaiting designer
-  'wallet:SOL in': ['SOL that came into this wallet that day.', null], // draft: awaiting designer
-  'wallet:SOL out': ['SOL that left this wallet that day.', null], // draft: awaiting designer
-  'wallet:Balance at the end of each day': ['How much SOL the wallet held when each day closed.', null], // draft: awaiting designer
-  'wallet:In and out, SOL': ['How much SOL came into and went out of the wallet each day.', null], // draft: awaiting designer
-  'wallet:Balance, SOL': ['How much SOL the wallet held at the end of each day.', null], // draft: awaiting designer
-  'wallet:Still held, at today’s price': ['What the tokens you still hold are worth at the price now.', null], // draft: awaiting designer
-  'wallet:Came in': ['SOL that came into the wallet.', null], // draft: awaiting designer
-  'wallet:Went out': ['SOL that left the wallet.', null], // draft: awaiting designer
-  'wallet:Network fees and tips': ['What the network and the validators were paid to carry your transactions.', 'fees and tips'], // draft: awaiting designer
-  'wallet:Balance at the end of the day': ['How much SOL the wallet held when the day closed.', null], // draft: awaiting designer
-  'wallet:Each time, on average': ['The usual amount paid per transaction.', 'fees and tips'], // draft: awaiting designer
-  'wallet:Share of all fees and tips': ['This kind’s part of everything the wallet paid in fees and tips.', 'fees and tips'], // draft: awaiting designer
-  'wallet:Got from it': ['SOL this address sent to your wallet.', 'address'], // draft: awaiting designer
-  'wallet:Sent to it': ['SOL your wallet sent to this address.', 'address'], // draft: awaiting designer
-  'Transactions read': ['Transactions Tare has read from the wallet so far.', null], // draft: awaiting designer
-  'Trades found': ['How many of those transactions were trades. Sends and other moves are not trades.', 'trade'], // draft: awaiting designer
-  'Prices checked': ['Trades Tare has compared with the market price.', 'market price'], // draft: awaiting designer
-  'What costs took': ['What your size, the wait and fees took from these trades, in SOL.', 'cost'], // draft: awaiting designer
-  'token:Now': ['The token’s market price now.', null], // draft: awaiting designer
-  'token:Market price, first to last trade': ['How the market price changed between your first and last trade in this token.', null], // draft: awaiting designer
-  'Trades not checked': ['Trades Tare could not compare with the market price. Only their fees are in these numbers.', 'could not be checked'], // draft: awaiting designer
-  'planner:Buys among them': ['How many of the trades used were buys.', 'trade'], // draft: awaiting designer
-  'planner:Sells among them': ['How many of the trades used were sells.', 'trade'], // draft: awaiting designer
-  'planner:Within them': ['Other people traded this size lately, so the estimate is on firm ground.', null], // draft: awaiting designer
-  'planner:Larger than any': ['Nobody traded this much lately, so the real cost may be higher.', null], // draft: awaiting designer
-  'planner:Trades used':['Your past trades in this token that the estimate is built on.', 'trade'], // draft: awaiting designer
-  'sources:State': ['Whether the source answered the last time Tare asked.', null], // draft: awaiting designer
-  'sources:Does CoinGecko see the same trades?': ['Tare’s list of your trades checked against CoinGecko’s record of the same pools.', 'trade'], // draft: awaiting designer
-  'sources:Agree': ['How closely the two lists match.', null], // draft: awaiting designer
-  'sources:Does CoinGecko get the same profit?': ['For each token you sold, Tare’s number for what you made beside CoinGecko’s. Big gaps are worth a look.', null], // draft: awaiting designer
-  'sources:Tokens compared': ['Tokens that both Tare and CoinGecko have a profit number for.', null], // draft: awaiting designer
-  'sources:Tare\'s figure': ['What you made or lost on this token’s sales, by Tare’s count.', null], // draft: awaiting designer
-  'sources:CoinGecko\'s figure': ['What you made or lost on this token’s sales, by CoinGecko’s count.', null], // draft: awaiting designer
-  'sources:Tokens worth a look': ['Tokens where the two profit numbers differ by more than a little.', null], // draft: awaiting designer
-  'account:Report': ['Whether this wallet’s report is ready, being read or stuck.', null], // draft: awaiting designer
-  'account:Wallets you checked': ['Wallets you have looked up from this browser.', null], // draft: awaiting designer
-  'account:Wallets you can still check this hour': ['How many more wallets you can look up before the hour is out.', 'limit'], // draft: awaiting designer
-  'account:Wallets you can still check today': ['How many more wallets you can look up before the day is out.', 'limit'], // draft: awaiting designer
-  'admin:Calls today': ['Requests sent to this source since the start of today.', null], // draft: awaiting designer
-  'admin:Share of all calls today': ['This caller’s part of every call made today.', null], // draft: awaiting designer
-  'admin:Users': ['Accounts that have signed in at least once.', null], // draft: awaiting designer
-  'admin:Pool trade history': ['Whether the CoinGecko plan includes past trades for each pool. Tare needs them to find the market price.', 'market price'], // draft: awaiting designer
-  'admin:Node': ['The Solana node Tare reads the chain from.', null], // draft: awaiting designer
+  /* ---- Tare's own: labels on the built screens, written by the designer 5 Dec (copy.js) ---- */
+  // Kept as the build wrote them: the two account limits (not in copy.js) and admin:Pool trade history.
+  'costs:You traded': ['The SOL value of every trade Tare checked, buys and sales together. Every percent on this page is a share of it.', 'trade'],
+  'Trades checked': ['Trades Tare could compare with the market price. Only these have slippage.', 'market price'],
+  'Still being checked': ['Tare is still getting market prices for these trades. They are added when it has them.', 'market price'],
+  'costs:Your typical cost': ['The middle cost of your trades of this size: half cost more, half cost less.', 'trading cost'],
+  'costs:Trades your size compared': ['How this trade’s cost compares with your other trades of about the same size.', 'trading cost'],
+  'costs:Prices in your trade\'s block': ['Other trades in the same pool at the same moment as yours: the prices the market saw then.', 'market price'],
+  'wallet:SOL in': ['SOL that came into the wallet that day.', null],
+  'wallet:SOL out': ['SOL that left the wallet that day.', null],
+  'wallet:Balance at the end of each day': ['How much SOL the wallet held when each day ended, in your time zone.', null],
+  'wallet:In and out, SOL': ['How much SOL came into and went out of the wallet each day.', null],
+  'wallet:Balance, SOL': ['How much SOL the wallet held at the end of each day.', null],
+  'wallet:Still held, at today’s price': ['What the tokens still held are worth at the market price now. They are not in the result until sold.', null],
+  'wallet:Came in': ['SOL that came into the wallet.', null],
+  'wallet:Went out': ['SOL that left the wallet.', null],
+  'wallet:Network fees and tips': ['What this wallet paid Solana and anyone it tipped in these dates, by kind. The pool’s own fee is inside the price, so it is in slippage.', 'fees and tips'],
+  'wallet:Balance at the end of the day': ['How much SOL the wallet held when the day ended.', null],
+  'wallet:Each time, on average': ['The usual amount paid each time.', 'fees and tips'],
+  'wallet:Share of all fees and tips': ['This kind’s part of everything the wallet paid in fees and tips.', 'fees and tips'],
+  'wallet:Got from it': ['SOL this address sent to the wallet.', null],
+  'wallet:Sent to it': ['SOL the wallet sent to this address.', null],
+  'Transactions read': ['Transactions read from Solana so far, of all this wallet made in these dates.', null],
+  'Trades found': ['How many of the transactions read were trades. Sends and other moves are not trades.', 'trade'],
+  'Prices checked': ['Trades Tare has compared with the market price.', 'market price'],
+  'What costs took': ['What slippage, fees and tips took from these trades, in SOL.', 'trading cost'],
+  'token:Now': ['The token’s market price now, from CoinGecko.', null],
+  'token:Market price, first to last trade': ['How the market price moved between your first and last trade in this token.', null],
+  'Trades not checked': ['Trades Tare could not compare with the market price. Only their fees and tips are in these numbers.', null],
+  'planner:Buys among them': ['How many of the trades used were buys.', null],
+  'planner:Sells among them': ['How many of the trades used were sales.', null],
+  'planner:Within them': ['Other people traded this size lately, so the estimate stands on real trades.', null],
+  'planner:Larger than any': ['Nobody traded this much lately, so the real cost may be higher than shown.', null],
+  'planner:Trades used': ['Recent trades in this pool that the estimate is built on, of all the trades Tare read.', 'trade'],
+  'sources:State': ['Whether the source answered the last time Tare asked.', null],
+  'sources:Does CoinGecko see the same trades?': ['Tare’s list of your trades beside CoinGecko’s record of the same pools.', 'trade'],
+  'sources:Agree': ['How closely the two lists match.', null],
+  'sources:Does CoinGecko get the same profit?': ['For each token sold, what Tare says was made or lost beside what CoinGecko says. A big gap is worth a look.', null],
+  'sources:Tokens compared': ['Tokens that both Tare and CoinGecko have a number for.', null],
+  'sources:Tare\'s figure': ['What was made or lost on this token’s sales, by Tare’s count.', null],
+  'sources:CoinGecko\'s figure': ['What was made or lost on this token’s sales, by CoinGecko’s count.', null],
+  'sources:Tokens worth a look': ['Tokens where the two numbers differ enough to check by hand.', null],
+  'account:Report': ['Whether this wallet’s report is ready, still being read, or stuck.', null],
+  'account:Wallets you checked': ['Wallets checked from this browser.', null],
+  'admin:Calls today': ['Requests sent to this source since the start of today.', null],
+  'admin:Share of all calls today': ['This caller’s part of every call made today.', null],
+  'admin:Users': ['Accounts that have signed in at least once.', null],
+  'admin:Pool trade history': ['Whether the CoinGecko plan includes past trades for each pool. Tare needs them to find the market price.', 'market price'],
+  'admin:Node': ['The Solana node Tare reads the chain from.', null],
 
   /* ---- Check a token: the result and verdict words the built page uses ---- */
   'safety:Not known': ['Tare could not run this check, so it says nothing either way.', null], // HELP.md "Not checked", the word the page shows
-  'safety:Be careful': ['At least one check found something to be careful about. It may be fine.', null], // draft: awaiting designer
-  'safety:No problems found': ['None of the checks Tare could run found a problem. It does not mean the token is safe.', null], // draft: awaiting designer
+  'safety:Be careful': ['At least one check found something to be careful about. It may still be fine.', null],
+  'safety:No problems found': ['None of the checks Tare could run found a problem. That does not make the token safe.', null],
 } as const satisfies Record<string, readonly [string, string | null]>;
 
 export type HelpKey = keyof typeof HELP;

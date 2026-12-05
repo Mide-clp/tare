@@ -1,8 +1,8 @@
 <!--
   The period switch (Day, Week, Month) of the wallet pages (pages with wallet: true in lib/pages.ts). On desk it sits in
   the top bar; on the phone at the head of the page, under the top bar, across the width (44 px, the phone's control
-  height). It sets shell.period, which is carried in the address. The sample wallet has one month of trades, so Day or
-  Week on it says so once.
+  height). It sets shell.period, which is carried in the address.
+ 
 -->
 <script lang="ts">
   import { shell } from './shell.svelte';
@@ -14,7 +14,6 @@
   function setPeriod(p: 'day' | 'week' | 'month') {
     if (p === shell.period) return;
     shell.period = p;
-    if (session.wallet?.demo && p !== 'month') toast('The sample wallet has one month of trades.');
   }
 </script>
 
