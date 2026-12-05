@@ -237,8 +237,8 @@
   /* A narrow card on desk (beside the detail panel at 1280 px): the columns size from the card. Text cells and heads
      wrap and the rows grow; the set widths give way; figures stay on one line, as on the phone. */
   @container (width < 760px) {
-    th { width: auto; white-space: normal; height: auto; line-height: var(--text-small-lh); padding-block: 6px; }
-    td { height: auto; padding-block: 8px; }
+    th { width: auto; white-space: normal; height: auto; line-height: var(--text-small-lh); padding: 6px 8px; }
+    td { height: auto; padding: 8px; }
     td:not(.num) { white-space: normal; }
     td:not(.num) .cv { display: block; overflow: visible; overflow-wrap: anywhere; }
     td.mono .cv { display: block; white-space: nowrap; text-overflow: ellipsis; }
