@@ -40,10 +40,16 @@ type limitsBody struct {
 	limits.Set
 }
 
+// PoolSizeNear is how close to a trade the pool's size must have been read
+// for the trade's share of the pool to be worked out. A meme token's pool
+// shrinks as trading stops, so a size read weeks later would make an old
+// trade look far bigger than it was.
+const PoolSizeNear = 7 * 24 * time.Hour
+
 // limitTrades reads the wallet's trades over rg with what the limits weigh:
 // size in SOL, the share of the pool's money (from the pool's size as
-// CoinGecko last gave it, already stored), the price impact Tare checked,
-// and the trading cost.
+// CoinGecko last gave it, already stored, when read near the trade), the
+// price impact Tare checked, and the trading cost.
 func (s *Server) limitTrades(ctx context.Context, wl Wallet, rg Range) ([]limits.Trade, error) {
 	rows, err := s.swapRows(ctx, `where s.wallet_id = $1 and s.block_time between $2 and $3 order by s.block_time, s.id`, wl.ID, rg.From, rg.To)
 	if err != nil {
@@ -57,18 +63,34 @@ func (s *Server) limitTrades(ctx context.Context, wl Wallet, rg Range) ([]limits
 			pools = append(pools, *x.PoolAddress)
 		}
 	}
-	reserve := map[string]float64{}
+	type poolSize struct {
+		usd float64
+		at  time.Time
+	}
+	// the sample's pools were read when it was recorded, not when it was
+	// loaded
+	var recorded *time.Time
+	if wl.Demo {
+		if d, err := time.Parse("2006-01-02", s.Info.RecordedOn); err == nil {
+			d = d.Add(24*time.Hour - time.Second)
+			recorded = &d
+		}
+	}
+	reserve := map[string]poolSize{}
 	if len(pools) > 0 {
-		pr, err := s.mkt(wl).Query(ctx, `select address, reserve_usd from pools where reserve_usd > 0 and address = any($1)`, pools)
+		pr, err := s.mkt(wl).Query(ctx, `select address, reserve_usd, fetched_at from pools where reserve_usd > 0 and address = any($1)`, pools)
 		if err != nil {
 			return nil, err
 		}
 		for pr.Next() {
 			var a string
-			var v float64
-			if err := pr.Scan(&a, &v); err != nil {
+			var v poolSize
+			if err := pr.Scan(&a, &v.usd, &v.at); err != nil {
 				pr.Close()
 				return nil, err
+			}
+			if recorded != nil {
+				v.at = *recorded
 			}
 			reserve[a] = v
 		}
@@ -84,7 +106,9 @@ func (s *Server) limitTrades(ctx context.Context, wl Wallet, rg Range) ([]limits
 			t.Symbol = *x.Symbol
 		}
 		if x.PoolAddress != nil {
-			if res := reserve[*x.PoolAddress]; res > 0 {
+			// a pool's size is known only as CoinGecko last gave it; it
+			// stands for the pool at the trade only within PoolSizeNear
+			if res := reserve[*x.PoolAddress]; res.usd > 0 && x.At.Sub(res.at).Abs() <= PoolSizeNear {
 				usd := 0.0
 				if x.SizeUSD != nil && *x.SizeUSD > 0 {
 					usd = *x.SizeUSD
@@ -92,7 +116,7 @@ func (s *Server) limitTrades(ctx context.Context, wl Wallet, rg Range) ([]limits
 					usd = *x.SizeSOL * x.solPrice()
 				}
 				if usd > 0 {
-					p := 100 * usd / res
+					p := 100 * usd / res.usd
 					t.PoolPct = &p
 				}
 			}
@@ -179,7 +203,7 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 		"trades": len(trades), "sold_in_full": len(closes),
 		"bounds": map[string]any{"max_sol": limits.MaxSOL, "max_pct": limits.MaxPct},
 		"note": "Every trade over the dates read is weighed against the limits in force now. value is the most any trade reached: its size in SOL; " +
-			"its size as a percent of its pool's money, from the pool's size as CoinGecko last gave it; its price impact in percent, from the trades Tare checked; " +
+			"its size as a percent of its pool's money, from the pool's size as CoinGecko last gave it, only for trades within 7 days of when that size was read; its price impact in percent, from the trades Tare checked; " +
 			"and the most lost in one UTC day on tokens sold in full, after slippage, fees and tips. A value at the limit is inside it. " +
 			"A daily loss break is the sell that took the day past the limit, with the whole day's loss. Nothing is ever blocked.",
 	})
