@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { Button } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import Page from '../lib/components/Page.svelte';
@@ -79,7 +80,6 @@
   // ---- the lede ----------------------------------------------------------------------------------------------------
   const kicker = $derived([
     wallet ? walletName(wallet) : null,
-    data?.example ? 'Sample data' : null,
     `For ${shown} SOL trades`,
     dates || null,
   ]);
@@ -92,6 +92,15 @@
   const groups = $derived<[string, Check[]][]>(
     ([['In place', checks.filter((c) => c.met)], ['Not yet', left]] as [string, Check[]][]).filter((g) => g[1].length),
   );
+
+  // the well grows to hold every block, so none hides behind a scroll (rows of four, two on the phone)
+  const phoneQ = new MediaQuery('(width < 1024px)', false);
+  const wellHeight = $derived.by(() => {
+    if (!groups.length) return undefined;
+    const per = phoneQ.current ? 2 : 4, blk = phoneQ.current ? 92 : 80, gap = phoneQ.current ? 8 : 10;
+    const h = groups.reduce((a, [, list]) => { const r = Math.ceil(list.length / per); return a + 28 + r * blk + (r - 1) * gap + 18; }, 0);
+    return `${Math.max(phoneQ.current ? 280 : 300, h + 24)}px`;
+  });
 
   // ---- the table ---------------------------------------------------------------------------------------------------
   type Row = Check & { id: string };
@@ -208,7 +217,7 @@
   {/snippet}
 
   {#if view === 'ready' || view === 'loading'}
-    <Stage label={you ? 'Your record against the size' : 'This wallet’s record against the size'} {tools}
+    <Stage label={you ? 'Your record against the size' : 'This wallet’s record against the size'} {tools} height={wellHeight}
       hint={view === 'ready' && !picked ? 'Click a block to see what it needs' : undefined}
       step={{ label: view !== 'ready' ? null : picked ? `Check ${picked.n} of ${checks.length}` : `All ${checks.length}`, noun: 'check', prev: () => step(-1), next: () => step(1) }}
       caption={view !== 'ready' ? 'A filled block is a check in place; an open one is not yet.' : `Each block is one check on ${yours} record, for ${shown} SOL trades. A filled block is in place; ready is all ${checks.length} filled.`}>
@@ -277,7 +286,7 @@
   .track { position: absolute; inset: 0; overflow-y: auto; padding: 16px 64px 16px 24px; }
   .grp { margin: 0 0 8px 2px; font-size: var(--text-small); font-weight: 500; color: var(--fg-muted); }
   .blks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
-  .blk { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 58px; padding: 10px 30px 10px 12px; text-align: left;
+  .blk { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 80px; padding: 10px 30px 10px 12px; text-align: left;
     background: var(--bg-card); border: 1.5px dashed var(--border); border-radius: 10px; cursor: pointer; font: inherit; color: inherit; }
   .blk.is-met { background: var(--ok-soft); border: 1.5px solid var(--ok); }
   .blk.is-unknown { background: var(--bg-sunk); border-color: var(--border-subtle); }
@@ -303,6 +312,6 @@
     .rd-left ul { grid-template-columns: 1fr; }
     .track { padding: 12px 52px 12px 12px; }
     .blks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
-    .blk { min-height: 52px; }
+    .blk { min-height: 92px; }
   }
 </style>

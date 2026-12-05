@@ -92,9 +92,13 @@ func sizeWords(v float64) string {
 
 // readyChecks works the eight checks out from the facts, in their order.
 func readyChecks(f readyFacts) []readyCheck {
-	subj, poss, holds := "This wallet", "its", "this wallet holds"
+	subj, owner, holds := "This wallet", "this wallet’s", "this wallet holds"
 	if f.You {
-		subj, poss, holds = "You", "your", "you hold"
+		subj, owner, holds = "You", "your", "you hold"
+	}
+	the := "this wallet"
+	if f.You {
+		the = "your wallet"
 	}
 	size := sizeWords(f.Size)
 	out := make([]readyCheck, 0, 8)
@@ -105,7 +109,7 @@ func readyChecks(f readyFacts) []readyCheck {
 		Needs: "30 days", Href: "#/review", Action: "See the review"}
 	if f.First == nil {
 		c.Has = "no trades yet"
-		c.Reason = "Tare has found no trade in " + poss + " wallet yet."
+		c.Reason = "Tare has found no trade in " + the + " yet."
 	} else {
 		fu := f.First.UTC()
 		a := time.Date(fu.Year(), fu.Month(), fu.Day(), 0, 0, 0, 0, time.UTC)
@@ -124,7 +128,7 @@ func readyChecks(f readyFacts) []readyCheck {
 	c = readyCheck{N: 2, Key: "checked", Short: "100 trades checked", Name: "At least 100 trades with a market price",
 		Needs: "100 checked", Href: "#/costs", Action: "See what it cost", Known: true,
 		Met: f.Checked >= readyChecked, Value: f64(float64(f.Checked)), Has: commas(f.Checked) + " checked"}
-	c.Reason = "Tare checked " + commas(f.Checked) + " of " + poss + " " + plural(f.Trades, "trade") + " against the market price."
+	c.Reason = "Tare checked " + commas(f.Checked) + " of " + owner + " " + plural(f.Trades, "trade") + " against the market price."
 	if f.Trades == 0 {
 		c.Reason = "Tare found no trades in the report’s dates."
 	}
@@ -171,9 +175,10 @@ func readyChecks(f readyFacts) []readyCheck {
 	// nothing links a plan to a later trade: never in place yet.
 	c = readyCheck{N: 5, Key: "estimate", Short: "Near its estimate", Name: "Made one planned trade in your own wallet, and it landed near its estimate",
 		Needs: "within 0.25%", Has: "none yet", Href: "#/planner", Action: "Plan a trade",
-		Reason: "Plan a trade in Tare, then make it in " + poss + " own wallet. Tare does not keep its estimates yet, so it cannot compare a trade with one."}
+		Reason: "Plan a trade in Tare, then make it in your own wallet. Tare does not keep its estimates yet, so it cannot compare a trade with one."}
 	if !f.You {
 		c.Name = "Made one planned trade in its own wallet, and it landed near its estimate"
+		c.Reason = "A trade planned in Tare, then made in this wallet, would count. Tare does not keep its estimates yet, so it cannot compare a trade with one."
 	}
 	out = append(out, c)
 
@@ -186,7 +191,7 @@ func readyChecks(f readyFacts) []readyCheck {
 	switch {
 	case !f.LimitsSet:
 		c.Has = "no limits saved"
-		c.Reason = "No limits are saved for " + poss + " wallet yet, so there is nothing to keep to."
+		c.Reason = "No limits are saved for " + the + " yet, so there is nothing to keep to."
 		if f.You {
 			c.Reason = "You have not saved limits for this wallet yet, so there is nothing to keep to."
 		}
@@ -197,7 +202,7 @@ func readyChecks(f readyFacts) []readyCheck {
 		if f.LimitsOver == 0 {
 			c.Has = "none over"
 		}
-		whose := poss + " limits"
+		whose := owner + " limits"
 		if f.Demo {
 			whose = "the example limits"
 		}
@@ -212,7 +217,7 @@ func readyChecks(f readyFacts) []readyCheck {
 	switch {
 	case f.Held == 0:
 		c.Has = "no tokens held"
-		c.Reason = "Every token " + poss + " wallet bought is sold, so no plan is needed."
+		c.Reason = "Every token " + strings.ToLower(subj) + " bought is sold, so no plan is needed."
 	default:
 		c.Has = strconv.Itoa(f.Planned) + " of " + strconv.Itoa(f.Held)
 		if f.Demo {
@@ -235,14 +240,14 @@ func readyChecks(f readyFacts) []readyCheck {
 
 	// 8. No moves left open: no unexpected move that needs action.
 	c = readyCheck{N: 8, Key: "moves", Short: "No moves left open", Name: "No unexpected moves left open",
-		Needs: "none open", Href: "#/moves", Action: "See unexpected moves", Known: true,
+		Needs: "none open", Href: "#/moves?reach=review", Action: "See unexpected moves", Known: true,
 		Met: f.NeedYou == 0, Value: f64(float64(f.NeedYou))}
 	if f.NeedYou == 0 {
 		c.Has = "none open"
-		c.Reason = "No unexpected move in " + poss + " wallet needs a look."
+		c.Reason = "No unexpected move in " + the + " needs a look."
 	} else {
 		c.Has = commas(f.NeedYou) + " open"
-		c.Reason = plural(f.NeedYou, "unexpected move") + " may cost " + poss + " wallet and " + hasHave(f.NeedYou) + " not been marked as known."
+		c.Reason = plural(f.NeedYou, "unexpected move") + " may cost " + the + " and " + hasHave(f.NeedYou) + " not been marked as known."
 	}
 	out = append(out, c)
 	return out
