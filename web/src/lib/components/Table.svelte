@@ -194,7 +194,7 @@
   .band { position: absolute; left: 0; right: 0; top: 0; background: var(--layer-cursor); box-shadow: inset 3px 0 0 var(--tare); pointer-events: none; z-index: 0; }
   .band.glide { transition: transform var(--motion-fast) var(--ease-in-place); }
   @media (prefers-reduced-motion: reduce) { .band.glide { transition: none; } }
-  .tbl-wrap { position: relative; z-index: 1; overflow-x: auto; outline: none; }
+  .tbl-wrap { position: relative; z-index: 1; overflow-x: auto; outline: none; container-type: inline-size; }
   .tbl-wrap:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--radius-xs); }
   .tbl-wrap.scroll { overflow-y: auto; }
   .tbl-wrap.scroll th { position: sticky; top: 0; z-index: 1; }
@@ -234,6 +234,15 @@
   .more { padding: 12px var(--space-card); border-top: 1px solid var(--border-subtle); font-size: var(--text-small); }
   .more .lnk { background: none; padding: 0; font: inherit; font-weight: 500; cursor: pointer; }
   .foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px var(--space-card); font-size: var(--text-small); color: var(--fg-muted); border-top: 1px solid var(--border-subtle); }
+  /* A narrow card on desk (beside the detail panel at 1280 px): the columns size from the card. Text cells and heads
+     wrap and the rows grow; the set widths give way; figures stay on one line, as on the phone. */
+  @container (width < 760px) {
+    th { width: auto; white-space: normal; height: auto; line-height: var(--text-small-lh); padding-block: 6px; }
+    td { height: auto; padding-block: 8px; }
+    td:not(.num) { white-space: normal; }
+    td:not(.num) .cv { display: block; overflow: visible; overflow-wrap: anywhere; }
+    td.mono .cv { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  }
   @media (width < 1024px) {
     .head { padding: 0 16px; }
     th { width: var(--pw); white-space: normal; line-height: var(--text-small-lh); padding-block: 6px; }
