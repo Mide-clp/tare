@@ -15,6 +15,7 @@ type Tx struct {
 	BlockTime int64 // 0 when the message did not carry one (stream notifications)
 	Version   int   // -1 legacy, 0 for v0
 	Failed    bool
+	Signers   int      // the message's required signatures: Accounts[:Signers] signed it
 	Accounts  []string // static keys, then loaded writable, then loaded readonly
 	Outer     []Ix
 	Inner     map[int][]Ix // by outer instruction index
@@ -192,9 +193,11 @@ func parseWire(wire []byte, meta *TxMeta) (*Tx, error) {
 		tx.Version = 0
 		rd.off++
 	}
-	if _, err := rd.take(3); err != nil { // message header
+	hdr, err := rd.take(3) // message header
+	if err != nil {
 		return nil, err
 	}
+	tx.Signers = int(hdr[0])
 	nkeys, err := rd.compactU16()
 	if err != nil {
 		return nil, err
@@ -259,6 +262,7 @@ func parseV1(wire []byte, meta *TxMeta) (*Tx, error) {
 		return nil, err
 	}
 	nsig := int(hdr[0])
+	tx.Signers = nsig
 	mask, err := rd.u32()
 	if err != nil {
 		return nil, err

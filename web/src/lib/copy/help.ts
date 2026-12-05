@@ -177,6 +177,10 @@ export const HELP = {
   'Flagged moves': ['Things in your wallet that were not trades and may need a look.', null],
   'What to look at': ['The moves that may need you to act.', null],
   'moves:State': ['Whether this needs you now, looks harmless, or is something Tare knows.', null],
+  'What happened': ['The move, in plain words.', null],
+  'To look at': ['Moves that may need you.', null],
+  'moves:What': ['Which of the four kinds of move this is.', null], // draft: awaiting designer
+  'moves:Known': ['Marked as known on this report. It stays listed but no longer counts as needing a look.', null], // draft: awaiting designer
   'Look now': ['This could cost you. Look at it today.', null],
   'Probably harmless': ['Unusual but unlikely to cost you. Nothing needs doing.', null],
   'Known': ['Tare knows this address or program. Nothing needs doing.', null],
