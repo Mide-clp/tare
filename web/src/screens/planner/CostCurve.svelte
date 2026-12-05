@@ -53,7 +53,7 @@
   // The beam runs from a quarter of the smallest of (the first band, the size) to four times the largest.
   const X0 = $derived(Math.max(0.001, Math.min(bands[0]?.size_sol ?? 0.1, size) / 2));
   const X1 = $derived(Math.max(lastBand, size) * 4);
-  const m = $derived({ l: hand ? 44 : 60, r: hand ? 16 : 24, t: 36, b: 66 });
+  const m = $derived({ l: hand ? 44 : 60, r: hand ? 16 : 24, t: 52, b: 66 }); // 16 px more headroom so "Cost" is not clipped (critique round 7)
   const box = $derived({ x: m.l, y: m.t, w: Math.max(10, w - m.l - m.r), h: Math.max(10, h - m.t - m.b) });
   const lx0 = $derived(Math.log(X0)), lx1 = $derived(Math.log(X1));
   const x = (v: number) => box.x + ((Math.log(v) - lx0) / (lx1 - lx0)) * box.w;

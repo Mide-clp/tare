@@ -135,6 +135,10 @@
   const you = $derived(!!wallet?.yours && !wallet?.demo && !session.shared);
   const tt = $derived(trips?.totals ?? null);
   const dates = $derived(trips ? `from ${dayMonth(trips.range.from)} to ${dayMonth(trips.range.to)}` : '');
+  // Read from its latest transactions only (product review 5, E7): the sentence and a line under the bar say so.
+  const readCapped = $derived(!!wallet && wallet.max_txs > 0 && wallet.txs_read >= wallet.max_txs);
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const longDay = (iso: string) => { const x = new Date(iso); return `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]}`; };
   /** the split: the two numbers make the result (HANDOFF 5 Dec, Review) */
   const before = $derived(tt ? tt.result_sol + tt.cost_sol : 0);
   const d = $derived(tt ? Math.max(2, solD(tt.result_sol)) : 2);
@@ -178,12 +182,13 @@
             <Button variant="primary" glyph="arrow-right" href="#/costs">See what it cost</Button>
           </div>
         {:else}
-          <p class="ans-s">{you ? 'You' : 'This wallet'} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)} SOL</Fig> on the buys {you ? 'you have' : 'it has'} since sold, {dates}.</p>
+          <p class="ans-s">{you ? 'You' : 'This wallet'} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)} SOL</Fig> on the buys {you ? 'you have' : 'it has'} since sold, {#if readCapped && trips}in {you ? 'your' : 'its'} latest {num(wallet.max_txs)} transactions, {dayMonth(trips.range.from)} to {dayMonth(trips.range.to)}{:else}{dates}{/if}.</p>
           <p class="ans-split">{#if tt.result_sol >= 0 && before > 0}<Fig>{num(before, d)} SOL</Fig> because the tokens rose in price, less <Fig>{num(tt.cost_sol, d)} SOL</Fig> on fees, tips and price moves.{:else if before > 0}The tokens rose <Fig>{num(before, d)} SOL</Fig> in price, but fees, tips and price moves took <Fig>{num(tt.cost_sol, d)} SOL</Fig>.{:else}<Fig>{num(-before, d)} SOL</Fig> because the tokens fell in price, and <Fig>{num(tt.cost_sol, d)} SOL</Fig> on fees, tips and price moves.{/if}</p>
           <CostCard label="Made or lost on the buys since sold" value={Math.abs(tt.result_sol)} {d} {parts} subject={wallet.id} help="wallet:Made"
             sub={[`Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`]}>
             {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">See what it cost</Button>{/snippet}
           </CostCard>
+          {#if readCapped && trips}<p class="muted cap">Tare reads up to {num(wallet.max_txs)} transactions for each wallet. {you ? 'Your' : 'Its'} latest {num(wallet.max_txs)} go back to {longDay(trips.range.from)}, so trades before that are not in this review.</p>{/if}
           <p class="ans-acts">
             <Button variant="neutral" glyph="arrow-right" href="#/planner">Plan the next trade</Button>
             <Button variant="neutral" onclick={() => (shareOpen = true)}>Share this result</Button>
@@ -222,6 +227,7 @@
   .chip { padding: 2px 8px; border-radius: 999px; background: var(--bg-sunk); }
   .ans-s { margin: 0; font: 600 22px/1.35 var(--font-sans); }
   .ans-split { margin: 0; }
+  .cap { margin: 0; font-size: var(--text-small); }
   .ans-acts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0; }
   .lnk { background: none; border: 0; padding: 0; color: var(--fg); text-decoration: underline; cursor: pointer; font: inherit; }
   .counts { padding: 16px 20px; }

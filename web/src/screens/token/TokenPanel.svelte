@@ -15,8 +15,8 @@
   import type { Swap, SwapDetail, TokenView } from '../../lib/api';
   import { dOf, stateWord } from '../wallet/data';
 
-  let { view, tok, sym, sel = null, detail = null, detailBusy = false, when, error, onretry, onmoment }: {
-    view: 'ready' | 'loading' | 'empty' | 'error'; tok: TokenView | null; sym: string; sel?: Swap | null; detail?: SwapDetail | null; detailBusy?: boolean;
+  let { view, tok, sym, sel = null, detail = null, detailBusy = false, when, error, onretry, onmoment, you = false }: {
+    view: 'ready' | 'loading' | 'empty' | 'error'; tok: TokenView | null; sym: string; sel?: Swap | null; detail?: SwapDetail | null; detailBusy?: boolean; you?: boolean;
     when: string; error?: string | null; onretry?: () => void; onmoment: () => void;
   } = $props();
 
@@ -52,7 +52,7 @@
   <dl class="rows blk">
     <div class="rows-r"><dt>Traded<HelpMark label="Traded" kind="figure" /></dt><dd><Fig value={t?.volume_sol ?? null} d={solD(t?.volume_sol)} unit="SOL" /></dd></div>
     {#if view === 'ready' && t}
-      <div class="rows-r"><dt>Your typical trade cost<HelpMark label="Your typical trade cost" kind="figure" /></dt><dd><Fig>{t.median_bps == null ? '' : pct(t.median_bps)}</Fig></dd></div>
+      <div class="rows-r"><dt>{you ? 'Your typical trade cost' : 'This wallet’s typical trade cost'}<HelpMark label="Your typical trade cost" kind="figure" /></dt><dd><Fig>{t.median_bps == null ? '' : pct(t.median_bps)}</Fig></dd></div>
     {/if}
   </dl>
   {#if view === 'ready' && t}
