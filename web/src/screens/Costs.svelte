@@ -42,7 +42,7 @@
   import NoTrades from './start/NoTrades.svelte';
   import {
     FEE_LINES, LINE_WORDS, PRICE_SOURCE, PART_ORDER, csvHref, dFor, getAllSwaps, getCosts, getSwap, hourOf, periodWords, rangeQuery, shareWords,
-    sideWord, symbolOf, venueOf, when, exchangeOf, price, unescape, type Costs, type Group, type Swap, type SwapDetail, type Tab,
+    sideWord, symbolOf, venueOf, when, exchangeOf, appOf, throughWords, DIRECT_HOVER, price, unescape, type Costs, type Group, type Swap, type SwapDetail, type Tab,
   } from './costs/data';
   import './costs/costs.css';
   import { getPlanPick, pickHref, type PlanPick } from './planner/pick';
@@ -211,8 +211,8 @@
   const TRADE_COLS: TableColumn<Swap>[] = [
     { key: 'when', label: 'When', width: '120px' },
     { key: 'trade', label: 'Trade', width: 'auto', phoneWidth: 'auto' },
-    { key: 'size', label: 'Size', align: 'right', figure: true, width: '88px' },
-    { key: 'ex', label: 'Exchange', width: 'auto' },
+    { key: 'size', label: 'Size', align: 'right', figure: true, width: '80px' },
+    { key: 'app', label: 'Trading app', width: 'auto' },
     { key: 'bar', label: 'What caused it', width: '136px' },
     { key: 'cost', label: 'Cost', align: 'right', figure: true, width: '100px', phoneWidth: '84px' },
     { key: 'pct', label: '% of trade', align: 'right', figure: true, width: '84px', phoneWidth: '80px' },
@@ -281,7 +281,7 @@
     return a === b ? a : `${a} to ${b}`;
   };
   const kicker = $derived([wallet ? walletName(wallet) : null, costs ? rangeWords(costs.range.from, costs.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
-  const panelKind = $derived(sel ? `${when(sel.at)} UTC · ${exchangeOf(sel)}` : costs && !empty && !isReading && t?.priced ? rangeWords(costs.range.from, costs.range.to) : 'Trade details');
+  const panelKind = $derived(sel ? `${when(sel.at)} UTC · ${exchangeOf(sel)} · ${throughWords(sel)}` : costs && !empty && !isReading && t?.priced ? rangeWords(costs.range.from, costs.range.to) : 'Trade details');
   /** What Plan a trade reads as the token: the symbol when it has one, else the token's address. */
   const tokenParam = (x: Swap) => (x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
   // Trades not priced for a reason the user can act on or should know (product review 3, A1 and A2)
@@ -599,9 +599,9 @@
           {@const wait = pendingSet?.has(r.signature) || r.status === 'pending'}
           {@const out = !isPriced(r)}
           {#if c.key === 'when'}{when(r.at)}
-          {:else if c.key === 'trade'}{sideWord(r)} {symbolOf(r)}
+          {:else if c.key === 'trade'}{sideWord(r)} {symbolOf(r)}<span class="app-ph" class:muted={!r.app} title={r.app ? undefined : DIRECT_HOVER}>{appOf(r)}</span>
           {:else if c.key === 'size'}{r.size_sol == null ? '' : r.size_sol < 0.01 ? 'under 0.01 SOL' : `${num(r.size_sol, 2)} SOL`}
-          {:else if c.key === 'ex'}<span class="ex" title={exchangeOf(r)}>{exchangeOf(r)}</span>
+          {:else if c.key === 'app'}<span class="ex" class:muted={!r.app} title={r.app ? exchangeOf(r) : DIRECT_HOVER}>{appOf(r)}</span>
           {:else if c.key === 'bar'}
             {#if wait}<span class="muted">Being checked</span>
             {:else if out}<span class="muted">{r.left_out_reason === 'call_budget' ? 'Not checked yet' : r.left_out_reason === 'too_small' ? 'Too small to check' : 'Could not be checked'}</span>
@@ -653,6 +653,9 @@
   }
   /* B7: on the phone the status word sits in the Cost cell; on desk it is in Where the cost went */
   .trades :global(.ph) { display: none; }
+  /* T3: on the phone the trading app is a small second line under the trade's name, which may wrap */
+  .trades :global(.app-ph) { display: none; }
+  @media (width < 1024px) { .trades :global(.app-ph) { display: block; font-size: var(--text-small); color: var(--fg-muted); white-space: normal; } }
   @media (width < 1024px) { .trades :global(.ph) { display: inline; } }
   .unchecked { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 var(--space-gap, 16px); padding: 12px 16px; border-radius: 12px; background: var(--bg-sunk); }
   @media (max-width: 720px) { .unchecked { flex-direction: column; align-items: flex-start; } }

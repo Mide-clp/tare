@@ -30,7 +30,7 @@
   import { addKeys } from '../lib/keys.svelte';
   import { num, plural, short, sure, windowWords } from '../lib/format';
   import { periodRange } from './figures';
-  import { periodWords } from './costs/data';
+  import { periodWords, appOf, DIRECT_HOVER } from './costs/data';
   import {
     clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, tokenHref, whenWords,
   } from './wallet/data';
@@ -185,6 +185,7 @@
     { key: 'when', label: 'When', width: '116px' },
     { key: 'side', label: 'Trade', width: '64px' },
     { key: 'size', label: 'Size', align: 'right' as const, figure: true, width: '96px' },
+    { key: 'app', label: 'Trading app', width: '136px' },
     { key: 'cost', label: 'Cost', align: 'right' as const, figure: true, width: '104px' },
     { key: 'pct', label: '% of trade', align: 'right' as const, figure: true, width: '92px' },
     { key: 'gap', label: '' },
@@ -279,6 +280,7 @@
       {#if c.key === 'when'}{clock(r.at)}
       {:else if c.key === 'side'}{r.side === 'buy' ? 'Buy' : 'Sell'}
       {:else if c.key === 'size'}{r.size_sol == null ? '' : `${num(r.size_sol, 2)} SOL`}
+      {:else if c.key === 'app'}<span class:muted={!r.app} title={r.app ? undefined : DIRECT_HOVER}>{appOf(r)}</span>
       {:else if c.key === 'cost'}{#if r.status !== 'priced'}<span class="muted">Could not be checked</span>{:else}<span class="is-tare">{num(r.cost_sol, solD(r.cost_sol))} SOL</span>{/if}
       {:else if c.key === 'pct'}{r.status === 'priced' && r.cost_bps != null ? pct(r.cost_bps) : ''}
       {:else if c.key === 'sure'}{#if r.status === 'priced' && r.grade}<StateChip tone={tone(r.grade)}>{sure(r.grade)}</StateChip>{/if}{/if}

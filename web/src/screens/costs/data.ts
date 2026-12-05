@@ -99,6 +99,12 @@ export const sideWord = (x: { side: string }) => (x.side === 'buy' ? 'Buy' : 'Se
 export const venueOf = (x: Swap) => x.venue || 'Unknown venue';
 export const hourOf = (x: Swap) => `${String(new Date(x.at).getUTCHours()).padStart(2, '0')}:00`;
 export const exchangeOf = (x: Swap) => x.route_label || x.venue || 'Exchange not known';
+/** T3 (HANDOFF 5 Dec, redraw item 5): the trading app a trade paid a fee to, or "Direct or unknown". */
+export const DIRECT = 'Direct or unknown';
+export const DIRECT_HOVER = 'Tare found no fee to a trading app it knows. The trade went straight to the pool, or through an app Tare does not recognise.';
+export const appOf = (x: Swap) => x.app || DIRECT;
+/** the trade detail's kicker part: "through Pump.fun app" or "Direct or unknown app" */
+export const throughWords = (x: Swap) => (x.app ? `through ${x.app}` : 'Direct or unknown app');
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "30 Nov 13:17", in UTC. */

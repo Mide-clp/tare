@@ -96,6 +96,8 @@ export type Swap = {
   id: number; signature: string; at: string; slot: number; mint: string; symbol: string | null; side: 'buy' | 'sell';
   size_sol: number | null; size_usd: number | null; token_amount: number; quote: string; price_unit: string;
   venue: string | null; router: string | null; route_label: string | null;
+  /** T3: the trading app this trade paid a fee to; null for direct or unknown */
+  app?: string | null;
   swap_price: number | null; fair_price: number | null;
   cost_bps: number | null; cost_bps_lo: number | null; cost_bps_hi: number | null; cost_sol: number | null; cost_usd: number | null;
   impact_bps: number | null; timing_bps: number | null; fees_bps: number | null; impact_timing_joined: boolean;

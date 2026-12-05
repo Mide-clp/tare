@@ -13,7 +13,7 @@
 
   let { cuts, min = 10, tz = '', total = 0, whose = 'This wallet’s' }: { cuts: Cut[]; min?: number; tz?: string; total?: number; whose?: string } = $props();
   /** one line per split (HANDOFF 5 Dec) */
-  const ABOUT: Record<string, string> = { hold: 'From each buy to the sale of the last of it.', size: 'Four bands cut from this wallet’s own buys, so each holds about a quarter of them.', hour: 'When each buy was made.' };
+  const ABOUT: Record<string, string> = { hold: 'From each buy to the sale of the last of it.', size: 'Four bands cut from this wallet’s own buys, so each holds about a quarter of them.', hour: 'When each buy was made.', age: 'How old the token was when it was bought, from its first pool Tare knows.', app: 'The trading app each buy paid a fee to. Direct or unknown: no fee to an app Tare knows.' };
 
   let key = $state('hold');
   const cut = $derived(cuts.find((c) => c.key === key) ?? cuts[0]);
@@ -21,7 +21,7 @@
   const anyNeg = $derived((cut?.cells ?? []).some((c) => c.result_sol < 0));
   const anyPos = $derived((cut?.cells ?? []).some((c) => c.result_sol > 0));
   const WAYS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five' };
-  const NAMES: Record<string, string> = { hold: 'How long it was held', size: 'Size', hour: 'Time of day' };
+  const NAMES: Record<string, string> = { hold: 'How long it was held', size: 'Size', hour: 'Time of day', age: 'Token age', app: 'Trading app' };
   /** the bar from zero: left of the zero line for a loss, right for a gain, on one scale per cut */
   const bar = (v: number) => {
     const w = (Math.abs(v) / span) * (anyNeg && anyPos ? 50 : 100);
