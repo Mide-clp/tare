@@ -307,3 +307,24 @@ func TestBuildCarriesApp(t *testing.T) {
 		t.Fatalf("closed %+v", b.Closed)
 	}
 }
+
+func TestCutByAge(t *testing.T) {
+	t0 := time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC)
+	young, old := t0.Add(-10*time.Minute), t0.Add(-30*24*time.Hour)
+	b := Build([]Fill{
+		{Signature: "a", At: t0, Mint: "Y", Side: "buy", Tokens: 1, SOL: 1, SOLQuoted: true, TokenBorn: &young},
+		{Signature: "b", At: t0.Add(time.Minute), Mint: "Y", Side: "sell", Tokens: 1, SOL: 1, SOLQuoted: true, TokenBorn: &young},
+		{Signature: "c", At: t0, Mint: "O", Side: "buy", Tokens: 1, SOL: 1, SOLQuoted: true, TokenBorn: &old},
+		{Signature: "d", At: t0.Add(time.Minute), Mint: "O", Side: "sell", Tokens: 1, SOL: 1, SOLQuoted: true, TokenBorn: &old},
+		{Signature: "e", At: t0, Mint: "U", Side: "buy", Tokens: 1, SOL: 1, SOLQuoted: true},
+		{Signature: "f", At: t0.Add(time.Minute), Mint: "U", Side: "sell", Tokens: 1, SOL: 1, SOLQuoted: true},
+	})
+	c := ByAge(b.Closed)
+	got := map[string]int{}
+	for _, x := range c.Cells {
+		got[x.Key] = x.Trades
+	}
+	if got["under_1h"] != 1 || got["over_7d"] != 1 || got["unknown"] != 1 || got["1h_1d"] != 0 {
+		t.Fatalf("cells %v", got)
+	}
+}

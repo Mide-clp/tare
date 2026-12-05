@@ -69,12 +69,32 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 		}
 		rr.Close()
 	}
+	// T2 by token age: each token's first known pool
+	born := map[string]time.Time{}
+	if br, err := s.DB.Query(ctx, `select tp.mint, min(p.created_at) from token_pools tp join pools p on p.address = tp.pool_address
+		where p.created_at is not null and tp.mint in (select distinct mint from swaps where wallet_id = $1) group by tp.mint
+		union all
+		select p.base_mint, min(p.created_at) from pools p where p.created_at is not null and p.base_mint in (select distinct mint from swaps where wallet_id = $1) group by p.base_mint`, wl.ID); err == nil {
+		for br.Next() {
+			var m string
+			var at time.Time
+			if br.Scan(&m, &at) == nil {
+				if old, ok := born[m]; !ok || at.Before(old) {
+					born[m] = at
+				}
+			}
+		}
+		br.Close()
+	}
 	fills := make([]review.Fill, 0, len(rows))
 	solUSD := 0.0
 	for _, x := range rows {
 		f := fillOf(x)
 		if v, ok := rule[x.ID]; ok && x.Side == "buy" {
 			f.RulePrice = &v
+		}
+		if at, ok := born[x.Mint]; ok {
+			f.TokenBorn = &at
 		}
 		fills = append(fills, f)
 		if p := x.solPrice(); p > 0 {
@@ -118,7 +138,7 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 		tz = 0
 	}
 	loc := time.FixedZone("", tz*60)
-	cuts := []review.Cut{review.ByHold(b.Closed), review.BySize(b.Closed), review.ByHour(b.Closed, loc), review.ByApp(b.Closed)}
+	cuts := []review.Cut{review.ByHold(b.Closed), review.BySize(b.Closed), review.ByHour(b.Closed, loc), review.ByAge(b.Closed), review.ByApp(b.Closed)}
 	ok(w, map[string]any{"range": rg, "trades": len(rows), "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
 		"cuts": cuts, "min_trades": review.MinTrades, "tz_min": tz, "where": review.WhereItWent(cuts, 3),
 		"rule": review.AgainstRule(b.Closed), "rule_hold_h": 2,

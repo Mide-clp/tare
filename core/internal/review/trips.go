@@ -39,6 +39,9 @@ type Fill struct {
 	// RulePrice is a buy's token price in SOL 2 hours after it (T5), nil
 	// when not known.
 	RulePrice *float64
+	// TokenBorn is when the token's first known pool was made, nil when
+	// Tare holds no pool for it (T2 by token age).
+	TokenBorn *time.Time
 }
 
 // Trip is one closed trade: a token bought from nothing and sold back to
@@ -64,7 +67,10 @@ type Trip struct {
 	// RuleSOL is what the simple rule would have ended at on this trade's
 	// buys (sell each 2 hours after it, same fees), nil when a buy has no
 	// price 2 hours later.
-	RuleSOL    *float64 `json:"rule_sol"`
+	RuleSOL *float64 `json:"rule_sol"`
+	// AgeSec is how old the token was at the buy, from its first known
+	// pool; nil when no pool is known.
+	AgeSec     *int64   `json:"token_age_s"`
 	Signatures []string `json:"signatures"`
 	// App is the trading app the buy went through (T3), "" for direct or
 	// unknown.
@@ -178,7 +184,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 		switch f.Side {
 		case "buy":
 			l := &lot{t: Trip{Mint: f.Mint, Symbol: f.Symbol, Opened: f.At, Buys: 1, BoughtSOL: f.SOL, FeesSOL: f.FeesSOL,
-				Signatures: []string{f.Signature}, App: f.App}, tokens: f.Tokens, left: f.Tokens, costKnown: f.CostSOL != nil, ruleKnown: f.RulePrice != nil}
+				Signatures: []string{f.Signature}, App: f.App, AgeSec: ageAt(f)}, tokens: f.Tokens, left: f.Tokens, costKnown: f.CostSOL != nil, ruleKnown: f.RulePrice != nil}
 			if f.CostSOL != nil {
 				l.cost = *f.CostSOL
 			}
@@ -300,4 +306,18 @@ func (b Book) Sum() Totals {
 	t.ResultSOL, t.CostSOL, t.ResultKnown = round9(t.ResultSOL), round9(t.CostSOL), round9(t.ResultKnown)
 	t.BeforeCosts = round9(t.ResultKnown + t.CostSOL)
 	return t
+}
+
+// ageAt is the token's age at the fill, in seconds, from its first known
+// pool; nil with none, and 0 for a pool dated after the trade (clocks
+// differ by a little).
+func ageAt(f Fill) *int64 {
+	if f.TokenBorn == nil {
+		return nil
+	}
+	a := int64(f.At.Sub(*f.TokenBorn) / time.Second)
+	if a < 0 {
+		a = 0
+	}
+	return &a
 }

@@ -135,6 +135,28 @@ func ByApp(trips []Trip) Cut {
 	return cut("app", "Trading app", trips, bs)
 }
 
+// ByAge cuts by how old the token was when it was bought, from its first
+// known pool (T2 by token age), with a row for buys of a token whose pools
+// Tare does not hold.
+func ByAge(trips []Trip) Cut {
+	a := func(lo, hi time.Duration) func(Trip) bool {
+		return func(t Trip) bool {
+			if t.AgeSec == nil {
+				return false
+			}
+			d := time.Duration(*t.AgeSec) * time.Second
+			return d >= lo && (hi == 0 || d < hi)
+		}
+	}
+	return cut("age", "Token age", trips, []bucket{
+		{"under_1h", "Under an hour old", a(0, time.Hour)},
+		{"1h_1d", "An hour to a day old", a(time.Hour, 24*time.Hour)},
+		{"1d_7d", "A day to a week old", a(24*time.Hour, 7*24*time.Hour)},
+		{"over_7d", "Older than a week", a(7*24*time.Hour, 0)},
+		{"unknown", "Age not known", func(t Trip) bool { return t.AgeSec == nil }},
+	})
+}
+
 // BySize cuts by the SOL put in, in four bands cut at the wallet's own
 // quartiles, so each band holds about a quarter of its trades. The cut
 // points are rounded to two significant figures for the labels, and the
@@ -247,6 +269,11 @@ func cutNoun(cut, cell, label string) string {
 			return "Buys made in the " + lower(name) + " (" + hours + ")"
 		}
 		return "Buys made " + lower(label)
+	case "age":
+		if cell == "unknown" {
+			return "Buys of tokens of unknown age"
+		}
+		return "Buys of tokens " + lower(label)
 	case "app":
 		if cell == "direct" {
 			return "Buys with no fee to a known trading app"
@@ -278,7 +305,8 @@ func WhereItWent(cuts []Cut, n int) []Finding {
 			wins += x.Wins
 		}
 		for _, x := range c.Cells {
-			if x.TooFew || x.Trades == 0 || x.ResultSOL == 0 {
+			// a token of unknown age says nothing about age: no finding
+			if x.TooFew || x.Trades == 0 || x.ResultSOL == 0 || (c.Key == "age" && x.Key == "unknown") {
 				continue
 			}
 			verb := "lost"
