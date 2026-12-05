@@ -5,6 +5,7 @@
  */
 import { api, seg, type Range, type Summary, type Costs, type TokenView, type Swap, type SwapDetail, type TokenResult, type Wallet } from '../../lib/api';
 import { MINUS, THIN, dayMonth, num, partWords, partsAt, short, sol, solD } from '../../lib/format';
+import type { CostPart } from '../../lib/components/CostCard.svelte';
 
 /** The network fees and tips together, at the decimals of What it cost's card for the same period (its parts follow
  *  its total), so the same total reads the same on both pages: "under 0.01 SOL" beside a 16.18 SOL card. */
@@ -27,13 +28,17 @@ export const getCosts = (id: string, q: string, extra = '', signal?: AbortSignal
   api.get<Costs>(withQ(`/api/wallets/${seg(id)}/costs${extra ? '?' + extra : ''}`, q), { signal });
 /** GET /api/wallets/{id}/trips (T1): each token bought from nothing and sold back to nothing is one trade. */
 export type Trip = { mint: string; symbol: string; opened_at: string; closed_at: string; hold_s: number; buys: number; sells: number;
-  bought_sol: number; sold_sol: number; fees_sol: number; result_sol: number; cost_sol: number | null; signatures: string[] };
+  bought_sol: number; sold_sol: number; fees_sol: number; result_sol: number; cost_sol: number | null; rule_sol: number | null; token_age_s: number | null; signatures: string[] };
+/** The buys since sold in the order they were sold, added up (Profit and loss): the deepest fall runs from trade fall_from_n
+ *  (after it, 1 is the first) to the low after it, fall_to_n; the typical buy and its likely range (95 in 100). */
+export type Money = { closed: number; wins: number; net_sol: number; typical_sol: number; typical_lo_sol: number; typical_hi_sol: number;
+  fall_sol: number; fall_from_n: number; fall_to_n: number; fall_from_at: string | null; fall_to_at: string | null };
 export type OpenTrip = { mint: string; symbol: string; opened_at: string; buys: number; sells: number; bought_sol: number; sold_sol: number; fees_sol: number; tokens: number; value_sol: number | null };
 export type CutCell = { key: string; label: string; trades: number; wins: number; result_sol: number; avg_sol: number; bought_sol: number; cost_known: number; cost_sol: number; cost_share: number | null; too_few: boolean };
 export type Cut = { key: string; label: string; cells: CutCell[] };
 export type Finding = { cut: string; cell: string; trades: number; wins: number; result_sol: number; others: number; others_wins: number; lead: string; sentence: string; compare: string };
 export type RuleCompare = { trades: number; left_out: number; actual_sol: number; rule_sol: number; diff_sol: number; lo_sol: number; hi_sol: number };
-export type Trips = { trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; rule: RuleCompare; rule_hold_h: number; min_trades: number; tz_min: number;
+export type Trips = { trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; rule: RuleCompare; rule_hold_h: number; money: Money; min_trades: number; tz_min: number;
   totals: { closed: number; wins: number; result_sol: number; cost_known: number; cost_sol: number; result_known: number; before_costs_sol: number; open: number; unknown: number; unknown_trades: number };
   closed: Trip[]; open: OpenTrip[]; unknown: { mint: string; symbol: string; reason: string; trades: number }[] };
 /** The hour cut is in the reader's time zone (tz: minutes east of UTC). */
@@ -188,3 +193,25 @@ export const sign = (v: number, plus = true) => (v < 0 ? MINUS : plus ? '+' : ''
 
 /** Decimals that tell an axis's ticks apart: 0.5 → 1, 0.002 → 3 (review 4, B4: no row of "0.0" labels). */
 export const stepDec = (step: number) => Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9)));
+
+/**
+ * The result of the buys since sold, split the way Review shows it (one source for Review and Profit and loss):
+ * before is the checked buys' own result before costs; rest and restSol are the buys Tare could not check and
+ * what they made or lost, never folded into the tokens rising or falling. parts feeds the cost card: three parts
+ * only when all three point the same way as the result, so the bar adds up; else none and the sentences say it.
+ */
+export function resultSplit(tt: Trips['totals'], you: boolean, d: number): { before: number; rest: number; restSol: number; parts: CostPart[] } {
+  const before = tt.result_known + tt.cost_sol, rest = tt.closed - tt.cost_known, restSol = tt.result_sol - tt.result_known;
+  const out = { before, rest, restSol, parts: [] as CostPart[] };
+  if (!tt.closed) return out;
+  const c: CostPart = { key: 'impact', label: 'Slippage, fees and tips', value: tt.cost_sol, d };
+  if (rest > 0) {
+    const u: CostPart = { key: 'joined', label: `${rest === 1 ? '1 buy' : `${num(rest)} buys`} not checked`, value: Math.abs(restSol), d, help: null };
+    if (tt.result_sol < 0 && before <= 0 && restSol <= 0) out.parts = [{ key: 'ink', label: 'Tokens fell in price', value: -before, d }, c, u];
+    return out;
+  }
+  if (tt.result_sol >= 0) out.parts = [{ key: 'ink', label: you ? 'You kept' : 'This wallet kept', value: tt.result_sol, d }, c];
+  else if (before > 0) out.parts = [{ key: 'ink', label: 'Tokens rose in price', value: before, d }, c];
+  else out.parts = [{ key: 'ink', label: 'Tokens fell in price', value: -before, d }, c];
+  return out;
+}

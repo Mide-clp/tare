@@ -30,7 +30,7 @@
   import Fig from '../lib/components/Fig.svelte';
   import ShareDialog from '../lib/components/ShareDialog.svelte';
   import ReviewBlocks from './wallet/ReviewBlocks.svelte';
-  import { getTrips, periodQuery, stillReading, type Trips } from './wallet/data';
+  import { getTrips, periodQuery, resultSplit, stillReading, type Trips } from './wallet/data';
   import { dayMonth, num, plural, sol, solD, walletName } from '../lib/format';
 
   const desk = new MediaQuery('(width >= 1024px)', true);
@@ -160,28 +160,13 @@
   // The split is worked on the checked buys alone: their own result before costs, and their costs. Buys Tare could not
   // check (most of them bought before the report's window, too early to compare) are their own amount, never folded
   // into "the tokens fell" (coordinator 5 Dec, the 180-day review).
-  const before = $derived(tt ? tt.result_known + tt.cost_sol : 0);
-  const rest = $derived(tt ? tt.closed - tt.cost_known : 0);
-  const restSol = $derived(tt ? tt.result_sol - tt.result_known : 0);
+  const d = $derived(tt ? Math.max(2, solD(tt.result_sol)) : 2);
+  const split = $derived(tt ? resultSplit(tt, you, d) : { before: 0, rest: 0, restSol: 0, parts: [] as CostPart[] });
+  const before = $derived(split.before), rest = $derived(split.rest), restSol = $derived(split.restSol), parts = $derived(split.parts);
   // What it cost covers the report's window; the review can reach further back (180 days), so the button names its dates then
   const wider = $derived(!!trips && !!wallet?.window_from && new Date(trips.range.from).getTime() < new Date(wallet.window_from).getTime() - 864e5);
   const costButton = $derived(!wallet?.swaps_found ? 'See what it cost'
     : wider ? `See what the ${num(wallet.swaps_found)} trades since ${dayMonth(wallet.window_from!)} cost` : `See what all ${num(wallet.swaps_found)} trades cost`);
-  const d = $derived(tt ? Math.max(2, solD(tt.result_sol)) : 2);
-  const parts = $derived.by<CostPart[]>(() => {
-    if (!tt || !tt.closed) return [];
-    const c: CostPart = { key: 'impact', label: 'Slippage, fees and tips', value: tt.cost_sol, d };
-    if (rest > 0) {
-      // three parts only when all three point the same way as the result, so the bar adds up; else the sentences say it
-      const u: CostPart = { key: 'joined', label: `${plural(rest, 'buy')} not checked`, value: Math.abs(restSol), d, help: null };
-      const loss = tt.result_sol < 0;
-      if (loss && before <= 0 && restSol <= 0) return [{ key: 'ink', label: 'Tokens fell in price', value: -before, d }, c, u];
-      return [];
-    }
-    if (tt.result_sol >= 0) return [{ key: 'ink', label: you ? 'You kept' : 'This wallet kept', value: tt.result_sol, d }, c];
-    if (before > 0) return [{ key: 'ink', label: 'Tokens rose in price', value: before, d }, c];
-    return [{ key: 'ink', label: 'Tokens fell in price', value: -before, d }, c];
-  });
   const noBuy = $derived((trips?.unknown ?? []).filter((u) => u.reason === 'no_buy'));
   const held = $derived((trips?.open ?? []).map((o) => o.symbol || o.mint.slice(0, 4)));
   const listWords = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
