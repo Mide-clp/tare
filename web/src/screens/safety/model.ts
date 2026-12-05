@@ -2,6 +2,7 @@
  * Check a token's data: GET /api/token-check/{mint} (core/internal/api/tokencheck.go, core/internal/tokencheck).
  * Every sentence comes from the API in the product's words; this file only names shapes, tones and glyphs.
  */
+import { askAgain } from '../../lib/when';
 import { zoneName } from '../wallet/data';
 import { api, ApiError, seg } from '../../lib/api';
 import type { IconName } from '../../lib/components/Icon.svelte';
@@ -30,7 +31,7 @@ export function troubleOf(e: unknown): Trouble {
   if (!(e instanceof ApiError)) return { kind: 'error', message: 'Tare could not check this token just now. Try again later.' };
   const kind: Trouble['kind'] = e.status === 429 ? 'limit'
     : e.code === 'no_token' || e.code === 'not_token' ? 'unknown' : e.status === 400 ? 'bad' : 'error';
-  return { kind, message: e.message };
+  return { kind, message: kind === 'limit' ? askAgain(e.retryAfter) : e.message };
 }
 
 export const looksLikeMint = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);

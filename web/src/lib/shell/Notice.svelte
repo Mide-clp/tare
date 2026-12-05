@@ -9,6 +9,7 @@
   import { session } from '../session.svelte';
   import { shell } from './shell.svelte';
   import { router } from '../router.svelte';
+  import { walletsAgain } from '../when';
 
   const capped = $derived.by(() => {
     const a = session.me?.allowances ?? [];
@@ -27,5 +28,5 @@
 {:else if capped}
   <Banner kind="info" inset
     heading={capped.kind === 'report_day' ? 'You have checked a lot of wallets today.' : 'You have checked a lot of wallets just now.'}
-    text="Try again later. Everything already read stays open." />
+    text="{walletsAgain(capped)} Everything already read stays open." />
 {/if}

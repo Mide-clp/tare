@@ -121,7 +121,6 @@
       { id: 'wallets', what: 'The wallets you keep, and the names you gave them', now: plural(me.reports, 'wallet'), how: 'Until you remove them' },
       { id: 'trades', what: 'Each wallet\'s transactions, trades and prices', now: plural(trades, 'trade'), how: 'Until you remove the wallet' },
       { id: 'addresses', what: 'The wallet addresses you signed in with', now: plural(me.addresses.length, 'address', 'addresses'), how: 'Until you delete your data' },
-      { id: 'practice', what: 'Practice mode', now: me.practice ? 'On' : 'Off', how: 'Until you delete your data' },
     ];
     return rows;
   });

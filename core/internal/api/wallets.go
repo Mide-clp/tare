@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -489,7 +488,7 @@ func (s *Server) share(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !good {
-			send(w, http.StatusTooManyRequests, map[string]any{"error": fmt.Sprintf("You have made as many share links as the fair-use limit allows for now. Try again in %d minutes.", int(after.Minutes())+1),
+			send(w, http.StatusTooManyRequests, map[string]any{"error": LimitWords,
 				"code": "rate_limited", "retry_after_s": int(after.Seconds()) + 1})
 			return
 		}

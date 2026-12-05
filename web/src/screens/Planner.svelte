@@ -40,6 +40,7 @@
   import { addCommands } from '../lib/commands.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { dayMonth, num, plural, short } from '../lib/format';
+  import { afterSeconds, atWords } from '../lib/when';
 
   const phone = new MediaQuery('(width < 1024px)', false);
 
@@ -318,7 +319,7 @@
   {#if err}
     <div class="err" role="alert">
       {#if err.code !== 'no_pool'}
-        <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? 'Try again later.' : err.code === 'source' || err.status === 0 ? 'Tare could not get prices just now.' : 'Tare has no estimate for this yet'}</p>
+        <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? (err.retryAt ? `You can ask again ${atWords(afterSeconds(Math.max(0, (err.retryAt - Date.now()) / 1000)))}.` : 'Try again later.') : err.code === 'source' || err.status === 0 ? 'Tare could not get prices just now.' : 'Tare has no estimate for this yet'}</p>
         <p>{err.words}</p>
       {/if}
       {#if err.code === 'no_pool'}

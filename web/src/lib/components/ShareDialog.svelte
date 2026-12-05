@@ -16,6 +16,7 @@
   import { Button } from '@platform/ui/components';
   import Icon from './Icon.svelte';
   import { ApiError, api, seg, withShare } from '../api';
+  import { afterSeconds, atWords } from '../when';
   import { session } from '../session.svelte';
   import { toast } from '../toast.svelte';
 
@@ -91,7 +92,8 @@
       const rule = !l.expires_at ? '' : l.can_take_back ? 'The link stops working after 30 days. You can turn it off sooner on Account.' : 'It stops working after 30 days.';
       toast((copied ? `Link copied. ${rule}` : `Copy this link: ${l.url}. ${rule}`).trim());
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'The link could not be made. Try again.');
+      toast(e instanceof ApiError && e.status === 429 && e.retryAfter ? `You can make another share link ${atWords(afterSeconds(e.retryAfter))}.`
+        : e instanceof ApiError ? e.message : 'The link could not be made. Try again.');
     }
   }
 

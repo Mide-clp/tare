@@ -21,6 +21,7 @@
   import ReportProgress from './start/ReportProgress.svelte';
   import YourWallets from './start/YourWallets.svelte';
   import { cappedBy, working } from './start/reports';
+  import { walletsAgain } from '../lib/when';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import Icon from '../lib/components/Icon.svelte';
   import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
@@ -62,7 +63,7 @@
   const cappedWords = $derived.by(() => {
     if (refused) return refused;
     if (!capped) return '';
-    return 'Try again later. Wallets already checked still open.';
+    return `${walletsAgain(capped)} Wallets already checked still open.`;
   });
   const reassure = $derived(session.signedIn
     ? 'Tare saves this wallet to your account. It only reads trades that are already public, and never asks for your key.'
@@ -82,7 +83,7 @@
       void session.refresh();
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
-      if (err?.status === 429) refused = err.message;
+      if (err?.status === 429) refused = `${walletsAgain(null, err.retryAfter)} Wallets already checked still open.`;
       else error = err ? err.message : 'That did not work. Try again.';
     } finally { busy = false; }
   }
