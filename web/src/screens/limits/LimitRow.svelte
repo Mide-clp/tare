@@ -15,7 +15,8 @@
     k: Key; reading: Reading | null; draft: number; saved: number; editable: boolean; selected?: boolean; dates: string; you: boolean;
     /** the trades over the dates read, for "checked on 7 of 58 trades" */
     trades: number;
-    onpick: () => void;
+    /** open: true for a click on the row itself (opens the sheet on a phone), false for the controls */
+    onpick: (open: boolean) => void;
     /** a new value; commit is true when the change is finished (let go, a key, a button) */
     onset: (v: number, commit: boolean) => void;
   } = $props();
@@ -60,7 +61,7 @@
     if (!editable || e.button !== 0) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     dragging = true;
-    onpick();
+    onpick(false);
     onset(snap(e.clientX), false);
   }
   function move(e: PointerEvent) { if (dragging) onset(snap(e.clientX), false); }
@@ -75,7 +76,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="lm-row" class:is-sel={selected} role="listitem" onclick={(e) => { if (!(e.target as HTMLElement).closest('button, .lm-track')) onpick(); }}>
+<div class="lm-row" class:is-sel={selected} role="listitem" onclick={(e) => { if (!(e.target as HTMLElement).closest('button, .lm-track')) onpick(true); }}>
   <div class="lm-name">
     <h3>{NAME[k]}<HelpMark label={NAME[k]} kind="heading" screen="limits" /></h3>
     <p>{SAYS[k]}</p>
@@ -99,11 +100,11 @@
   </div>
   <div class="lm-step">
     {#if editable}
-      <Button variant="ghost" size="sm" glyph="minus" iconOnly aria-label="Lower {NAME[k]}" disabled={draft <= stepsK[0] + 1e-9} onclick={() => { onpick(); onset(nudge(k, draft, -1), true); }}>Lower {NAME[k]}</Button>
+      <Button variant="ghost" size="sm" glyph="minus" iconOnly aria-label="Lower {NAME[k]}" disabled={draft <= stepsK[0] + 1e-9} onclick={() => { onpick(false); onset(nudge(k, draft, -1), true); }}>Lower {NAME[k]}</Button>
     {/if}
     <span class="lm-val" class:is-changed={changed}>{capWords(draft, unit)}</span>
     {#if editable}
-      <Button variant="ghost" size="sm" glyph="plus" iconOnly aria-label="Raise {NAME[k]}" disabled={draft >= stepsK[stepsK.length - 1] - 1e-9} onclick={() => { onpick(); onset(nudge(k, draft, 1), true); }}>Raise {NAME[k]}</Button>
+      <Button variant="ghost" size="sm" glyph="plus" iconOnly aria-label="Raise {NAME[k]}" disabled={draft >= stepsK[stepsK.length - 1] - 1e-9} onclick={() => { onpick(false); onset(nudge(k, draft, 1), true); }}>Raise {NAME[k]}</Button>
     {/if}
   </div>
 </div>

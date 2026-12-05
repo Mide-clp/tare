@@ -263,7 +263,7 @@
         <div role="list">
           {#each KEYS as k (k)}
             <LimitRow {k} reading={readingOf(k)} draft={draft[FIELD[k]]} saved={saved[FIELD[k]]} editable={canEdit} selected={sel === k}
-              {dates} {you} trades={data.trades} onpick={() => pick(k)} onset={(v, c) => set(k, v, c)} />
+              {dates} {you} trades={data.trades} onpick={(o) => pick(k, o ? 'pointer' : 'key')} onset={(v, c) => set(k, v, c)} />
           {/each}
         </div>
         <div class="lm-foot" class:is-changed={changed}>
