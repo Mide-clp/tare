@@ -65,7 +65,7 @@ export const PAGES: PageDef[] = [
   // Cut from the navigation; kept so old links resolve.
   { id: 'money', name: 'Profit and loss', icon: 'coins', place: 'none', under: 'review', screen: () => import('../screens/Money.svelte') },
   { id: 'rule', name: 'You against a simple rule', icon: 'git-compare', place: 'none', under: 'review', screen: () => import('../screens/Rule.svelte') },
-  { id: 'exits', name: 'Your exits', icon: 'list-ordered', place: 'none', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
+  { id: 'exits', name: 'Your exits', icon: 'list-ordered', place: 'none', screen: () => import('../screens/Exits.svelte') },
   { id: 'moves', name: 'Unexpected moves', icon: 'footprints', place: 'none', screen: () => import('../screens/Moves.svelte') },
   { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'none', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
   { id: 'ready', name: 'Ready for bigger trades?', icon: 'weight', place: 'none', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
