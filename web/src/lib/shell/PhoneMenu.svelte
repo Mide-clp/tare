@@ -1,41 +1,22 @@
 <!--
-  The phone's one menu button in the top bar: "Menu" for a visitor, "You" when signed
-  in. It holds Sign in with a Solana wallet (visitor), Check another wallet, Light or Dark, Account, and for the
-  signed-in Your data, Admin (operator) and Sign out. The desk keeps the sidebar's account button.
+  The phone's menu button in the top bar, beside the account button (Sign in, or the signed-in wallet, which
+  opens Account). It holds Check another wallet, Light or Dark, and Admin for the operator.
 -->
 <script lang="ts">
   import { Menu, type MenuEntry } from '@platform/ui/components';
   import Icon from '../components/Icon.svelte';
   import { session } from '../session.svelte';
-  import { shell } from './shell.svelte';
   import { theme } from '../theme.svelte';
-  import { signOut } from '../api';
-  import { toast } from '../toast.svelte';
-
-  async function out() {
-    try { await signOut(); toast('Signed out.'); } catch (e) { toast((e as Error).message); }
-    await session.refresh();
-  }
   const items = $derived<MenuEntry[]>([
-    ...(session.signedIn ? [] : [{ key: 'in', title: 'Sign in with a Solana wallet', onselect: () => (shell.signIn = true) } as MenuEntry]),
     { key: 'another', title: 'Check another wallet', href: '#/review' },
     { key: 'theme', title: theme.current === 'night' ? 'Light' : 'Dark', onselect: () => theme.toggle() },
-    { key: 'account', title: 'Account', href: '#/account' },
-    ...(session.signedIn
-      ? [
-          { key: 'data', title: 'Your data', href: '#/account?tab=data' } as MenuEntry,
-          ...(session.isAdmin ? [{ key: 'admin', title: 'Admin', href: '#/admin' } as MenuEntry] : []),
-          { separator: true, key: 'sep' } as MenuEntry,
-          { key: 'out', title: 'Sign out', onselect: () => void out() } as MenuEntry,
-        ]
-      : []),
+    ...(session.isAdmin ? [{ key: 'admin', title: 'Admin', href: '#/admin' } as MenuEntry] : []),
   ]);
-  const word = $derived(session.signedIn ? 'You' : 'Menu');
 </script>
 
-<Menu label={word} {items} align="end">
+<Menu label="Menu" {items} align="end">
   {#snippet trigger({ props })}
-    <button {...props} type="button" class="pm"><Icon name={session.signedIn ? 'circle-user' : 'menu'} size={16} /><span>{word}</span></button>
+    <button {...props} type="button" class="pm"><Icon name="menu" size={16} /><span class="pm-w">Menu</span></button>
   {/snippet}
 </Menu>
 

@@ -2,13 +2,12 @@
   Sidebar (desk, 1024 px and up): a floating card 12 px in from the window, radius 20, the raised
   shadow. Brand; the wallet switcher (the report wallet pages show, and its trades); search, which opens the command
   bar; the places from the page config; More, which expands in place and is open while the current page is inside
-  it; Admin for the operator; the foot with the CoinGecko attribution and the account button.
+  it; Admin for the operator; the foot with the CoinGecko attribution. The account button is in the top bar.
 -->
 <script lang="ts">
   import { CoinGeckoAttribution } from '@platform/ui/components';
   import Icon from '../components/Icon.svelte';
   import WalletSwitch from './WalletSwitch.svelte';
-  import AccountButton from './AccountButton.svelte';
   import { navPages, hrefOf, placeOf, type PageDef } from '../pages';
   import { router } from '../router.svelte';
   import { session } from '../session.svelte';
@@ -16,8 +15,6 @@
 
   const main = navPages().filter((p) => p.place === 'main');
   const more = navPages().filter((p) => p.place === 'more');
-  // How it works opens two parts under it in the rail: The Guide and Account
-  const parts = navPages().filter((p) => p.under === 'guide' && p.place === 'none');
   const adminPage = navPages().find((p) => p.place === 'admin');
   const cur = $derived(router.route.id);
   const inMore = $derived(more.some((p) => p.id === cur));
@@ -30,12 +27,6 @@
   <a class="nav-i" href={hrefOf(p)} aria-current={cur === p.id ? 'page' : undefined} data-here={cur !== p.id && placeOf(cur) === p.id ? '' : undefined} title={tipOf(p)}>
     <Icon name={p.icon} size={18} /><span class="nav-l">{p.name}</span>
   </a>
-  {#if p.id === 'guide' && placeOf(cur) === 'guide'}
-    <div class="nav-more">
-      <a class="nav-i" href={hrefOf(p)} aria-current={cur === p.id ? 'page' : undefined}><span class="nav-l">The Guide</span></a>
-      {#each parts as q (q.id)}<a class="nav-i" href={hrefOf(q)} aria-current={cur === q.id ? 'page' : undefined}><span class="nav-l">{q.name}</span></a>{/each}
-    </div>
-  {/if}
 {/snippet}
 
 <nav class="side no-hand" aria-label="Pages">
@@ -63,7 +54,6 @@
   </div>
   <div class="side-foot">
     <p class="side-data"><span>Prices:</span> <CoinGeckoAttribution variant="compact" /></p>
-    <AccountButton />
   </div>
 </nav>
 

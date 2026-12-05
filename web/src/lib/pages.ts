@@ -6,7 +6,8 @@
  *   name      the page name (top bar, sidebar, title): plain words
  *   icon      an Icon name
  *   place     'main' (the five places), 'more' (under More), 'admin' (operator only), 'none' (routed, not in the
- *             sidebar list: Start and Account are reached from the wallet switcher, the account button and menus)
+ *             sidebar list: Start is reached from the wallet switcher; Account from the top bar's account button, and it
+ *             lights no place)
  *   tab       the phone tab bar's short word, for the four tabs before More (Cost, Wallet, Plan, Token)
  *   tabIcon   the tab's icon, when not the page's own
  *   stand     a tab that stands in while a main tab's page is not built: Add (Check a wallet) holds the fourth tab
@@ -59,7 +60,7 @@ export const PAGES: PageDef[] = [
   // Your wallet became Review: #/wallet opens Review (App.svelte), so one page says what the wallet made or lost.
   { id: 'wallet', name: 'Review', icon: 'lightbulb', place: 'none', under: 'review', wallet: true, moved: true, screen: () => import('../screens/Review.svelte') },
   { id: 'safety', name: 'Check a token', icon: 'shield-check', place: 'none', under: 'planner', keys: 't', screen: () => import('../screens/Safety.svelte') },
-  { id: 'account', name: 'Account', icon: 'circle-user', place: 'none', under: 'guide', keys: 'a', screen: () => import('../screens/Account.svelte') },
+  { id: 'account', name: 'Account', icon: 'circle-user', place: 'none', keys: 'a', screen: () => import('../screens/Account.svelte') },
   // More: a disclosure under the five on the rail, the fifth tab on the
   // phone. In this order; a page in More lights its own row and opens the group.
   { id: 'money', name: 'Profit and loss', icon: 'chart-line', place: 'more', wallet: true, keys: 'm', screen: () => import('../screens/Money.svelte') },

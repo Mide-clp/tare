@@ -32,6 +32,7 @@
   import AddWallet from './account/AddWallet.svelte';
   import WalletPanel from './account/WalletPanel.svelte';
   import DeleteData from './account/DeleteData.svelte';
+  import { signOutNow } from '../lib/shell/signout';
   import { copy, shares, type ShareLink } from './account/shares.svelte';
 
   const phone = new MediaQuery('(width < 1024px)', false);
@@ -170,7 +171,10 @@
             title="{t.label} ({TABS.indexOf(t) + 1})" onclick={() => setTab(t.id)}>{t.label}</button>
         {/each}
       </div>
-      {#if tab === 'wallets'}<Button variant="primary" glyph="plus" onclick={addWallet} title="Add a wallet (N)">Add a wallet</Button>{/if}
+      <span class="head-acts">
+        {#if tab === 'wallets'}<Button variant="primary" glyph="plus" onclick={addWallet} title="Add a wallet (N)">Add a wallet</Button>{/if}
+        <Button variant="neutral" onclick={() => void signOutNow()}>Sign out</Button>
+      </span>
     </div>
 
     <div id="acct-body" role="tabpanel" aria-labelledby="acct-tab-{tab}">
@@ -291,6 +295,7 @@
   onconfirm={async () => { if (turningOff) { await shares.turnOff(turningOff); toast('The link is off.'); } turningOff = null; }} />
 
 <style>
+  .head-acts { display: inline-flex; gap: 8px; flex-wrap: wrap; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: calc(12px - var(--space-section)); }
   .seg { height: auto; }
   .seg button { height: 30px; padding: 0 12px; }

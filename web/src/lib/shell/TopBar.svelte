@@ -1,13 +1,13 @@
 <!--
-  Top bar: the page name (not a heading: the page's one h1 is its verdict, the Lede); the period switch on wallet pages; light or dark; then Sign in (desk; the sidebar holds the account).
-  On the phone: the mark, the page name, the period switch on wallet pages, and one menu button (PhoneMenu).
+  Top bar: the page name (not a heading: the page's one h1 is its verdict, the Lede); the period switch on wallet pages; light or dark; then the account button (AccountButton: Sign in, or the signed-in wallet, which opens Account).
+  On the phone: the mark, the page name, the period switch on wallet pages, the same account button, and the menu (PhoneMenu).
   No status line: service figures live on Admin only.
 -->
 <script lang="ts">
-  import { Button, Tip } from '@platform/ui/components';
+  import { Tip } from '@platform/ui/components';
   import Icon from '../components/Icon.svelte';
   import PhoneMenu from './PhoneMenu.svelte';
-  import { shell } from './shell.svelte';
+  import AccountButton from './AccountButton.svelte';
   import { session } from '../session.svelte';
   import { theme } from '../theme.svelte';
   import { router } from '../router.svelte';
@@ -38,9 +38,7 @@
       {/snippet}
     </Tip>
   </span>
-  {#if !session.signedIn && session.loaded}
-    <span class="no-hand"><Button variant="primary" onclick={() => (shell.signIn = true)}>Sign in</Button></span>
-  {/if}
+  {#if session.loaded}<AccountButton />{/if}
   {#if session.loaded}<span class="hand-only"><PhoneMenu /></span>{/if}
 </header>
 

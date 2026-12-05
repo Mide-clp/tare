@@ -1,65 +1,39 @@
 <!--
-  The account button at the sidebar's foot (and the phone top bar's account control, compact). A visitor sees
-  "Visitor, Sign in to save wallets" and it opens the sign-in dialog; a signed-in user sees their short address and
-  a menu: Account, Your data, Admin (operator), Sign out.
+  The account control in the top bar, in the same spot on desk and phone. A visitor sees Sign in (the sign-in
+  dialog). Signed in, it is the wallet they signed in with, short, and opens Account: that wallet, the saved wallets,
+  share links, Delete my data and Sign out. Account lights no place in the navigation; this button shows it is open.
 -->
 <script lang="ts">
-  import { Menu, type MenuEntry } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import Icon from '../components/Icon.svelte';
   import { session } from '../session.svelte';
   import { shell } from './shell.svelte';
-  import { signOut } from '../api';
-  import { toast } from '../toast.svelte';
+  import { router } from '../router.svelte';
   import { short } from '../format';
 
-  let { compact = false }: { compact?: boolean } = $props();
-
-  async function out() {
-    try { await signOut(); toast('Signed out.'); } catch (e) { toast((e as Error).message); }
-    await session.refresh();
-  }
-  const items = $derived<MenuEntry[]>([
-    { heading: 'Signed in', key: 'h' },
-    { key: 'account', title: 'Account', href: '#/account' },
-    { key: 'data', title: 'Your data', href: '#/account?tab=data' },
-    ...(session.isAdmin ? [{ key: 'admin', title: 'Admin', href: '#/admin' } as MenuEntry] : []),
-    { separator: true, key: 'sep' },
-    { key: 'out', title: 'Sign out', onselect: () => void out() },
-  ]);
+  const here = $derived(router.route.id === 'account');
 </script>
 
 {#if session.signedIn}
-  <Menu label="Your account" {items} align="end">
-    {#snippet trigger({ props })}
-      {#if compact}
-        <button {...props} type="button" class="tool me-tool" aria-label="Your account" title="Your account"><Icon name="circle-user" size={18} /></button>
-      {:else}
-        <button {...props} type="button" class="side-me">
-          <span class="av"><Icon name="wallet" size={14} /></span>
-          <span class="who"><b class="mono">{short(session.me?.address)}</b><small>Your account</small></span>
-          <Icon name="chevrons-up-down" size={14} />
-        </button>
-      {/if}
-    {/snippet}
-  </Menu>
-{:else if !compact}
-  <button type="button" class="side-me" onclick={() => (shell.signIn = true)}>
-    <span class="av"><Icon name="circle-user" size={14} /></span>
-    <span class="who"><b>Visitor</b><small>Sign in to save wallets</small></span>
-    <Icon name="chevrons-up-down" size={14} />
-  </button>
+  <a class="acct" href="#/account" aria-current={here ? 'page' : undefined} title="Account (G then A)" aria-label="Account, signed in as {short(session.me?.address)}">
+    <span class="av"><Icon name="wallet" size={14} /></span><span class="mono addr">{short(session.me?.address)}</span>
+  </a>
 {:else}
-  <button type="button" class="tool me-tool" aria-label="Sign in" title="Sign in" onclick={() => (shell.signIn = true)}><Icon name="circle-user" size={18} /></button>
+  <Button variant="primary" onclick={() => (shell.signIn = true)}>Sign in</Button>
 {/if}
 
 <style>
-  .side-me { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: var(--radius-md); width: 100%; text-align: left; color: var(--fg); background: none; cursor: pointer; }
-  .side-me:hover, .side-me[data-state="open"] { background: var(--bg-hover); }
+  .acct { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 6px; border-radius: var(--radius-pill); background: var(--bg-card); box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--fg); text-decoration: none; font-weight: 500; }
+  .acct:hover { background: var(--bg-hover); }
+  .acct[aria-current="page"] { background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--border); }
   .av { width: 28px; height: 28px; border-radius: var(--radius-pill); background: var(--bg-sunk); display: inline-flex; align-items: center; justify-content: center; flex: none; }
-  .who { flex: 1; min-width: 0; }
-  b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  b.mono { font-size: var(--text-small); }
-  small { display: block; color: var(--fg-muted); font-size: var(--text-caption); line-height: var(--text-caption-lh); }
-  .side-me > :global(.ic:last-child) { color: var(--fg-muted); }
-  .me-tool { width: 40px; height: 40px; border-radius: var(--radius-md); }
+  .addr { font-size: var(--text-small); white-space: nowrap; }
+  @media (width < 1024px) {
+    .acct { min-height: 44px; padding: 0 8px 0 4px; gap: 6px; }
+    .addr { font-size: var(--text-caption); }
+  }
+  @media (width < 480px) {
+    .acct { padding: 0 4px; }
+    .addr { display: none; }
+  }
 </style>
