@@ -67,7 +67,7 @@ func comparePnL(rows []pnlRow) ([]pnlRow, pnlTotals) {
 		case r.CGBuys == nil:
 			r.Why = "not in CoinGecko's list for this wallet"
 		case *r.CGBuys != r.TareBuys || *r.CGSells != r.TareSells:
-			r.Why = fmt.Sprintf("CoinGecko counts %d buys and %d sells over the wallet's whole history, Tare %d and %d in this report: traded outside the report's window, or swaps one side did not see",
+			r.Why = fmt.Sprintf("CoinGecko counts %d buys and %d sells over the wallet's whole history, Tare %d and %d in this report. Some were traded outside the report's dates, or one side did not see them",
 				*r.CGBuys, *r.CGSells, r.TareBuys, r.TareSells)
 		case r.TareState != nil && *r.TareState != "open" && *r.TareState != "closed":
 			r.Why = "Tare's cost basis for this token is incomplete (" + *r.TareState + "): some units arrived by transfer or a swap was not priced"

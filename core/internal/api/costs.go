@@ -667,7 +667,8 @@ func exchangeWords(l string) string {
 func reasonWords(r string) string {
 	for _, p := range [][2]string{
 		{"Grade A: ", "Very sure: "}, {"Grade B: ", "Fairly sure: "}, {"Grade C: ", "Rough: "},
-		{"Left out: ", "Could not be priced: "}, {" Capped at B: the route crossed more than one pool.", " Fairly sure at most: the trade went through more than one pool."},
+		// copy-lint-ignore: the left side of each pair is an old stored word, rewritten here
+		{"Left out: ", "Could not be checked: "}, {"Could not be priced: ", "Could not be checked: "}, {" Capped at B: the route crossed more than one pool.", " Fairly sure at most: the trade went through more than one pool."},
 		{"so impact and timing are one figure", "so size and waiting can't be told apart"},
 		{"The fair price is the open of the 1-minute candle your swap fell in.", "so the fair price is the price at the start of that minute."},
 		{" of your size", " of about your size"}, {"a trade ", "another trade "},

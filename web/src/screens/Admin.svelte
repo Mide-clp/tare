@@ -1,3 +1,4 @@
+<!-- copy-lint-ignore-file: operator-only page; "endpoint" and "this month" are the CoinGecko plan's own terms the operator reads on CoinGecko's dashboard -->
 <!--
   Admin (#/admin?tab=calls&pick=), operator only; HANDOFF sections 3 and 5; prototype js/screens/admin.js; frame FR28.
   Is the service healthy, how much of the CoinGecko plan is used, who used it today, and one switch that pauses new

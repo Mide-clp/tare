@@ -119,5 +119,5 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]any{"range": rg, "trades": len(rows), "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
 		"cuts": cuts, "min_trades": review.MinTrades, "tz_min": tz, "where": review.WhereItWent(cuts, 3),
 		"rule": review.AgainstRule(b.Closed), "rule_hold_h": 2,
-		"note": "A closed trade is a token bought from nothing and sold back to nothing. result_sol is after every cost (SOL out less SOL in less fees and tips). cost_sol is null when a trade in it could not be checked; such trades count in the result, not in the cost. Tokens sold with no buy in these dates, sold past what was bought, or traded against another token are left out (unknown)."})
+		"note": "Each buy is matched to its sales, first in first out; a buy sold in full is in closed. result_sol is after fees, tips and price moves (SOL out less SOL in less fees and tips). cost_sol is missing when a trade in it could not be checked; such trades count in the result, not in the cost. Tokens sold with no buy in these dates, sold past what was bought, or traded against another token are left out (unknown)."})
 }

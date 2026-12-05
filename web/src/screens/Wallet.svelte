@@ -201,7 +201,7 @@
   })));
   const tokenSpan = $derived.by(() => { const v = tokens.filter((t) => t.counted).map((t) => t.result_sol!); return [Math.min(0, ...v), Math.max(0, ...v)]; });
   const feeRows = $derived<ChartRow[]>(fees.map((f) => ({
-    key: f.kind, label: feeWord(f.kind).name, bars: f.sol ? [{ a: 0, b: f.sol, cls: 'tp-fees' }] : [], note: f.sol ? undefined : 'None in this period', noteShort: 'none',
+    key: f.kind, label: feeWord(f.kind).name, bars: f.sol ? [{ a: 0, b: f.sol, cls: 'tp-fees' }] : [], note: f.sol ? undefined : 'None in these dates', noteShort: 'none',
     colA: num(f.count), colB: f.sol ? feeFig(f.sol) : '', colBClass: 'cost',
     title: `${feeWord(f.kind).name}: ${sol(f.sol)}, ${plural(f.count, 'time')}`,
   })));
@@ -270,7 +270,7 @@
     if (!tt) return '';
     const w: string[] = [];
     if (tt.open) w.push(`${W.S} still ${tt.open === 1 ? 'holds 1 token' : `holds ${num(tt.open)} tokens`}, so ${tt.open === 1 ? 'it is' : 'they are'} not in this list.`);
-    if (tt.unknown) w.push(`Tare left out ${plural(tt.unknown, 'token')} (${plural(tt.unknown_trades, 'trade')}) it could not follow: sold with no buy in these dates, sold past what was bought, or traded for another token.`);
+    if (tt.unknown) w.push(`Tare left out ${plural(tt.unknown, 'token')} (${plural(tt.unknown_trades, 'trade')}) it could not follow. Each was sold with no buy in these dates, sold past what was bought, or traded for another token.`);
     if (tt.closed && tt.cost_known < tt.closed) w.push(`${plural(tt.closed - tt.cost_known, 'buy')} ${tt.closed - tt.cost_known === 1 ? 'has' : 'have'} a price Tare could not check, so ${tt.closed - tt.cost_known === 1 ? 'its' : 'their'} trading costs are not known.`);
     return w.join(' ');
   });

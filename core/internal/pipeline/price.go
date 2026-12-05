@@ -122,7 +122,7 @@ func (e *Engine) priceWallet(ctx context.Context, id int64, batch int) (bool, er
 				if failed >= 3 {
 					return false, fmt.Errorf("price %s: %w", short(p.Sig), err)
 				}
-				if err := e.leaveOut(ctx, id, p, "no_prices", 0, 0, "Could not be priced: CoinGecko did not give prices for its pool just now."); err != nil {
+				if err := e.leaveOut(ctx, id, p, "no_prices", 0, 0, "Could not be checked: CoinGecko did not give prices for its pool just now."); err != nil {
 					return false, err
 				}
 			}
@@ -186,7 +186,7 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 	}
 	m := swaps.MatchPool(tx.Accounts, refs, p.QuoteMint)
 	if m.Pool == nil {
-		return e.leaveOut(ctx, walletID, p, "pool_not_found", sizeUSD, solUSD, "Could not be priced: CoinGecko does not list the pool this trade used.")
+		return e.leaveOut(ctx, walletID, p, "pool_not_found", sizeUSD, solUSD, "Could not be checked: CoinGecko does not list the pool this trade used.")
 	}
 	pool := m.Pool.Address
 	multi := p.Multi || m.Multi

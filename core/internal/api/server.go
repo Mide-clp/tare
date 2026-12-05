@@ -404,7 +404,7 @@ func (s *Server) sources(w http.ResponseWriter, r *http.Request) {
 				Provides: "Your wallet's own record: what you traded, on which exchange, and every fee and tip."},
 		},
 		"cross_check": map[string]any{"status": "per_report", "reason": "Each report compares its swaps with CoinGecko's own list of the wallet's trades."},
-		"pnl_check":   map[string]any{"status": "per_report", "reason": "Each live report compares its realised profit with CoinGecko's, token by token."},
+		"pnl_check":   map[string]any{"status": "per_report", "reason": "Each live report compares what it made on what it sold with CoinGecko's, token by token."},
 		"data_label":  nilIfEmpty(s.Info.DataLabel),
 	})
 }

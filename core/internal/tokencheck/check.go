@@ -135,7 +135,7 @@ var NotYet = []string{
 	"Can its name and picture still be changed?",
 	"Is its description kept somewhere that cannot change?",
 	"Is it copying another token's name?",
-	"How fast did it fill its launch curve?",
+	"How fast was its launch curve bought up?",
 }
 
 // Sources are what the checks read.

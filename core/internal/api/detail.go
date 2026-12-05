@@ -244,7 +244,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 	if b.Reason != nil {
 		reason = reasonWords(*b.Reason)
 	} else if x.LeftOutWords != nil {
-		reason = "Could not be priced: " + *x.LeftOutWords + "."
+		reason = "Could not be checked: " + *x.LeftOutWords + "."
 	}
 	explorer := map[string]any{"tx": SolscanBase + "/tx/" + x.Signature, "token": SolscanBase + "/token/" + x.Mint}
 	if x.PoolAddress != nil {

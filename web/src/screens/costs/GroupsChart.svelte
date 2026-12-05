@@ -39,7 +39,7 @@
         {@const cy = Math.round(box.y + rh * i + rh / 2) + 0.5}
         {@const on = picked === r.key}
         <g class="grow" class:on role="button" tabindex="0" aria-pressed={on}
-          aria-label="{label(r.key)}: {num(r.priced)} trades checked, cost {num(r.cost_sol, solD(r.cost_sol))} SOL, {pct(r.cost_bps)} of the SOL traded; {pct(r.median_bps)} for a trade in the middle"
+          aria-label="{label(r.key)}: {num(r.priced)} trades checked, cost {num(r.cost_sol, solD(r.cost_sol))} SOL, {pct(r.cost_bps)} of the SOL traded; {pct(r.median_bps)} for a typical trade"
           onclick={() => onpick(on ? null : r.key)} onkeydown={(e) => key(e, r.key)}>
           <rect class="hit" x="0" y={cy - rh / 2} width={w} height={rh} />
           {#if on}<rect class="cur" x="0" y={cy - rh / 2} width={w} height={rh} /><rect class="edge" x="0" y={cy - rh / 2} width="3" height={rh} />{/if}
@@ -57,7 +57,7 @@
       {#if typical != null}
         {@const mx = px(x(typical))}
         <line class="ln-ref" x1={mx} x2={mx} y1={box.y - 6} y2={box.y + rh * rows.length} />
-        <text class="lbl-m" x={mx + 5} y={box.y + rh * rows.length + 18}>{pct(typical)} for a trade in the middle</text>
+        <text class="lbl-m" x={mx + 5} y={box.y + rh * rows.length + 18}>{pct(typical)} for a typical trade</text>
       {/if}
     </svg>
     <!-- the titles sit over right-aligned figure columns, so each mark goes before its title -->

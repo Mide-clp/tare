@@ -58,7 +58,7 @@ export const HELP = {
   'Rough': ['Few trades near yours, so the fair price is the minute’s average. Treat the cost as a guide.', 'how sure'],
   'Could not be checked': ['Nobody else traded in the pool near these trades, so there was no price to compare. Their fees are counted; nothing else is.', 'could not be checked'],
   'Left out, no fair price': ['Trades with no fair price to compare against. They are listed with the reason and are in no total.', 'could not be checked'], // old label of Could not be priced
-  'How sure': ['How close the fair price behind this figure is, from very sure to rough.', 'how sure'],
+  'How sure': ['How close the fair price behind this number is, from very sure to rough.', 'how sure'],
 
   /* ---- Check a wallet ---- */
   'start:Example': ['A sample wallet with a month of real trades, shown so you can see what Tare tells you before you check your own.', 'sample wallet'], // draft: awaiting designer
@@ -82,8 +82,8 @@ export const HELP = {
 
   'What it is': ['What kind of address the wallet traded with, where Tare knows.', 'address'],
   'Wallet': ['The address on the other side.', 'address'],
-  'Paid, SOL': ['What that kind of fee or tip came to in this period, in SOL.', 'fees and tips'],
-  'wallet:Fees and tips': ['Every fee and tip this wallet paid in this period, by kind.', 'fees and tips'],
+  'Paid, SOL': ['What that kind of fee or tip came to in the dates shown, in SOL.', 'fees and tips'],
+  'wallet:Fees and tips': ['Every fee and tip this wallet paid in the dates shown, by kind.', 'fees and tips'],
   'Wallets traded with': ['The addresses this wallet sent to or received from most.', 'address'],
 
   /* ---- What it cost ---- */
@@ -125,7 +125,7 @@ export const HELP = {
   'Your token trades': ['Every trade of this token in these dates.', 'trade'],
 
   /* ---- Profit and loss ---- */
-  'Buys, split': ['The buys that have since been sold, split by how long they were held, their size or the time of day, with what each group made or lost.', 'sold in full'],
+  'Buys, split': ['The buys since sold, split by how long they were held, their size or the time of day. Each group shows what it made or lost.', 'sold in full'],
   'Where it went': ['The three groups of buys that made or lost the most SOL, for better or worse. Each holds at least 10 buys.', 'sold in full'],
   'Against a simple rule': ['What every buy would have made if it had been sold 2 hours later, with the same fees, tips and price moves. A yardstick for the selling, not advice.', 'simple rule'],
   'Bought': ['When this buy landed.', null],
@@ -133,25 +133,23 @@ export const HELP = {
   'Put in, SOL': ['The SOL that went into this buy.', null],
   'Made or lost on it': ['What its sale brought in, less what the buy took and the fees and tips on both.', 'sold in full'],
   'Trading costs on it, SOL': ['Worse prices than other traders got, plus fees and tips, on this buy and its sale. "Not known" when one of their prices could not be checked.', 'cost'],
-  'Closed trades': ['Every sale in this period, with what it made or lost after costs.', 'sold in full'],
   'Where the money went': ['How your result splits by exchange, size, time of day or token.', 'profit and loss'],
-  'After costs': ['What was left after costs.', 'profit and loss'],
   'Running total': ['Your result so far, adding each trade in turn.', 'profit and loss'],
-  'Trades that made money': ['How many of your sales made money after costs.', 'sold in full'],
-  'A typical trade': ['What one trade usually made or lost after costs.', null],
+  'Trades that made money': ['How many of your sales made money once fees, tips and price moves are taken off.', 'sold in full'],
+  'A typical trade': ['What one trade usually made or lost, once fees, tips and price moves are taken off.', null],
   'Likely range of a typical trade': ['Where a typical trade’s result most likely lies. A wide range means few trades.', null],
-  'From a high to the low after it': ['The biggest drop in your running total in this period.', null],
-  'Deepest fall': ['The biggest drop in your running total in this period.', null],
+  'From a high to the low after it': ['The biggest drop in your running total in the dates shown.', null],
+  'Deepest fall': ['The biggest drop in your running total in the dates shown.', null],
 
   /* ---- You against a simple rule ---- */
-  'Buys compared': ['Your buys in this period, each compared with the simple rule.', 'simple rule'],
+  'Buys compared': ['Your buys in the dates shown, each compared with the simple rule.', 'simple rule'],
   'Sell 2 hours after each buy': ['The simple rule: sell everything 2 hours after each buy. A yardstick for your own selling.', 'simple rule'],
-  'You made': ['What your own selling made on this buy, after costs.', null],
+  'You made': ['What your own selling made on this buy, after fees, tips and price moves.', null],
   'The rule': ['What selling 2 hours after the buy would have made.', 'simple rule'],
   'Difference': ['You minus the rule. Above zero, you did better.', null],
   'Small sample': ['Too few buys to be sure. Read the result as a sign, not proof.', null],
-  'What you made': ['What your own selling made, after costs.', null],
-  'On the buys compared, you made': ['What your own selling made on the buys the rule is compared with, after costs.', null],
+  'What you made': ['What your own selling made, after fees, tips and price moves.', null],
+  'On the buys compared, you made': ['What your own selling made on the buys the rule is compared with, after fees, tips and price moves.', null],
   'The rule would have made': ['What selling 2 hours after each of the same buys would have made.', 'simple rule'],
   'What the rule would have made': ['What the simple rule would have made from the same buys.', 'simple rule'],
   'You did better by': ['How much more you made than the simple rule.', 'simple rule'],
@@ -200,7 +198,7 @@ export const HELP = {
   'Likely range': ['Where the real cost will most likely fall.', 'cost'],
   'Your size limit': ['The largest trade you allowed yourself.', 'limit'],
   'At the fair price you would get': ['What you would get at today’s fair price, with no costs.', 'fair price'],
-  'You would get about': ['What you would likely get after costs.', null],
+  'You would get about': ['What you would likely get, after fees, tips and price moves.', null],
   'In one trade': ['The estimated cost if you trade it all at once.', 'cost'],
   'Splitting saves': ['What splitting the trade into smaller ones would likely save.', 'cost'],
   'Largest size': ['The largest single trade your limits allow.', 'limit'],
@@ -211,7 +209,6 @@ export const HELP = {
   'Cost under 1%': ['Whether the estimated cost stays under 1% of the trade.', 'cost'],
   'Price you would get': ['The price on offer right now for this trade.', null],
   'planner:Difference': ['How far the price on offer is from the fair price.', 'fair price'],
-  'Route': ['The pools the trade would go through.', 'pool'],
   'Ok': ['Within your limit.', 'limit'],
   'planner:Size': ['The trade size this row estimates.', null],
   'planner:Cost': ['What a trade of this size would likely cost, in SOL.', 'cost'],
@@ -233,7 +230,7 @@ export const HELP = {
   'Your limits': ['The numbers you set for yourself. Tare warns you before a trade crosses one.', 'limit'],
   'Largest trade': ['The largest single trade you allow yourself, in SOL.', 'limit'],
   'Share of a pool': ['The largest share of a pool one trade may be.', 'limit'],
-  'Trades over a limit': ['Trades in this period that went over one of your limits.', 'limit'],
+  'Trades over a limit': ['Trades in the dates shown that went over one of your limits.', 'limit'],
   'Limit': ['Which of your limits it went over.', 'limit'],
   'The trade': ['What the trade came to.', null],
   'Limit was': ['What your limit was at the time.', 'limit'],
@@ -251,7 +248,6 @@ export const HELP = {
   'Not yet': ['This one is not met yet.', null],
   'Record': ['The id of this check, so it can be looked up again.', null],
   'A month of trading history': ['Tare needs a month of your trades to judge your costs.', null],
-  'At least 100 trades with a fair price': ['Enough priced trades for the figures to mean something.', 'fair price'],
   'Your usual trades cost under 1.5%': ['Your trades at your usual size cost little.', 'cost'],
   '10 SOL trades cost under 2%': ['A trade of the bigger size would cost little in the pools you use.', 'cost'],
   'Placed one planned trade and it landed near its estimate': ['A trade you planned here and placed from your wallet cost close to the estimate. Placing trades from Tare is coming soon.', 'place a trade'],
@@ -260,9 +256,9 @@ export const HELP = {
   'No unexpected moves left open': ['Nothing in Unexpected moves still needs you.', null],
 
   /* ---- Where the data comes from ---- */
-  'Where your figures come from': ['Every figure in Tare comes from Solana or CoinGecko. Here is which.', null],
+  'Where your numbers come from': ['Every number in Tare comes from Solana or CoinGecko. Here is which.', null],
   'Prices': ['Every price comes from CoinGecko’s market data.', null],
-  'Checked against CoinGecko': ['Tare’s own figures compared with CoinGecko’s, to catch mistakes.', null],
+  'Checked against CoinGecko': ['Tare’s own numbers compared with CoinGecko’s, to catch mistakes.', null],
   'sources:Your trades': ['Your trades come from your wallet’s own record on Solana.', 'trade'],
 
   /* ---- Account ---- */
@@ -279,15 +275,16 @@ export const HELP = {
   'Open': ['The link still works.', 'share link'],
 
   /* ---- Admin (operator) ---- */
-  'Jobs': ['The service’s regular tasks, such as reading wallets and prices.', null],
   'admin:State': ['Whether the task ran on time.', null],
   'On time': ['The task ran when it should.', null],
   'Late': ['The task has not run when it should.', null],
   'Usage today': ['Who used Tare today and how much.', null],
   'Blocked': ['This user is blocked from Tare.', null],
   'Plan': ['The CoinGecko plan the service pays for.', null],
+  // copy-lint-ignore: the operator's Admin labels; the CoinGecko plan counts by calendar month
   'This month': ['CoinGecko calls used this month.', null],
   'Today': ['CoinGecko calls used today.', null],
+  // copy-lint-ignore: as above
   'Left this month': ['CoinGecko calls left before the plan runs out.', null],
   'Answering': ['The service answers, with the time it took.', null],
   'admin:Open': ['New wallet reads are open. Pause for everyone closes them.', null],
@@ -334,11 +331,11 @@ export const HELP = {
   'sources:State': ['Whether the source answered the last time Tare asked.', null], // draft: awaiting designer
   'sources:Does CoinGecko see the same trades?': ['Tare’s list of your trades checked against CoinGecko’s record of the same pools.', 'trade'], // draft: awaiting designer
   'sources:Agree': ['How closely the two lists match.', null], // draft: awaiting designer
-  'sources:Does CoinGecko get the same profit?': ['For each token you sold, Tare’s figure for what you made beside CoinGecko’s. Big gaps are worth a look.', null], // draft: awaiting designer
-  'sources:Tokens compared': ['Tokens that both Tare and CoinGecko have a profit figure for.', null], // draft: awaiting designer
+  'sources:Does CoinGecko get the same profit?': ['For each token you sold, Tare’s number for what you made beside CoinGecko’s. Big gaps are worth a look.', null], // draft: awaiting designer
+  'sources:Tokens compared': ['Tokens that both Tare and CoinGecko have a profit number for.', null], // draft: awaiting designer
   'sources:Tare\'s figure': ['What you made or lost on this token’s sales, by Tare’s count.', null], // draft: awaiting designer
   'sources:CoinGecko\'s figure': ['What you made or lost on this token’s sales, by CoinGecko’s count.', null], // draft: awaiting designer
-  'sources:Tokens worth a look': ['Tokens where the two profit figures differ by more than a little.', null], // draft: awaiting designer
+  'sources:Tokens worth a look': ['Tokens where the two profit numbers differ by more than a little.', null], // draft: awaiting designer
   'account:Report': ['Whether this wallet’s report is ready, being read or stuck.', null], // draft: awaiting designer
   'account:Wallets you checked': ['Wallets you have looked up from this browser.', null], // draft: awaiting designer
   'account:Wallets you can still check this hour': ['How many more wallets you can look up before the hour is out.', 'limit'], // draft: awaiting designer

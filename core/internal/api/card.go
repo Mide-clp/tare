@@ -441,7 +441,7 @@ func (s *Server) sharePage(w http.ResponseWriter, r *http.Request) {
 	}
 	meta := sharecard.Meta{SiteName: "Tare", PageURL: page,
 		Title:       "What this wallet's Solana trades cost",
-		Description: "A wallet's trades priced against other people's trades in the same pools at the same moment. Data by CoinGecko API."}
+		Description: "A wallet's trades checked against other people's trades in the same pools at the same moment. Data by CoinGecko API."}
 	if ref == nil {
 		meta.Title, meta.Description = v.title, v.desc
 		meta.ImageURL, meta.ImageAlt = page+"/card.png", v.card.Alt

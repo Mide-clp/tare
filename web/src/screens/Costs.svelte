@@ -157,7 +157,7 @@
   // every trade under 0.01 SOL: the lede says so; no card or chart of nothing (product review 3, A2)
   const allSmall = $derived(!!t && !t.priced && t.left_out > 0 && (costs?.left_out_by_reason.find((r) => r.reason === 'too_small')?.count ?? 0) === t.left_out && !isReading);
   // A fee line that is zero says it was looked for (review 5, D5; HANDOFF 5 Dec).
-  const NONE_WORDS: Record<string, string> = { bot: 'No trading app was paid on these trades.', failed: 'No transaction failed in this period.', tips: 'No tips were paid.', network: 'No network fees were paid.' };
+  const NONE_WORDS: Record<string, string> = { bot: 'No trading app was paid on these trades.', failed: 'No transaction failed in these dates.', tips: 'No tips were paid.', network: 'No network fees were paid.' };
   // The full cost's fee lines (F18), in the term list's order, with where each was read.
   const feeLines = $derived<CostLineIn[]>((t?.lines ?? []).filter((l) => (FEE_LINES as readonly string[]).includes(l.key))
     .map((l): CostLineIn => (l.sol > 0 ? { key: l.key, label: LINE_WORDS[l.key], value: l.sol, source: l.source ? (you ? l.source.replace(/^A trading app/, 'Your trading app') : l.source) : undefined }

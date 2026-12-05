@@ -124,8 +124,8 @@
     <Lede kicker={[session.wallet?.label ?? (session.wallet ? short(session.wallet.address) : null), 'Where the data comes from']}
       meta={src?.data_label ? (session.replay ? `Sample data, ${src.data_label.charAt(0).toLowerCase()}${src.data_label.slice(1)}.` : `${src.data_label}.`) : cg?.last_read ? `Last read ${readAt(cg.last_read)}.` : undefined}>
       {#if srcErr}Tare could not say where its data comes from just now.
-      {:else if !src}Checking where your figures come from.
-      {:else if down.length}{plainName(down[0].name)} is not answering right now. Figures already shown stay; new ones wait for it.
+      {:else if !src}Checking where your numbers come from.
+      {:else if down.length}{plainName(down[0].name)} is not answering right now. Numbers already shown stay; new ones wait for it.
       {:else}
         {#if cg}Every price comes from {plainName(cg.name)}.{/if}
         {#if rpc}Every trade comes from your wallet's own record on {plainName(rpc.name)}.{/if}
@@ -166,7 +166,7 @@
     {/if}
   {/snippet}
 
-  <Stage label="Where the data comes from" tabs={[{ key: 'sources', label: 'Where each figure comes from' }, { key: 'checks', label: 'Checked against CoinGecko' }]}
+  <Stage label="Where the data comes from" tabs={[{ key: 'sources', label: 'Where each number comes from' }, { key: 'checks', label: 'Checked against CoinGecko' }]}
     bind:tab height={phone.current ? (tab === 'sources' ? '470px' : '640px') : '330px'}
     tools={[{ key: 'x', label: tab === 'sources' ? 'Show the checks' : 'Show the sources', icon: 'git-compare', keys: '1 2', onclick: () => (tab = tab === 'sources' ? 'checks' : 'sources') }]}
     step={{ label: stepLabel, noun: 'source or check', prev: () => move(-1), next: () => move(1) }}>
@@ -201,7 +201,7 @@
             {#if pnlDone && pnl?.totals}
               <span class="bc-big">{pnl.totals.gap_pct == null ? 'Not comparable' : `${num(pnl.totals.gap_pct, 1)}% apart`}</span>
               <span class="bc-s">{pnl.words}</span>
-              {#if pnl.totals.tokens > 0}<CheckScale tare={pnl.totals.tare_realised_usd} coingecko={pnl.totals.coingecko_realised_usd} d={0} label="Realised profit in dollars" />{/if}
+              {#if pnl.totals.tokens > 0}<CheckScale tare={pnl.totals.tare_realised_usd} coingecko={pnl.totals.coingecko_realised_usd} d={0} label="Made on what was sold, in dollars" />{/if}
             {:else}
               <span class="bc-s">{pnl?.words ?? (walletId ? 'Reading the check.' : 'No report in view.')}</span>
             {/if}
@@ -256,8 +256,8 @@
           {#if pnlDone && pnl.totals}
             <dl class="rows">
               <div class="rows-r"><dt>Tokens compared<HelpMark label="Tokens compared" kind="figure" /></dt><dd class="fig">{num(pnl.totals.tokens)}</dd></div>
-              <div class="rows-r"><dt>Tare's figure<HelpMark label="Tare's figure" kind="figure" /></dt><dd class="fig">{signed(pnl.totals.tare_realised_usd)}</dd></div>
-              <div class="rows-r"><dt>CoinGecko's figure<HelpMark label="CoinGecko's figure" kind="figure" /></dt><dd class="fig">{signed(pnl.totals.coingecko_realised_usd)}</dd></div>
+              <div class="rows-r"><dt>Tare's number<HelpMark label="Tare's number" kind="figure" /></dt><dd class="fig">{signed(pnl.totals.tare_realised_usd)}</dd></div>
+              <div class="rows-r"><dt>CoinGecko's number<HelpMark label="CoinGecko's number" kind="figure" /></dt><dd class="fig">{signed(pnl.totals.coingecko_realised_usd)}</dd></div>
               <div class="rows-r is-total"><dt>Tokens worth a look<HelpMark label="Tokens worth a look" kind="figure" /></dt><dd class="fig">{num(pnl.totals.marked)}</dd></div>
             </dl>
             {#if pnl.tokens?.length}
@@ -277,7 +277,7 @@
           <p class="note">{pnl.note}</p>
         {/if}
       {:else}
-        <h2 class="slip-t">Where your figures come from<HelpMark label="Where your figures come from" kind="heading" /></h2>
+        <h2 class="slip-t">Where your numbers come from<HelpMark label="Where your numbers come from" kind="heading" /></h2>
         {#each src?.sources ?? [] as s (s.kind)}
           <div class="blk"><p class="lab"><b>{kindOf(s.kind).what}</b><span class="muted">{plainName(s.name)}</span></p><p class="ink">{s.provides}</p></div>
         {/each}

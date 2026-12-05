@@ -17,7 +17,7 @@ export const WORDS = {
     ['too small to check', 'Trades under 0.01 SOL are too small to compare prices fairly. Their fees and tips are still counted.'],
     ['failed transaction', 'A transaction that did not go through, so no trade happened. It still paid its network fee and any priority fee or tip.'],
     ['share card', 'An image of one wallet’s report, to post or send. It shows the dates and the costs, nothing else.'],
-    ['how sure', 'How close the fair price behind a figure is. Very sure: other trades landed within seconds of yours. Fairly sure: within a minute. Rough: from the price at the start of that minute.'],
+    ['how sure', 'How close the fair price behind a number is. Very sure: other trades landed within seconds of yours. Fairly sure: within a minute. Rough: from the price at the start of that minute.'],
     ['could not be checked', 'Nobody else traded in the pool near these trades, so there was no price to compare. Their fees are counted; nothing else is.']
   ],
   'Market words': [
@@ -48,7 +48,8 @@ export const termKey = (w: string) => w.toLowerCase().replace(/'/g, '').replace(
 export const TERMS: Term[] = GROUPS.flatMap((group) => WORDS[group].map(([word, meaning]) => ({ key: termKey(word), word, meaning, group })));
 const BY_KEY = new Map(TERMS.map((t) => [t.key, t]));
 /** Old words that still reach their term (links and marks made before the term list renamed them). */
-const OLD: Record<string, string> = { timing: 'the price moved before your trade landed', 'your size moving the price': 'your trade size moved the price', 'left out': 'could not be checked', 'could not be priced': 'could not be checked', 'too small to measure': 'too small to check', 'closed trade': 'sold in full', 'trading bot fee': 'trading app fee', app: 'trading app' };
+const OLD: Record<string, string> = { timing: 'the price moved before your trade landed', 'your size moving the price': 'your trade size moved the price', 'left out': 'could not be checked', 'could not be priced': 'could not be checked', // copy-lint-ignore: an old word kept so old links still reach the term
+  'too small to measure': 'too small to check', 'closed trade': 'sold in full', 'trading bot fee': 'trading app fee', app: 'trading app' };
 for (const [old, now] of Object.entries(OLD)) { const t = BY_KEY.get(termKey(now)); if (t) BY_KEY.set(termKey(old), t); }
 /** A term by its word or its key (or an old word); undefined for a word that is not in the glossary. */
 export const termOf = (wordOrKey: string | null | undefined): Term | undefined => (wordOrKey ? BY_KEY.get(termKey(wordOrKey)) : undefined);

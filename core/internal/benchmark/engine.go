@@ -268,7 +268,7 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 		r.GradeReason = "Rough: no other trade close enough, so the fair price is the price at the start of that minute."
 	default:
 		r.Grade, r.LeftOut = GradeNone, LeftNoBenchmark
-		r.GradeReason = "Could not be priced: no other trade in this pool within 30 minutes of yours."
+		r.GradeReason = "Could not be checked: no other trade in this pool within 30 minutes of yours."
 		return r
 	}
 
@@ -279,7 +279,7 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 		if candle.InUSD && !r.InUSD {
 			if sw.QuoteUSD <= 0 {
 				r.Grade, r.LeftOut = GradeNone, LeftNoBenchmark
-				r.GradeReason = "Could not be priced: the price that minute is in dollars, and this trade has no dollar price."
+				r.GradeReason = "Could not be checked: the price that minute is in dollars, and this trade has no dollar price."
 				return r
 			}
 			cs = swapPx * sw.QuoteUSD

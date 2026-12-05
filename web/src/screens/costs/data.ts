@@ -22,7 +22,6 @@ export function rangeQuery(w: Wallet | null, period: Period): string {
 }
 /** One phrase per period choice, the same on every screen (PRODUCT-VOICE section 3). */
 export const periodWords = (p: Period) => (p === 'day' ? 'in the last day' : p === 'week' ? 'in the last week' : 'in the last month');
-export const periodKicker = (p: Period) => (p === 'day' ? 'Last day' : p === 'week' ? 'Last week' : 'This month');
 
 const q = (...parts: string[]) => { const s = parts.filter(Boolean).join('&'); return s ? `?${s}` : ''; };
 

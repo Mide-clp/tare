@@ -214,7 +214,7 @@ func (e *Engine) failPricing(ctx context.Context, id int64, err error) {
 		return
 	}
 	if priced > 0 {
-		e.fail(ctx, id, fmt.Sprintf("Tare read this wallet's %s and priced %s, then CoinGecko stopped giving prices. The report shows the priced ones. Try again for the rest.",
+		e.fail(ctx, id, fmt.Sprintf("Tare read this wallet's %s and checked %s, then CoinGecko stopped giving prices. The report shows the ones it checked. Try again for the rest.",
 			countWords(found, "trade"), countWords(priced, "")), err)
 		return
 	}
