@@ -172,6 +172,12 @@ export const HELP = {
   'exits:Now': ['The token’s price now, as a multiple of your average buy price.', null],
   'Average buy price': ['What you paid per token on average. The plan’s targets are multiples of it.', null],
   'Plan version': ['Each change to the plan is kept, so you can see what it said when you sold.', 'exit plan'],
+  'exits:Last trade': ['The price of your latest trade in this token, as a multiple of your average buy price. Tare uses your own trades, not a market feed.', null], // draft: awaiting designer
+  'exits:Planned price': ['The price this target sells at: its multiple times your average buy price, in SOL per token.', 'exit plan'], // draft: awaiting designer
+  'exits:Price got': ['What your sell got per token, in SOL.', null], // draft: awaiting designer
+  'exits:Share sold': ['How much of what you bought this sell sold.', null], // draft: awaiting designer
+  'exits:Why': ['Why the sell matched no target: it came before the price reached one, or after every target was sold.', 'exit plan'], // draft: awaiting designer
+  'Sells off the plan': ['Your sells of this token that matched no target in the plan.', 'exit plan'], // draft: awaiting designer
 
   /* ---- Unexpected moves ---- */
   'Flagged moves': ['Things in your wallet that were not trades and may need a look.', null],
