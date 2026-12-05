@@ -116,10 +116,15 @@ export function whenWords(r: Range | null | undefined): string {
   return `from ${dayMonth(r.from)} to ${dayMonth(r.to)}`;
 }
 
-/** "13 Nov 15:39" in UTC. */
-export function clock(iso: string): string {
-  const d = new Date(iso);
-  return `${dayMonth(iso)} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+/** "13 Nov 15:39" in the reader's own time zone (review 5, E5: one clock, named once per page with zoneName). */
+export const clock = (iso: string): string => localClock(iso);
+
+/** The reader's time zone as an offset: "UTC", "UTC+1", "UTC+5:30". */
+export function zoneName(): string {
+  const off = -new Date().getTimezoneOffset();
+  if (off === 0) return 'UTC';
+  const a = Math.abs(off);
+  return `UTC${off > 0 ? '+' : '\u2212'}${Math.floor(a / 60)}${a % 60 ? `:${String(a % 60).padStart(2, '0')}` : ''}`;
 }
 
 /** Decimals that keep a small SOL figure readable: 2, or more for amounts under a hundredth. */

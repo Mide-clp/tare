@@ -47,7 +47,7 @@ export const HELP = {
   'Pool': ['The market your trade went through.', 'pool'],
   'Exchange': ['The program that ran the trade, such as Raydium or Orca.', 'exchange'],
   'Size': ['How much SOL the trade was worth.', null],
-  'When': ['When it happened, in UTC.', null],
+  'When': ['When it happened, in your own time zone.', null],
   'Trade': ['One swap of one token for another.', 'trade'],
   'Sample data': ['These pages show a sample wallet with a month of real trades, so you can try Tare. Nothing here is your money.', 'sample wallet'], // draft: awaiting designer
   'Example': ['A sample wallet with a month of real trades, shown so you can see what Tare tells you before you check your own.', 'sample wallet'], // draft: awaiting designer

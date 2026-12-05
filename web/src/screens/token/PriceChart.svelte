@@ -49,13 +49,13 @@
     const out: { t: number; l: string }[] = [];
     if (range === 1) {
       const s = Math.ceil(t0 / (6 * 36e5)) * 6 * 36e5;
-      for (let t = s; t <= t1; t += 6 * 36e5) out.push({ t, l: String(new Date(t).getUTCHours()).padStart(2, '0') + ':00' });
+      for (let t = s; t <= t1; t += 6 * 36e5) out.push({ t, l: String(new Date(t).getHours()).padStart(2, '0') + ':00' });
     } else {
       const every = range === 7 ? (hand ? 2 : 1) : hand ? 10 : 5;
       const s = Math.ceil(t0 / 864e5) * 864e5;
       for (let t = s; t <= t1; t += 864e5) {
-        const d = new Date(t), dd = d.getUTCDate();
-        if (range === 7 ? Math.round((t - s) / 864e5) % every === 0 : dd === 1 || dd % every === 0) out.push({ t, l: hand ? String(dd) : `${dd} ${MON[d.getUTCMonth()]}` });
+        const d = new Date(t), dd = d.getDate();
+        if (range === 7 ? Math.round((t - s) / 864e5) % every === 0 : dd === 1 || dd % every === 0) out.push({ t, l: hand ? String(dd) : `${dd} ${MON[d.getMonth()]}` });
       }
     }
     return out.filter((k) => x(k.t) > box.x + 8 && x(k.t) < box.x + box.w - 8);
@@ -88,9 +88,9 @@
         {@const out = s.status !== 'priced'}
         <circle class={out ? 'tk-out' : s.side === 'buy' ? 'tk-buy' : 'tk-sell'} class:ink style:animation-delay={ink ? `${Math.min(400, i * 12)}ms` : undefined}
           cx={x(+new Date(s.at))} cy={y(rel(s.swap_price!))} r="4.5" role="button" tabindex="-1"
-          aria-label="{clock(s.at)} UTC, {s.side} {num(s.size_sol, 2)} SOL{s.cost_bps != null && !out ? `, cost ${pct(s.cost_bps)}` : ''}"
+          aria-label="{clock(s.at)}, {s.side} {num(s.size_sol, 2)} SOL{s.cost_bps != null && !out ? `, cost ${pct(s.cost_bps)}` : ''}"
           onclick={() => onpick(picked === s.signature ? null : s.signature)} onkeydown={(e) => { if (e.key === 'Enter') onpick(s.signature); }}>
-          <title>{clock(s.at)} UTC, {s.side} {num(s.size_sol, 2)} SOL{s.cost_bps != null && !out ? `, cost ${pct(s.cost_bps)}` : ''}</title>
+          <title>{clock(s.at)}, {s.side} {num(s.size_sol, 2)} SOL{s.cost_bps != null && !out ? `, cost ${pct(s.cost_bps)}` : ''}</title>
         </circle>
       {/each}
       {#if sel && selIn}

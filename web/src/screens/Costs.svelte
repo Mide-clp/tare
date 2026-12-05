@@ -23,6 +23,7 @@
   import DetailPanel from '../lib/components/DetailPanel.svelte';
   import Icon from '../lib/components/Icon.svelte';
   import { ApiError, getWallet, type Wallet } from '../lib/api';
+  import { zoneName } from './wallet/data';
   import { session } from '../lib/session.svelte';
   import { router } from '../lib/router.svelte';
   import { shell } from '../lib/shell/shell.svelte';
@@ -193,7 +194,7 @@
   const offMin = -new Date().getTimezoneOffset();
   const localMin = (k: string) => ((((Number(k.slice(0, 2)) || 0) * 60 + offMin) % 1440) + 1440) % 1440;
   const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  const zoneWords = offMin === 0 ? 'UTC' : `UTC${offMin > 0 ? '+' : '−'}${Math.floor(Math.abs(offMin) / 60)}${Math.abs(offMin) % 60 ? `:${String(Math.abs(offMin) % 60).padStart(2, '0')}` : ''}`;
+  const zoneWords = zoneName();
   /** A group's name as shown: a token whose symbol is blank shows its short mint; an hour shows in local time. */
   function groupLabel(k: string): string {
     if (tab === 'hour') return /^\d\d:00$/.test(k) ? hhmm(localMin(k)) : k;
@@ -210,11 +211,11 @@
   // ---- the table ---------------------------------------------------------------------------------------------------
   const TRADE_COLS: TableColumn<Swap>[] = [
     { key: 'when', label: 'When', width: '120px' },
+    // the trading app is the trade's second line at every width (the column crushed Trade beside the panel at 1280)
     { key: 'trade', label: 'Trade', width: 'auto', phoneWidth: 'auto' },
     { key: 'size', label: 'Size', align: 'right', figure: true, width: '80px' },
-    { key: 'app', label: 'Trading app', width: 'auto' },
-    { key: 'bar', label: 'What caused it', width: '136px' },
-    { key: 'cost', label: 'Cost', align: 'right', figure: true, width: '100px', phoneWidth: '84px' },
+    { key: 'bar', label: 'What caused it', width: '88px' },
+    { key: 'cost', label: 'Cost', align: 'right', figure: true, width: '92px', phoneWidth: '84px' },
     { key: 'pct', label: '% of trade', align: 'right', figure: true, width: '84px', phoneWidth: '80px' },
   ];
   // The bars share one scale so they compare: the 95th percentile of costs, so one outlier does not flatten the rest.
@@ -283,7 +284,7 @@
   /** "from 3 Nov to 3 Dec", or "on 3 Dec" for one day (the lede, HANDOFF 5 Dec cost terms) */
   const ledeDates = (from: string, to: string) => { const a = dayMonth(from), c = dayMonth(to); return a === c ? `on ${a}` : `from ${a} to ${c}`; };
   const kicker = $derived([wallet ? walletName(wallet) : null, costs ? rangeWords(costs.range.from, costs.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
-  const panelKind = $derived(sel ? `${when(sel.at)} UTC · ${exchangeOf(sel)} · ${throughWords(sel)}` : costs && !empty && !isReading && t?.priced ? rangeWords(costs.range.from, costs.range.to) : 'Trade details');
+  const panelKind = $derived(sel ? `${when(sel.at)} · ${exchangeOf(sel)} · ${throughWords(sel)}` : costs && !empty && !isReading && t?.priced ? rangeWords(costs.range.from, costs.range.to) : 'Trade details');
   /** What Plan a trade reads as the token: the symbol when it has one, else the token's address. */
   const tokenParam = (x: Swap) => (x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
   // Trades not priced for a reason the user can act on or should know (product review 3, A1 and A2)
@@ -585,7 +586,7 @@
   {#if !failed && !empty}
     <div class="trades">
       <Table title="Your trades" label="Your trades" columns={TRADE_COLS} rows={first ? [] : rows} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null} {jump}
-        meta={first ? 'Reading' : empty ? 'None' : groupRow ? `${plural(rows.length, 'trade')} in ${groupLabel(groupRow.key)}, newest first` : `${plural(rows.length, 'trade')}, newest first`}
+        meta={first ? 'Reading' : empty ? 'None' : groupRow ? `${plural(rows.length, 'trade')} in ${groupLabel(groupRow.key)}, newest first, times in your time zone (${zoneWords})` : `${plural(rows.length, 'trade')}, newest first, times in your time zone (${zoneWords})`}
         empty={first ? 'Trades appear here as they are read.' : `No trades ${periodWords(shell.period)}.`}
         page={100} noun="trade" fixed hideOnPhone={['size', 'ex', 'bar']} rowClass={(r) => (isPriced(r) ? undefined : 'out')}
         attribution={rows.length > 0 && !first} onselect={(x, via) => pick(x, via === 'key' ? 'key' : 'row')} onopen={(x) => { pick(x, 'row'); setClose(true); }}>
@@ -595,7 +596,6 @@
           {#if c.key === 'when'}{when(r.at)}
           {:else if c.key === 'trade'}{sideWord(r)} {symbolOf(r)}<span class="app-ph" class:muted={!r.app} title={r.app ? undefined : DIRECT_HOVER}>{appOf(r)}</span>
           {:else if c.key === 'size'}{r.size_sol == null ? '' : r.size_sol < 0.01 ? 'under 0.01 SOL' : `${num(r.size_sol, 2)} SOL`}
-          {:else if c.key === 'app'}<span class="ex" class:muted={!r.app} title={r.app ? exchangeOf(r) : DIRECT_HOVER}>{appOf(r)}</span>
           {:else if c.key === 'bar'}
             {#if wait}<span class="muted">Being checked</span>
             {:else if out}<span class="muted">{r.left_out_reason === 'call_budget' ? 'Not checked yet' : r.left_out_reason === 'too_small' ? 'Too small to check' : 'Could not be checked'}</span>
@@ -648,8 +648,7 @@
   /* B7: on the phone the status word sits in the Cost cell; on desk it is in Where the cost went */
   .trades :global(.ph) { display: none; }
   /* T3: on the phone the trading app is a small second line under the trade's name, which may wrap */
-  .trades :global(.app-ph) { display: none; }
-  @media (width < 1024px) { .trades :global(.app-ph) { display: block; font-size: var(--text-small); color: var(--fg-muted); white-space: normal; } }
+  .trades :global(.app-ph) { display: block; font-size: var(--text-small); color: var(--fg-muted); white-space: normal; }
   @media (width < 1024px) { .trades :global(.ph) { display: inline; } }
   .unchecked { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 var(--space-gap, 16px); padding: 12px 16px; border-radius: 12px; background: var(--bg-sunk); }
   @media (max-width: 720px) { .unchecked { flex-direction: column; align-items: flex-start; } }

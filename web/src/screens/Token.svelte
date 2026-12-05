@@ -32,7 +32,7 @@
   import { periodRange } from './figures';
   import { periodWords, appOf, DIRECT_HOVER } from './costs/data';
   import {
-    clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, tokenHref, whenWords,
+    clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, tokenHref, whenWords, zoneName,
   } from './wallet/data';
 
   // ---- which token: the route's symbol or mint, resolved through the summary's tokens --------------------------
@@ -211,7 +211,7 @@
 
 
 {#snippet panel()}
-  <DetailPanel kind={sel ? `${clock(sel.at)} UTC` : yw(`Your ${sym} trades`)} bind:open={sheet} onclose={() => (sheet = false)}>
+  <DetailPanel kind={sel ? clock(sel.at) : yw(`Your ${sym} trades`)} bind:open={sheet} onclose={() => (sheet = false)}>
     <TokenPanel {view} {tok} {sym} {sel} {detail} {detailBusy} {when} error={err ?? sumErr} onretry={() => (reload += 1)} onmoment={moment} {you} />
   </DetailPanel>
 {/snippet}
@@ -262,11 +262,11 @@
     {#snippet caption()}
       {#if view === 'error'}Nothing is shown rather than a guess. Try again.
       {:else if view === 'loading'}{yw('Your trades show on the chart once they are checked.')}
-      {:else}<span class="lg"><i class="is-buy"></i>{you ? 'Your buys' : 'Its buys'}<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>{you ? 'Your sells' : 'Its sells'}<HelpMark label="Your sells" kind="legend" /></span><span class="no-hand">{yw('Each dot is one of your trades, at the price it got.')} 0% is the price of the first trade shown. </span><CoinGeckoAttribution variant="compact" />{/if}
+      {:else}<span class="lg"><i class="is-buy"></i>{you ? 'Your buys' : 'Its buys'}<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>{you ? 'Your sells' : 'Its sells'}<HelpMark label="Your sells" kind="legend" /></span><span class="no-hand">{yw('Each dot is one of your trades, at the price it got.')} 0% is the price of the first trade shown.</span>{' '}<CoinGeckoAttribution variant="compact" />{/if}
     {/snippet}
   </Stage>
 
-  <Table title={yw(`Your ${sym} trades`)} help="Your token trades" meta="Newest first" label={yw('Your trades of this token')} columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
+  <Table title={yw(`Your ${sym} trades`)} help="Your token trades" meta={`Newest first, times in your time zone (${zoneName()})`} label={yw('Your trades of this token')} columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
     hideOnPhone={['size', 'cost', 'gap', 'sure']} attribution={view === 'ready'}
     empty={view === 'loading' ? 'Checking the trades.' : view === 'error' ? 'Tare could not load these trades.' : `No ${sym} trades ${when}.`}
     onselect={(r, via) => pick(r.signature, via)} onopen={(r) => { pick(r.signature); moment(); }}>

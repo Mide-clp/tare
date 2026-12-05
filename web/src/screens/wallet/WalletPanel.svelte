@@ -57,7 +57,7 @@
   </dl>
   <div class="acts"><Button variant="primary" glyph="arrow-right" href={t.href} title="Open the token (Enter)">Open {t.label}</Button></div>
   {#if held != null && t.state === 'open' && t.marked_at}
-    <Disclosure summary="About today’s price"><p class="note">Price from {clock(t.marked_at)} UTC. <CoinGeckoAttribution variant="compact" /></p></Disclosure>
+    <Disclosure summary="About today’s price"><p class="note">Price from {clock(t.marked_at)}, your time. <CoinGeckoAttribution variant="compact" /></p></Disclosure>
   {/if}
 {/snippet}
 

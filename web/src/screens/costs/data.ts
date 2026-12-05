@@ -107,10 +107,10 @@ export const appOf = (x: Swap) => x.app || DIRECT;
 export const throughWords = (x: Swap) => (x.app ? `through ${x.app}` : 'Direct or unknown app');
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** "30 Nov 13:17", in UTC. */
+/** "30 Nov 13:17", in the reader's own time zone. */
 export function when(iso: string): string {
   const d = new Date(iso);
-  return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+  return `${d.getDate()} ${MON[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 export const dayMon = (iso: string) => { const d = new Date(iso); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
 
