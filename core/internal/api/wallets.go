@@ -320,7 +320,21 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 			s.dbFail(w, err)
 			return
 		}
-	} else if who.SignedIn() {
+	} else {
+		// A report pasted again an hour or more after its last read reads
+		// its new transactions first (user audit, 5 Dec: never yesterday's
+		// report for today's paste). Within the refresh limit, else as is.
+		var stale bool
+		_ = s.DB.QueryRow(ctx, `select status in ('ready', 'error') and updated_at < now() - interval '1 hour' from wallets where id = $1`, id).Scan(&stale)
+		if stale && s.Accounts != nil {
+			if good, _, err := s.Accounts.Take(ctx, who.Owner(), RefreshLimits...); err == nil && good {
+				if err := s.Engine.Refresh(ctx, id); err != nil {
+					s.logf("refresh on paste: %v", err)
+				}
+			}
+		}
+	}
+	if exists && who.SignedIn() {
 		// a user following a report read for a visitor gets the user's depth on the next read
 		_, _ = s.DB.Exec(ctx, `update wallets set max_txs = greatest(max_txs, $2),
 			max_cg_calls = case when max_cg_calls = 0 then 0 else greatest(max_cg_calls, $3) end where id = $1`, id, UserMaxTxs, UserMaxCGCalls)
@@ -443,6 +457,9 @@ func (s *Server) privacy(w http.ResponseWriter, r *http.Request) {
 	ok(w, wl)
 }
 
+// RefreshLimits keep reading a report again to a fair number per person.
+var RefreshLimits = []accounts.Limit{{Kind: "refresh_hour", N: 6, Window: time.Hour}}
+
 // ShareLimits keep share links to a fair number per person.
 var ShareLimits = []accounts.Limit{{Kind: "share_hour", N: 30, Window: time.Hour}}
 
@@ -525,7 +542,7 @@ func (s *Server) refreshWallet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	who := whoOf(r)
-	limits := []accounts.Limit{{Kind: "refresh_hour", N: 6, Window: time.Hour}}
+	limits := RefreshLimits
 	if good, after, err := s.Accounts.Take(r.Context(), who.Owner(), limits...); err != nil || !good {
 		send(w, http.StatusTooManyRequests, map[string]any{"error": retryWords(after), "code": "rate_limited", "retry_after_s": int(after.Seconds()) + 1})
 		return

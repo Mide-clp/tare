@@ -241,7 +241,7 @@ func (s *Server) movesOf(ctx context.Context, wl Wallet, rg Range, reach bool) (
 		w := notYoursMoves
 		out.ReadOnly = &w
 	case s.Info.PublicMode:
-		w := "This copy is read only."
+		w := "Nothing can be changed here."
 		out.ReadOnly = &w
 	default:
 		out.CanMark = true

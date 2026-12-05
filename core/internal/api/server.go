@@ -144,7 +144,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		// the hosted read-only copy refuses every change; Plan a trade's
 		// estimate is a POST that only reads, so it stays open
 		if s.Info.PublicMode && !readOnlyPost(r) {
-			fail(w, http.StatusForbidden, "public_mode", "This copy is read only.")
+			fail(w, http.StatusForbidden, "public_mode", "Nothing can be changed here.")
 			return
 		}
 		if o := r.Header.Get("Origin"); o != "" {

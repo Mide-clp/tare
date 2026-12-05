@@ -28,13 +28,14 @@
   import { addKeys } from '../lib/keys.svelte';
   import { dayMonth, walletName } from '../lib/format';
   import { screenKey } from './wallet/data';
+  import FirstOn from '../lib/components/FirstOn.svelte';
   import { getReady, HELP_OF, type Check, type CheckKey, type Ready } from './ready/data';
 
   // ---- data ------------------------------------------------------------------------------------------------------
-  const SIZES = [1, 2, 5, 10, 20, 50];
-  const DEFAULT = 10;
+  const SIZES = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
   const asked = Number(router.route.query.get('size'));
-  let size = $state(SIZES.includes(asked) ? asked : DEFAULT);
+  // none asked: the server starts one step above the wallet's own largest trade (user audit, 5 Dec)
+  let size = $state<number | null>(SIZES.includes(asked) ? asked : null);
   const wallet = $derived(session.wallet);
   let data = $state<Ready | null>(null);
   let err = $state<string | null>(null);
@@ -55,8 +56,17 @@
   const you = $derived(data ? data.you : !!wallet?.yours && !session.shared);
   const yours = $derived(you ? 'your' : 'this wallet’s');
   const checks = $derived<Check[]>(data?.checks ?? []);
-  const shown = $derived(data?.size_sol ?? size);
+  const shown = $derived(data?.size_sol ?? size ?? 1);
   const left = $derived(checks.filter((c) => !c.met));
+  // under a month of trading: the answer has a date (HANDOFF 5 Dec, UI.firstOn)
+  const young = $derived.by(() => {
+    const h = checks.find((c) => c.key === 'history');
+    if (!data || !h || h.met || !h.known || h.value == null) return null;
+    const days = h.value, to = new Date(data.range.to);
+    const on = new Date(to.getTime() + (30 - days) * 864e5).toISOString();
+    const since = new Date(to.getTime() - (days - 1) * 864e5).toISOString();
+    return { days, on, since };
+  });
   const dates = $derived(data ? `${dayMonth(data.range.from)} to ${dayMonth(data.range.to)}` : '');
   const cheaper = $derived([...SIZES].reverse().find((s) => s < shown) ?? SIZES[0]);
 
@@ -64,7 +74,7 @@
   let sel = $state<CheckKey | null>((router.route.query.get('check') as CheckKey | null) || null);
   let sheet = $state(false);
   const picked = $derived(checks.find((c) => c.key === sel) ?? null);
-  $effect(() => { const qq = { check: sel, size: size === DEFAULT ? null : size }; untrack(() => router.setQuery(qq)); });
+  $effect(() => { const qq = { check: sel, size: size == null ? null : size }; untrack(() => router.setQuery(qq)); });
   const phone = () => typeof window !== 'undefined' && window.matchMedia('(width < 1024px)').matches;
   function pick(k: CheckKey | null, via: 'pointer' | 'key' = 'pointer') { sel = k; if (k && via === 'pointer' && phone()) sheet = true; }
   function step(d: number) {
@@ -73,7 +83,7 @@
     pick(checks[Math.max(0, Math.min(checks.length - 1, i + d))].key, 'key');
   }
   function resize(d: number) {
-    const i = SIZES.indexOf(size);
+    const i = SIZES.indexOf(size ?? data?.size_sol ?? 1);
     size = SIZES[Math.max(0, Math.min(SIZES.length - 1, i + d))];
   }
 
@@ -86,8 +96,8 @@
 
   // ---- the stage ---------------------------------------------------------------------------------------------------
   const tools = $derived<StageTool[]>(view !== 'ready' ? [] : [
-    { key: 'less', icon: 'minus', label: 'Ask about a smaller size', keys: '[', disabled: size === SIZES[0], onclick: () => resize(-1) },
-    { key: 'more', icon: 'plus', label: 'Ask about a bigger size', keys: ']', disabled: size === SIZES[SIZES.length - 1], onclick: () => resize(1) },
+    { key: 'less', icon: 'minus', label: 'Ask about a smaller size', keys: '[', disabled: shown === SIZES[0], onclick: () => resize(-1) },
+    { key: 'more', icon: 'plus', label: 'Ask about a bigger size', keys: ']', disabled: shown === SIZES[SIZES.length - 1], onclick: () => resize(1) },
   ]);
   const groups = $derived<[string, Check[]][]>(
     ([['In place', checks.filter((c) => c.met)], ['Not yet', left]] as [string, Check[]][]).filter((g) => g[1].length),
@@ -172,7 +182,7 @@
   {#snippet lede()}
     <Lede {kicker} meta={view === 'ready' ? `Worked out from ${yours} own record, ${dates}. Tare asks no other service.` : undefined}>
       {#if view === 'none'}No wallet is picked yet. Check a wallet on Review to see if it is ready for bigger trades.
-      {:else if view === 'loading'}Checking {yours} record for <Fig>{size} SOL</Fig> trades.
+      {:else if view === 'loading'}Checking {yours} record{#if size} for <Fig>{size} SOL</Fig> trades{/if}.
       {:else if view === 'error'}Tare could not check {yours} record just now.
       {:else if data?.ready}Ready for <Fig>{data.size_sol} SOL</Fig> trades: all <Fig>{data.total}</Fig> things are in place.
       {:else if data}Not ready for <Fig>{data.size_sol} SOL</Fig> trades yet: <Fig>{data.met} of {data.total}</Fig> things are in place.
@@ -185,6 +195,11 @@
       <div class="err" role="alert"><p class="err-t"><Icon name="circle-alert" size={16} />The record could not be checked</p><p>One of the pages these checks read did not answer, so none is counted.</p><Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button></div>
     {:else if view === 'none'}
       <div class="card card-pad"><Button variant="primary" href="#/review">Check a wallet</Button></div>
+    {:else if young && data}
+      <FirstOn when={`on ${dayMonth(young.on)}`} soFar={[young.days, 30, `${young.days} of 30 days`]}
+        why={`Tare has read ${yours} trades since ${dayMonth(young.since)}, ${young.days === 1 ? '1 day' : `${young.days} days`} so far. The checks need 30 days of trading, so the answer comes on ${dayMonth(young.on)}. The other checks below already count.`}>
+        <Button variant="primary" glyph="arrow-right" href="#/planner">Plan a trade meanwhile</Button>
+      </FirstOn>
     {:else}
       <section class="card rd-card" aria-label={you ? 'How ready you are' : 'How ready this wallet is'}>
         <div class="rd-fig">

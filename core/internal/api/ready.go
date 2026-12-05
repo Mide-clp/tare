@@ -22,10 +22,26 @@ import (
 // that cannot be worked out reads not yet, with why; never in place.
 
 // ReadySizes are the sizes, in SOL, the page asks about.
-var ReadySizes = []float64{1, 2, 5, 10, 20, 50}
+var ReadySizes = []float64{0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50}
 
-// ReadyDefaultSize is the size asked about when none is given.
-const ReadyDefaultSize = 10
+// ReadyDefaultSize is the size asked about when none is given and the
+// wallet has no trade to start from.
+const ReadyDefaultSize = 1
+
+// stepAbove is the first size the page offers above the wallet's own
+// largest trade (user audit, 5 Dec: never a size the user did not trade
+// towards), or the largest size offered.
+func stepAbove(largest float64) float64 {
+	if largest <= 0 {
+		return ReadyDefaultSize
+	}
+	for _, s := range ReadySizes {
+		if s > largest*1.0001 {
+			return s
+		}
+	}
+	return ReadySizes[len(ReadySizes)-1]
+}
 
 // The thresholds the checks hold the record to.
 const (
@@ -379,10 +395,24 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	}
 	size, sized := readySize(r)
 	if !sized {
-		fail(w, http.StatusBadRequest, "bad_size", "Choose a size of 1, 2, 5, 10, 20 or 50 SOL.")
+		fail(w, http.StatusBadRequest, "bad_size", "Choose a size of 0.1, 0.2, 0.5, 1, 2, 5, 10, 20 or 50 SOL.")
 		return
 	}
 	rg := rangeOf(r, wl)
+	if r.URL.Query().Get("size") == "" {
+		rows, err := s.swapRows(r.Context(), `where s.wallet_id = $1 and s.block_time between $2 and $3 order by s.block_time, s.id`, wl.ID, rg.From, rg.To)
+		if err != nil {
+			s.dbFail(w, err)
+			return
+		}
+		largest := 0.0
+		for _, x := range rows {
+			if x.SizeSOL != nil && *x.SizeSOL > largest {
+				largest = *x.SizeSOL
+			}
+		}
+		size = stepAbove(largest)
+	}
 	f, err := s.readyFactsOf(r.Context(), wl, rg, size)
 	if err != nil {
 		s.dbFail(w, err)

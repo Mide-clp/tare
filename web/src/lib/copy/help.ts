@@ -264,7 +264,7 @@ export const HELP = {
   'A month of trading history': ['Tare needs a month of your trades to judge your costs.', null],
   'Your usual trades cost under 1.5%': ['Your trades at your usual size cost little.', 'trading cost'],
   '10 SOL trades cost under 2%': ['A trade of the bigger size would cost little in the pools you use.', 'trading cost'],
-  'Placed one planned trade and it landed near its estimate': ['A trade you planned here and placed from your wallet cost close to the estimate. Placing trades from Tare is coming soon.', 'place a trade'],
+  'Placed one planned trade and it landed near its estimate': ['A trade you planned here and placed from your wallet cost close to the estimate.', 'place a trade'],
   'No trades over your limits for 14 days': ['You kept to your own limits for two weeks.', 'limit'],
   'Tried practice mode': ['You have planned a trade in practice mode, so you know what Tare checks before your wallet opens.', 'practice mode'],
   'No unexpected moves left open': ['Nothing in Unexpected moves still needs you.', null],

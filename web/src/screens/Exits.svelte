@@ -235,11 +235,27 @@
       <div class="err"><p class="err-t"><Icon name="circle-alert" size={16} />Tare could not load {your} exits</p><p>{err}</p><Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button></div>
     {:else if editing && token && wallet}
       <PlanEditor walletId={wallet.id} mint={token.mint} {sym} steps={token.plan?.steps ?? []} max={list?.max_steps ?? 8} onsaved={saved} oncancel={() => (editing = false)} />
+    {:else if view === 'ready' && list && !list.planned}
+      <section class="card card-pad hero" aria-label="Write a plan">
+        <div class="read">
+          <p class="first-t">{token ? `No plan yet for ${sym}.` : 'No plan yet.'}</p>
+          <p class="note">A plan says when to sell, before the price moves. For example: take {you ? 'your' : 'the'} stake back at 1.5×, then sell a quarter at 3×. Tare then shows how each sale went against it.</p>
+        </div>
+        <div class="act">
+          {#if canEdit && token}<Button variant="primary" onclick={edit}>{`Write a plan for ${sym}`}</Button>
+          {:else if list && !list.can_edit}<p class="note">{list.edit_words}</p>{/if}
+        </div>
+      </section>
     {:else}
       <section class="card card-pad hero" aria-label="Planned sells">
         <div class="read">
+          {#if view === 'ready' && !settled}
+          <p class="big"><span class="fig-v">{num(c.WAITING)}</span></p>
+          <p class="sub-l">{c.WAITING === 1 ? 'target waiting' : 'targets waiting'}: no planned sale has happened yet</p>
+          {:else}
           <p class="big"><span class="fig-v">{view === 'loading' ? '' : num(c.FILLED)}</span><span class="fig-u">&nbsp;of {num(settled)}</span></p>
           <p class="sub-l">{view === 'loading' ? 'planned sales' : settled === 1 ? 'planned sell went to plan' : 'planned sales went to plan'}{#if lateAvg != null && view === 'ready'}<span class="muted">, {lateWords(lateAvg).replace('on time', 'on time on average').replace(/ late$/, ' late on average')}</span>{/if}</p>
+          {/if}
         </div>
         <div class="act">
           {#if canEdit && token}<Button variant="primary" onclick={edit}>{token.plan ? `Edit the plan for ${sym}` : `Write a plan for ${sym}`}</Button>
@@ -309,6 +325,7 @@
 </Page>
 
 <style>
+  .first-t { margin: 0 0 6px; font: 600 18px/1.3 var(--font-sans); }
   .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; align-items: center; }
   .read { min-width: 0; }
   .big { margin: 0; font: 600 var(--text-hero)/var(--text-hero-lh) var(--font-sans); letter-spacing: var(--tracking-hero); font-variant-numeric: tabular-nums; }

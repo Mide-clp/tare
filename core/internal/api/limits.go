@@ -24,7 +24,7 @@ import (
 func (s *Server) limitsAccess(wl Wallet) (bool, string) {
 	switch {
 	case s.Info.PublicMode:
-		return false, "This copy of Tare is read only, so limits cannot be saved here."
+		return false, "Limits cannot be saved here."
 	case !wl.Yours:
 		return false, "Only someone who added this wallet can set its limits."
 	}

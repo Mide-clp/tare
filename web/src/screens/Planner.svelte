@@ -124,9 +124,10 @@
     if (!w && !picksDone) return;
     const bySym = w ? tokens.filter((t) => t.label.toLowerCase() === w.toLowerCase()) : [];
     const best = !w && picks?.pick ? picks.pick : null;
+    auto = !w;
     const m = looksLikeMint(w) ? w : bySym.length === 1 ? bySym[0].mint : best?.mint ?? tokens.find((t) => t.traded > 0)?.mint ?? tokens[0]?.mint ?? null;
     if (best && m === best.mint && !router.route.query.get('size')) untrack(() => { size = best.size_sol; side = best.side; });
-    if (m) untrack(() => pick(m));
+    if (m) untrack(() => pick(m, !w));
   });
 
   // Another address for this page (the command bar, a link from another screen) starts over from it.
@@ -182,7 +183,22 @@
     }
   }
 
-  function pick(m: string) {
+  // Opened on a token Tare chose: when that token turns out to have no estimate, move on to the next one it may
+  // estimate (at most 3 tries), so the page never opens on a token it cannot answer (user audit, 5 Dec).
+  let auto = $state(false);
+  const tried = new Set<string>();
+  $effect(() => {
+    if (!auto || loading || !mint || !(tooFew || allBeyond || err?.code === 'no_pool')) return;
+    untrack(() => {
+      tried.add(mint!);
+      if (tried.size >= 3) { auto = false; return; }
+      const can = new Set((picks?.tokens ?? []).filter((t) => t.can_plan).map((t) => t.mint));
+      const next = tokens.map((t) => t.mint).filter((m) => !tried.has(m)).sort((a, b) => Number(can.has(b)) - Number(can.has(a)))[0];
+      if (next) pick(next, true); else auto = false;
+    });
+  });
+  function pick(m: string, chosen = false) {
+    if (!chosen) auto = false;
     if (m === mint) return;
     mint = m; wanted = '';
     void load();
@@ -342,7 +358,7 @@
       {@const three = reading?.split.cost_sol ?? null}
       <PlanCard value={tooFew || allBeyond ? null : useSplit ? three : one} none={tooFew || allBeyond ? 'No estimate' : undefined} fmt={fig}
         subject={`${mint}|${side}|${shownSize}|${useSplit}`} warn={overLine}
-        sub={tooFew && plan ? (plan.trades_read === 0 ? [plan.words ?? ''] : [plan.words ?? '', plural(plan.trades, 'trade')]) : allBeyond ? [] : reading
+        sub={tooFew && plan ? [plan.words ?? ''] : allBeyond ? [] : reading
           ? [...((useSplit ? reading.split.cost_bps : reading.est.cost_bps) > 0 ? [`${pct(useSplit ? reading.split.cost_bps : reading.est.cost_bps)} of what you would trade`] : []),
             `likely ${range(reading.est.low_bps, reading.est.high_bps)}`,
             useSplit ? `in ${reading.split.trades} trades of ${sizeWords(reading.split.size_sol_each)} SOL` : 'in one trade']

@@ -103,8 +103,10 @@
   const readingOf = (k: Key) => data?.readings.find((r) => r.key === k) ?? null;
   const overNow = (b: Break) => b.value > draft[FIELD[b.key]] * (1 + 1e-9);
   /** the trades over a limit as the draft stands (each limit weighs the trades again as it moves) */
-  const breaks = $derived((data?.breaks ?? []).filter(overNow));
+  const breaks = $derived(data?.saved || changed ? (data?.breaks ?? []).filter(overNow) : []);
   const overTrades = $derived(new Set(breaks.map((b) => b.signature)).size);
+  // no limits chosen yet: the page says what the wallet's own trades reached, never that they broke limits nobody set
+  const bigTrade = $derived(data?.readings.find((r) => r.key === 'largest_trade')?.value ?? null);
   /** the trades the draft would add: a limit lowered past trades under the saved one (the API lists those only) */
   const lowered = $derived(KEYS.some((k) => draft[FIELD[k]] < saved[FIELD[k]] - 1e-9));
 
@@ -210,11 +212,11 @@
       {/if}
     {:else}
       <h3 class="pt">{changed ? `${you ? 'Your limits' : 'These limits'}, not saved` : you ? 'Your limits' : 'Its limits'}</h3>
-      <p class="note">{data.saved && data.limits.created_at ? `Version ${data.limits.version}, saved ${dateLong(data.limits.created_at)}.` : 'Starting limits, not saved yet.'} Pick a limit to see the trades that went over it.</p>
+      <p class="note">{data.saved && data.limits.created_at ? `Version ${data.limits.version}, saved ${dateLong(data.limits.created_at)}.` : 'Starting values to edit. Nothing is weighed against them until you save.'} Pick a limit to see the trades that went over it.</p>
       <dl class="rows">
         {#each KEYS as k (k)}
           {@const r = readingOf(k)}
-          <div class="rows-r"><dt>{NAME[k]}</dt><dd>{capWords(draft[FIELD[k]], UNIT[k])} {#if r?.value != null && r.value > draft[FIELD[k]] * (1 + 1e-9)}<StateChip tone="warning">Over</StateChip>{:else if r?.value != null}<StateChip tone="ok">Ok</StateChip>{/if}</dd></div>
+          <div class="rows-r"><dt>{NAME[k]}</dt><dd>{capWords(draft[FIELD[k]], UNIT[k])} {#if (data.saved || changed) && r?.value != null && r.value > draft[FIELD[k]] * (1 + 1e-9)}<StateChip tone="warning">Over</StateChip>{:else if r?.value != null}<StateChip tone="ok">Ok</StateChip>{/if}</dd></div>
         {/each}
       </dl>
       {#if data.history.length}
@@ -239,6 +241,7 @@
       {#if view === 'none'}No wallet is picked yet. Check a wallet on Review to set its limits.
       {:else if view === 'loading'}Weighing {your} trades against {your} limits.
       {:else if view === 'error'}Tare could not load {your} limits just now.
+      {:else if data && !data.saved}{you ? 'You have' : 'This wallet has'} no limits set yet.{#if bigTrade != null} {you ? 'Your' : 'Its'} largest trade {dates} was <Fig>{num(bigTrade, bigTrade < 1 ? 3 : 2)} SOL</Fig>.{/if}{#if data.can_edit} Set a limit and Tare warns when a trade goes over it.{/if}
       {:else if data && !data.trades}No trades {dates}, so none went over {whose}.
       {:else if data && !overTrades}None of {you ? 'your' : 'this wallet’s'} <Fig>{num(data.trades)}</Fig> trades {dates} went over {whose}.
       {:else if data}<Fig>{num(overTrades)}</Fig> of {you ? 'your' : 'this wallet’s'} {plural(data.trades, 'trade')} {dates} went over {whose}.
@@ -287,7 +290,7 @@
 
     <Table title="Trades over a limit" meta={sel ? `${NAME[sel]} only, ${dates}` : dates || undefined} label="Trades over a limit" columns={COLS}
       rows={view === 'ready' ? tableRows : []} rowKey={(r) => r.id} selected={null} hideOnPhone={['when', 'cap']}
-      empty={view === 'loading' ? 'Weighing each trade.' : sel ? `No trade ${dates} went over the ${NAME[sel].toLowerCase()} limit.` : `No trade ${dates} went over a limit.`}
+      empty={view === 'loading' ? 'Weighing each trade.' : data && !data.saved && !changed ? 'Save limits and the trades over them show here.' : sel ? `No trade ${dates} went over the ${NAME[sel].toLowerCase()} limit.` : `No trade ${dates} went over a limit.`}
       onselect={(r, via) => pick(r.key, via === 'key' ? 'key' : 'pointer')}
       onopen={(r) => router.go(`#/costs?swap=${encodeURIComponent(r.signature)}`)}>
       {#snippet cell(c, r)}

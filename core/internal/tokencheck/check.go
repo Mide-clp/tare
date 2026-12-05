@@ -694,7 +694,7 @@ func (r *Report) verdict() {
 	}
 	r.Ran = r.Total - r.Counts[NotKnown]
 	sym := r.Symbol
-	tare := " Tare can run today"
+	tare := ""
 	switch {
 	case r.Counts[Failed] > 0:
 		r.Verdict, r.VerdictWord = "avoid", "Avoid"
@@ -731,7 +731,7 @@ func (r *Report) verdict() {
 	} else {
 		r.RanWords = "Tare ran " + count(r.Ran) + " of the " + count(r.Total) + " checks. A check that could not run is never counted as passed."
 	}
-	r.NotYetWords = "It cannot run " + count(r.NotYet) + " others yet, and never counts those as passed."
+	r.NotYetWords = "Checks that need the token's launch history are not run yet, and are never counted as passed."
 }
 
 func joinAnd(p []string) string {

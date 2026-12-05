@@ -134,9 +134,15 @@ func TestReadyRoute(t *testing.T) {
 	wl := a.add(e.world.Wallet)
 	path := "/api/wallets/" + wl.Token + "/ready"
 
+	// with no size asked, the page asks about the step above the wallet's largest trade
+	var auto readyResp
+	a.get(path, &auto)
+	if auto.SizeSOL <= 0 {
+		t.Fatalf("no size: %+v", auto.SizeSOL)
+	}
 	var rr readyResp
-	a.get(path, &rr)
-	if rr.SizeSOL != 10 || len(rr.Checks) != 8 || rr.Total != 8 || rr.Example || !rr.You {
+	a.get(path+"?size=10", &rr)
+	if rr.SizeSOL != 10 || len(rr.Checks) != 8 || rr.Total != 8 || !rr.You {
 		t.Fatalf("ready %+v", rr)
 	}
 	met := 0

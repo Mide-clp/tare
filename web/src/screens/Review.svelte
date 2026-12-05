@@ -147,6 +147,12 @@
   const wider = $derived(!!trips && !!wallet?.window_from && new Date(trips.range.from).getTime() < new Date(wallet.window_from).getTime() - 864e5);
   const costButton = $derived(!wallet?.swaps_found ? 'See what it cost'
     : wider ? `See what the ${num(wallet.swaps_found)} trades since ${dayMonth(wallet.window_from!)} cost` : `See what all ${num(wallet.swaps_found)} trades cost`);
+  // the "too early" reason only when most of the unchecked buys really were bought before the cost window
+  const earlyMost = $derived.by(() => {
+    const from = wallet?.window_from ? +new Date(wallet.window_from) : null;
+    const un = (trips?.closed ?? []).filter((x) => x.cost_sol == null);
+    return from != null && un.length > 0 && un.filter((x) => +new Date(x.opened_at) < from).length * 2 > un.length;
+  });
   const noBuy = $derived((trips?.unknown ?? []).filter((u) => u.reason === 'no_buy'));
   const held = $derived((trips?.open ?? []).map((o) => o.symbol || o.mint.slice(0, 4)));
   const listWords = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -187,9 +193,10 @@
         {:else}
           <p class="ans-s">{you ? 'You' : 'This wallet'} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)} SOL</Fig> on the {plural(tt.closed, 'buy')} {you ? 'you have' : 'it has'} since sold, {dates}.</p>
           <p class="ans-split">{#if rest === 0}{#if tt.result_sol >= 0 && before > 0}<Fig>{num(before, d)} SOL</Fig> because the tokens rose in price, less <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{:else if before > 0}The tokens rose <Fig>{num(before, d)} SOL</Fig> in price, but slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>.{:else}<Fig>{num(-before, d)} SOL</Fig> because the tokens fell in price, and <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{/if}
-            {:else}On the {plural(tt.cost_known, 'buy')} Tare checked, the tokens {before > 0 ? 'rose' : 'fell'} <Fig>{num(Math.abs(before), d)} SOL</Fig> in price and slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>. The other {plural(rest, 'buy')} {restSol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(restSol), d)} SOL</Fig>, and Tare could not check their slippage{#if wider && wallet.window_from}: most were before {dayMonth(wallet.window_from)}, too early to compare with other trades{/if}.{/if}</p>
+            {:else if !tt.cost_known}Tare could not check the slippage on {rest === 1 ? 'this buy' : `these ${num(rest)} buys`}{#if earlyMost && wallet.window_from}: {rest === 1 ? 'it was' : 'most were'} before {dayMonth(wallet.window_from)}, too early to compare with other trades{:else}: no other trade in their pools was close enough in time to compare with{/if}, so the result is not split into price and costs.
+            {:else}On the {plural(tt.cost_known, 'buy')} Tare checked, the tokens {before > 0 ? 'rose' : 'fell'} <Fig>{num(Math.abs(before), d)} SOL</Fig> in price and slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>. The other {plural(rest, 'buy')} {restSol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(restSol), d)} SOL</Fig>, and Tare could not check their slippage{#if earlyMost && wallet.window_from}: most were before {dayMonth(wallet.window_from)}, too early to compare with other trades{/if}.{/if}</p>
           <CostCard label="Made or lost on the buys since sold" value={Math.abs(tt.result_sol)} {d} {parts} subject={wallet.id} help="wallet:Made"
-            sub={[`Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`]}>
+            sub={[tt.cost_known ? `Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.` : `${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`]}>
             {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">{costButton}</Button>{/snippet}
           </CostCard>
           {#if readCapped && trips}<p class="muted cap">This review starts on {longDay(trips.range.from)}. Trades before that are not in it.</p>{/if}

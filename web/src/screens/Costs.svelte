@@ -303,7 +303,7 @@
     const fees = feeLines.length ? feesAll : t.fees_sol;
     const parts = [['size', t.impact_sol], ['wait', t.timing_sol], ['joined', t.impact_timing_joined_sol], ['fees', fees]] as const;
     const [top, v] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
-    if (top === 'size') return `${shareWords(t.impact_sol / t.cost_sol)} of it was price impact.`;
+    if (top === 'size') return `${shareWords(t.impact_sol / t.cost_sol)} of it was slippage from the size of the trades.`;
     const lead = v / t.cost_sol > 0.5 ? 'Most of it' : 'The largest part';
     // "not sure which" never leads the verdict (product review 2, N1): the share of what was traded does
     if (top === 'joined') return '';
@@ -486,7 +486,7 @@
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
       {:else if noPrices && t}Tare could not get prices for <Fig>{num(t.pending)}</Fig> trades just now. The <Fig>{num(t.priced)}</Fig> it checked are below. Try again in a few minutes.
       {:else if t && !t.priced && tooSmall && tooSmall === t.left_out}{you ? 'Your' : 'This wallet\'s'} {plural(tooSmall, 'trade')} {tooSmall === 1 ? 'is' : 'are all'} under 0.01 SOL, too small to check prices on.{#if t.cost_sol > 0}{' '}{you ? 'You' : 'It'} paid <Fig>{sol(t.cost_sol)}</Fig> in fees and tips.{/if}
-      {:else if t && ledeSums?.slippage && ledeSums.fees && ledeSums.totalLine}Trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig> on {plural(t.swaps, 'trade')}{#if t.failed_n} and {plural(t.failed_n, 'failed transaction')}{/if}{#if costs}, {ledeDates(costs.range.from, costs.range.to)}{/if}: <Fig>{ledeSums.slippage}{THIN}SOL</Fig> slippage plus <Fig>{ledeSums.fees}{THIN}SOL</Fig> fees and tips.{#if leadWords && pctSane(t.cost_bps)}{' '}{leadWords}{/if}
+      {:else if t && ledeSums?.slippage && ledeSums.fees && ledeSums.totalLine}Trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig> on {plural(t.swaps, 'trade')}{#if t.failed_n}{` and ${plural(t.failed_n, 'failed transaction')}`}{/if}{#if costs}, {ledeDates(costs.range.from, costs.range.to)}{/if}: <Fig>{ledeSums.slippage}{THIN}SOL</Fig> slippage plus <Fig>{ledeSums.fees}{THIN}SOL</Fig> fees and tips.{#if leadWords && pctSane(t.cost_bps)}{' '}{leadWords}{/if}
       {:else if t}Trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig> on {plural(t.swaps, 'trade')}{#if !pctSane(t.cost_bps)}. The trades are too small for a percent to mean anything.{:else if leadWords}.{' '}{leadWords}{:else if t.cost_bps != null}, {pct(t.cost_bps, true)} of the SOL {you ? 'you' : 'it'} traded.{:else}.{/if}{/if}
     </Lede>
   {/snippet}

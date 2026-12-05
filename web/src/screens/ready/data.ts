@@ -26,8 +26,9 @@ export type Ready = {
 };
 
 const withQ = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
-export const getReady = (id: string, size: number, q = '', signal?: AbortSignal) =>
-  api.get<Ready>(withQ(`/api/wallets/${seg(id)}/ready?size=${size}`, q), { signal });
+/** size null: the server asks about the step above the wallet's own largest trade. */
+export const getReady = (id: string, size: number | null, q = '', signal?: AbortSignal) =>
+  api.get<Ready>(withQ(`/api/wallets/${seg(id)}/ready${size ? `?size=${size}` : ''}`, q), { signal });
 
 /** Each check's help, by key: the designer's sentence for its full name. */
 export const HELP_OF: Record<CheckKey, HelpKey> = {

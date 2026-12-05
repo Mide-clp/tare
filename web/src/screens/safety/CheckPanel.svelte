@@ -66,7 +66,7 @@
         <p class="note"><CoinGeckoAttribution variant="compact" /></p>
       </Disclosure>
     {/if}
-    <Disclosure summary={`${rep.not_yet} checks Tare cannot run yet`}>
+    <Disclosure summary="Checks not run yet">
       <p class="note">These need facts about the token's launch that Tare does not have yet. Tare never counts them as passed.</p>
       <ul class="later">{#each rep.not_yet_list as n (n)}<li>{n}</li>{/each}</ul>
     </Disclosure>

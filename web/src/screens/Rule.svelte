@@ -15,6 +15,7 @@
   import DetailPanel from '../lib/components/DetailPanel.svelte';
   import Disclosure from '../lib/components/Disclosure.svelte';
   import RunChart from './wallet/RunChart.svelte';
+  import FirstOn from '../lib/components/FirstOn.svelte';
   import RuleWords from './wallet/RuleWords.svelte';
   import Result from './wallet/Result.svelte';
   import { getWallet, type Wallet } from '../lib/api';
@@ -50,6 +51,19 @@
     return () => ac.abort();
   });
   const r = $derived(trips?.rule ?? null);
+  // a buy too recent to compare yet: the rule's first result comes when the newest sold buy turns `hold` hours old
+  const firstFrom = $derived.by(() => {
+    const h = (trips?.rule_hold_h ?? 2) * 36e5;
+    const xs = (trips?.closed ?? []).filter((x) => x.rule_sol == null).map((x) => +new Date(x.opened_at)).filter((t) => t + h > Date.now());
+    return xs.length ? Math.min(...xs) : null;
+  });
+  const clockOf = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const firstAt = $derived.by(() => {
+    if (firstFrom == null) return null;
+    const at = firstFrom + (trips?.rule_hold_h ?? 2) * 36e5;
+    const today = new Date().toDateString() === new Date(at).toDateString();
+    return today ? `at ${clockOf(at)} today` : `at ${clockOf(at)} tomorrow`;
+  });
   const view = $derived<'ready' | 'loading' | 'empty' | 'error' | 'none'>(
     session.loaded && !session.wallet ? 'none' : failed ? 'error' : !trips ? 'loading' : !trips.rule.trades ? 'empty' : 'ready');
 
@@ -162,7 +176,7 @@
       {#if view === 'none'}No wallet is picked yet. Check a wallet on Review to compare it with the rule.
       {:else if view === 'loading'}Comparing the buys with the rule.
       {:else if view === 'error'}Tare could not add up this wallet just now. Try again in a minute.
-      {:else if view === 'empty'}{trips?.totals.closed ? `Tare has no price ${hold} hours after any buy since sold, ${dates}, so there is nothing to compare yet.` : `Nothing sold yet, ${dates}, so there is nothing to compare.`}
+      {:else if view === 'empty'}{!trips?.totals.closed ? `Nothing sold yet, ${dates}. Each buy is compared with the rule once it is sold.` : firstAt ? `The rule's first result comes ${firstAt}.` : `Tare found no price ${hold} hours after ${you ? 'your' : 'these'} buys: their pools had no trades close to then.`}
       {:else if r}<RuleWords {r} {hold} {you} part="sentence" />{/if}
     </Lede>
   {/snippet}
@@ -184,6 +198,12 @@
         </div>
         <p class="note cmp-n"><RuleWords {r} {hold} {you} part="note" total={trips?.totals.closed ?? 0} /></p>
       </section>
+    {:else if view === 'empty' && firstAt}
+      <FirstOn when={firstAt} why={`${you ? 'Your' : 'Its'} first buy still waiting was at ${clockOf(firstFrom!)}, so its price ${hold} hours later is not known yet. The rule's first result comes then, and one more for each buy as it turns ${hold} hours old.`}>
+        <Button variant="primary" glyph="arrow-right" href="#/costs">See what {you ? 'your' : 'its'} trades cost</Button>
+      </FirstOn>
+    {:else if view === 'empty' && trips?.totals.closed}
+      <div class="card pad"><p class="pad-p">Buys from now on are compared as each turns {hold} hours old, when their pool has trades then. Meanwhile, What it cost shows what each trade cost.</p><Button variant="primary" glyph="arrow-right" href="#/costs">See what {you ? 'your' : 'its'} trades cost</Button></div>
     {:else if view !== 'loading'}
       <div class="card pad">{#if view === 'error'}<Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button>{:else}<Button variant="primary" href="#/review">See the review</Button>{/if}</div>
     {/if}
@@ -230,6 +250,7 @@
 <style>
   .wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 24px; text-align: center; font-size: var(--text-small); color: var(--fg-muted); }
   .pad { padding: 20px 24px; }
+  .pad-p { margin: 0 0 12px; max-width: 60ch; }
   .cmp { padding: 20px 24px; display: grid; grid-template-columns: minmax(220px, max-content) 1fr; gap: 12px 32px; align-items: center; }
   .cmp-read p { margin: 0 0 6px; }
   .cmp-fig { font: 600 44px/1 var(--font-sans); font-variant-numeric: tabular-nums; }

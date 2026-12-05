@@ -36,7 +36,7 @@ type exitToken struct {
 func (s *Server) exitAccess(wl Wallet) (bool, string) {
 	switch {
 	case s.Info.PublicMode:
-		return false, "This copy of Tare is read only, so plans cannot be saved here."
+		return false, "Plans cannot be saved here."
 	case !wl.Yours:
 		return false, "Only someone who added this wallet can write its plans."
 	}
