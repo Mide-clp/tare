@@ -12,9 +12,18 @@ import (
 // visitor's limit as it was, say what to do in one line, and the next paste
 // of the same address goes through and reads again.
 func TestAFailedAttemptNeverBlocksTheNext(t *testing.T) {
+	for _, signedIn := range []bool{false, true} {
+		t.Run(map[bool]string{false: "visitor", true: "signed in"}[signedIn], func(t *testing.T) { failedThenRetry(t, signedIn) })
+	}
+}
+
+func failedThenRetry(t *testing.T, signedIn bool) {
 	e := setup(t)
 	ctx := context.Background()
 	p := e.person(t)
+	if signedIn {
+		p.signIn()
+	}
 	used := func() int {
 		var n int
 		if err := e.api.DB.QueryRow(ctx, `select coalesce(sum(n), 0) from allowances where kind like 'report_%' and owner not like 'ip:%'`).Scan(&n); err != nil {
@@ -66,7 +75,7 @@ func TestAFailedAttemptNeverBlocksTheNext(t *testing.T) {
 		t.Fatalf("retry ended %s %v", status, err)
 	}
 
-	// 4. the visitor who added it may save limits without signing in
+	// 4. whoever added it may save limits, signed in or not
 	var lr limitsResp
 	if c := p.do("PUT", "/api/wallets/"+wl.Token+"/limits", map[string]any{"max_trade_sol": 5, "max_pool_pct": 2, "daily_loss_sol": 5, "max_impact_pct": 3}, &lr); c != 200 || !lr.Saved || !lr.CanEdit {
 		t.Fatalf("visitor limits: %d %+v", c, lr)
