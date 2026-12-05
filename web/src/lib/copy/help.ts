@@ -273,6 +273,14 @@ export const HELP = {
   'No trades over your limits for 14 days': ['You kept to your own limits for two weeks.', 'limit'],
   'Tried practice mode': ['You have planned a trade in practice mode, so you know what Tare checks before your wallet opens.', 'practice mode'],
   'No unexpected moves left open': ['Nothing in Unexpected moves still needs you.', null],
+  'What it takes': ['What each thing needs.', null],
+  'ready:You have': ['Where your own record stands.', null],
+  'At least 100 trades with a market price': ['Enough checked trades for the numbers to mean something.', 'market price'], // copy.js, with "priced" and "figures" in today's words
+  'An exit plan for every token held': ['Every token still held has a written plan for when to sell. Tare never sells; the plan is yours to follow.', 'exit plan'],
+  'Made one planned trade in your own wallet, and it landed near its estimate': ['A trade planned in Tare, made in your own wallet, whose cost came within 0.25% of the estimate.', 'trading cost'],
+  'ready:Trades of this size cost under 2%': ['Your own trades near this size cost little, so a bigger trade is less of a jump.', 'trading cost'], // draft: awaiting designer
+  'ready:It has': ['Where this wallet’s own record stands.', null], // draft: awaiting designer
+  'Still to do': ['The checks not in place yet, each with the page that helps.', null], // draft: awaiting designer
 
   /* ---- Where the data comes from ---- */
   'Where your numbers come from': ['Every number in Tare comes from Solana or CoinGecko. Here is which.', null],
