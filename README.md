@@ -15,7 +15,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Then open http://127.0.0.1:8801. With no keys it opens on a sample wallet: the first screen labels it "Sample wallet", and every other page that shows it carries the chip "Sample data".
+Then open http://127.0.0.1:8801 once the log says "Tare … on :8801" (the first start loads the sample first, about 15 seconds). With no keys it opens on a sample wallet: the first screen labels it "Sample wallet", and every other page that shows it carries the chip "Sample data".
 
 To check any wallet, give Tare a CoinGecko API key (Analyst plan or higher) and, ideally, your own Solana mainnet RPC URL. Put each in a one-line file in a keys folder and point `KEYS_DIR` in `.env` at it (`coingecko_api_key`, `solana_rpc_url`). Tare reads them at each use and never writes them anywhere. Everything else it keeps is in `DATA_DIR`.
 

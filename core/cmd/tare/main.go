@@ -200,6 +200,17 @@ func serve(ctx context.Context) error {
 			Now: func() time.Time { return now }, Source: "replay"})
 		if _, err := fixture.Prepare(ctx, db, demo, m); err != nil {
 			log.Printf("demo: %v", err)
+		} else {
+			// Work the sample to its end before the server answers, so no
+			// one sees it half loaded (clean-clone-2, 5 Dec: a first screen
+			// taken 5 seconds after start showed 42 trades and fees only).
+			// About 15 seconds on a first start; nothing after.
+			t0 := time.Now()
+			if err := demo.RunUntilIdle(ctx); err != nil {
+				log.Printf("demo: %v", err)
+			} else if d := time.Since(t0); d > time.Second {
+				log.Printf("demo: loaded the sample in %.0f seconds", d.Seconds())
+			}
 		}
 		info.DemoLabel, info.RecordedOn, info.Synthetic = m.Label, m.RecordedOn, m.Synthetic
 		if cfg.Mode == "replay" {
