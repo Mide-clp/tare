@@ -49,9 +49,9 @@ var cardParts = []struct {
 	key, name string
 	tone      int
 }{
-	{"impact", "Its own trade size pushed the price", 1},
-	{"timing", "The price moved before its trades landed", 2},
-	{"joined", "Trade size or price move, can’t tell which", 3},
+	{"impact", "Price impact", 1},
+	{"timing", "Delay", 2},
+	{"joined", "Not sure which", 3},
 	{"fees", "Fees and tips", 4},
 }
 
@@ -143,16 +143,16 @@ func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link str
 	if wl.Demo {
 		c.Chip = cardChip
 	}
-	fees := sharecard.Part{Name: "Fees, tips and price moves", Value: fig(cost), Unit: "SOL", Weight: math.Max(cost, 1e-12), Tone: 1}
+	fees := sharecard.Part{Name: "Slippage, fees and tips", Value: fig(cost), Unit: "SOL", Weight: math.Max(cost, 1e-12), Tone: 1}
 	switch {
 	case res >= 0:
-		c.Sub = fig(before) + " SOL because the tokens rose in price, less " + fig(cost) + " SOL on fees, tips and price moves."
+		c.Sub = fig(before) + " SOL because the tokens rose in price, less " + fig(cost) + " SOL on slippage, fees and tips."
 		c.Parts = []sharecard.Part{{Name: "This wallet kept", Value: fig(res), Unit: "SOL", Weight: math.Max(res, 1e-12), Ink: true}, fees}
 	case before > 0:
-		c.Sub = "The tokens rose " + fig(before) + " SOL in price, but fees, tips and price moves took " + fig(cost) + " SOL."
+		c.Sub = "The tokens rose " + fig(before) + " SOL in price, but slippage, fees and tips took " + fig(cost) + " SOL."
 		c.Parts = []sharecard.Part{{Name: "Tokens rose in price", Value: fig(before), Unit: "SOL", Weight: before, Ink: true}, fees}
 	default:
-		c.Sub = fig(before) + " SOL because the tokens fell in price, and " + fig(cost) + " SOL on fees, tips and price moves."
+		c.Sub = fig(before) + " SOL because the tokens fell in price, and " + fig(cost) + " SOL on slippage, fees and tips."
 		c.Parts = []sharecard.Part{{Name: "Tokens fell in price", Value: fig(before), Unit: "SOL", Weight: math.Max(-before, 1e-12), Ink: true}, fees}
 	}
 	f := &sharecard.Findings{Title: "Where it went", Empty: "Too few buys to find a pattern yet."}

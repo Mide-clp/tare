@@ -1,4 +1,4 @@
-// Package benchmark is the fair price engine (F4 Fair price) and the cost
+// Package benchmark is the market price engine (F4 Fair price) and the cost
 // split (F5 Cost split): one swap against its pool's CoinGecko trades.
 //
 // The method is carried from the harness's fill reconciliation (same token,
@@ -69,7 +69,7 @@ type Candle struct {
 	InUSD           bool
 }
 
-// Grade is how sure the fair price is.
+// Grade is how sure the market price is.
 type Grade string
 
 const (
@@ -108,7 +108,7 @@ var DefaultParams = Params{AGapS: 10, BGapS: 60, AWindow: 5 * time.Minute, BWind
 // Comparable is one trade the swap was compared with.
 type Comparable struct {
 	Trade   Trade
-	CostBps float64 // its price against the swap's fair price, signed like a cost
+	CostBps float64 // its price against the swap's market price, signed like a cost
 }
 
 // Result is a priced swap.
@@ -123,7 +123,7 @@ type Result struct {
 	GapS      float64
 	Ties      []Trade // other trades in the swap's own slot: the order is not known
 
-	ShortfallBps, ShortfallLo, ShortfallHi float64 // the swap's price against the fair price, fees not included
+	ShortfallBps, ShortfallLo, ShortfallHi float64 // the swap's price against the market price, fees not included
 
 	Comparables []Comparable
 	MedianBps   float64
@@ -261,11 +261,11 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 		// A close trade but too few of your size: the price stands, the split joins.
 		r.Grade = GradeB
 		r.Comparables = compB
-		r.GradeReason = fmt.Sprintf("Fairly sure: another trade %s before yours, but only %d of about your size, so size and waiting can't be told apart.", secs(gap), len(compB))
+		r.GradeReason = fmt.Sprintf("Fairly sure: another trade %s before yours, but only %d of about your size, so price impact and delay can't be split.", secs(gap), len(compB))
 	case candle != nil && candle.Open > 0:
 		r.Grade = GradeC
 		r.Method = "candles"
-		r.GradeReason = "Rough: no other trade close enough, so the fair price is the price at the start of that minute."
+		r.GradeReason = "Rough: no other trade close enough, so the market price is the price at the start of that minute."
 	default:
 		r.Grade, r.LeftOut = GradeNone, LeftNoBenchmark
 		r.GradeReason = "Could not be checked: no other trade in this pool within 30 minutes of yours."
@@ -332,13 +332,13 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	r.TotalHi = r.ShortfallHi + r.FeesBps
 	// The split by cause (product review 2, N1). Only a trade with fewer
 	// than 2 trades of about its size nearby keeps its cost as one figure,
-	// size or waiting, can't tell which. Otherwise the trades of its size
-	// say what size alone costs here:
-	//   - they did not lose to the fair price: size is not the cause, and
-	//     the whole cost is the price moving before the trade landed;
+	// not sure which. Otherwise the trades of its size say what price
+	// impact alone costs here:
+	//   - they did not lose to the market price: size is not the cause, and
+	//     the whole slippage is delay;
 	//   - they lost more than this trade's whole cost (beyond their spread,
 	//     2 MADs or half the size part, 1% always allowed): size explains
-	//     all of it, and the rest is the price moving this trade's way;
+	//     all of it, and the rest is delay in this trade's favour;
 	//   - else size is their median and waiting the rest.
 	switch {
 	case len(cb) < 2:

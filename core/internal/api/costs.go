@@ -674,7 +674,8 @@ func reasonWords(r string) string {
 		// copy-lint-ignore: the left side of each pair is an old stored word, rewritten here
 		{"Left out: ", "Could not be checked: "}, {"Could not be priced: ", "Could not be checked: "}, {" Capped at B: the route crossed more than one pool.", " Fairly sure at most: the trade went through more than one pool."},
 		{"so impact and timing are one figure", "so size and waiting can't be told apart"},
-		{"The fair price is the open of the 1-minute candle your swap fell in.", "so the fair price is the price at the start of that minute."},
+		{"The fair price is the open of the 1-minute candle your swap fell in.", "so the market price is the price at the start of that minute."},
+		{"so size and waiting can't be told apart", "so price impact and delay can't be split"}, {"so the fair price is", "so the market price is"},
 		{" of your size", " of about your size"}, {"a trade ", "another trade "},
 	} {
 		r = strings.ReplaceAll(r, p[0], p[1])

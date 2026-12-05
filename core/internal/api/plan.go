@@ -205,7 +205,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	for _, f := range []float64{0.25, 0.5, 1, 2, 4} {
 		sizes = append(sizes, m.At(body.SizeSOL*f))
 	}
-	// the same size in 3 smaller trades: each moves the price less
+	// the same size in 3 smaller trades: each has less price impact
 	each := m.At(body.SizeSOL / 3)
 	out["cost_sol"] = body.SizeSOL * est.CostBps / 1e4
 	out["split"] = map[string]any{"trades": 3, "size_sol_each": body.SizeSOL / 3, "cost_bps": each.CostBps,
