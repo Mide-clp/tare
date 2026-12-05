@@ -28,6 +28,8 @@
   .lede { margin: 8px 0 20px; }
   .lede-k { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 6px; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); }
   .lede-sep { color: var(--fg-faint); }
+  /* under 600 px: one item a line, no dot, so none is left hanging at a line's end (HANDOFF 5 Dec, kicker on the phone) */
+  @media (width < 600px) { .lede-k { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; } .lede-sep { display: none; } }
   .lede-row { display: block; }
   .lede-s { margin: 0; font: 600 var(--text-title)/var(--text-title-lh) var(--font-sans); letter-spacing: var(--tracking-title); max-width: 46ch; text-wrap: balance; }
   .lede-s :global(.fig), .lede-s :global(.n) { font-weight: 600; color: var(--tare-ink); }
