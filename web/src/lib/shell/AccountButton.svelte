@@ -28,8 +28,8 @@
 {#if session.signedIn}
   <Menu label="Your account" {items} align="end">
     {#snippet trigger({ props })}
-      <button {...props} type="button" class="tb-me" aria-current={here ? 'page' : undefined} aria-label="Your account, signed in as {addr}">
-        <Icon name="wallet" size={16} /><span class="mono addr">{addr}</span><Icon name="chevron-down" size={14} class="chev" />
+      <button {...props} type="button" class="tb-me" aria-current={here ? 'page' : undefined} aria-label="Your account, {addr}">
+        <span class="av"><Icon name="wallet" size={14} /></span><span class="mono addr">{addr}</span><Icon name="chevron-down" size={14} class="chev" />
       </button>
     {/snippet}
   </Menu>
@@ -38,13 +38,14 @@
 {/if}
 
 <style>
-  .tb-me { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px 0 12px; border-radius: var(--radius-md); background: var(--bg-card); box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--fg); font-weight: 500; cursor: pointer; }
+  .tb-me { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 6px; border-radius: 10px; background: var(--bg-card); box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--fg); font-weight: 500; cursor: pointer; }
   .tb-me:hover, .tb-me[data-state="open"] { background: var(--bg-hover); }
   .tb-me[aria-current="page"] { background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--border); }
-  .addr { font-size: var(--text-small); white-space: nowrap; }
+  .av { width: 24px; height: 24px; border-radius: var(--radius-pill); background: var(--bg-sunk); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .addr { font-size: 13px; white-space: nowrap; }
   .tb-me :global(.chev) { color: var(--fg-muted); }
   @media (width < 1024px) {
-    .tb-me { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
+    .tb-me { width: 44px; height: 44px; padding: 0; justify-content: center; }
     .addr, .tb-me :global(.chev) { display: none; }
   }
 </style>

@@ -1,7 +1,7 @@
 <!--
   Top bar: the page name (not a heading: the page's one h1 is its verdict, the Lede); the period switch on wallet pages; light or dark; then the account button (AccountButton: Sign in, or the signed-in wallet, which opens Account).
-  On the phone: the page name, the period switch on wallet pages, and the same account button (44 px; the glyph only when
-  signed in). Light or dark is at the foot of the More sheet.
+  On the phone: only the page name and the same account button (44 px; the glyph only when signed in); the period
+  switch is desk only. Light or dark is at the foot of the More sheet.
   No status line: service figures live on Admin only.
 -->
 <script lang="ts">
@@ -26,7 +26,7 @@
   </div>
   <div class="tb-grow"></div>
   {#if page?.period && !gone}
-    <span class="tb-period"><Period /></span>
+    <span class="tb-period no-hand"><Period /></span>
   {/if}
   <span class="no-hand">
     <Tip text="Light or dark" keys="t">
