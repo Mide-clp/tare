@@ -28,8 +28,11 @@ type AppUse struct {
 // AppCompare is the T6 answer: one row per app, and the route compared with.
 type AppCompare struct {
 	Apps  []AppUse   `json:"apps"`
+	Range Range      `json:"range"` // What it cost's dates: the trades counted here are its trades
 	Route apps.Route `json:"route"`
 	Note  string     `json:"note"`
+	// Unchecked are trades through a named app whose fee Tare could not find, so they are not counted
+	Unchecked int `json:"unchecked"`
 }
 
 // appCompare works T6 out over the review's swaps. A swap's app fee is what
@@ -50,16 +53,31 @@ func (s *Server) appCompare(ctx context.Context, id int64, rows []SwapRow, born 
 			feeLam[p.sig] += p.lam
 		}
 	}
+	// One row per transaction, as What it cost counts them (bot_n): a trade through a named app counts when it
+	// paid that app's fee account; one tagged with an app that paid none is set aside (unchecked), so the two
+	// pages give the same trades and the same SOL.
 	by := map[string]*AppUse{}
 	seen := map[string]bool{}
 	r := apps.Jupiter
 	for _, x := range rows {
-		if x.SizeSOL == nil || *x.SizeSOL <= 0 {
+		if seen[x.Signature] {
+			continue
+		}
+		seen[x.Signature] = true
+		if x.SizeSOL == nil || *x.SizeSOL <= 0 { // no SOL side: counted with the other trades, nothing to compare
+			if by[""] == nil {
+				by[""] = &AppUse{}
+			}
+			by[""].Trades++
 			continue
 		}
 		name := ""
 		if x.App != nil {
 			name = *x.App
+		}
+		if name != "" && feeLam[x.Signature] == 0 {
+			out.Unchecked++
+			continue
 		}
 		u := by[name]
 		if u == nil {
@@ -71,10 +89,7 @@ func (s *Server) appCompare(ctx context.Context, id int64, rows []SwapRow, born 
 		}
 		u.Trades++
 		u.VolumeSOL += *x.SizeSOL
-		if !seen[x.Signature] { // one fee per transaction, however many swaps it holds
-			u.FeeSOL += float64(feeLam[x.Signature]) / 1e9
-			seen[x.Signature] = true
-		}
+		u.FeeSOL += float64(feeLam[x.Signature]) / 1e9
 		pct := r.NewPct
 		if b, ok := born[x.Mint]; ok && x.At.Sub(b) >= time.Duration(r.NewHours*float64(time.Hour)) {
 			pct = r.Pct

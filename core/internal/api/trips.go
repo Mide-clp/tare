@@ -163,7 +163,16 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	}
 	rg, b, cuts := v.rg, v.b, v.cuts
 	// T6: each app's fee against Jupiter's published rate; the review still answers without it
-	ac, err := s.appCompare(r.Context(), wl.ID, v.rows, v.born)
+	// over What it cost's own dates and trades (HANDOFF 5 Dec, T6), so the two pages give the same counts
+	crg := rangeOf(r, wl)
+	var inCost []SwapRow
+	for _, x := range v.rows {
+		if !x.At.Before(crg.From) && !x.At.After(crg.To) {
+			inCost = append(inCost, x)
+		}
+	}
+	ac, err := s.appCompare(r.Context(), wl.ID, inCost, v.born)
+	ac.Range = crg
 	if err != nil {
 		ac = AppCompare{Apps: []AppUse{}}
 	}

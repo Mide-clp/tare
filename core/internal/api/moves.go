@@ -48,12 +48,12 @@ type movesResp struct {
 		To   *time.Time `json:"to"`
 		Txs  int        `json:"txs"`
 	} `json:"read"`
-	Moves  []moveRow      `json:"moves"`
+	Moves []moveRow `json:"moves"`
 	// Earlier: moves not marked known before the range, back to the first
 	// transaction read (none when the range already reaches it).
-	Earlier int `json:"earlier"`
-	Days   []dayCount     `json:"days"` // transactions that were not trades, by UTC day, over the range
-	Counts map[string]int `json:"counts"`
+	Earlier int            `json:"earlier"`
+	Days    []dayCount     `json:"days"` // transactions that were not trades, by UTC day, over the range
+	Counts  map[string]int `json:"counts"`
 	// NeedYou: moves that may cost the wallet and are not marked known.
 	NeedYou int `json:"need_you"`
 	ToLook  int `json:"to_look"` // every move not marked known

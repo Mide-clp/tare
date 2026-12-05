@@ -44,7 +44,7 @@ export type Trips = { trades: number; range: Range; cuts: Cut[]; where: Finding[
 /** T6: each trading app's fee on the review's trades, against Jupiter's published rates (GET .../trips, apps). */
 export type AppRate = { app: string; pct: number; source: string; read: string; assumed: boolean; note: string };
 export type AppUse = { app: string; trades: number; volume_sol: number; fee_sol: number; fee_pct: number | null; published: AppRate | null; route_sol: number; saved_sol: number; new_trades: number };
-export type AppCompare = { apps: AppUse[]; route: { name: string; pct: number; new_pct: number; new_hours: number; source: string; read: string; assumed: boolean; note: string }; note: string };
+export type AppCompare = { apps: AppUse[]; range: Range; unchecked: number; route: { name: string; pct: number; new_pct: number; new_hours: number; source: string; read: string; assumed: boolean; note: string }; note: string };
 /** The hour cut is in the reader's time zone (tz: minutes east of UTC). */
 export const getTrips = (id: string, q: string, signal?: AbortSignal) => api.get<Trips>(withQ(`/api/wallets/${seg(id)}/trips?tz=${-new Date().getTimezoneOffset()}`, q), { signal });
 
