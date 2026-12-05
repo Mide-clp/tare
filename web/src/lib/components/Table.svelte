@@ -30,7 +30,9 @@
   import type { SheetColumn } from '@platform/ui/components';
   import type { HelpKey } from '../copy/help';
   /** help: the head's sentence, when not the one its label finds (a key in lib/copy/help.ts), or null for none. */
-  export type TableColumn<T = Record<string, unknown>> = Omit<SheetColumn<T>, 'help'> & { phoneWidth?: string; help?: HelpKey | null };
+  export type TableColumn<T = Record<string, unknown>> = Omit<SheetColumn<T>, 'help'> & { phoneWidth?: string; help?: HelpKey | null;
+    /** a long head may take two lines, so it is no wider than its column */
+    wrap?: boolean };
 </script>
 
 <script lang="ts" generics="T extends Record<string, unknown>">
@@ -143,7 +145,7 @@
       <table class:fixed>
         <thead><tr>
           {#each cols as c (c.key)}
-            <th style:text-align={c.align ?? 'left'} style:--w={c.width} style:--pw={c.phoneWidth ?? c.width} aria-sort={ariaSort(c)}>
+            <th class:wrap={c.wrap} style:text-align={c.align ?? 'left'} style:--w={c.width} style:--pw={c.phoneWidth ?? c.width} aria-sort={ariaSort(c)}>
               {#if c.sortable && headKey(c)}
                 <span class="hd" class:end={c.align === 'right'}><HelpTerm label={c.label} key={headKey(c)}>{c.label}</HelpTerm><button type="button" class="sort sort-only" aria-label="Sort by {c.label}" onclick={() => press(c)}>
                   <svg viewBox="0 0 16 16" aria-hidden="true" data-dir={sort?.key === c.key ? sort.dir : 'none'}><path class="arr-asc" d="M5 6.5 8 3.5l3 3" /><path class="arr-desc" d="M5 9.5l3 3 3-3" /></svg>
@@ -197,6 +199,7 @@
   .tbl-wrap.scroll { overflow-y: auto; }
   .tbl-wrap.scroll th { position: sticky; top: 0; z-index: 1; }
   table { width: 100%; border-collapse: collapse; }
+  th.wrap { white-space: normal; height: auto; min-height: var(--row-head); padding-block: 6px; line-height: 16px; }
   table.fixed { table-layout: fixed; }
   th { width: var(--w); height: var(--row-head); padding: 0 var(--space-cell); background: var(--bg-sunk); color: var(--fg-muted); font: 500 var(--text-small)/1 var(--font-sans); border-block: 1px solid var(--border-subtle); white-space: nowrap; }
   td { height: var(--row-data); padding: 0 var(--space-cell); white-space: nowrap; font-variant-numeric: tabular-nums; }

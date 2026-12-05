@@ -121,14 +121,14 @@
     { key: 'planned', label: 'Planned price', align: 'right' as const, figure: true, width: '132px' },
     { key: 'got', label: 'Price got', align: 'right' as const, figure: true, width: '132px' },
     { key: 'late', label: 'Late', align: 'right' as const, width: '96px' },
-    { key: 'cost', label: 'Trading cost, % of the sale', align: 'right' as const, figure: true, width: '96px', help: 'Trading cost' as const },
+    { key: 'cost', label: 'Trading cost, % of the sale', align: 'right' as const, figure: true, width: '96px', wrap: true, help: 'Trading cost' as const },
   ];
   const OFF_COLS = [
     { key: 'when', label: 'When', width: '128px' },
     { key: 'mult', label: 'Sold at', align: 'right' as const, figure: true, width: '80px' },
     { key: 'share', label: 'Share sold', align: 'right' as const, figure: true, width: '96px' },
     { key: 'why', label: 'Why' },
-    { key: 'cost', label: 'Trading cost, % of the sale', align: 'right' as const, figure: true, width: '96px', help: 'Trading cost' as const },
+    { key: 'cost', label: 'Trading cost, % of the sale', align: 'right' as const, figure: true, width: '96px', wrap: true, help: 'Trading cost' as const },
   ];
 
   // ---- keys --------------------------------------------------------------------------------------------------------
