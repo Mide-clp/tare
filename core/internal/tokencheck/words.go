@@ -9,8 +9,7 @@ import (
 	"unicode"
 )
 
-// The number rules of PRODUCT-VOICE.md section 3, for the sentences the
-// checks send.
+// The number rules for the sentences the checks send.
 
 // count prints a whole number with thousands commas.
 func count(n int) string {

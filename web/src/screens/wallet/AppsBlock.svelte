@@ -1,5 +1,5 @@
 <!--
-  What the trading apps charged (PLAN-v3 T6; HANDOFF 5 Dec, Review): one sentence for the app used most, then a table
+  What the trading apps charged: one sentence for the app used most, then a table
   with one row per named app (Trading app, Trades, Paid to it, Rate paid, Its own rate, At Jupiter, Less), largest
   first; under 600 px each app is a card of labelled lines. The trades are What it cost's own (its dates, one per
   transaction that paid the app), so the two pages give the same counts; a note gives the rest so they add up.

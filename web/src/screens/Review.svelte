@@ -1,5 +1,5 @@
 <!--
-  Review (#/review), the home (PLAN-v3 T7; HANDOFF redraw items 1, 7 and 8, 5 Dec in plain words): the promise line
+  Review (#/review), the home: the promise line
   and the paste box, then the answer for the wallet in view: the sentence "This wallet
   made 9.76 SOL on the buys it has since sold, from 1 Nov to 30 Nov.", the split sentence whose two numbers make the
   result, the bar, the count said once, What this counts, three actions; then Where it went, the simple rule, the
@@ -121,7 +121,7 @@
   let trips = $state<Trips | null>(null);
   let tripsErr = $state(false);
   $effect(() => {
-    // every buy Tare read (up to 180 days), named in the kicker and sentence; no period switch here (HANDOFF 5 Dec)
+    // every buy Tare read (up to 180 days), named in the kicker and sentence; no period switch here
     const w = wallet, q = '';
     trips = null; tripsErr = false;
     if (!w || stillReading(w)) return;
@@ -129,18 +129,18 @@
     getTrips(w.id, q, ac.signal).then((t) => (trips = t)).catch((e) => { if ((e as Error).name !== 'AbortError') tripsErr = true; });
     return () => ac.abort();
   });
-  // "You" for a wallet the person pasted or saved; "this wallet" on a share link (PRODUCT-VOICE).
+  // "You" for a wallet the person pasted or saved; "this wallet" on a share link.
   const you = $derived(!!wallet?.yours && !session.shared);
   const tt = $derived(trips?.totals ?? null);
   const dates = $derived(trips ? `from ${dayMonth(trips.range.from)} to ${dayMonth(trips.range.to)}` : '');
-  // Read from its latest transactions only (product review 5, E7): the sentence and a line under the bar say so.
+  // Read from its latest transactions only: the sentence and a line under the bar say so.
   const readCapped = $derived(!!wallet && wallet.max_txs > 0 && wallet.txs_read >= wallet.max_txs);
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const longDay = (iso: string) => { const x = new Date(iso); return `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]}`; };
-  /** the split: the two numbers make the result (HANDOFF 5 Dec, Review) */
+  /** the split: the two numbers make the result */
   // The split is worked on the checked buys alone: their own result before costs, and their costs. Buys Tare could not
   // check (most of them bought before the report's window, too early to compare) are their own amount, never folded
-  // into "the tokens fell" (coordinator 5 Dec, the 180-day review).
+  // into "the tokens fell".
   const d = $derived(tt ? Math.max(2, solD(tt.result_sol)) : 2);
   const split = $derived(tt ? resultSplit(tt, you, d) : { before: 0, rest: 0, restSol: 0, parts: [] as CostPart[] });
   const before = $derived(split.before), rest = $derived(split.rest), restSol = $derived(split.restSol), parts = $derived(split.parts);
@@ -225,7 +225,7 @@
     {:else if tripsErr}
       <section class="card ans"><p>Tare could not add up this wallet just now. Try again in a minute.</p></section>
     {:else if !wallet && session.loaded}
-      <!-- first visit (HANDOFF 5 Dec, live only): what Tare will show, with no figures, and when the first results come -->
+      <!-- first visit: what Tare will show, with no figures, and when the first results come -->
       <section class="card ans will" aria-label="What Tare shows you">
         <h2 class="will-h">What Tare shows you</h2>
         <ul>

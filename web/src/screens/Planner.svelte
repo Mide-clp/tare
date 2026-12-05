@@ -1,5 +1,5 @@
 <!--
-  Plan a trade (#/planner?token=&size=&side=&split=1), HANDOFF section 5; prototype js/screens/planner.js; frames FR19,
+  Plan a trade (#/planner?token=&size=&side=&split=1); prototype js/screens/planner.js; frames FR19,
   FR20. What a trade of a given size would cost before it is sent (nothing is ever sent).
   Reads POST /api/plan/estimate (planner/model.ts) for the token, side and size, and GET /api/wallets/{id}/summary
   (pnl_by_token: mint, symbol) for the tokens of the wallet in view; a pasted token address works too. `token` in the
@@ -80,7 +80,7 @@
       .catch((e) => { if ((e as Error).name !== 'AbortError') picksDone = true; });
     return () => ctl.abort();
   });
-  // Your limits (HANDOFF 5 Dec): the wallet's saved limits. Starting limits nobody
+  // Your limits: the wallet's saved limits. Starting limits nobody
   // saved weigh nothing here. Reading them spends no plan and asks CoinGecko for nothing.
   let lim = $state<Limits | null>(null);
   $effect(() => {

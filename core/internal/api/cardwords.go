@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// The number rules of PRODUCT-VOICE section 3, for the words the server
+// The number rules for the words the server
 // prints itself (the share card and its link preview); web/src/lib/format.ts
 // holds the same rules for the screens.
 

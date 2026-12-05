@@ -49,7 +49,7 @@ export const VERDICT: Record<Report['verdict'] | 'pending', { tone: Tone; icon: 
 /** The order of the result words, worst first (the panel's counts, the reasons). */
 export const ORDER: Result[] = ['failed', 'warning', 'passed', 'not_known'];
 
-/** "3 Dec 2026, 10:13 UTC+1": in the reader's time zone, named (HANDOFF 5 Dec, E5) */
+/** "3 Dec 2026, 10:13 UTC+1": in the reader's time zone, named */
 export function checkedWords(iso: string): string {
   const d = new Date(iso);
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

@@ -43,7 +43,7 @@ export const kindOf = (k: string) => KIND[k] ?? { what: 'Data', icon: 'database'
 /** A source's name in running text: "CoinGecko API" reads as "CoinGecko". */
 export const plainName = (n: string) => n.replace(/\s+API$/i, '');
 
-/** When something was last read, in the reader's time zone, named (HANDOFF 5 Dec, E5): "17:31 UTC+1" today, else
+/** When something was last read, in the reader's time zone, named: "17:31 UTC+1" today, else
  *  "3 December 2026, 17:31 UTC+1". */
 export function readAt(iso: string | null | undefined): string {
   if (!iso) return 'Not read yet';

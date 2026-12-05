@@ -60,7 +60,7 @@ type Engine struct {
 }
 
 // ReviewReach is how far back a wallet's own transactions are read for the
-// review (coordinator, 5 Dec): pairing a buy with its sale needs no pool
+// review: pairing a buy with its sale needs no pool
 // comparison, so it works for any age.
 const ReviewReach = 180 * 24 * time.Hour
 

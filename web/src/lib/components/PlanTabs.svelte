@@ -1,5 +1,5 @@
 <!--
-  Plan a trade's two line tabs (HANDOFF redraw item 7): "Plan the trade" and "Check the token", at the top of both
+  Plan a trade's two line tabs: "Plan the trade" and "Check the token", at the top of both
   pages, carrying the token across. Check a token lives inside Plan a trade; it is not a place of its own.
   Props: here ('plan' or 'check'), mint (the token in view, if any).
 -->

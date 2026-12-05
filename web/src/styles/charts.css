@@ -1,4 +1,4 @@
-/* Chart grammar (DESIGN-LANGUAGE section 8, HANDOFF section 4 "Chart marks"), ported from the prototype: charts sit
+/* Chart grammar, ported from the prototype: charts sit
    in a sunk well, soft horizontal gridlines, 12 px sans labels, no frames and no corner ticks. Put class="chart" on
    the <svg>; marks take these classes. Only cost carries hue. */
 .chart { overflow: visible; display: block; }

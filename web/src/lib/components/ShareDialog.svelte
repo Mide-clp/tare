@@ -1,5 +1,5 @@
 <!--
-  Share this report (HANDOFF section 4, ShareDialog; product review 4, C3, C5, C8). A Wide / Square switch with the
+  Share this report. A Wide / Square switch with the
   size in words, the card drawn by the server and scaled to the dialog's width, what the image shows, the link's
   rule, then Copy link and Download image (primary).
   - The image: GET /api/wallets/{id}/card.png?size=wide|square (address=show for the short address, code=<share
@@ -40,7 +40,7 @@
     { id: 'square', label: 'Square', words: '1080 × 1080, for chats and stories', w: 1080, h: 1080 },
   ];
   const sz = $derived(SIZES.find((s) => s.id === size)!);
-  // No address, ever (HANDOFF 5 Dec, redraw 6): the box to show it is gone.
+  // No address, ever: the box to show it is gone.
   const addressOn = false;
   // A link made with another address choice no longer matches the image.
   const linkFits = $derived(!!link && link.show_address === addressOn);

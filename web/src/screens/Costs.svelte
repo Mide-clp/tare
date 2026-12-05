@@ -1,5 +1,5 @@
 <!--
-  What it cost (#/costs), the app's main screen (HANDOFF section 5; prototype js/screens/costs.js; frames FR06 to FR13).
+  What it cost (#/costs), the app's main screen (prototype js/screens/costs.js; frames FR06 to FR13).
   The verdict, the cost card (one figure, the split, one action), the stage (every trade against size, the close look
   at one trade, or the cost by token, exchange or hour), Your trades, and the detail panel (where the cost went, or the
   picked trade). Route params: swap=<signature>, close=1, tab=token|venue|hour, rider=<SOL>.
@@ -76,7 +76,7 @@
 
   // ---- the wallet, the period and the data ------------------------------------------------------------------------
   const wallet = $derived(session.wallet);
-  // "You" for a wallet the person pasted or saved; "this wallet" on a share link (PRODUCT-VOICE).
+  // "You" for a wallet the person pasted or saved; "this wallet" on a share link.
   const you = $derived(!!wallet?.yours && !session.shared);
   const wid = $derived(wallet?.id ?? null);
   const range = $derived(rangeQuery(wallet, shell.period));
@@ -155,9 +155,9 @@
   const first = $derived(!costs && !loadErr);                              // nothing yet: the first answer is on its way
   const isReading = $derived(reading(live));
   const empty = $derived(!!t && t.swaps === 0 && !isReading);
-  // every trade under 0.01 SOL: the lede says so; no card or chart of nothing (product review 3, A2)
+  // every trade under 0.01 SOL: the lede says so; no card or chart of nothing
   const allSmall = $derived(!!t && !t.priced && t.left_out > 0 && (costs?.left_out_by_reason.find((r) => r.reason === 'too_small')?.count ?? 0) === t.left_out && !isReading);
-  // A fee line that is zero says it was looked for (review 5, D5; HANDOFF 5 Dec).
+  // A fee line that is zero says it was looked for (review 5, D5).
   const NONE_WORDS: Record<string, string> = { bot: 'No trading app was paid on these trades.', failed: 'No transaction failed in these dates.', tips: 'No tips were paid.', network: 'No network fees were paid.' };
   // The full cost's fee lines (F18), in the term list's order, with where each was read.
   const feeLines = $derived<CostLineIn[]>((t?.lines ?? []).filter((l) => (FEE_LINES as readonly string[]).includes(l.key))
@@ -281,13 +281,13 @@
     const a = dayMonth(from), b = dayMonth(to);
     return a === b ? a : `${a} to ${b}`;
   };
-  /** "from 3 Nov to 3 Dec", or "on 3 Dec" for one day (the lede, HANDOFF 5 Dec cost terms) */
+  /** "from 3 Nov to 3 Dec", or "on 3 Dec" for one day */
   const ledeDates = (from: string, to: string) => { const a = dayMonth(from), c = dayMonth(to); return a === c ? `on ${a}` : `from ${a} to ${c}`; };
   const kicker = $derived([wallet ? walletName(wallet) : null, costs ? rangeWords(costs.range.from, costs.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
   const panelKind = $derived(sel ? `${when(sel.at)} ${zoneWords} · ${exchangeOf(sel)}` : costs && !empty && !isReading && t?.priced ? rangeWords(costs.range.from, costs.range.to) : 'Trade details');
   /** What Plan a trade reads as the token: the symbol when it has one, else the token's address. */
   const tokenParam = (x: Swap) => (x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
-  // Trades not priced for a reason the user can act on or should know (product review 3, A1 and A2)
+  // Trades not priced for a reason the user can act on or should know
   const outOf = (reason: string) => costs?.left_out_by_reason.find((r) => r.reason === reason)?.count ?? 0;
   const unchecked = $derived(outOf('call_budget'));
   const tooSmall = $derived(outOf('too_small'));
@@ -305,11 +305,11 @@
     const [top, v] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
     if (top === 'size') return `${shareWords(t.impact_sol / t.cost_sol)} of it was slippage from the size of the trades.`;
     const lead = v / t.cost_sol > 0.5 ? 'Most of it' : 'The largest part';
-    // "not sure which" never leads the verdict (product review 2, N1): the share of what was traded does
+    // "not sure which" never leads the verdict: the share of what was traded does
     if (top === 'joined') return '';
     if (top === 'fees') {
       const bot = t.bot_sol ?? 0;
-      // HANDOFF 5 Dec (cost terms): "About half of the fees and tips went to its trading app."
+      // "About half of the fees and tips went to its trading app."
       return bot > 0 && fees > 0 ? `${shareWords(bot / fees)} of the fees and tips went to ${you ? 'your' : 'its'} trading app.` : '';
     }
     return `${lead} was delay.`;
@@ -447,7 +447,7 @@
   const stageHeight = $derived(tab !== 'all' && groups ? `${Math.max(340, groups.length * 34 + 90)}px` : undefined);
   /**
    * Plan a cheaper trade opens on the costliest trade Plan a trade can estimate (GET plan-pick), and is not shown when
-   * none can (product review 2, N2). The per-trade button shows only for a token that can be planned.
+   * none can. The per-trade button shows only for a token that can be planned.
    */
   let planPick = $state<PlanPick | null>(null);
   $effect(() => {

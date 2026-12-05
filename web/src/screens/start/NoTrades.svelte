@@ -1,6 +1,6 @@
 <!--
-  NoTrades: the empty state of a wallet page (What it cost, Your wallet) when the wallet made no trades in the period
-  (design review finding 15, product review finding 10). The page's verdict says what did not happen ("No trades in
+  NoTrades: the empty state of a wallet page (What it cost, Your wallet) when the wallet made no trades in the period.
+  The page's verdict says what did not happen ("No trades in
   the last day."); this adds no zero figure and no chart: one card with one action (See the last month when a
   shorter period is on, else Check another wallet when Tare can read new wallets). Props: dates.
 -->
@@ -10,7 +10,7 @@
   import { shell } from '../../lib/shell/shell.svelte';
 
   let { dates = '' }: { dates?: string } = $props();
-  /** "from 1 Nov to 30 Nov", "in November 2026" or "on 3 Dec" (HANDOFF 5 Dec, design review 15) */
+  /** "from 1 Nov to 30 Nov", "in November 2026" or "on 3 Dec" */
   const when = $derived(!dates ? '' : dates.includes(' to ') ? ` from ${dates}` : /^\d/.test(dates) ? ` on ${dates}` : ` in ${dates}`);
   const action = $derived(shell.period !== 'month' ? 'month' : session.status?.can_add_wallet ? 'another' : null);
 </script>

@@ -24,8 +24,8 @@ import (
 	"github.com/mide-clp/tare/internal/solana/decode"
 	"github.com/mide-clp/tare/internal/sources"
 	"github.com/mide-clp/tare/internal/store"
-	"github.com/mide-clp/tare/internal/testdb/synth"
 	"github.com/mide-clp/tare/internal/testdb"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
 const adminToken = "admin-token-for-tests"

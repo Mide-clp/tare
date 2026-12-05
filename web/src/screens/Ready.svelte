@@ -1,5 +1,5 @@
 <!--
-  Ready for bigger trades? (#/ready?size=10&check=<key>, H11; the prototype's js/screens/ready.js, HANDOFF 5 Dec and
+  Ready for bigger trades? (#/ready?size=10&check=<key>, H11; the prototype's js/screens/ready.js
   3 Dec). A plain verdict from the wallet's own record ("Not ready for 10 SOL trades yet: 4 of 8 things are in place."),
   the card (the count, eight steps, what is still to do, Plan a cheaper size), the track of checks (two groups, In place
   and Not yet, rows of four blocks, two on the phone; each block its short name, what the wallet has, and ✓ or ○), the
@@ -52,13 +52,13 @@
   });
   // a new size keeps the last answer on show until the next one lands, so the blocks do not blink
   const view = $derived<'none' | 'loading' | 'error' | 'ready'>(session.loaded && !wallet ? 'none' : err ? 'error' : !data ? 'loading' : 'ready');
-  // "you" on a wallet the reader added; "this wallet" on a share link (PRODUCT-VOICE)
+  // "you" on a wallet the reader added; "this wallet" on a share link
   const you = $derived(data ? data.you : !!wallet?.yours && !session.shared);
   const yours = $derived(you ? 'your' : 'this wallet’s');
   const checks = $derived<Check[]>(data?.checks ?? []);
   const shown = $derived(data?.size_sol ?? size ?? 1);
   const left = $derived(checks.filter((c) => !c.met));
-  // under a month of trading: the answer has a date (HANDOFF 5 Dec, UI.firstOn)
+  // under a month of trading: the answer has a date
   const young = $derived.by(() => {
     const h = checks.find((c) => c.key === 'history');
     if (!data || !h || h.met || !h.known || h.value == null) return null;

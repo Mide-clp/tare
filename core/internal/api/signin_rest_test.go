@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Product review 3, A1: a visitor's report stops at its CoinGecko allowance,
+// A visitor's report stops at its CoinGecko allowance,
 // says "Sign in to check the other N trades", and signing in does that.
 func TestSignInChecksTheRest(t *testing.T) {
 	old := VisitorMaxCGCalls

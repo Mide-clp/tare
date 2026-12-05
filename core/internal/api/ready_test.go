@@ -42,7 +42,7 @@ func TestReadyEachCheckSaysNeedsAndHas(t *testing.T) {
 			t.Fatalf("%s has %q, want %q", k, c.Has, v)
 		}
 	}
-	// the first check opens the Review (HANDOFF 5 Dec)
+	// the first check opens the Review
 	if cs[0].Href != "#/review" {
 		t.Fatalf("first %+v", cs[0])
 	}

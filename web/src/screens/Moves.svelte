@@ -1,6 +1,5 @@
 <!--
-  Unexpected moves (#/moves; tab=known|all, move=<signature>, reach=review). HANDOFF "Unexpected moves" and the
-  prototype's js/screens/moves.js: things in the wallet that were not trades and may need a look (an approval, a send
+  Unexpected moves (#/moves; tab=known|all, move=<signature>, reach=review): things in the wallet that were not trades and may need a look (an approval, a send
   to a new address, an unknown program, tokens nobody asked for). The verdict, the card with how many need you, the
   dates as a strip with each move pinned to its day (tabs To look at, Known, All), the table and the detail panel.
   Shown on this page only: Tare sends no message about a move anywhere.
@@ -74,7 +73,7 @@
   const kicker = $derived([wallet ? walletName(wallet) : null, data && !reach ? periodRange(shell.period, data.range.from, data.range.to) : dates || null, 'Unexpected moves']);
   const yourWallet = $derived(you ? 'your wallet' : 'this wallet');
 
-  // A link to one move (#/moves?move=…) opens its sheet on the phone once the moves are in (HANDOFF 5 Dec, item 19).
+  // A link to one move (#/moves?move=…) opens its sheet on the phone once the moves are in.
   let linked = false;
   $effect(() => {
     if (linked || !sel) return;

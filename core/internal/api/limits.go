@@ -179,7 +179,7 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 		s.dbFail(w, err)
 		return
 	}
-	// a day starts at midnight in the reader's time zone (HANDOFF 5 Dec, E5): tz is minutes east of UTC
+	// a day starts at midnight in the reader's time zone: tz is minutes east of UTC
 	tz, _ := strconv.Atoi(q.Get("tz"))
 	if tz < -14*60 || tz > 14*60 {
 		tz = 0

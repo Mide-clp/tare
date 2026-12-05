@@ -28,7 +28,7 @@
   const tooSmall = $derived(outOf('too_small'));
   const unchecked = $derived(outOf('call_budget'));
   const notPriced = $derived(Math.max(0, t.left_out - tooSmall - unchecked));
-  // The period's failed transactions, when there are any (HANDOFF, the panel with no trade picked).
+  // The period's failed transactions, when there are any.
   let failedRows = $state<FailedTx[] | null>(null);
   $effect(() => {
     const id = costs.wallet.id, n = t.failed_n ?? 0, q = range;

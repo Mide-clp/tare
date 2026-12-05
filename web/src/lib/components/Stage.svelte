@@ -1,5 +1,5 @@
 <!--
-  Stage (HANDOFF section 4): the card every chart sits in. Padding 12. A segmented switch (sunk track, the selected
+  Stage: the card every chart sits in. Padding 12. A segmented switch (sunk track, the selected
   segment white with a contact shadow; the row fades at its edge on the phone to show it scrolls); the chart well
   340 px, r10, --bg-sunk; tool buttons 32 px r10 at the well's top right (the tooltip carries the key); a hint pill
   above the plot (beside the switch on desk, under it on the phone), never over the ticks, that fades on the first
@@ -12,7 +12,7 @@
 
   Props
     label                 the region's name ("Cost of every trade")
-    tabs: { key, label, n? }[] and tab (bindable); tabs take no help mark (a control in a control; HANDOFF section 4)
+    tabs: { key, label, n? }[] and tab (bindable); tabs take no help mark (a control in a control)
     tools: { key, label, icon or text, keys?, pressed?, disabled?, onclick }[]   (a { sep: true } entry spaces a group;
                           text is a short face in place of a glyph, as "1 d", "7 d", "30 d"; label stays the name)
     hint                  the pill's words ("Click a dot to see that trade")
@@ -152,7 +152,7 @@
   .caption :global(b), .caption :global(.fig) { font-weight: 500; color: var(--fg); }
   @media (prefers-reduced-motion: reduce) { .hint { transition: none; } }
   @media (width < 1024px) {
-    .tab { height: 38px; } /* in a 3 px padded track: 44 px high (HANDOFF 5 Dec, item 19) */
+    .tab { height: 38px; } /* in a 3 px padded track: 44 px high */
     .stage { padding: 8px; }
     .well { height: 40dvh; min-height: 280px; }
     .tools { top: 8px; right: 8px; }

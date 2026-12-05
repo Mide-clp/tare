@@ -1,5 +1,5 @@
 <!--
-  The phone's one menu button in the top bar (HANDOFF 5 Dec, design review 3): "Menu" for a visitor, "You" when signed
+  The phone's one menu button in the top bar: "Menu" for a visitor, "You" when signed
   in. It holds Sign in with a Solana wallet (visitor), Check another wallet, Light or Dark, Account, and for the
   signed-in Your data, Admin (operator) and Sign out. The desk keeps the sidebar's account button.
 -->

@@ -153,7 +153,7 @@ func (s *Server) walletByShare(ctx context.Context, who accounts.Who, code strin
 		return Wallet{}, err
 	}
 	wl.Token, wl.Yours = code, false
-	// The owner chose whether the address shows (product review 5, D2): a
+	// The owner chose whether the address shows: a
 	// link made without it hides the address and the owner's name for it.
 	if !sh.showAddr {
 		wl.Address, wl.Label, wl.Hidden = "", nil, true
@@ -246,7 +246,7 @@ var (
 	VisitorMaxTxs = 1000
 	UserMaxTxs    = 3000
 	// CoinGecko calls one read of a report may spend. The same for visitors
-	// and users (operator decision 4 Dec): a report is never stopped part way
+	// and users: a report is never stopped part way
 	// for a visitor. The pool read cache keeps a 1,000-transaction wallet to
 	// about 2 calls a trade; the key is protected by reports an hour and a day.
 	VisitorMaxCGCalls = 3000
@@ -468,8 +468,7 @@ var RefreshLimits = []accounts.Limit{{Kind: "refresh_hour", N: 6, Window: time.H
 var ShareLimits = []accounts.Limit{{Kind: "share_hour", N: 30, Window: time.Hour}}
 
 // share is POST /api/wallets/{id}/share {"show_address": false}: a share
-// link for a report the caller follows, signed in or not (product review 4,
-// C5). It opens the report read only for 30 days; a signed-in user can take
+// link for a report the caller follows, signed in or not. It opens the report read only for 30 days; a signed-in user can take
 // it back sooner on Account, a visitor cannot. show_address puts the
 // wallet's short address on the link's card.
 func (s *Server) share(w http.ResponseWriter, r *http.Request) {

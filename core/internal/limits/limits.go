@@ -243,7 +243,7 @@ func keyOrder(k string) int {
 
 // readDays adds up what the tokens sold in full made or lost by the day
 // they were sold, in the zone each sale's time carries (the API puts them in
-// the reader's time zone, HANDOFF 5 Dec E5; UTC when it does not), in order: the worst day is the daily loss reading, and a
+// the reader's time zone; UTC when it does not), in order: the worst day is the daily loss reading, and a
 // day that lost past the limit is a break at the sell that took it past.
 func readDays(s Set, r *Reading, closes []Close, trades []Trade, breaks *[]Break) {
 	cs := append([]Close{}, closes...)

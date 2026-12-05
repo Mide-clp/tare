@@ -1,5 +1,5 @@
 <!--
-  Hero (HANDOFF section 4, Start): the brand, the promise line (36/44), the address field (48 px, r16) with its one
+  Hero: the brand, the promise line (36/44), the address field (48 px, r16) with its one
   large primary button, and one line under it: the field's check as you type, the API's own words when it refused,
   or a reassurance. When a new wallet cannot be checked (paused, or today's wallets used up) the field is off, the
   line says why, and the button offers what can be done instead. While a wallet is being read (`reading`, its address) the

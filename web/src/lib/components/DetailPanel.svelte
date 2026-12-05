@@ -1,5 +1,5 @@
 <!--
-  DetailPanel (HANDOFF section 3): whatever is picked, in the platform's Inspector, restyled. Desk (1024 px and up):
+  DetailPanel: whatever is picked, in the platform's Inspector, restyled. Desk (1024 px and up):
   a sticky white card 360 px wide in the page's right column, always there (closable false), its kind line on top.
   Phone: a bottom sheet 56 dvh above the tab bar with a grab handle and a Close control; `open` raises it (a row or a
   dot picked) and it goes down on Close, Escape or a tap outside, up in 240 ms (at once under reduced motion).

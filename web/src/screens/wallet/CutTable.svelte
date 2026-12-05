@@ -1,5 +1,5 @@
 <!--
-  The cut table (PLAN-v3 T2; HANDOFF 4 Dec, redraw item 2, UI.cutTable): one component for every cut. A switch
+  The cut table: one component for every cut. A switch
   picks the cut (How long it was held, Size, Time of day); each row is one bucket of the closed trades with its
   count, result after costs (sign, glyph, SOL; never coloured), win rate, cost share and a small bar from zero.
   A row under `min` trades prints its count and result and says "too few to judge" in place of the rates, so
@@ -12,7 +12,7 @@
   import { zoneName, type Cut } from './data';
 
   let { cuts, min = 10, tz = '', total = 0, whose = 'This wallet’s' }: { cuts: Cut[]; min?: number; tz?: string; total?: number; whose?: string } = $props();
-  /** one line per split (HANDOFF 5 Dec) */
+  /** one line per split */
   const ABOUT: Record<string, string> = { hold: 'From each buy to the sale of the last of it.', size: 'Four bands cut from this wallet’s own buys, so each holds about a quarter of them.', hour: `When each buy was made, in your time zone (${zoneName()}).`, age: 'How old the token was when it was bought, from its first pool Tare knows.', app: 'The trading app each buy paid a fee to. Direct or unknown: no fee to an app Tare knows.' };
 
   let key = $state('hold');

@@ -1,5 +1,5 @@
 /**
- * When a limit lifts, in the reader's own clock (HANDOFF 5 Dec, limits say when): "at 15:00", "at 01:00 tomorrow",
+ * When a limit lifts, in the reader's own clock: "at 15:00", "at 01:00 tomorrow",
  * or "after midnight, your time". Never a count or a limit's number. Wallet allowances run on whole clock hours and
  * whole UTC days; the other limits send retry_after_s.
  */

@@ -1,5 +1,5 @@
 <!--
-  The simple rule in words (PLAN-v3 T5; HANDOFF 4 Dec): the sentence, then the note with the base and the doubt. One
+  The simple rule in words: the sentence, then the note with the base and the doubt. One
   wording for Review's block and You against a simple rule's lede, so the two never say it differently.
 -->
 <script lang="ts">

@@ -1,5 +1,5 @@
 <!--
-  Tare's shell (HANDOFF section 3): the floating sidebar, the top bar, the notice line, the page, and on the phone the
+  Tare's shell: the floating sidebar, the top bar, the notice line, the page, and on the phone the
   tab bar and, on wallet pages, the period switch at the head of the page; the dialogs that belong to no page (sign in, search, the keys sheet, the More sheet, All terms) and
   the toast. Routes come from lib/pages.ts. Keys: / or Cmd K search, ? keys, T light or dark, G then a letter jumps.
 -->
@@ -31,7 +31,7 @@
   ui.showKeys = true; // keys live in tooltips and the keys sheet, never as chips on the page
 
   // Help marks (lib/components/HelpMark, HelpTerm, and the shared parts): the platform InfoTip reads Tare's copy file
-  // (lib/copy), with the words around the sentence from HANDOFF section 4: "More about <label>", "‘pool’ in the
+  // (lib/copy), with the words around the sentence: "More about <label>", "‘pool’ in the
   // glossary", and the link #/guide?term=<word>.
   setGlossary(TERMS.map((t) => ({ term: t.word, def: t.meaning, group: t.group })));
   setHelp(HELP_ENTRIES, {
@@ -54,11 +54,11 @@
   const DEV_PAGES: Record<string, () => Promise<{ default: Component }>> = import.meta.env.DEV ? { kit: () => import('./screens/Kit.svelte') } : {};
 
   void session.refresh().then(() => {
-    // Review is the home (PLAN-v3 T7)
+    // Review is the home
     if (!router.route.id) router.replace('#/review');
   });
 
-  // The old Check a wallet and Your wallet addresses open Review (PLAN-v3 3b, review 5 E6), keeping what they carried
+  // The old Check a wallet and Your wallet addresses open Review, keeping what they carried
   // (?report=…, the wallet and period); Your wallet's own tab and day mean nothing on Review.
   $effect(() => {
     const id = router.route.id;

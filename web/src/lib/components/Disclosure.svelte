@@ -1,5 +1,5 @@
 <!--
-  Disclosure (HANDOFF section 4): detail one click away (method, how sure, proof). A native details element: a 44 px
+  Disclosure: detail one click away (method, how sure, proof). A native details element: a 44 px
   summary, a chevron that turns 90 degrees in 150 ms (at once under reduced motion), a hairline above.
   <Disclosure summary="How sure are these numbers?" open={false}>...</Disclosure>
 -->

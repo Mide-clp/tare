@@ -1,5 +1,5 @@
 <!--
-  CostCard (HANDOFF section 4, was the weigh line): the page's one figure and the cost split, Tare's signature chart.
+  CostCard: the page's one figure and the cost split, Tare's signature chart.
   A card, padding 20. The hero figure 44/52 (36/44 phone) with its unit at 18 muted; the sub line (dollars · percent);
   the legend (10 px swatch r3, the part's words, its value with unit); the split bar 16 px high, r8, the parts in
   --tare, --tare-2, --tare-4 (not sure which: the ramp greyed, no hatching), --tare-3 with 2 px card-coloured gaps,
@@ -7,7 +7,7 @@
   right on desk; on the phone the order is always legend, bar, then the action full width (review finding 14). When
   `subject` changes the parts travel to their new widths and settle (420 ms, the spring); at their place under reduced
   motion.
-  The parts (HANDOFF section 4 and Changes since approval, product review 1 rows 1 to 7; the prototype's UI.cost):
+  The parts (the prototype's UI.cost):
   - One order everywhere, in legend, bar and screen-reader label: price impact, delay, not sure which, then fees and
     tips (an ink part first). Price impact, delay and not sure which make up slippage (cost terms deck, 5 Dec).
   - A part that is zero for the set is not listed.
@@ -54,7 +54,7 @@
   export type CostPart = { key: CostKey | 'ink'; label?: string; value: number | null; unit?: string; d?: number; help?: HelpKey | null };
   /** One line of Fees and tips in the full cost: its name, value and where it was read. */
   export type CostLineIn = { key: string; label: string; value: number; source?: string; help?: HelpKey | null; none?: boolean };
-  /** The parts' names from the term list (PRODUCT-VOICE section 7), in their one order. Fees and tips holds every fee
+  /** The parts' names from the term list, in their one order. Fees and tips holds every fee
    *  of the full cost (decision 4); the pool's own fee stays in the price and its help says so. */
   export const PART_ORDER: CostKey[] = ['impact', 'timing', 'joined', 'fees'];
   const RANK: Record<CostPart['key'], number> = { ink: 0, impact: 1, timing: 2, joined: 3, fees: 4 };
@@ -138,7 +138,7 @@
   // The hero's decimals: given, else by size (lib/format).
   const hd = $derived(d ?? (unit === 'SOL' ? solD(value) : 2));
   const baseName = (p: CostPart) => p.label ?? (p.key === 'ink' ? '' : PART_NAMES[tense][p.key]);
-  /** The part names follow the report's subject (HANDOFF 5 Dec, UI.who): "Price impact" on a shared report
+  /** The part names follow the report's subject: "Price impact" on a shared report
    *  data or a share link, "Your …" on a wallet the person pasted. The help is the same either way. */
   const nameOf = (p: CostPart) => (its ? whose(baseName(p)) : baseName(p));
   /** A part's help: its own key when given; else the term's key (Plan a trade's present tense has its own). */
@@ -173,8 +173,8 @@
       ? `The price may move ${amount} ${w} way while ${w} trade is waiting to land, so the slippage would be that much lower.`
       : `The price moved ${amount} ${w} way while ${w} trade was waiting to land, so the slippage is that much lower.`;
   });
-  // The full cost (HANDOFF section 4, CostCard): Fees and tips line by line under the bar, each its own segment.
-  // a line counted and found to be nothing stays, reading "none found" (HANDOFF, cross-check 3)
+  // The full cost: Fees and tips line by line under the bar, each its own segment.
+  // a line counted and found to be nothing stays, reading "none found"
   const feeLines = $derived((lines ?? []).filter((l) => l.value > 0 || l.none));
   const full = $derived(!!lines && known && !ink && unit === 'SOL');
   // Every figure of the breakdown at the hero's decimals, rounded as one set so they add up to the hero as printed.
@@ -245,7 +245,7 @@
       {:else if value == null}<span class="ring big" role="img" aria-label="Not known yet"></span>
       {:else}<span class="fig-v">{signed ? signedNum(value, hd) : partWords(value, hd)}</span><span class="fig-u">{THIN}{unit}</span>{/if}{#if help && value != null}<span class="hero-help"><HelpMark key={help} label={label} /></span>{/if}
     </span>
-    <!-- the second sum is the sentence under the figure (HANDOFF 5 Dec, cost terms) -->
+    <!-- the second sum is the sentence under the figure -->
     {#if value != null && sumUnder}<p class="total-sum">{sumUnder}</p>{/if}
     {#if sub.length}<p class="sub">{#each sub as s, i (i)}<span>{s}</span>{/each}</p>{/if}
   </div>

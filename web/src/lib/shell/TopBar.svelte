@@ -1,6 +1,6 @@
 <!--
-  Top bar (HANDOFF section 3): the page name (not a heading: the page's one h1 is its verdict, the Lede); the period switch on wallet pages; light or dark; then Sign in (desk; the sidebar holds the account).
-  On the phone (HANDOFF 5 Dec, design review 3): the mark, the page name, the period switch on wallet pages, and one menu button (PhoneMenu).
+  Top bar: the page name (not a heading: the page's one h1 is its verdict, the Lede); the period switch on wallet pages; light or dark; then Sign in (desk; the sidebar holds the account).
+  On the phone: the mark, the page name, the period switch on wallet pages, and one menu button (PhoneMenu).
   No status line: service figures live on Admin only.
 -->
 <script lang="ts">

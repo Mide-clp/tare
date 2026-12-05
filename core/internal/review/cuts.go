@@ -254,7 +254,7 @@ type Finding struct {
 	Compare    string `json:"compare"`  // "5 of 14 made money, against 37 of the other 46."
 }
 
-// cutNoun words a cell as the buys it holds (HANDOFF 5 Dec, Where it went).
+// cutNoun words a cell as the buys it holds.
 func cutNoun(cut, cell, label string) string {
 	switch cut {
 	case "hold":

@@ -1,5 +1,5 @@
 <!--
-  The review's blocks (PLAN-v3 T2, T4, T5; HANDOFF 5 Dec): Where it went (three findings, or why there are none),
+  The review's blocks: Where it went (three findings, or why there are none),
   Against a simple rule, the buys split five ways, and Buys since sold. Moved from Your wallet to Review (T7).
   Props: trips (GET /api/wallets/{id}/trips), you (the "you" form), when (the period in words).
 -->
@@ -20,7 +20,7 @@
   let { trips, you = false, when = '' }: { trips: Trips; you?: boolean; when?: string } = $props();
   const W = $derived(you ? { S: 'You', s: 'you', poss: 'Your', have: 'have' } : { S: 'This wallet', s: 'it', poss: 'Its', have: 'has' });
 
-  // ---- buys since sold (T1, each buy matched to its sale; HANDOFF 5 Dec) ----------------------------------------------------------------------------
+  // ---- buys since sold (T1, each buy matched to its sale) ----------------------------------------------------------------------------
   const TRIP_COLS = [
     { key: 'label', label: 'Token', width: '96px', phoneWidth: '76px' },
     { key: 'opened', label: 'Bought', width: '112px' },
@@ -55,7 +55,7 @@
 {#if trips}
   <section class="card where" aria-label="Where it went">
     <h2 class="where-t">Where it went<HelpMark label="Where it went" kind="figure" /></h2>
-    <!-- the review reaches back up to 180 days; it says the dates it covers (coordinator, 5 Dec) -->
+    <!-- the review reaches back up to 180 days; it says the dates it covers -->
     <p class="muted cover">Buys from {dayMonth(trips.range.from)} to {dayMonth(trips.range.to)}, with their sales.</p>
     {#if trips.where?.length}
       <ul class="where-l">{#each trips.where as f (f.cut + f.cell)}<li><b>{f.lead}</b>{f.sentence.slice(f.lead.length)} <span class="muted">{f.compare}</span></li>{/each}</ul>
@@ -85,7 +85,7 @@
       {/if}
     </section>
   {/if}
-  <!-- T6 sits under the simple rule (HANDOFF 5 Dec) -->
+  <!-- T6 sits under the simple rule -->
   {#if trips.apps && trips.totals.closed}<AppsBlock apps={trips.apps} {you} />{/if}
   <!-- a cut table with every row too few to judge is not shown (review 5, E3) -->
   {#if trips.cuts.some((c) => c.cells.some((x) => !x.too_few))}<CutTable cuts={trips.cuts} min={trips.min_trades} tz={tzWords} total={trips.totals.closed} whose={you ? 'Your' : 'This wallet’s'} />{/if}

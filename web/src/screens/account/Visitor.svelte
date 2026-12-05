@@ -1,5 +1,5 @@
 <!--
-  Account for someone not signed in (HANDOFF section 5, as=visitor and as=shared). A visitor sees what signing in
+  Account for someone not signed in. A visitor sees what signing in
   adds and what this browser keeps for now (GET /api/me: reports, allowances); someone who opened a share link sees
   that the report is read only. Signing in moves the reports this browser made into the account (the API does it).
 -->

@@ -1,5 +1,5 @@
 <!--
-  Account (#/account; HANDOFF section 5): the user's own controls. Three forms by who is asking:
+  Account (#/account): the user's own controls. Three forms by who is asking:
     visitor            not signed in: what signing in adds, what this browser keeps (account/Visitor)
     shared             not signed in and holding a share link (?share= in the address): the report is read only
     new                signed in with no saved wallet: one example row and one field (account/FirstUse)

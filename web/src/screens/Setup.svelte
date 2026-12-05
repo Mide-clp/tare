@@ -1,5 +1,5 @@
 <!--
-  Setup (HANDOFF 5 Dec, live only): the one page a copy started without its CoinGecko key shows, on every address, with
+  Setup: the one page a copy started without its CoinGecko key shows, on every address, with
   no navigation. It lists the CoinGecko API key (needed) and the Solana RPC address (recommended), each with its file in
   the keys folder and its .env name. Tare looks for the key every few seconds (GET /api/status) and the page moves on by
   itself once the key is there. Never a key's value, a plan, a bill or a provider error.

@@ -1,5 +1,5 @@
 <!--
-  Tip (HANDOFF section 4): one sentence on how to pay less, in a --tare-soft box with a lightbulb. Not a tooltip:
+  Tip: one sentence on how to pay less, in a --tare-soft box with a lightbulb. Not a tooltip:
   for hover help use the platform's Tip (import { Tip as Tooltip } from '@platform/ui/components').
   <Tip>Most of it came from size. Splitting your bigger trades would have cost less.</Tip>
 -->

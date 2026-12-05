@@ -1,4 +1,4 @@
-// Command feescan is the T3 working tool (PLAN-v3 T3): over the stored
+// Command feescan is the T3 working tool: over the stored
 // transactions of the reports in a Tare database, it lists every account a
 // trade paid outside the trade (swaps.Derive's payments), with how often,
 // the median amount, the median share of the trade and the outer programs

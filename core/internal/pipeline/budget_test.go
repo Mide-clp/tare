@@ -13,8 +13,8 @@ import (
 	"github.com/mide-clp/tare/internal/secret"
 	"github.com/mide-clp/tare/internal/sources"
 	"github.com/mide-clp/tare/internal/store"
-	"github.com/mide-clp/tare/internal/testdb/synth"
 	"github.com/mide-clp/tare/internal/testdb"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
 // A report that reaches its CoinGecko call cap still finishes: the swaps not

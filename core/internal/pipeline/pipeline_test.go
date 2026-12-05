@@ -13,8 +13,8 @@ import (
 	"github.com/mide-clp/tare/internal/chain"
 	"github.com/mide-clp/tare/internal/secret"
 	"github.com/mide-clp/tare/internal/store"
-	"github.com/mide-clp/tare/internal/testdb/synth"
 	"github.com/mide-clp/tare/internal/testdb"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
 // NewSynthetic builds an engine on the synthetic world served over HTTP.

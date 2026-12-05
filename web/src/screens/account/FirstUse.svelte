@@ -1,5 +1,5 @@
 <!--
-  Account for a new user (HANDOFF section 5, as=new): signed in, nothing saved yet. One field to save the first
+  Account for a new user: signed in, nothing saved yet. One field to save the first
   wallet.
 -->
 <script lang="ts">

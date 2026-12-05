@@ -46,7 +46,7 @@ type reviewed struct {
 // reviewOf works out a wallet's review over rg (widened back to the dates
 // the review read, unless narrow), with the hour split in loc.
 func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool, loc *time.Location) (reviewed, error) {
-	// The review reaches back past the report (up to 180 days, coordinator
+	// The review reaches back past the report (up to 180 days
 	// 5 Dec): pairing a buy with its sale needs no price. A narrower period
 	// asked for (day, week) is kept as asked.
 	if !narrow {
@@ -163,7 +163,7 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	}
 	rg, b, cuts := v.rg, v.b, v.cuts
 	// T6: each app's fee against Jupiter's published rate; the review still answers without it
-	// over What it cost's own dates and trades (HANDOFF 5 Dec, T6), so the two pages give the same counts
+	// over What it cost's own dates and trades, so the two pages give the same counts
 	crg := rangeOf(r, wl)
 	var inCost []SwapRow
 	for _, x := range v.rows {

@@ -1,5 +1,5 @@
 <!--
-  Your limits (#/limits?limit=<key>, H6; the prototype's js/screens/limits.js, HANDOFF 5 Dec). Four limits a person sets
+  Your limits (#/limits?limit=<key>, H6). Four limits a person sets
   for a wallet: Largest trade, Share of a pool, Daily loss and Price impact limit. The lede counts the trades over the
   report's dates that went over them; the card has one row per limit (what it guards, how far the wallet's own trades
   reached, with the dates, and minus and plus); changes wait for Save changes, Undo walks them back. The detail panel
@@ -52,7 +52,7 @@
     return () => ac.abort();
   });
   const view = $derived<'none' | 'loading' | 'error' | 'ready'>(session.loaded && !wallet ? 'none' : err ? 'error' : !data ? 'loading' : 'ready');
-  // "you" on a wallet the reader added; "this wallet" on a share link (PRODUCT-VOICE)
+  // "you" on a wallet the reader added; "this wallet" on a share link
   const you = $derived(!!wallet?.yours && !session.shared);
   const your = $derived(you ? 'your' : 'its');
   const dates = $derived(data ? `from ${dayMonth(data.range.from)} to ${dayMonth(data.range.to)}` : '');

@@ -1,5 +1,5 @@
 <!--
-  Page: the order every screen keeps (HANDOFF section 1): the verdict (lede), the top card (one figure, the split,
+  Page: the order every screen keeps: the verdict (lede), the top card (one figure, the split,
   one action), then the stage and the table on the left with the detail panel at the right (desk), or one column with
   the panel as a bottom sheet (phone). Max 1200 px wide, gutter 32 (16 on the phone), 20 px between cards.
   <Page>

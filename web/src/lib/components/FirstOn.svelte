@@ -1,5 +1,5 @@
 <!--
-  FirstOn (HANDOFF 5 Dec, UI.firstOn): a page with no answer yet says when its first answer comes, as a product would.
+  FirstOn: a page with no answer yet says when its first answer comes, as a product would.
   One card: a calendar glyph, "First results <when>", one sentence on what it waits for, an optional bar (so far, of
   what is needed, in words), and one way to carry on meanwhile (children).
   Props: when ("at 16:20 today", "on 28 December"), why, what (an optional line above), soFar ([n, of, words]).

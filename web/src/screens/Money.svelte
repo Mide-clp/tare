@@ -1,6 +1,5 @@
 <!--
-  Profit and loss (#/money; tab=run or a cut key; buy=its first signature). The Review's answer, gone into (HANDOFF
-  4 Dec rows and the prototype's js/screens/money.js, operator decision 5 Dec): the same sentence and card as Review,
+  Profit and loss (#/money; tab=run or a cut key; buy=its first signature). The Review's answer, gone into: the same sentence and card as Review,
   from the same source (GET /api/wallets/{id}/trips, reviewOf on the server); the running total buy by buy with its
   deepest fall shaded, or the buys split one way; the detail panel (one buy, one group, or how steady the whole is
   and its deepest fall); and every buy since sold, newest sale first.
@@ -43,7 +42,7 @@
   let failed = $state(false);
   let reload = $state(0);
   $effect(() => {
-    // every buy Tare read (up to 180 days), named in the kicker and sentence; no period switch here (HANDOFF 5 Dec)
+    // every buy Tare read (up to 180 days), named in the kicker and sentence; no period switch here
     const w = wallet, q = '';
     void reload;
     trips = null; failed = false;

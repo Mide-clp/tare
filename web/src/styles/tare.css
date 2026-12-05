@@ -22,7 +22,7 @@ body { overflow: hidden; font-family: var(--font-sans); }
 html.theme-fade, html.theme-fade * { transition: background-color var(--motion-theme) linear, color var(--motion-theme) linear, border-color var(--motion-theme) linear, fill var(--motion-theme) linear, stroke var(--motion-theme) linear !important; }
 ::selection { background: var(--tare-soft); color: var(--fg); }
 :where(button, a, [role="button"], [tabindex], input, select, textarea, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; box-shadow: none; border-radius: var(--radius-xs); }
-/* Keys are learned from tooltips and the keys sheet, never from chips on the page (HANDOFF section 1). */
+/* Keys are learned from tooltips and the keys sheet, never from chips on the page. */
 .page kbd, .card kbd { display: none; }
 
 .mono { font-family: var(--font-mono); font-size: 0.92em; line-height: inherit; white-space: nowrap; }
@@ -130,8 +130,8 @@ html.theme-fade, html.theme-fade * { transition: background-color var(--motion-t
   .tare-dialog .d-buttons .btn-wrap, .tare-dialog .d-buttons .btn { width: 100%; }
 }
 
-/* Night error ground at the same weight as the other soft grounds (HANDOFF 5 Dec, item 20). */
+/* Night error ground at the same weight as the other soft grounds. */
 :root[data-theme="night"] { --bg-danger: oklch(0.300 0.045 27); --bg-danger-subtle: oklch(0.300 0.045 27); }
 
-/* Segments are 44 px high on the phone (HANDOFF 5 Dec, design review 19). */
+/* Segments are 44 px high on the phone. */
 @media (width < 1024px) { .seg { height: 44px; } }

@@ -330,7 +330,7 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	r.TotalBps = r.ShortfallBps + r.FeesBps
 	r.TotalLo = r.ShortfallLo + r.FeesBps
 	r.TotalHi = r.ShortfallHi + r.FeesBps
-	// The split by cause (product review 2, N1). Only a trade with fewer
+	// The split by cause. Only a trade with fewer
 	// than 2 trades of about its size nearby keeps its cost as one figure,
 	// not sure which. Otherwise the trades of its size say what price
 	// impact alone costs here:

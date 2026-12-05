@@ -1,6 +1,5 @@
 <!--
-  You against a simple rule (#/rule; buy=its first signature). Review's rule block, gone into (HANDOFF 4 Dec and the
-  prototype's js/screens/rule.js, operator decision 5 Dec): the same sentence as Review (RuleWords), from the same source
+  You against a simple rule (#/rule; buy=its first signature). Review's rule block, gone into: the same sentence as Review (RuleWords), from the same source
   (GET /api/wallets/{id}/trips, reviewOf on the server); the comparison card; the two running totals, this wallet in ink
   and the rule dashed; the panel (one buy, or the rule and how sure it is); and every buy compared, newest first.
 -->
@@ -41,7 +40,7 @@
   let failed = $state(false);
   let reload = $state(0);
   $effect(() => {
-    // every buy Tare read (up to 180 days), named in the kicker and sentence; no period switch here (HANDOFF 5 Dec)
+    // every buy Tare read (up to 180 days), named in the kicker and sentence; no period switch here
     const w = wallet, q = '';
     void reload;
     trips = null; failed = false;

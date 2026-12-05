@@ -1,6 +1,5 @@
 <!--
-  Check a token (#/safety/{symbol or mint}; check=<id>, tab=bad). HANDOFF section 5 and the prototype's
-  js/screens/safety.js: the verdict first (Avoid, Be careful, No problems found; never "safe"), the reasons in plain
+  Check a token (#/safety/{symbol or mint}; check=<id>, tab=bad): the verdict first (Avoid, Be careful, No problems found; never "safe"), the reasons in plain
   words, then the checks as squares grouped by the question a person asks, the table of every check, and the detail
   panel for the picked check (or the token, with the picker, when none is picked).
   Reads GET /api/token-check/{mint} (core/internal/api/tokencheck.go) and, for the picker and to read a symbol in the

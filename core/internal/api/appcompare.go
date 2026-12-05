@@ -9,7 +9,7 @@ import (
 	"github.com/mide-clp/tare/internal/apps"
 )
 
-// AppUse is one trading app's trades in the review (PLAN-v3 T6): how many,
+// AppUse is one trading app's trades in the review: how many,
 // the SOL they moved, what the app took, its rate as measured and as the
 // app publishes it, and what the same trades would have paid in Jupiter's
 // published fee.

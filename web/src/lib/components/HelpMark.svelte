@@ -16,7 +16,7 @@
   the page in view), side ('top' default, 'bottom' where the data sits above the label).
 -->
 <script module lang="ts">
-  /** One mark per term per screen (HANDOFF 5 Dec, design review 9): the first copy on a page holds the term. */
+  /** One mark per term per screen: the first copy on a page holds the term. */
   const holders = new Map<string, symbol>();
 </script>
 

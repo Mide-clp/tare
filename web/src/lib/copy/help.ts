@@ -1,7 +1,6 @@
 /**
- * Help words: the one plain sentence a help mark or dotted word opens, and the glossary word it links to. Ported
- * verbatim from the designer's copy file, docs/design/prototype/js/copy.js (`help`, `patterns`, `values`); where every
- * mark goes is docs/design/HELP.md, the rules docs/design/HANDOFF.md section 4, Help marks. Components never write
+ * Help words: the one plain sentence a help mark or dotted word opens, and the glossary word it links to. The
+ * designer's words, verbatim. Components never write
  * these words: they look a label up here (helpKey) or name a key (typed: a key that is not here is a type error).
  *
  * Keys are the label as the user sees it; the most specific wins: 'screen:kind:Label', then 'screen:Label', then
@@ -13,7 +12,7 @@
  * Tare's own labels sit in the last block, in the designer's words (5 Dec). When copy.js changes, port it again.
  */
 export const HELP = {
-  /* ---- shared: the cost split, wherever it shows (product review 1, wording table rows 1 to 11). The parts, in
+  /* ---- shared: the cost split, wherever it shows. The parts, in
      their order: slippage (price impact, delay, not sure which), then fees and tips; cost terms deck 5 Dec. ---- */
   'Slippage': ['How much more you paid than the market price at the moment you traded. On a sell, how much less you got.', 'slippage'],
   'Price impact': ['Your trade’s own size moved the price. Smaller trades, or bigger pools, have less. The same price impact Jupiter shows before you swap.', 'price impact'],
@@ -31,7 +30,7 @@ export const HELP = {
   'Price impact limit': ['The most price impact you will accept before Tare warns you.', 'limit'],
   'Network fees and tips': ['What you paid Solana, and any tip you added to go through sooner.', 'fees and tips'],
   // The old labels, until every screen prints the new ones.
-  // The pool's fee is not counted per trade yet, so the sentence says where it is (PRODUCT-VOICE, fees and tips).
+  // The pool's fee is not counted per trade yet, so the sentence says where it is.
   'Fees and tips': ['What you paid on top of the price: trading app fees, tips, network fees and failed transactions. Not part of slippage. The pool’s own fee is inside the price, so it is in slippage.', 'fees and tips'],
   'Trading app fees': ['What the trading app took on the trades placed through it, read from the payment to it in the same transaction.', 'trading app fee'],
   'Trading app fee': ['What the trading app took on this trade, read from the payment to it in the same transaction.', 'trading app fee'],

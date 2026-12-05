@@ -1,8 +1,8 @@
 /**
- * The words and figures every screen shares (HANDOFF section 1): percent of the trade instead of bps, how sure as
+ * The words and figures every screen shares: percent of the trade instead of bps, how sure as
  * words, a real minus sign, tabular figures. Keep every user-facing number going through these.
  *
- * Precision by size (PRODUCT-VOICE section 3, product review 1 finding 7): a small number never looks more exact
+ * Precision by size: a small number never looks more exact
  * than a large one beside it, and the same figure has the same decimals everywhere.
  *   SOL      sol(x): no decimals from 1,000; 2 from 1; 3 under 1; "under 0.001 SOL" below that
  *   dollars  usd(x): "$1.2 million" from a million; whole dollars from 100; cents under 100
@@ -62,7 +62,7 @@ export function partWords(x: number | null | undefined, d: number): string {
   if (x !== 0 && Math.abs(x) < 10 ** -d / 2) return `under ${num(10 ** -d, d)}`;
   return num(x, d);
 }
-/** One count of decimals for a list of SOL figures, from its largest (HANDOFF 5 Dec, B1; the prototype's fmt.dec). */
+/** One count of decimals for a list of SOL figures, from its largest (the prototype's fmt.dec). */
 export const listD = (xs: (number | null | undefined)[]): number => solD(Math.max(0, ...xs.map((v) => Math.abs(v ?? 0))));
 /** A SOL figure in such a list: at the list's decimals, "under 0.001 SOL" (or under the smallest it can show). */
 export function solIn(x: number | null | undefined, d: number): string {
@@ -81,7 +81,7 @@ export function usd(x: number | null | undefined, d?: number): string {
 }
 
 /**
- * Parts that add up to a total, as printed (PRODUCT-VOICE section 3): every part at the total's decimals (d, by
+ * Parts that add up to a total, as printed: every part at the total's decimals (d, by
  * default the SOL rule for the total), rounded by largest remainder so the printed parts sum to the printed total; a
  * part too small to show reads "under 0.01" and takes no share of the rounding. total defaults to the parts' sum.
  * Returns each part's words (no unit), the total's words and the decimals used.

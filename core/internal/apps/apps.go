@@ -1,5 +1,5 @@
 // Package apps names the trading app a trade went through, from the fee it
-// paid in the same transaction (PLAN-v3 T3). An account is named only from
+// paid in the same transaction. An account is named only from
 // evidence: at least 20 transactions through the app's own router, at least
 // 90% of them paying this account (core/cmd/feescan; the scan of 5 Dec 2026
 // is in the private notes). A trade that paid no listed account is "direct

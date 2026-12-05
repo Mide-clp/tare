@@ -1,7 +1,7 @@
 <!--
-  Lede (HANDOFF section 4): a page's answer first. A kicker in small muted text (wallet label · period), then the
+  Lede: a page's answer first. A kicker in small muted text (wallet label · period), then the
   verdict in title type (28/36, 600, measure 46 ch; 22/30 on the phone), and an optional meta line right under it at
-  body size, on desk too (HANDOFF 5 Dec, design review 17), that says what it counts or the rule it names. Figures inside the verdict go in <Fig> (or any .n / .fig span) and print in --tare-ink.
+  body size, on desk too, that says what it counts or the rule it names. Figures inside the verdict go in <Fig> (or any.n /.fig span) and print in --tare-ink.
   The sentence comes from the data (a screen composes it from the API's figures); never write a fixed one.
   <Lede kicker={[wallet.label, 'November 2026']} meta="A closed trade is a buy you have since sold.">
     Your {n} trades lost <Fig>{sol(cost)}</Fig> to costs.
@@ -28,7 +28,7 @@
   .lede { margin: 8px 0 20px; }
   .lede-k { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 6px; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); }
   .lede-sep { color: var(--fg-faint); }
-  /* under 600 px: one item a line, no dot, so none is left hanging at a line's end (HANDOFF 5 Dec, kicker on the phone) */
+  /* under 600 px: one item a line, no dot, so none is left hanging at a line's end */
   @media (width < 600px) { .lede-k { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; } .lede-sep { display: none; } }
   .lede-row { display: block; }
   .lede-s { margin: 0; font: 600 var(--text-title)/var(--text-title-lh) var(--font-sans); letter-spacing: var(--tracking-title); max-width: 46ch; text-wrap: balance; }

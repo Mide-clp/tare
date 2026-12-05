@@ -1,5 +1,5 @@
 /**
- * One toast at a time (HANDOFF section 6): a plain sentence after an action finishes, 2.6 s, fade and an 8 px rise.
+ * One toast at a time: a plain sentence after an action finishes, 2.6 s, fade and an 8 px rise.
  * The platform has no toast yet, so Tare keeps this small one. toast('Signed out.') from anywhere.
  */
 class ToastState {

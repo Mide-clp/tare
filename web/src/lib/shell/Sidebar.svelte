@@ -1,5 +1,5 @@
 <!--
-  Sidebar (desk, 1024 px and up; HANDOFF section 3): a floating card 12 px in from the window, radius 20, the raised
+  Sidebar (desk, 1024 px and up): a floating card 12 px in from the window, radius 20, the raised
   shadow. Brand; the wallet switcher (the report wallet pages show, and its trades); search, which opens the command
   bar; the places from the page config; More, which expands in place and is open while the current page is inside
   it; Admin for the operator; the foot with the CoinGecko attribution and the account button.
@@ -16,7 +16,7 @@
 
   const main = navPages().filter((p) => p.place === 'main');
   const more = navPages().filter((p) => p.place === 'more');
-  // How it works opens two parts under it in the rail: The Guide and Account (Where the data comes from is in More, HANDOFF 5 Dec)
+  // How it works opens two parts under it in the rail: The Guide and Account
   const parts = navPages().filter((p) => p.under === 'guide' && p.place === 'none');
   const adminPage = navPages().find((p) => p.place === 'admin');
   const cur = $derived(router.route.id);

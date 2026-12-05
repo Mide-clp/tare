@@ -561,7 +561,7 @@ func (s *Server) costs(w http.ResponseWriter, r *http.Request) {
 	case "venue":
 		groups = groupBy(rows, venueOf)
 	case "hour":
-		// in the reader's time zone (HANDOFF 5 Dec, E5): tz is minutes east of UTC, as the browser knows it
+		// in the reader's time zone: tz is minutes east of UTC, as the browser knows it
 		tz, _ := strconv.Atoi(r.URL.Query().Get("tz"))
 		if tz < -14*60 || tz > 14*60 {
 			tz = 0
@@ -665,8 +665,7 @@ func routeWords(l string) string {
 	return exchangeWords(venue) + " · through " + router
 }
 
-// UnknownExchange names an exchange whose program is not in Tare's table
-// (product review 5, D5).
+// UnknownExchange names an exchange whose program is not in Tare's table.
 const UnknownExchange = "an exchange Tare does not recognise"
 
 // exchangeWords words the stored "unlabelled venue" for a reader.

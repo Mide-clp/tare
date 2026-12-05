@@ -1,8 +1,8 @@
 <!--
-  Sign in with a Solana wallet (HANDOFF section 3): three numbered steps that settle (Pick a wallet, Sign the
+  Sign in with a Solana wallet: three numbered steps that settle (Pick a wallet, Sign the
   message, Signed in), the message printed in full once the API has written it, and "Tare never asks for your key,
   a transaction or a fee." With no wallet in the browser the steps are hidden (none of them can start): the dialog
-  says so and offers to carry on as a visitor (product review 1, States checked). The connect, sign and verify run in the platform's WalletSignIn (its button, its pending,
+  says so and offers to carry on as a visitor. The connect, sign and verify run in the platform's WalletSignIn (its button, its pending,
   cancelled and error lines); this dialog draws the steps around it from the same callbacks.
   POST /api/auth/nonce {address} gives the message; POST /api/auth/verify {address, message, signature (base58)}
   starts the session and answers with /api/me.

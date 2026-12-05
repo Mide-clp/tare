@@ -12,7 +12,7 @@ import (
 
 // EarlyPools matches the review-only buys (read before the report's window,
 // never priced) to the pool they traded in, so the simple rule and the
-// token age reach them too (coordinator, 5 Dec: the 180-day review). It
+// token age reach them too. It
 // costs one CoinGecko call per token, cached, and reads no pool trades.
 // It stops at the first error and tries the rest next time.
 func (e *Engine) EarlyPools(ctx context.Context, id int64) error {

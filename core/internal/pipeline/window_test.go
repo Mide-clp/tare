@@ -41,7 +41,7 @@ func TestCountWords(t *testing.T) {
 }
 
 // A first read cut at max_txs: the report's period starts at the oldest
-// transaction read, not 30 days back (product review 3, A6).
+// transaction read, not 30 days back.
 func TestWindowFromFollowsTheCut(t *testing.T) {
 	e, w := newSynthetic(t)
 	e.Cfg.MaxTxs = 20

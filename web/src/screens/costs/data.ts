@@ -20,7 +20,7 @@ export function rangeQuery(w: Wallet | null, period: Period): string {
   const from = new Date(to.getTime() - (period === 'week' ? 7 : 1) * 86400e3);
   return `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
 }
-/** One phrase per period choice, the same on every screen (PRODUCT-VOICE section 3). */
+/** One phrase per period choice, the same on every screen. */
 export const periodWords = (p: Period) => (p === 'day' ? 'in the last day' : p === 'week' ? 'in the last week' : 'in the last month');
 
 const q = (...parts: string[]) => { const s = parts.filter(Boolean).join('&'); return s ? `?${s}` : ''; };
@@ -55,7 +55,7 @@ export const SURE: Record<Grade, { word: string; tone: 'ok' | 'muted' | 'warning
 };
 export const isGrade = (g: unknown): g is Grade => g === 'A' || g === 'B' || g === 'C';
 
-/** The cost parts in the term list's words (PRODUCT-VOICE section 7), in the order they are listed and drawn. */
+/** The cost parts in the term list's words, in the order they are listed and drawn. */
 export const PART_WORDS = {
   impact: 'Price impact',
   timing: 'Delay',
@@ -72,7 +72,7 @@ export const PART_HELP: Record<keyof typeof PART_WORDS, HelpKey> = {
 };
 
 export const FEE_WORDS: Record<string, string> = { bot: 'Trading app fee', tip: 'Tip', network: 'Network fee', priority: 'Priority fee', front_end: 'Trading app fee' };
-/** The full cost's fee lines in the term list's words (PRODUCT-VOICE section 7), in their order under Fees and tips. */
+/** The full cost's fee lines in the term list's words, in their order under Fees and tips. */
 export const LINE_WORDS: Record<string, string> = { bot: 'Trading app fees', tips: 'Tips', network: 'Network fees', failed: 'Failed transactions' };
 export const FEE_LINES = ['bot', 'tips', 'network', 'failed'] as const;
 export const PRICE_SOURCE = "Compared with other people's trades in the same pool at the same moment.";
@@ -97,10 +97,10 @@ export const unescape = (v: string) => v.replace(/&(amp|lt|gt|quot|#39);/g, (m) 
 export const sideWord = (x: { side: string }) => (x.side === 'buy' ? 'Buy' : 'Sell');
 /** The By exchange group key, as the API names it (its key for no exchange is "Unknown venue"; groupLabel words it). */
 export const venueOf = (x: Swap) => x.venue || 'Unknown venue';
-/** the hour a trade landed, in the reader's own time zone (HANDOFF 5 Dec, E5), as the API's hour groups key it */
+/** the hour a trade landed, in the reader's own time zone, as the API's hour groups key it */
 export const hourOf = (x: Swap) => `${String(new Date(x.at).getHours()).padStart(2, '0')}:00`;
 export const exchangeOf = (x: Swap) => x.route_label || x.venue || 'Exchange not known';
-/** T3 (HANDOFF 5 Dec, redraw item 5): the trading app a trade paid a fee to, or "Direct or unknown". */
+/** T3: the trading app a trade paid a fee to, or "Direct or unknown". */
 export const DIRECT = 'Direct or unknown';
 export const DIRECT_HOVER = 'Tare found no fee to a trading app it knows. The trade went straight to the pool, or through an app Tare does not recognise.';
 export const appOf = (x: Swap) => x.app || DIRECT;

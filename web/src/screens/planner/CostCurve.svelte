@@ -63,7 +63,7 @@
   // the size line's x, which the limits lane needs before the plot's top is known
   const hx = (v: number) => mx.l + ((Math.log(v) - lx0) / (lx1 - lx0)) * Math.max(10, w - mx.l - mx.r);
 
-  // ---- the limits lane (HANDOFF 5 Dec, prototype planner.js drawCurve): each limit a quiet line down to the beam,
+  // ---- the limits lane: each limit a quiet line down to the beam,
   // its words in a pill in a lane over the plot, so nothing drawn in the plot runs into them. Limits whose lines stand
   // close share one pill; a pill that would touch another drops to a second row.
   const lane = $derived.by(() => {
@@ -131,7 +131,7 @@
   const splitW = $derived(tw(splitText));
   const wx = $derived(Math.min(Math.max(pX - ww / 2, 4), w - ww - 4));
 
-  // The line traces once per session per token (HANDOFF 6, Trace).
+  // The line traces once per session per token.
   let traced = $state(true);
   const traceKey = $derived(`tare.trace.planner.${bands.length}.${bands[0]?.size_sol}`);
   $effect(() => {

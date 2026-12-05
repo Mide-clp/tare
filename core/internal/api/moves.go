@@ -68,7 +68,7 @@ type dayCount struct {
 	N   int    `json:"n"`
 }
 
-// The kinds' names on the page (PRODUCT-VOICE: Unexpected moves, never alerts).
+// The kinds' names on the page.
 var moveTitles = map[moves.Kind]string{
 	moves.Approval:       "Open permission",
 	moves.NewAddress:     "Sent to a new address",
@@ -300,8 +300,7 @@ func (s *Server) markMove(w http.ResponseWriter, r *http.Request) {
 }
 
 // moveWords says one move in plain words. you: the caller's own wallet
-// ("you", "your"); otherwise "this wallet" (PRODUCT-VOICE, You or this
-// wallet).
+// ("you", "your"); otherwise "this wallet".
 func moveWords(m moves.Move, syms map[string]string, you bool, readFrom time.Time) moveRow {
 	row := moveRow{Signature: m.Signature, At: m.At, Kind: string(m.Kind), Title: moveTitles[m.Kind], Action: m.Action}
 	subj, poss := "This wallet", "its"

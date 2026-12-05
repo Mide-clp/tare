@@ -23,8 +23,8 @@ import (
 // The share card (F19): a report's full cost as an image, Wide 1200 x 630
 // (posts and link previews) or Square 1080 x 1080, drawn here by the
 // platform's sharecard in Tare's paper theme. A card is read by people
-// other than the wallet's owner, so it says "this wallet", never "you"
-// (PRODUCT-VOICE). Only a finished report gets one (product review 4, C3),
+// other than the wallet's owner, so it says "this wallet", never "you".
+// Only a finished report gets one,
 // and only when its full cost is at least CardFloorSOL (C8).
 
 // CardFloorSOL is the smallest full cost worth a card (C8).
@@ -105,7 +105,7 @@ func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link str
 		return cardView{}, &refusal{"not_checked", fmt.Sprintf("%s in this report are not checked yet, so a card would show only part of the picture. The card can be made once every trade is checked.",
 			plural(wl.SwapsUnchecked, "trade"))}, nil
 	}
-	// The card carries the review (PLAN-v3 redraw 6, HANDOFF 5 Dec): what this
+	// The card carries the review: what this
 	// wallet made or lost on the buys it has since sold, the split whose two
 	// numbers make it, and where it went. Its subject is always this wallet,
 	// and it never carries an address.

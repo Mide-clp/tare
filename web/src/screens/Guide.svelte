@@ -1,10 +1,10 @@
 <!--
-  How it works (#/guide), HANDOFF sections 1, 4, 6 and 7 and "Changes since approval"; prototype js/screens/guide.js,
+  How it works (#/guide); prototype js/screens/guide.js,
   js/guide-model.js and css/guide.css; words in docs/GUIDE.md; frames FR30 to FR34.
   Tare as a user meets it: seven parts named from the user's side, placed one at a time on an empty sheet, then one
   real trade from the report in view travels through them. The drawing is plain SVG (guide/render.ts) of the model in
   guide/model.ts, posed by t, the place in the journey. Play, scrub, step and reduced motion all move t.
-  The slim Guide (HANDOFF, 5 Dec): the trade ends signed in your own wallet, at the stamp beside it.
+  The slim Guide: the trade ends signed in your own wallet, at the stamp beside it.
   Under the drawing, one line: "Tare only reads. Every trade is signed by you, in your own wallet.", the CoinGecko
   attribution, and All terms (the glossary dialog).
   Reads GET /api/guide/live?wallet= (swaps, swaps_priced, swaps_left_out, share_grade_a, txs_read, window, label),

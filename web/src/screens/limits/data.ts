@@ -56,7 +56,7 @@ export function capWords(v: number, unit: 'SOL' | '%'): string {
   const d = Math.abs(v - Math.round(v)) < 1e-9 ? 0 : Math.abs(v * 10 - Math.round(v * 10)) < 1e-9 ? 1 : 2;
   return unit === '%' ? `${num(v, d)}%` : `${num(v, d)} SOL`;
 }
-/** A figure weighed against a limit: SOL at the size rule, a percent with one decimal (PRODUCT-VOICE, limits). */
+/** A figure weighed against a limit: SOL at the size rule, a percent with one decimal. */
 export function valWords(v: number | null, unit: 'SOL' | '%'): string {
   if (v == null) return 'not known';
   if (unit === '%') return v > 0 && v < 0.05 ? 'under 0.1%' : `${num(v, 1)}%`;

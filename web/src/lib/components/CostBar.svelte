@@ -1,5 +1,5 @@
 <!--
-  CostBar (HANDOFF section 4): the small cost split for table rows and the detail panel. 8 px high, r4, on a
+  CostBar: the small cost split for table rows and the detail panel. 8 px high, r4, on a
   --bg-sunk track. Values are bps from the API (impact, timing, fees); `max` is the bps the full track stands for,
   shared by every bar in one list so they compare. A total past max ends in a small chevron. The screen reader hears
   the parts in the term list's words and order, at precision by size (lib/format): "Trading cost: price impact 1.1%,

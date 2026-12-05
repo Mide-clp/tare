@@ -1,6 +1,6 @@
 <!-- copy-lint-ignore-file: operator-only page; "endpoint" and "this month" are the CoinGecko plan's own terms the operator reads on CoinGecko's dashboard -->
 <!--
-  Admin (#/admin?tab=calls&pick=), operator only; HANDOFF sections 3 and 5; prototype js/screens/admin.js; frame FR28.
+  Admin (#/admin?tab=calls&pick=), operator only; prototype js/screens/admin.js; frame FR28.
   Is the service healthy, how much of the CoinGecko plan is used, who used it today, and one switch that pauses new
   reads for everyone. Credits, the node and the version live here and nowhere else. Users are never shown by address.
   Reads GET /api/admin/service and GET /api/admin/usage; writes POST /api/admin/stop, /api/admin/resume and

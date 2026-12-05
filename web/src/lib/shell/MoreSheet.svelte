@@ -1,5 +1,5 @@
 <!--
-  The phone's More sheet, opened by the fifth tab (HANDOFF 5 Dec, Shell): How it works, then the More pages, then the
+  The phone's More sheet, opened by the fifth tab: How it works, then the More pages, then the
   wallet switch. Check another wallet, Account and Light or Dark are in the top bar's menu. A bottom sheet on Bits Dialog (radius 20 at the top, a grab
   handle), up in 240 ms, at once under reduced motion. It is sized to show everything; on a short screen the list
   scrolls and fades out at the cut, so the cut reads as more. Escape or a tap outside closes it; focus returns to More.
@@ -13,7 +13,7 @@
   import { session } from '../session.svelte';
   import { router } from '../router.svelte';
 
-  // How it works first (a place on the rail), then the More pages; the operator's Admin last (HANDOFF 5 Dec, Shell)
+  // How it works first (a place on the rail), then the More pages; the operator's Admin last
   const listed = $derived([...sheetPages(), ...navPages().filter((p) => p.place === 'admin' && session.isAdmin)]);
   const close = () => (shell.more = false);
 

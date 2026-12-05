@@ -1,6 +1,6 @@
 package apps
 
-// Rate is an app's own published fee on a swap (PLAN-v3 T6), with the page
+// Rate is an app's own published fee on a swap, with the page
 // it was read from and the day it was read. Assumed says the rate is not
 // stated plainly for this case on that page and Tare takes it as given;
 // Note says what was assumed, in plain words.

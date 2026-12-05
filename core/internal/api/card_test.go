@@ -177,7 +177,7 @@ func TestShareCardAndLink(t *testing.T) {
 	}
 }
 
-// No card while the report is still being read (product review 4, C3).
+// No card while the report is still being read.
 func TestShareCardRefusedWhileReading(t *testing.T) {
 	e := setup(t)
 	v := e.person(t)

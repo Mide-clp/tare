@@ -51,7 +51,7 @@
     return () => ac.abort();
   });
   const view = $derived<'loading' | 'error' | 'empty' | 'ready'>(err ? 'error' : !list ? 'loading' : !list.tokens.length ? 'empty' : 'ready');
-  // "you" on a wallet the reader added; "this wallet" on a share link (PRODUCT-VOICE)
+  // "you" on a wallet the reader added; "this wallet" on a share link
   const you = $derived(!!wallet?.yours && !session.shared);
   const your = $derived(you ? 'your' : 'its');
 

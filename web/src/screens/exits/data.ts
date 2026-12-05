@@ -35,7 +35,7 @@ export const times = (v: number, d = 2) => `${num(v, d).replace(/\.?0+$/, '')}×
 export const share = (v: number) => `${num(v, Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1)}%`;
 /** What a step sells, in words: "25% of what you bought" or "enough to take your stake back". */
 export const sellWords = (s: Step, you = true) => (s.sell === 'stake' ? `enough to take ${you ? 'your' : 'its'} stake back` : `${share(s.share_pct ?? 0)} of what ${you ? 'you' : 'it'} bought`);
-/** A token price far below 1 SOL: 4 significant figures (PRODUCT-VOICE, precision by size). */
+/** A token price far below 1 SOL: 4 significant figures. */
 export function priceSol(x: number | null | undefined): string {
   if (x == null || !Number.isFinite(x) || x <= 0) return '';
   if (x >= 1) return `${num(x, x >= 1000 ? 0 : 2)} SOL`;

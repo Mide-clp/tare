@@ -1,7 +1,6 @@
 <!--
-  Phone tab bar (under 1024 px; HANDOFF section 3, redraw item 7): the five places (Review, Cost, Trades, Plan, How it
-  works; pages.ts tabPages). A page outside the five lights the tab it belongs to. The fifth tab is More (HANDOFF 5 Dec,
-  Shell): a sheet with How it works and the More pages (MoreSheet), lit while one of them shows. The current tab's
+  Phone tab bar (under 1024 px): the five places (Review, Cost, Trades, Plan, How it
+  works; pages.ts tabPages). A page outside the five lights the tab it belongs to. The fifth tab is More: a sheet with How it works and the More pages (MoreSheet), lit while one of them shows. The current tab's
   glyph is berry. Each tab is the full height of the bar (64 px).
 -->
 <script lang="ts">

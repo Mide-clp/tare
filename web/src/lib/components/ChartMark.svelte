@@ -3,7 +3,7 @@
   button. It sits over the chart beside those words, in the chart's own pixel space: put it next to the <svg>, inside
   the positioned box the chart measures (the bind:clientWidth div), and give it the same x, y and anchor as the
   <text>. It measures the words (the .chart text style) and goes after them, or before them with before (a title that
-  ends at the chart's right edge, HANDOFF section 4). An axis title at the foot of the chart passes side="bottom", so
+  ends at the chart's right edge). An axis title at the foot of the chart passes side="bottom", so
   the tip opens below the chart, not over it.
   <text class="ax-unit" x={box.x - 10} y={box.y - 10} text-anchor="end">Cost</text>
   ...</svg><ChartMark label="Cost" x={box.x - 10} y={box.y - 10} />

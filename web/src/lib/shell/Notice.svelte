@@ -1,5 +1,5 @@
 <!--
-  Notice (HANDOFF section 3): the platform Banner as one card line above the page, never a bar. At most one of:
+  Notice: the platform Banner as one card line above the page, never a bar. At most one of:
   Tare's server not answering (GET /api/status failed, with Try again), a share link whose report did not open
   (turned off by its owner, with Check a wallet), the operator's pause for everyone, or a limit on new wallets
   reached (one neutral line: never the limit or the count). Reads GET /api/status and GET /api/me.

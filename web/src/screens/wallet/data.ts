@@ -150,7 +150,7 @@ export function ticks(lo: number, hi: number, n = 5): { lo: number; hi: number; 
   return { lo: a, hi: b, step, list };
 }
 
-/** Marks that ink in once per screen per session (HANDOFF 6: Ink-in and Trace). */
+/** Marks that ink in once per screen per session. */
 const seen = new Set<string>();
 export function firstView(key: string): boolean {
   if (seen.has(key)) return false;

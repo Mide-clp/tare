@@ -1,9 +1,9 @@
 <!--
-  StateChip (HANDOFF section 4): a 22 px pill with a 12 px glyph and a sentence-case word on a soft ground, so a
+  StateChip: a 22 px pill with a 12 px glyph and a sentence-case word on a soft ground, so a
   state is never colour alone. The platform Chip (radius.chip, control.xs, the state grounds from tokens) with Tare's
   glyph in front. Tones: ok, warning, danger, muted. The glyph defaults per tone; pass icon to name it.
-  Help (HANDOFF section 4): the chip reads its own word and, when lib/copy/help.ts has a sentence for it (kind badge,
-  on the page in view: Very sure, Rough, Answering...), the word opens it on hover and focus (a plain face, no dotted underline: HANDOFF 5 Dec), so
+  Help: the chip reads its own word and, when lib/copy/help.ts has a sentence for it (kind badge,
+  on the page in view: Very sure, Rough, Answering...), the word opens it on hover and focus, so
   the chip keeps its shape, colour and glyph and every page gets the meaning of its status words. Pass help to name
   another key, or help={null} for none. Inside a Table's cells the word stays plain (a row is one tab stop and the
   column head explains it), and so it does inside a button or a link (a control in a control).
@@ -53,6 +53,6 @@
   .state { display: inline-flex; vertical-align: middle; }
   .state :global([data-component="Chip"]) { gap: 4px; padding: 0 8px 0 6px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .state[data-tone="muted"] :global([data-component="Chip"]) { background: var(--bg-sunk); color: var(--fg-muted); }
-  /* a plain face: no dotted word; it still explains itself on hover and focus (HANDOFF 5 Dec, design review 9) */
+  /* a plain face: no dotted word; it still explains itself on hover and focus */
   .state :global(.infotip .word) { text-decoration: none; cursor: help; }
 </style>

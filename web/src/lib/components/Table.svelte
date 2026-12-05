@@ -1,5 +1,5 @@
 <!--
-  Table (HANDOFF section 4): a card with a title (16/22) and a meta line, then the table: sortable heads, the head row
+  Table: a card with a title (16/22) and a meta line, then the table: sortable heads, the head row
   on --bg-sunk, 36 px, 13 px muted; rows 44 px (52 on the phone) with 1 px rules; the picked row under --layer-cursor
   with a 3 px berry edge that glides 80 ms (jumps under reduced motion and on key repeat); a foot line, with "Data by
   CoinGecko API" when its figures come from CoinGecko.
@@ -7,11 +7,11 @@
   The picked row is `selected` (a row key, bindable), so a pick made elsewhere (a chart dot, ?swap= in the address,
   the page's own keys) moves the cursor here, and a pick made here reaches the page through onselect.
   Keys, with the table focused (one tab stop): J or Down, K or Up move the cursor and call onselect(row, 'key');
-  Enter calls onopen; Space calls onselect. A click picks (onselect(row, 'pointer')); a double click also opens, as a shortcut no screen names (HANDOFF 5 Dec, item 19).
+  Enter calls onopen; Space calls onselect. A click picks (onselect(row, 'pointer')); a double click also opens, as a shortcut no screen names.
   A row picked with these keys is scrolled into view when off screen; so is a page's pick when `jump` is set (the page's
   own keys made it), which also jumps instead of gliding. A pick made on a chart never scrolls the page.
 
-  Help (HANDOFF section 4, Help marks): each head's label is a dotted word that opens its sentence from
+  Help: each head's label is a dotted word that opens its sentence from
   lib/copy/help.ts (looked up by label, kind column, on the page in view; a column's `help` names another key, null
   none), so a head costs no width. A sortable head with a sentence keeps its arrows in a small sort button after the
   dotted label ("Sort by <label>"); one without keeps the whole label as the sort button. The title gets a mark (?).
@@ -234,7 +234,7 @@
   @media (width < 1024px) {
     .head { padding: 0 16px; }
     th { width: var(--pw); white-space: normal; line-height: var(--text-small-lh); padding-block: 6px; }
-    /* On the phone no cell clips (HANDOFF 5 Dec, design review 4): a text cell wraps and the row grows to fit.
+    /* On the phone no cell clips: a text cell wraps and the row grows to fit.
        Figures stay on one line. */
     td { padding-block: 8px; }
     td:not(.num) { white-space: normal; }

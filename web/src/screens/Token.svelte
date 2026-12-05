@@ -1,6 +1,5 @@
 <!--
-  One token (#/token/{symbol or mint}; swap=<signature>, range=1|7|30). HANDOFF section 5 and the prototype's
-  js/screens/token.js: one verdict (what your trades of the token cost, and how its market price moved over them),
+  One token (#/token/{symbol or mint}; swap=<signature>, range=1|7|30): one verdict (what your trades of the token cost, and how its market price moved over them),
   the cost card with its split and "Plan your next X trade", the stage (your trades at the price each got, one tab
   per token), the table of the token's trades and the detail panel.
   Reads GET /api/wallets/{id}/summary (pnl_by_token: the symbol to mint, and the tabs), GET /api/wallets/{id}/tokens/
@@ -90,7 +89,7 @@
   const sym = $derived(tok ? symOf(tok) : row ? symOf(row) : arg && !looksLikeMint(arg) ? arg : 'this token');
   const when = $derived(whenWords(sum?.range ?? null));
   const wallet = $derived(session.wallet);
-  // "you" for a wallet the person pasted or saved; "this wallet" on a share link (UI.who, HANDOFF item 7)
+  // "you" for a wallet the person pasted or saved; "this wallet" on a share link
   const you = $derived(!!wallet?.yours && !session.shared);
   /** "Your trades" on your own wallet, "This wallet’s trades" on any other (UI.who) */
   const yw = (x: string) => (you ? x : x.replace(/^Your /, 'This wallet’s ').replace(/\byour\b/g, 'its'));
@@ -110,7 +109,7 @@
     return span < 0.9 * 864e5 ? 1 : span < 6.5 * 864e5 ? 7 : 30;
   });
   const sel = $derived(swaps.find((s) => s.signature === picked) ?? null);
-  // A link to one trade (#/token/X?swap=…) opens its sheet on the phone once the trades are in (HANDOFF 5 Dec, item 19).
+  // A link to one trade (#/token/X?swap=…) opens its sheet on the phone once the trades are in.
   let linked = false;
   $effect(() => {
     if (linked || !sel) return;
@@ -229,7 +228,7 @@
 
   {#snippet top()}
     {#if view === 'empty'}
-      <!-- nothing traded in the period: no figure and no chart, one action (product review 10) -->
+      <!-- nothing traded in the period: no figure and no chart, one action -->
       <section class="card card-pad none-card" aria-label="What to do next">
         {#if shell.period !== 'month'}<p>The last month may have {sym} trades to show.</p><Button variant="primary" onclick={() => (shell.period = 'month')}>See the last month</Button>
         {:else}<p>Pick another token, or see what this wallet made on the buys it has since sold.</p><Button variant="primary" glyph="arrow-right" href="#/review">See the review</Button>{/if}
