@@ -625,7 +625,7 @@ func marketChecks(mint string, pools []cg.Pool, now time.Time, dex func(string) 
 
 	// the price and the trading of its busiest pool
 	if busiest == nil {
-		why := "None of its pools prices it against another token, so its price moves cannot be read."
+		why := "None of its pools prices it against another token, so Tare cannot read how its price changed."
 		fall.Result, fall.Says, fall.Found = NotKnown, why, why
 		burst.Result, burst.Says, burst.Found = NotKnown, why, why
 		trd.Result, trd.Says, trd.Found = NotKnown, why, why
