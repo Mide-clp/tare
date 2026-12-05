@@ -191,7 +191,9 @@
       fees: feeLines.map((l, i) => ({ l, w: r.parts[price.length + i] })),
       priceSum: ps ?? partWords(priceSum, hd), feeSum: fs ?? partWords(feeSum, hd), hasPrice: priceSum > 0, hasFees: feeSum > 0,
       partsLine: price.length > 1 && ps != null ? `${shownP.join(' + ')} = ${ps}${THIN}${unit}` : null,
-      totalLine: priceSum > 0 && feeSum > 0 && ps != null && fs != null ? `Slippage ${ps} + fees and tips ${fs} = ${sumShown([ps, fs])}${THIN}${unit}` : null,
+      // the fees as their heading shows them: a line read "under 0.01" cannot be added, the group's figure can
+      totalLine: priceSum > 0 && feeSum > 0 && ps != null && sumShown([ps, fs ?? partWords(feeSum, hd)]) != null
+        ? `Slippage ${ps} + fees and tips ${fs ?? partWords(feeSum, hd)} = ${sumShown([ps, fs ?? partWords(feeSum, hd)])}${THIN}${unit}` : null,
     };
   });
   // The same two sums for the legend form (Trades, Plan a trade): price parts, then fees.
