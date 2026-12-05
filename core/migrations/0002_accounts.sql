@@ -1,4 +1,4 @@
--- Many users (PRODUCT-PRINCIPLES.md): owners, sessions, follows, shares,
+-- Many users: owners, sessions, follows, shares,
 -- allowances, per-report call counts, and the queue that bounds each read.
 
 -- A user is a wallet that signed in. Only the address is kept.

@@ -1,7 +1,5 @@
 /**
- * The glossary: every word Tare uses in its own sense, in four groups, verbatim from the designer's copy file
- * (docs/design/prototype/js/copy.js, `words`; the same as docs/GUIDE.md, All terms). Change a meaning there first, then
- * here. A word's key is its slug ("fees and tips" is fees-and-tips): help sentences name the word (help.ts), and
+ * The glossary: every word Tare uses in its own sense, in four groups, in the designer's words. A word's key is its slug ("fees and tips" is fees-and-tips): help sentences name the word (help.ts), and
  * `#/guide?term=<word or slug>` or `shell.terms = '<word or slug>'` opens All terms at it from any page.
  */
 export const WORDS = {

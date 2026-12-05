@@ -1,4 +1,4 @@
-/* Tare's own rules, ported from the approved prototype (docs/design/prototype/css/app.css, rev 4): the frame, a page,
+/* Tare's own rules: the frame, a page,
    cards, figures, state words, fields and links. Tokens only: every value is a var() over tokens.css or a measure the
    prototype states. Each shared component keeps its own look in its .svelte file; this file holds what many share. */
 

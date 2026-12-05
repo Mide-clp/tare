@@ -237,7 +237,7 @@ func (s *Server) getWallet(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Fair use of the shared keys (PRODUCT-PRINCIPLES.md): new reports per
+// Fair use of the shared keys: new reports per
 // owner and per network address, and how far back each report reads.
 var (
 	VisitorLimits = []accounts.Limit{{Kind: "report_hour", N: 3, Window: time.Hour}, {Kind: "report_day", N: 10, Window: 24 * time.Hour}}
