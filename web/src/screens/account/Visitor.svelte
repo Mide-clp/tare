@@ -36,7 +36,7 @@
         <h2 id="sh-t">This report is read only</h2>
         <p>It shows one wallet's trades, as its owner chose to share them. You can look around freely; nothing you do here changes it.</p>
         <div class="acct-foot">
-          <Button variant="primary" size="lg" glyph="arrow-right" onclick={() => router.go('#/start')}>Check your own wallet</Button>
+          <Button variant="primary" size="lg" glyph="arrow-right" onclick={() => router.go('#/review')}>Check your own wallet</Button>
           <Button variant="neutral" size="lg" onclick={() => (shell.signIn = true)}>Sign in</Button>
         </div>
       </section>

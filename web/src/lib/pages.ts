@@ -42,25 +42,32 @@ export type PageDef = {
   wallet?: boolean;
   sample?: boolean;
   keys?: string;
+  /** a page outside the five: the place it lights in the rail and tabs */
+  under?: string;
   screen: () => Promise<{ default: Component }>;
 };
 
 export const PAGES: PageDef[] = [
+  // The five places (PLAN-v3 T7; HANDOFF redraw item 7), rail and phone tabs alike, in this order.
+  { id: 'review', name: 'Review', icon: 'lightbulb', place: 'main', tab: 'Review', wallet: true, keys: 'r', screen: () => import('../screens/Review.svelte') },
   { id: 'costs', name: 'What it cost', icon: 'scale', place: 'main', tab: 'Cost', wallet: true, keys: 'c', screen: () => import('../screens/Costs.svelte') },
-  { id: 'wallet', name: 'Your wallet', icon: 'wallet', place: 'main', tab: 'Wallet', wallet: true, keys: 'w', screen: () => import('../screens/Wallet.svelte') },
+  { id: 'token', name: 'Trades', icon: 'chart-line', place: 'main', tab: 'Trades', wallet: true, keys: 'k', screen: () => import('../screens/Token.svelte') },
   { id: 'planner', name: 'Plan a trade', icon: 'ruler', place: 'main', tab: 'Plan', sample: true, keys: 'p', screen: () => import('../screens/Planner.svelte') },
-  { id: 'safety', name: 'Check a token', icon: 'shield-check', place: 'main', tab: 'Token', sample: true, keys: 't', screen: () => import('../screens/Safety.svelte') },
-  { id: 'guide', name: 'How it works', icon: 'drafting-compass', place: 'more', keys: 'h', screen: () => import('../screens/Guide.svelte') },
-  { id: 'token', name: 'Your trades in one token', icon: 'chart-line', place: 'more', wallet: true, keys: 'k', screen: () => import('../screens/Token.svelte') },
-  { id: 'money', name: 'Profit and loss', icon: 'coins', place: 'more', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
-  { id: 'rule', name: 'You against a simple rule', icon: 'git-compare', place: 'more', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
-  { id: 'exits', name: 'Your exits', icon: 'list-ordered', place: 'more', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
-  { id: 'moves', name: 'Unexpected moves', icon: 'footprints', place: 'more', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
-  { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'more', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
-  { id: 'ready', name: 'Ready for bigger trades?', icon: 'weight', place: 'more', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
-  { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'more', sample: true, keys: 'o', screen: () => import('../screens/Sources.svelte') },
-  { id: 'start', name: 'Check a wallet', icon: 'plus', place: 'none', tab: 'Add', tabIcon: 'plus', stand: true, keys: 's', screen: () => import('../screens/Start.svelte') },
-  { id: 'account', name: 'Account', icon: 'circle-user', place: 'none', keys: 'a', screen: () => import('../screens/Account.svelte') },
+  { id: 'guide', name: 'How it works', icon: 'drafting-compass', place: 'main', tab: 'How it works', keys: 'h', screen: () => import('../screens/Guide.svelte') },
+  // Outside the five: each lights the place it belongs to (under), while aria-current stays on the exact page.
+  { id: 'wallet', name: 'Your wallet', icon: 'wallet', place: 'none', under: 'review', wallet: true, keys: 'w', screen: () => import('../screens/Wallet.svelte') },
+  { id: 'safety', name: 'Check a token', icon: 'shield-check', place: 'none', under: 'planner', sample: true, keys: 't', screen: () => import('../screens/Safety.svelte') },
+  { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'none', under: 'guide', sample: true, keys: 'o', screen: () => import('../screens/Sources.svelte') },
+  { id: 'account', name: 'Account', icon: 'circle-user', place: 'none', under: 'guide', keys: 'a', screen: () => import('../screens/Account.svelte') },
+  // Cut from the navigation; kept so old links resolve.
+  { id: 'money', name: 'Profit and loss', icon: 'coins', place: 'none', under: 'review', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
+  { id: 'rule', name: 'You against a simple rule', icon: 'git-compare', place: 'none', under: 'review', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
+  { id: 'exits', name: 'Your exits', icon: 'list-ordered', place: 'none', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
+  { id: 'moves', name: 'Unexpected moves', icon: 'footprints', place: 'none', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
+  { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'none', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
+  { id: 'ready', name: 'Ready for bigger trades?', icon: 'weight', place: 'none', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
+  // The old Check a wallet: #/review opens Review (App.svelte), keeping its ?report.
+  { id: 'start', name: 'Review', icon: 'plus', place: 'none', under: 'review', screen: () => import('../screens/Review.svelte') },
   { id: 'admin', name: 'Admin', icon: 'lock', place: 'admin', screen: () => import('../screens/Admin.svelte') },
 ];
 
@@ -69,9 +76,10 @@ export const pageById = (id: string) => PAGES.find((p) => p.id === id);
 export const navPages = () => PAGES.filter((p) => !p.soon);
 /** The phone's four tabs before More: the built pages with a tab word, a stand-in only while one is missing. */
 export function tabPages(): PageDef[] {
-  const built = navPages().filter((p) => p.tab && !p.stand);
-  return [...built, ...navPages().filter((p) => p.tab && p.stand)].slice(0, 4);
+  return navPages().filter((p) => p.place === 'main' && p.tab);
 }
+/** The place a page lights: itself for one of the five, else the place it belongs to. */
+export const placeOf = (id: string) => { const p = pageById(id); return p?.place === 'main' ? p.id : p?.under ?? id; };
 /** A page's link: its last address on this visit (its tab and pick come back), with the wallet and period in view. */
 export const hrefOf = (p: PageDef) => router.withCarry(router.last[p.id] ?? p.href ?? `#/${p.id}`, true);
 export const showsSample = (p: PageDef | undefined) => !!p && (p.sample ?? p.wallet ?? false);

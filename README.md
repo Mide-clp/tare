@@ -1,6 +1,6 @@
 # Tare
 
-See what your Solana trades really cost you, and how to pay less next time.
+See where your Solana trading makes and loses money, and what it really costs.
 
 Paste a wallet address. Tare reads its trades from Solana, compares each one with the price other people got in the same pool at that moment (prices from CoinGecko), and shows where the cost came from: your trade size moving the price, the price moving before your trade landed, and network fees and tips. Then it helps you plan the next trade so it costs less.
 

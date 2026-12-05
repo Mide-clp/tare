@@ -9,13 +9,15 @@
   import Icon from '../components/Icon.svelte';
   import WalletSwitch from './WalletSwitch.svelte';
   import AccountButton from './AccountButton.svelte';
-  import { navPages, hrefOf, type PageDef } from '../pages';
+  import { navPages, hrefOf, placeOf, type PageDef } from '../pages';
   import { router } from '../router.svelte';
   import { session } from '../session.svelte';
   import { shell } from './shell.svelte';
 
   const main = navPages().filter((p) => p.place === 'main');
   const more = navPages().filter((p) => p.place === 'more');
+  // How it works opens three parts under it in the rail: The Guide, Where the data comes from, Account (HANDOFF item 7)
+  const parts = navPages().filter((p) => p.under === 'guide' && p.place === 'none');
   const adminPage = navPages().find((p) => p.place === 'admin');
   const cur = $derived(router.route.id);
   const inMore = $derived(more.some((p) => p.id === cur));
@@ -25,14 +27,20 @@
 </script>
 
 {#snippet item(p: PageDef)}
-  <a class="nav-i" href={hrefOf(p)} aria-current={cur === p.id ? 'page' : undefined} title={tipOf(p)}>
+  <a class="nav-i" href={hrefOf(p)} aria-current={cur === p.id ? 'page' : undefined} data-here={cur !== p.id && placeOf(cur) === p.id ? '' : undefined} title={tipOf(p)}>
     <Icon name={p.icon} size={18} /><span class="nav-l">{p.name}</span>
   </a>
+  {#if p.id === 'guide' && placeOf(cur) === 'guide'}
+    <div class="nav-more">
+      <a class="nav-i" href={hrefOf(p)} aria-current={cur === p.id ? 'page' : undefined}><span class="nav-l">The Guide</span></a>
+      {#each parts as q (q.id)}<a class="nav-i" href={hrefOf(q)} aria-current={cur === q.id ? 'page' : undefined}><span class="nav-l">{q.name}</span></a>{/each}
+    </div>
+  {/if}
 {/snippet}
 
 <nav class="side no-hand" aria-label="Pages">
   <div class="side-head">
-    <a class="brand" href="#/start"><span class="brand-mark"><Icon name="scale" size={16} /></span>Tare</a>
+    <a class="brand" href="#/review"><span class="brand-mark"><Icon name="scale" size={16} /></span>Tare</a>
   </div>
   <WalletSwitch />
   <button class="side-search" type="button" onclick={() => (shell.search = true)} title="Find a page, a report or an action (/)">
@@ -71,6 +79,9 @@
   .nav-i:hover { background: var(--bg-hover); color: var(--fg); }
   .nav-i[aria-current="page"] { background: var(--bg-sunk); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border-subtle); }
   .nav-i[aria-current="page"] :global(.ic) { color: var(--tare); }
+  /* a page outside the five lights its place, more quietly than the page itself */
+  .nav-i[data-here] { color: var(--fg); }
+  .nav-i[data-here] :global(.ic) { color: var(--tare); }
   .nav-i :global(.chev) { margin-left: 2px; transition: transform var(--motion-base) var(--ease-in-place); }
   .nav-i[aria-expanded="true"] :global(.chev) { transform: rotate(180deg); }
   .nav-more { padding-left: 18px; margin: 2px 0 4px 19px; border-left: 1px solid var(--border-subtle); }

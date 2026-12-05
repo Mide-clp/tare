@@ -21,7 +21,7 @@
     action={{ label: 'Try again', onclick: () => void session.refresh() }} />
 {:else if session.shareError}
   <Banner kind="info" inset heading="This share link does not open a report." text="{session.shareError} Its owner may have turned the link off."
-    action={{ label: 'Check a wallet', onclick: () => router.go('#/start') }} />
+    action={{ label: 'Check a wallet', onclick: () => router.go('#/review') }} />
 {:else if session.status?.stopped}
   <Banner kind="paused" inset heading="Tare is not taking new wallets right now." text="Wallets already checked still open." />
 {:else if capped}

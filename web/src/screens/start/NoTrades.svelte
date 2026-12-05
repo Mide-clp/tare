@@ -22,7 +22,7 @@
     <section class="card card-pad nt-card" aria-label="What to do next">
       <p class="nt-t">Tare read this wallet and found no trades{when}. Sends and other moves are not trades.{action === 'month' ? ' The last month may have some.' : ''}</p>
       {#if action === 'month'}<Button variant="primary" onclick={() => (shell.period = 'month')}>See the last month</Button>
-      {:else if action === 'another'}<Button variant="primary" glyph="arrow-right" href="#/start">Check another wallet</Button>{/if}
+      {:else if action === 'another'}<Button variant="primary" glyph="arrow-right" href="#/review">Check another wallet</Button>{/if}
     </section>
   {/if}
   {#if !sample}<p class="nt-lead">What this page shows, from the sample wallet:</p><ExampleAnswer />{/if}

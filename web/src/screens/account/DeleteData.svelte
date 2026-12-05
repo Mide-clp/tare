@@ -31,7 +31,7 @@
       open = false;
       toast('Your data is deleted and you are signed out.');
       await session.refresh();
-      router.go('#/start');
+      router.go('#/review');
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'That did not work. Nothing was deleted. Try again.';
     } finally { busy = false; }

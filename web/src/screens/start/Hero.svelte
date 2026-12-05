@@ -45,7 +45,7 @@
 
 <section class="hero" aria-labelledby="hero-t">
   <p class="hero-k"><span class="brand-mark"><Icon name="scale" size={16} /></span>Tare</p>
-  <h1 class="hero-t" id="hero-t">See what your Solana trades really cost you, and how to pay less next time.</h1>
+  <h1 class="hero-t" id="hero-t">See where your Solana trading makes and loses money, and what it really costs.</h1>
   <form class="hero-form" class:is-sample={mode === 'sample'} onsubmit={submit} novalidate>
     {#if locked}
       <label class="field field-lg is-off is-reading">

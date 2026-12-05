@@ -24,7 +24,7 @@
 </script>
 
 <header class="topbar">
-  <a class="mark hand-only" href="#/start" aria-label="Tare, check a wallet"><Icon name="scale" size={16} /></a>
+  <a class="mark hand-only" href="#/review" aria-label="Tare, Review"><Icon name="scale" size={16} /></a>
   <div class="tb-title">
     <span class="tb-name">{name}</span>
     {#if sample}

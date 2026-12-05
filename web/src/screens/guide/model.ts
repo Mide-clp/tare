@@ -221,7 +221,7 @@ export const PARTS: Part[] = [
   { n: 1, id: 'wallet', kind: 'bring', name: 'Your wallet', short: 'Your wallet', at: 'your wallet',
     does: 'Where your trades start. Tare needs only its address.',
     words: 'Paste your wallet’s address and Tare reads the trades it made. Tare never asks for your key and never moves anything.',
-    use: { action: 'Paste your wallet', href: '#/start', where: 'Check a wallet' },
+    use: { action: 'Paste your wallet', href: '#/review', where: 'Check a wallet' },
     live: (f) => [...(f.label ? [[f.demo === false ? 'Wallet' : 'In the example', f.label] as [string, string]] : []), ...(f.swaps != null ? [['Trades it made', num(f.swaps)] as [string, string]] : [])],
     ex: [-8, 0, 4], lab: [-96, 22, 14], labDir: [-0.5, -1], rest: [-96, 25, 16.5],
     prims: walletForm(WAL[0], WAL[1], WAL[2], WAL[3], WAL[4]) },

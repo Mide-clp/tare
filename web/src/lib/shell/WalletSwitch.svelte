@@ -25,7 +25,7 @@
       ...(mine.length ? [{ heading: 'Your wallets', key: 'h-mine' } as MenuEntry, ...mine.map(pick)] : []),
       ...(sample.length ? [{ heading: 'Sample', key: 'h-sample' } as MenuEntry, ...sample.map(pick)] : []),
       { separator: true, key: 'sep' },
-      { key: 'add', title: 'Check another wallet', href: '#/start' },
+      { key: 'add', title: 'Check another wallet', href: '#/review' },
       session.signedIn
         ? { key: 'manage', title: 'Manage your wallets', href: '#/account' }
         : { key: 'signin', title: 'Sign in to save wallets', onselect: () => { shell.signIn = true; } },

@@ -18,7 +18,7 @@
   }
   const items = $derived<MenuEntry[]>([
     ...(session.signedIn ? [] : [{ key: 'in', title: 'Sign in with a Solana wallet', onselect: () => (shell.signIn = true) } as MenuEntry]),
-    { key: 'another', title: 'Check another wallet', href: '#/start' },
+    { key: 'another', title: 'Check another wallet', href: '#/review' },
     { key: 'theme', title: theme.current === 'night' ? 'Light' : 'Dark', onselect: () => theme.toggle() },
     { key: 'account', title: 'Account', href: '#/account' },
     ...(session.signedIn

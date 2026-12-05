@@ -23,7 +23,7 @@
     }));
     const actions: CommandItem[] = [
       { value: 'act:theme', trail: ['Light or dark'], keywords: ['theme', 'dark', 'light', 'night'], kbd: 't', run: () => theme.toggle() },
-      { value: 'act:check', trail: ['Check another wallet'], keywords: ['add', 'paste', 'address'], run: () => router.go('#/start') },
+      { value: 'act:check', trail: ['Check another wallet'], keywords: ['add', 'paste', 'address'], run: () => router.go('#/review') },
       session.signedIn
         ? { value: 'act:account', trail: ['Your account'], keywords: ['sign out', 'data'], run: () => router.go('#/account') }
         : { value: 'act:signin', trail: ['Sign in'], keywords: ['wallet', 'account'], run: () => { shell.signIn = true; } },

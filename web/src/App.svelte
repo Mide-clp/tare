@@ -53,7 +53,15 @@
   const DEV_PAGES: Record<string, () => Promise<{ default: Component }>> = import.meta.env.DEV ? { kit: () => import('./screens/Kit.svelte') } : {};
 
   void session.refresh().then(() => {
-    if (!router.route.id) router.replace(session.signedIn || session.wallets.some((w) => w.yours) ? '#/costs' : '#/start');
+    // Review is the home (PLAN-v3 T7)
+    if (!router.route.id) router.replace('#/review');
+  });
+
+  // The old Check a wallet address opens Review, keeping what it carried (?report=…)
+  $effect(() => {
+    if (router.route.id !== 'start') return;
+    const q = router.route.query.toString();
+    router.replace('#/review' + (q ? '?' + q : ''));
   });
 
   const page = $derived(pageById(router.route.id));
@@ -110,14 +118,14 @@
       {#if missing}
         <Page>
           {#snippet lede()}<Lede sentence="There is no page at this address." />{/snippet}
-          <p><a class="lnk" href="#/start">Check a wallet</a></p>
+          <p><a class="lnk" href="#/review">Check a wallet</a></p>
         </Page>
       {:else if page?.wallet && session.unavailable}
         <Page>
           {#snippet lede()}<Lede sentence="This report is not available in this browser." />{/snippet}
           <p class="gone-p">Paste the address to check it again, or sign in to keep your reports.</p>
           <div class="gone-acts">
-            <Button variant="primary" onclick={() => router.go('#/start')}>Check a wallet</Button>
+            <Button variant="primary" onclick={() => router.go('#/review')}>Check a wallet</Button>
             {#if session.wallets.some((w) => w.demo)}
               <Button variant="neutral" onclick={() => { const d = session.wallets.find((w) => w.demo); if (d) session.useWallet(d.id); }}>Open the sample wallet</Button>
             {/if}
