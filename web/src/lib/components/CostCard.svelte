@@ -96,7 +96,8 @@
     const fees = lines?.length ? lines.filter((l) => l.value > 0 || l.none).map((l) => l.value) : list.filter((p) => p.key === 'fees').map((p) => p.value ?? 0);
     const r = partsAt([...price.map((p) => p.value ?? 0), ...fees], value, d);
     const pw = r.parts.slice(0, price.length), fw = r.parts.slice(price.length);
-    const ps = sumShown(pw), fs = sumShown(fw);
+    // a fee line read "under 0.01" cannot be added: the fees as one figure, as the fees heading shows them
+    const ps = sumShown(pw), fs = sumShown(fw) ?? (fees.length ? partWords(fees.reduce((a, v) => a + v, 0), d) : null);
     return {
       priceParts: pw, slippage: ps, fees: fs, total: ps != null && fs != null ? sumShown([ps, fs]) : null,
       partsLine: pw.length > 1 && ps != null ? `${pw.join(' + ')} = ${ps}` : null,
@@ -233,6 +234,7 @@
     if (last !== undefined && s !== last) { settling = true; const t = setTimeout(() => (settling = false), 460); last = s; return () => clearTimeout(t); }
     last = s;
   });
+  const sumUnder = $derived(full ? (bd?.totalLine ?? null) : (legendSums?.totalLine ?? null));
   const srSplit = $derived(list.map((p, i) => `${nameOf(p).toLowerCase()} ${words[i]} ${p.unit ?? unit}`).join(', ') + (favourWords ? `. ${favourWords}` : ''));
 </script>
 
@@ -243,6 +245,8 @@
       {:else if value == null}<span class="ring big" role="img" aria-label="Not known yet"></span>
       {:else}<span class="fig-v">{signed ? signedNum(value, hd) : partWords(value, hd)}</span><span class="fig-u">{THIN}{unit}</span>{/if}{#if help && value != null}<span class="hero-help"><HelpMark key={help} label={label} /></span>{/if}
     </span>
+    <!-- the second sum is the sentence under the figure (HANDOFF 5 Dec, cost terms) -->
+    {#if value != null && sumUnder}<p class="total-sum">{sumUnder}</p>{/if}
     {#if sub.length}<p class="sub">{#each sub as s, i (i)}<span>{s}</span>{/each}</p>{/if}
   </div>
   {#if action}<div class="act">{@render action()}</div>{:else if note}<div class="act note-r">{@render note()}</div>{/if}
@@ -256,7 +260,7 @@
       {/each}
     </ul>
     {#if favourWords}<p class="favour">{favourWords}</p>{/if}
-    {#if legendSums?.partsLine || legendSums?.totalLine}<p class="favour sums">{#if legendSums.partsLine}<span>{legendSums.partsLine}</span>{/if}{#if legendSums.totalLine}<span>{legendSums.totalLine}</span>{/if}</p>{/if}
+    {#if legendSums?.partsLine}<p class="favour sums">{#if legendSums.partsLine}<span>{legendSums.partsLine}</span>{/if}</p>{/if}
   {/if}
   {#if showBar}
     <div class="bar" class:settling role="img" aria-label={known && parts.length ? `${ink ? 'Split' : 'Trading cost'}: ${srSplit}` : 'Split not known yet'}>
@@ -293,7 +297,6 @@
           <p class="src">Fees and tips are read from Solana.</p>
         </section>
       {/if}
-      {#if bd.totalLine}<p class="total-sum">{bd.totalLine}</p>{/if}
     </div>
   {/if}
   {#if foot}<div class="foot">{@render foot()}</div>{/if}
@@ -315,7 +318,7 @@
   .bd-l { margin: 6px 0 0; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); }
   .bd-m { margin: 8px 0 0; font-size: 13px; color: var(--fg-muted); }
   .sum { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid var(--border-subtle); font-size: var(--text-small); font-variant-numeric: tabular-nums; text-align: right; }
-  .total-sum { grid-column: 1 / -1; margin: 0; padding-top: 10px; border-top: 1px solid var(--border-subtle); font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
+  .total-sum { margin: 6px 0 0; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; }
   .sums { display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
   .favour { grid-area: favour; margin: 10px 0 0; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); }
   .read { grid-area: read; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }

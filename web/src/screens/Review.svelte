@@ -208,7 +208,7 @@
           <p class="ans-split">{#if tt.result_sol >= 0 && before > 0}<Fig>{num(before, d)} SOL</Fig> because the tokens rose in price, less <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{:else if before > 0}The tokens rose <Fig>{num(before, d)} SOL</Fig> in price, but slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>.{:else}<Fig>{num(-before, d)} SOL</Fig> because the tokens fell in price, and <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{/if}</p>
           <CostCard label="Made or lost on the buys since sold" value={Math.abs(tt.result_sol)} {d} {parts} subject={wallet.id} help="wallet:Made"
             sub={[`Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`]}>
-            {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">See what it cost</Button>{/snippet}
+            {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">{wallet.swaps_found ? `See what all ${num(wallet.swaps_found)} trades cost` : 'See what it cost'}</Button>{/snippet}
           </CostCard>
           {#if readCapped && trips}<p class="muted cap">Tare reads up to {num(wallet.max_txs)} transactions for each wallet. {you ? 'Your' : 'Its'} latest {num(wallet.max_txs)} go back to {longDay(trips.range.from)}, so trades before that are not in this review.</p>{/if}
           <p class="ans-acts">
