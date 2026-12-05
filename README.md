@@ -2,7 +2,7 @@
 
 See where your Solana trading makes and loses money, and what it really costs.
 
-Paste a wallet address. Tare reads its trades from Solana, compares each one with the price other people got in the same pool at that moment (prices from CoinGecko), and shows where the cost came from: your trade size moving the price, the price moving before your trade landed, and network fees and tips. Then it helps you plan the next trade so it costs less.
+Paste a wallet address. Tare reads its trades from Solana and pairs each buy with its sale, so it can say what the wallet made or lost and where: by how long it held, how much it put in, the time of day, the token's age and the trading app it used. It compares each trade with the price other people got in the same pool at that moment (prices from CoinGecko) to show what trading itself cost: slippage (price impact and delay) plus fees and tips. It checks the selling against one simple rule, and helps plan the next trade so it costs less.
 
 Tare never holds your key. Trades you choose to place are approved in your own wallet.
 
@@ -23,22 +23,19 @@ To check any wallet, give Tare a CoinGecko API key (Analyst plan or higher) and,
 
 | Page | What it answers |
 | --- | --- |
-| Check a wallet | Paste an address and get a report in about a minute. Visitors can check a few wallets an hour; signing in with a Solana wallet gives more and lets you save and share reports. |
-| What it cost | What your trades lost to costs, in SOL, dollars and percent of what you traded; the split by cause; every trade, with how sure the figure is and the other trades it was compared with. Download as CSV. |
-| Your wallet | What your closed trades made or lost after costs, token by token, day by day, and the fees and tips you paid. |
-| Your trades in one token | Your buys and sells of one token at the price each got, and what each cost. |
-| Plan a trade | What a trade of a given size would cost now, from the pool's recent trades, and whether splitting it would cost less. Nothing is sent. |
-| Check a token | What Tare can check about a token before you trade it, and what it found. |
-| Where the data comes from | The sources, and Tare's own trades and results checked against CoinGecko's lists for the same wallet. |
-| How it works | Tare drawn part by part, then one of your trades followed through it. |
-| Account | Your saved wallets, share links, practice mode and your data (download or delete it). |
+| Review | The home page. Paste an address and get the answer in about a minute: what the buys since sold made or lost, and how much of that was slippage, fees and tips. Where it went: the groups of buys that made or lost the most. Against a simple rule: what selling every buy 2 hours later would have done. Visitors can check a few wallets an hour; signing in with a Solana wallet gives more and lets you save and share reports. |
+| What it cost | What every trade cost, in SOL, dollars and percent of what you traded: slippage (price impact, delay, and not sure which) plus fees and tips. Every trade, with its trading app, how sure the figure is and the other trades it was compared with. Download as CSV. |
+| Trades | Your buys and sells of one token at the price each got, and what each cost. |
+| Plan a trade | What a trade of a given size would cost now, from the pool's recent trades, and whether splitting it would cost less. Check the token beside it. Nothing is sent. |
+| How it works | Tare drawn part by part, then one of your trades followed through it; where the data comes from, checked against CoinGecko's lists for the same wallet; your account (saved wallets, share links, your data). |
 
 ## How CoinGecko API is used
 
 Every price comes from CoinGecko's onchain API (Solana network):
 
-- `/onchain/networks/solana/pools/{pool}/trades/range`: other people's trades in your pool around each of your trades. The fair price is the price just before yours; trades of about your size show how much size alone moves the price.
-- `/onchain/networks/solana/pools/{pool}/ohlcv/minute`: the price at the start of the minute, when no trade was close enough.
+- `/onchain/networks/solana/pools/{pool}/trades/range`: other people's trades in your pool around each of your trades. The market price is the price just before yours; trades of about your size show how much size alone moves the price.
+- `/onchain/networks/solana/pools/{pool}/ohlcv/minute`: the price at the start of the minute, when no trade was close enough, and the price 2 hours after each buy for the simple rule.
+- `/onchain/networks/solana/pools/{pool}`: when the pool was created, for the token's age at each buy.
 - `/onchain/networks/solana/tokens/{token}/pools` and `/pools/multi/{addresses}`: which pools a token trades in, for matching each trade to its pool, the other pools at the same minute, and Plan a trade.
 - `/onchain/simple/networks/solana/token_price/{tokens}`: today's value of what a wallet still holds.
 - `/onchain/networks/solana/wallets/{address}/trades` and `/onchain/wallets/{address}/pnl`: CoinGecko's own list of the wallet's trades and its results, to check Tare's reading against.
@@ -47,11 +44,11 @@ Calls are cached and capped per report, and a report that reaches its share says
 
 ## How Solana is used
 
-Tare reads the wallet's own record from a Solana mainnet node: `getSignaturesForAddress` and `getTransaction` for each trade (what was swapped, on which exchange, through which app, and every fee and tip), `getMultipleAccounts`, `getTokenSupply` and `getTokenLargestAccounts` for tokens. Sign in is a signed message (never a transaction), checked on the server. Tare only reads from Solana; it never sends anything.
+Tare reads the wallet's own record from a Solana mainnet node: `getSignaturesForAddress` and `getTransaction` for each trade (what was swapped, on which exchange, through which trading app, and every fee and tip; the app is named from its fee account, and a trade with no fee to an app Tare knows reads "Direct or unknown"), `getMultipleAccounts`, `getTokenSupply` and `getTokenLargestAccounts` for tokens. Sign in is a signed message (never a transaction), checked on the server. Tare only reads from Solana; it never sends anything.
 
 ## How sure the figures are
 
-Each trade says how sure its fair price is: very sure (other trades in the same pool within seconds), fairly sure (within a minute) or rough (the price at the start of that minute). When too few trades were nearby to tell your size from the wait, that cost is shown as "size or waiting, can't tell which". A trade with nothing to compare against is listed as "could not be priced", with the reason, and is in no total.
+Each trade says how sure its market price is: very sure (other trades in the same pool within seconds), fairly sure (within a minute) or rough (the average price for that minute). When too few trades were nearby to tell price impact from delay, that part is shown as "not sure which". A trade with nothing to compare against is listed as "could not be checked", with the reason, and is in no total. Every page says what it counts: What it cost counts every trade; Review counts the buys since sold.
 
 ## Tests
 
@@ -64,11 +61,13 @@ The Go tests that need a database skip without `TARE_TEST_DSN` (any scratch Post
 
 ## What is carried and what is new
 
-Tare starts from an existing project, `crypto-research-harness`. The hackathon allows that when the new work is clearly separate and described.
+**What is carried and what is new.** Tare is built on `crypto-research-harness`, a private research system by the same builder, through the shared `longtail-platform` tree.
 
-**Carried and adapted:** the Solana RPC client and transaction decoder, the HTTP client, the design tokens and shell components (now the shared `platform/` subtree), the cost basis, the token screen, the safety screen's idea, the Guide's form and the glossary.
+**Carried from the harness (built before 1 December 2026), adapted:** reading a wallet's history from Solana; the idea of checking a fill against other trades at the same moment; the shapes of the profit-and-loss cuts with sample sizes; the comparison with one fixed simple rule; the trade-size model behind the planner.
 
-**New for this hackathon:** pricing a real wallet's trades against CoinGecko's pool trades (the fair price, how sure it is, the split by cause), matching each trade to its pool, the other pools at the same minute, Plan a trade from a pool's recent trades, the checks against CoinGecko's wallet trades and results, Check a token's checks, accounts with Solana sign in, share links and practice mode, the sample data, and every screen of this web app.
+**Built from 1 December (the hackathon entry):** every price and every comparison from CoinGecko's onchain API; the cost of each trade against others in the same pool; the full cost with trading-app fees, tips and failed transactions; round trips; the review by hold time, size, hour and trading app; "where it went"; the planner on CoinGecko pool trades; share cards; every page.
+
+No data from the harness is included in Tare.
 
 ## The web app
 
@@ -122,6 +121,7 @@ before first paint.
    `screen: () => import('../screens/YourScreen.svelte')`. The sidebar, the tab bar, the More sheet, search and the
    keys sheet all read this list (through `navPages()` and `tabPages()`), so nothing else needs editing. A page not
    built yet carries `soon: true`: its address opens Coming soon and it is left out of every list.
+   An old address that now opens another page (`#/start`, `#/wallet`) carries `moved: true`; `App.svelte` redirects it.
 3. Read data with `src/lib/api.ts`: the typed helpers, or `api.get<T>(path)` for routes not wrapped yet. Errors
    arrive as `ApiError` with the API's own words in `message`. Show those words, never an HTTP code. The signed-in
    user, `/api/status`, the wallets and the picked wallet are in `session` (`src/lib/session.svelte.ts`). The route
