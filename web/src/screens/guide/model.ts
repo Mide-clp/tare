@@ -51,6 +51,8 @@ export type Facts = {
   costSol?: number | null;
   /** What the wallet made (or lost, below 0) on the buys it has since sold (GET /api/wallets/{id}/trips, totals.result_sol). */
   reviewSol?: number | null;
+  reviewDates?: string;
+  costDates?: string;
   trade?: Trade | null;
   /** The estimate for the trade's size in one trade and in three (POST /api/plan/estimate). */
   one?: number | null; three?: number | null;
@@ -305,8 +307,8 @@ export const PARTS: Part[] = [
     words: 'What your buys made or lost once sold, and where it went. Then the trading cost: slippage (price impact, delay, not sure which) plus fees and tips. Share it as an image or a link.',
     use: { action: 'See the review', href: '#/review', where: 'Review' },
     live: (f) => [
-      ...(f.reviewSol != null ? [[`${f.demo === false ? 'You' : 'The example'} ${f.reviewSol < 0 ? 'lost' : 'made'}, on buys since sold`, sol(Math.abs(f.reviewSol))] as [string, string]] : []),
-      ...(f.costSol != null ? [['Trading cost, every trade', sol(f.costSol)] as [string, string]] : []),
+      ...(f.reviewSol != null ? [[`${f.demo === false ? 'You' : 'The example'} ${f.reviewSol < 0 ? 'lost' : 'made'}, on buys since sold${f.reviewDates ? `, ${f.reviewDates}` : ''}`, sol(Math.abs(f.reviewSol))] as [string, string]] : []),
+      ...(f.costSol != null ? [[`Trading cost, every trade${f.costDates ? `, ${f.costDates}` : ''}`, sol(f.costSol)] as [string, string]] : []),
     ],
     ex: [0, -3, 8], lab: [25, 22, 1.6 + REP.h], labDir: [0.1, -1], rest: [25, 21, 1.6 + REP.h + 2.4],
     prims: sheetForm(REP.x0, REP.x1, REP.y, REP.h), dyn: reviewDyn },
@@ -357,8 +359,11 @@ const LIFE_IN: StepIn[] = [
       : 'Price impact + delay, then fees and tips.') },
   { id: 'report', part: 'report', short: 'Review', name: 'Into your review', len: 1.2, path: 'tareReport', words: 'Where you made and lost money.' },
   { id: 'next', part: 'plan', short: 'Plan', name: 'It shapes your next trade', len: 1.3, path: 'reportPlan',
+    // the same rule as Plan a trade: a split is offered only when it saves at least 1% of the cost
     words: (f) => (f.trade && f.one != null && f.three != null
-      ? `In 3 smaller ${sideWord(f.trade.side)}s: about ${sol(f.three, 3)} instead of ${sol(f.one, 3)}.`
+      ? f.three <= f.one * 0.99
+        ? `In 3 smaller ${sideWord(f.trade.side)}s: about ${sol(f.three, 3)} instead of ${sol(f.one, 3)}.`
+        : `About ${sol(f.one, 3)}. Splitting would not make this cheaper.`
       : 'In smaller pieces, it can cost less.') },
   { id: 'sign', part: 'sign', short: 'You sign', name: 'You sign it in your own wallet', len: 2.2, path: 'planSign', words: 'Tare never holds your key.' },
 ];

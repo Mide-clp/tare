@@ -134,7 +134,9 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if s.Info.PublicMode {
+		// the hosted read-only copy refuses every change; Plan a trade's
+		// estimate is a POST that only reads, so it stays open
+		if s.Info.PublicMode && !readOnlyPost(r) {
 			fail(w, http.StatusForbidden, "public_mode", "This copy is read only.")
 			return
 		}
@@ -511,4 +513,9 @@ func (s *Server) mkt(wl Wallet) *pgxpool.Pool {
 		return s.SampleDB
 	}
 	return s.DB
+}
+
+// readOnlyPost is a POST that changes nothing: Plan a trade's estimate.
+func readOnlyPost(r *http.Request) bool {
+	return r.Method == http.MethodPost && r.URL.Path == "/api/plan/estimate"
 }

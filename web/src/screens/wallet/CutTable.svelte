@@ -62,7 +62,8 @@
               <td class="r ph muted" colspan="2">{#if c.trades}Too few to judge · {num(c.trades)} of the {min} buys Tare needs{/if}</td>
             {:else}
               <td class="r ph fig">{num(c.wins)} of {num(c.trades)}</td>
-              <td class="r ph fig">{c.cost_share == null ? 'not known' : pct(c.cost_share * 10000)}</td>
+              <!-- the share is over the buys Tare checked; with a review that reaches past the cost report most are not (5 Dec) -->
+              <td class="r ph fig">{#if c.cost_share == null || !c.cost_known}<span class="muted">none checked</span>{:else if c.cost_known < min}<span class="muted">{num(c.cost_known)} checked, too few</span>{:else}{pct(c.cost_share * 10000)}{#if c.cost_known < c.trades}<span class="muted">, on {num(c.cost_known)} checked</span>{/if}{/if}</td>
             {/if}
           </tr>
         {/each}
