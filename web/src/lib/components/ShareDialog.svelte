@@ -13,7 +13,7 @@
 -->
 <script lang="ts">
   import { Dialog } from 'bits-ui';
-  import { Button, Checkbox } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import Icon from './Icon.svelte';
   import { ApiError, api, seg, withShare } from '../api';
   import { session } from '../session.svelte';
@@ -27,7 +27,6 @@
   } = $props();
 
   let size = $state<Size>('wide');
-  let showAddress = $state(false);
   let link = $state<Made | null>(null);
   let src = $state<string | null>(null);
   let blob = $state<Blob | null>(null);
@@ -40,12 +39,13 @@
     { id: 'square', label: 'Square', words: '1080 × 1080, for chats and stories', w: 1080, h: 1080 },
   ];
   const sz = $derived(SIZES.find((s) => s.id === size)!);
-  const addressOn = $derived(showAddress && canShowAddress && !demo);
+  // No address, ever (HANDOFF 5 Dec, redraw 6): the box to show it is gone.
+  const addressOn = false;
   // A link made with another address choice no longer matches the image.
   const linkFits = $derived(!!link && link.show_address === addressOn);
 
   // A new report or a reopened dialog starts again.
-  $effect(() => { void walletId; if (!open) { link = null; showAddress = false; refused = null; } });
+  $effect(() => { void walletId; if (!open) { link = null; refused = null; } });
 
   // The image, fetched so a refusal shows the server's own words and Download saves the same picture.
   $effect(() => {
@@ -108,11 +108,11 @@
     toast(`${a.download} downloaded.`);
   }
 
-  const shows = $derived(demo ? 'the sample wallet, ' : addressOn ? 'the wallet’s short address, ' : '');
+  const shows = $derived(demo ? 'the sample wallet’s month' : 'this wallet’s dates');
   // What the link opens, said truthfully either way (review 5, D2 and wording 6).
   const linkRule = $derived(demo
     ? 'Anyone with the link can open the sample wallet’s report. The link does not end.'
-    : `Anyone with the link can open this report: its trades, their costs and the dates. The wallet’s address is hidden unless you tick the box. ${session.signedIn
+    : `Anyone with the link can open this report: its trades, their costs and the dates. Never the wallet’s address. ${session.signedIn
       ? 'The link stops working after 30 days; you can turn it off sooner on Account.'
       : 'The link stops working after 30 days; sign in to turn it off sooner.'}`);
 </script>
@@ -121,7 +121,7 @@
   <Dialog.Portal>
     <Dialog.Overlay class="tare-scrim" />
     <Dialog.Content class="tare-dialog share-dialog" aria-describedby="share-shows">
-      <Dialog.Title class="d-title">Share this report</Dialog.Title>
+      <Dialog.Title class="d-title">Share this result</Dialog.Title>
 
       <div class="share-seg">
         <div class="seg" role="group" aria-label="Image size">
@@ -136,16 +136,13 @@
         {#if refused}
           <p class="refused" role="alert">{refused}</p>
         {:else if src}
-          <img {src} alt="The share card for this report, as it will be posted" width={sz.w} height={sz.h} class:dim={loading} />
+          <img {src} alt="The share card for this result, as it will be posted" width={sz.w} height={sz.h} class:dim={loading} />
         {:else}
           <span class="ring" role="img" aria-label="Drawing the image"></span>
         {/if}
       </div>
 
-      {#if canShowAddress && !demo}
-        <Checkbox bind:checked={showAddress} label="Show this wallet’s short address on the image" />
-      {/if}
-      <p class="d-note" id="share-shows">The image shows {shows}the dates and what the trades cost. Nothing else.</p>
+      <p class="d-note" id="share-shows">The image shows {shows}: what it made or lost, its fees, tips and price moves, and where it went. Never its address.</p>
       {#if !session.shared}<p class="d-note">{linkRule}</p>{/if}
 
       <div class="d-buttons">
