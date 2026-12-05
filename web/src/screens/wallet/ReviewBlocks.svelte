@@ -10,6 +10,7 @@
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import Result from './Result.svelte';
   import CutTable from './CutTable.svelte';
+  import RuleWords from './RuleWords.svelte';
   import { router } from '../../lib/router.svelte';
   import { partWords } from '../../lib/format';
   import { dayMonth, num, plural, short, signed, THIN } from '../../lib/format';
@@ -70,17 +71,14 @@
       <h2 class="where-t">Against a simple rule<HelpMark label="Against a simple rule" kind="figure" /></h2>
       {#if trips.rule.trades}
         {@const r = trips.rule}
-        {@const unsure = r.lo_sol <= 0 && r.hi_sol >= 0}
-        <p>If {you ? 'you' : 'this wallet'} had sold {r.left_out ? `each of the ${r.trades} buys Tare could price` : 'every buy'} {trips.rule_hold_h} hours after making it, {you ? 'you' : 'it'} would have {r.rule_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(r.rule_sol), 2)}{THIN}SOL</Fig>.
-          {#if unsure}<b>Too close to call:</b> {r.diff_sol >= 0 ? (you ? 'your own selling' : 'its own selling') : 'the rule'} came out <Fig>{num(Math.abs(r.diff_sol), 2)}{THIN}SOL</Fig> ahead, inside what Tare cannot be sure of.
-          {:else}<b>{r.diff_sol >= 0 ? (you ? 'Your own selling did better' : 'Its own selling did better') : 'The rule did better'}</b>, by <Fig>{num(Math.abs(r.diff_sol), 2)}{THIN}SOL</Fig>.{/if}</p>
+        <p><RuleWords {r} hold={trips.rule_hold_h} {you} part="sentence" /></p>
         <div class="rule-bars" aria-hidden="true">
           {#each [[you ? 'You' : 'This wallet', r.actual_sol, 'ink'], ['The rule', r.rule_sol, 'faint']] as [w, v, k] (w)}
             {@const m = Math.max(1e-9, Math.abs(r.actual_sol), Math.abs(r.rule_sol))}
             <span class="rb-l">{w}</span><span class="rb-t"><i class="rb-b rb-{k}" class:neg={+v < 0} style:width="{(Math.abs(+v) / m) * 50}%"></i></span><span class="rb-v">{signed(+v, 2)}{THIN}SOL</span>
           {/each}
         </div>
-        <p class="note">On the same {plural(r.trades, 'buy')}, with the same slippage, fees and tips. {#if r.lo_sol > 0}The gap is likely between {num(r.lo_sol, 2)} and {num(r.hi_sol, 2)} SOL.{:else if r.hi_sol < 0}The gap is likely between {num(-r.hi_sol, 2)} and {num(-r.lo_sol, 2)} SOL.{:else}The gap is likely between {num(-r.lo_sol, 2)} SOL in the rule’s favour and {num(r.hi_sol, 2)} SOL in {you ? 'yours' : 'this wallet’s'}, so Tare cannot say which is better.{/if}{#if r.left_out}{' '}{plural(r.left_out, 'buy')} {r.left_out === 1 ? 'is' : 'are'} left out: Tare has no price 2 hours after {r.left_out === 1 ? 'it' : 'them'}.{/if}</p>
+        <p class="note"><RuleWords {r} hold={trips.rule_hold_h} {you} part="note" /> <a class="lnk" href="#/rule">How the rule works</a></p>
       {:else}
         <p>Tare has no prices 2 hours after these buys yet, so it cannot compare them with the rule.</p>
       {/if}
