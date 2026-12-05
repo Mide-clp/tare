@@ -80,7 +80,7 @@
           <div class="rows-r"><dt>New wallets checked today</dt><dd class="fig">{num(today?.used ?? 0)} of {num(today?.limit ?? 0)}</dd></div>
           <div class="rows-r"><dt>A visitor code in this browser</dt><dd>Kept only as a scrambled code</dd></div>
         </dl>
-        <p>When you sign in, these move into your account, where you can take a copy or delete all of it.</p>
+        <p>A wallet checked here and not opened for 30 days is removed. When you sign in, these move into your account, where you can take a copy or delete all of it.</p>
         {@render signIn()}
       </section>
     {:else}
