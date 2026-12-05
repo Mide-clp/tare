@@ -157,11 +157,27 @@
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const longDay = (iso: string) => { const x = new Date(iso); return `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]}`; };
   /** the split: the two numbers make the result (HANDOFF 5 Dec, Review) */
-  const before = $derived(tt ? tt.result_sol + tt.cost_sol : 0);
+  // The split is worked on the checked buys alone: their own result before costs, and their costs. Buys Tare could not
+  // check (most of them bought before the report's window, too early to compare) are their own amount, never folded
+  // into "the tokens fell" (coordinator 5 Dec, the 180-day review).
+  const before = $derived(tt ? tt.result_known + tt.cost_sol : 0);
+  const rest = $derived(tt ? tt.closed - tt.cost_known : 0);
+  const restSol = $derived(tt ? tt.result_sol - tt.result_known : 0);
+  // What it cost covers the report's window; the review can reach further back (180 days), so the button names its dates then
+  const wider = $derived(!!trips && !!wallet?.window_from && new Date(trips.range.from).getTime() < new Date(wallet.window_from).getTime() - 864e5);
+  const costButton = $derived(!wallet?.swaps_found ? 'See what it cost'
+    : wider ? `See what the ${num(wallet.swaps_found)} trades since ${dayMonth(wallet.window_from!)} cost` : `See what all ${num(wallet.swaps_found)} trades cost`);
   const d = $derived(tt ? Math.max(2, solD(tt.result_sol)) : 2);
   const parts = $derived.by<CostPart[]>(() => {
     if (!tt || !tt.closed) return [];
     const c: CostPart = { key: 'impact', label: 'Slippage, fees and tips', value: tt.cost_sol, d };
+    if (rest > 0) {
+      // three parts only when all three point the same way as the result, so the bar adds up; else the sentences say it
+      const u: CostPart = { key: 'joined', label: `${plural(rest, 'buy')} not checked`, value: Math.abs(restSol), d, help: null };
+      const loss = tt.result_sol < 0;
+      if (loss && before <= 0 && restSol <= 0) return [{ key: 'ink', label: 'Tokens fell in price', value: -before, d }, c, u];
+      return [];
+    }
     if (tt.result_sol >= 0) return [{ key: 'ink', label: you ? 'You kept' : 'This wallet kept', value: tt.result_sol, d }, c];
     if (before > 0) return [{ key: 'ink', label: 'Tokens rose in price', value: before, d }, c];
     return [{ key: 'ink', label: 'Tokens fell in price', value: -before, d }, c];
@@ -205,10 +221,11 @@
           </div>
         {:else}
           <p class="ans-s">{you ? 'You' : 'This wallet'} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)} SOL</Fig> on the {plural(tt.closed, 'buy')} {you ? 'you have' : 'it has'} since sold, {#if readCapped && trips}in {you ? 'your' : 'its'} latest {num(wallet.max_txs)} transactions, {dayMonth(trips.range.from)} to {dayMonth(trips.range.to)}{:else}{dates}{/if}.</p>
-          <p class="ans-split">{#if tt.result_sol >= 0 && before > 0}<Fig>{num(before, d)} SOL</Fig> because the tokens rose in price, less <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{:else if before > 0}The tokens rose <Fig>{num(before, d)} SOL</Fig> in price, but slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>.{:else}<Fig>{num(-before, d)} SOL</Fig> because the tokens fell in price, and <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{/if}</p>
+          <p class="ans-split">{#if rest === 0}{#if tt.result_sol >= 0 && before > 0}<Fig>{num(before, d)} SOL</Fig> because the tokens rose in price, less <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{:else if before > 0}The tokens rose <Fig>{num(before, d)} SOL</Fig> in price, but slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>.{:else}<Fig>{num(-before, d)} SOL</Fig> because the tokens fell in price, and <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{/if}
+            {:else}On the {plural(tt.cost_known, 'buy')} Tare checked, the tokens {before > 0 ? 'rose' : 'fell'} <Fig>{num(Math.abs(before), d)} SOL</Fig> in price and slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>. The other {plural(rest, 'buy')} {restSol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(restSol), d)} SOL</Fig>, and Tare could not check their slippage{#if wider && wallet.window_from}: most were before {dayMonth(wallet.window_from)}, too early to compare with other trades{/if}.{/if}</p>
           <CostCard label="Made or lost on the buys since sold" value={Math.abs(tt.result_sol)} {d} {parts} subject={wallet.id} help="wallet:Made"
             sub={[`Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`]}>
-            {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">{wallet.swaps_found ? `See what all ${num(wallet.swaps_found)} trades cost` : 'See what it cost'}</Button>{/snippet}
+            {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">{costButton}</Button>{/snippet}
           </CostCard>
           {#if readCapped && trips}<p class="muted cap">Tare reads up to {num(wallet.max_txs)} transactions for each wallet. {you ? 'Your' : 'Its'} latest {num(wallet.max_txs)} go back to {longDay(trips.range.from)}, so trades before that are not in this review.</p>{/if}
           <p class="ans-acts">
