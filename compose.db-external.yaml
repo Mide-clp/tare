@@ -1,0 +1,11 @@
+# External database for Tare: lay over compose.yaml (COMPOSE_FILE in .env).
+services:
+  postgres:
+    profiles: [bundled-db]
+  app:
+    depends_on: !override {}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env for an external database}
+      DATABASE_WAIT: ${DATABASE_WAIT:-2m}
+    extra_hosts:
+      - host.docker.internal:host-gateway

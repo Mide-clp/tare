@@ -17,6 +17,10 @@ Then open http://127.0.0.1:8801 once the log says "Tare … on :8801". On first 
 
 Tare needs a CoinGecko API key with onchain pool trade history (the Analyst plan or higher), and works best with your own Solana mainnet RPC URL (without one it reads from Solana's public node, slowly). Put each in a one-line file in the keys folder (`KEYS_DIR` in `.env`, default `./data/keys`): `coingecko_api_key` and `solana_rpc_url`. Until the CoinGecko key is there, every address shows one setup page naming what is missing; Tare looks for the key every few seconds and starts by itself. Tare reads the keys at each use and never writes them anywhere. Everything else it keeps is in `DATA_DIR`.
 
+### Database
+
+By default Postgres runs in Docker beside Tare, with its files in `DATA_DIR/postgres` (`./data/postgres`); set only `POSTGRES_PASSWORD`. To use your own Postgres instead, uncomment two lines in `.env`: `COMPOSE_FILE=compose.yaml:compose.db-external.yaml` (no Postgres container starts) and `DATABASE_URL` (a database Tare can create tables in). In either mode Tare waits up to `DATABASE_WAIT` (default 2m) for the database, makes or updates its tables, and starts reading on its own.
+
 ## What you can do
 
 | Page | What it answers |
@@ -55,7 +59,7 @@ cd core && TARE_TEST_DSN='postgres://postgres:<password>@127.0.0.1:<port>/<db>?s
 cd web && npm ci && npm run check && npm run check:dashes && npm run build
 ```
 
-The Go tests that need a database skip without `TARE_TEST_DSN` (any scratch Postgres 16 will do; each test makes and drops its own schema). The rest run against a synthetic CoinGecko and Solana server in `core/internal/synth`.
+The Go tests that need a database skip without `TARE_TEST_DSN` (any scratch Postgres 16 will do; each test makes and drops its own schema). The rest run against a synthetic CoinGecko and Solana server in `core/internal/testdb/synth`.
 
 ## What is carried and what is new
 

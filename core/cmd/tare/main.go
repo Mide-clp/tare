@@ -23,6 +23,8 @@ import (
 	"syscall"
 	"time"
 
+	pdb "github.com/mide-clp/longtail-platform/go/db"
+
 	"github.com/mide-clp/longtail-platform/go/clients"
 	"github.com/mide-clp/longtail-platform/go/controls"
 	"github.com/mide-clp/longtail-platform/go/loops"
@@ -140,14 +142,17 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Either database mode (bundled or DATABASE_URL): wait up to DATABASE_WAIT (default 2m), then open Tare's pool.
+	probe, err := pdb.ConnectWait(ctx, cfg.DatabaseURL, pdb.Wait())
+	if err != nil {
+		return err
+	}
+	probe.Close()
 	db, err := store.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	if err := waitDB(ctx, db.Ping); err != nil {
-		return err
-	}
 	if _, err := store.Migrate(ctx, db, log.Printf); err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
@@ -256,22 +261,6 @@ func listen(ctx context.Context, addr string, h http.Handler) error {
 		return err
 	}
 	return nil
-}
-
-// waitDB retries until the database answers (compose starts both at once).
-func waitDB(ctx context.Context, ping func(context.Context) error) error {
-	var err error
-	for i := 0; i < 30; i++ {
-		if err = ping(ctx); err == nil {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Second):
-		}
-	}
-	return fmt.Errorf("database: %w", err)
 }
 
 // static serves the web build with index.html for unknown paths, or nil
