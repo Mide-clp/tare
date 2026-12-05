@@ -24,8 +24,7 @@
   page (show this many rows, then "Show n more"), noun (what a row is, for that line: "trade"), fixed (fixed layout:
   the widths hold, long text ends in an ellipsis), foot (snippet), attribution (the CoinGecko line in the foot),
   hideOnPhone (column keys left out under 1024 px).
-  No cell clips without an ellipsis. On the phone a text cell wraps to two lines (the row grows) and then ends in an
-  ellipsis; figures (figure: true) never wrap; addresses (mono) stay on one line and end in an ellipsis.
+  No cell clips without an ellipsis. On the phone a text cell wraps whole (the row grows); figures (figure: true) never wrap; addresses (mono) stay on one line and end in an ellipsis.
 -->
 <script lang="ts" module>
   import type { SheetColumn } from '@platform/ui/components';
@@ -235,11 +234,11 @@
   @media (width < 1024px) {
     .head { padding: 0 16px; }
     th { width: var(--pw); white-space: normal; line-height: var(--text-small-lh); padding-block: 6px; }
-    /* On the phone a text cell wraps to two lines and the row grows to fit; past two lines it ends in an ellipsis.
+    /* On the phone no cell clips (HANDOFF 5 Dec, design review 4): a text cell wraps and the row grows to fit.
        Figures stay on one line. */
     td { padding-block: 8px; }
     td:not(.num) { white-space: normal; }
-    td:not(.num) .cv { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+    td:not(.num) .cv { display: block; overflow: visible; overflow-wrap: anywhere; }
     td.mono .cv { display: block; white-space: nowrap; text-overflow: ellipsis; }
     th:first-child, td:first-child { padding-left: 16px; }
     th:last-child, td:last-child { padding-right: 16px; }

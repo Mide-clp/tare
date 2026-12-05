@@ -209,7 +209,7 @@
           <h3 class="bd-h"><span>Fees and tips<HelpMark label="Fees and tips" kind="figure" /></span><span class="fig"><span class="fig-v">{bd.feeSum}</span><span class="fig-u">{THIN}{unit}</span></span></h3>
           <ul>
             {#each bd.fees as { l, w } (l.key)}
-              <li class="has-src"><span class="sw sw-fees"></span><span class="pl">{l.label}{#if l.help !== null}<HelpMark label={l.label} kind="legend" key={l.help} />{/if}{#if l.source}<span class="src">{l.source}</span>{/if}</span>{#if l.value > 0}<span class="fig"><span class="fig-v">{w}</span><span class="fig-u">{THIN}{unit}</span></span>{:else}<span class="muted">none found</span>{/if}</li>
+              <li class="has-src"><span class="sw sw-fees"></span><span class="pl">{l.label}{#if l.help !== null && !l.source}<HelpMark label={l.label} kind="legend" key={l.help} />{/if}{#if l.source}<span class="src">{l.source}</span>{/if}</span>{#if l.value > 0}<span class="fig"><span class="fig-v">{w}</span><span class="fig-u">{THIN}{unit}</span></span>{:else}<span class="muted">none found</span>{/if}</li>
             {/each}
           </ul>
           <p class="src">Fees and tips are read from Solana.</p>
