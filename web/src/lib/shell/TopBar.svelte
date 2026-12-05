@@ -17,7 +17,7 @@
   const page = $derived(pageById(router.route.id));
   const name = $derived(page?.name ?? 'Tare');
   // a wallet page whose report is not available here shows no report: no period
-  const gone = $derived(!!page?.wallet && (session.unavailable || session.none));
+  const gone = $derived(!!page?.wallet && session.none);
 </script>
 
 <header class="topbar">

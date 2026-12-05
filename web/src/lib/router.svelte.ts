@@ -86,9 +86,12 @@ class Router {
     let changed = false;
     for (const k of CARRY) {
       if (this.carry[k] && (force ? q.get(k) !== this.carry[k] : !q.get(k))) { q.set(k, this.carry[k]); changed = true; }
+      // forced (a page's last address): a carried value since dropped leaves it too, so a stale wallet= never returns
+      else if (force && !this.carry[k] && q.has(k)) { q.delete(k); changed = true; }
     }
     if (!changed) return hash;
-    return '#/' + [r.id, ...r.params.map(encodeURIComponent)].join('/') + '?' + q.toString();
+    const s = q.toString();
+    return '#/' + [r.id, ...r.params.map(encodeURIComponent)].join('/') + (s ? '?' + s : '');
   }
   go(hash: string) { const h = this.withCarry(hash); if (location.hash !== h) location.hash = h; }
   /** Replaces the hash in place (no new history entry), e.g. to set a default route. */

@@ -4,7 +4,7 @@
   the toast. Routes come from lib/pages.ts. Keys: / or Cmd K search, ? keys, T light or dark, G then a letter jumps.
 -->
 <script lang="ts">
-  import type { Component } from 'svelte';
+  import { untrack, type Component } from 'svelte';
   import { Button, UiProvider } from '@platform/ui/components';
   import { setGlossary, setHelp, ui } from '@platform/ui/context';
   import { HELP_ENTRIES } from './lib/copy/help';
@@ -59,6 +59,15 @@
     if (!router.route.id) router.replace('#/review');
   });
 
+  // A wallet= typed or followed in an open tab is checked against the visitor's reports too, once they are in.
+  $effect(() => {
+    void router.carry.wallet;
+    if (session.loaded && !session.setup) untrack(() => session.dropStale());
+  });
+  // period= travels with a wallet: with none in view (none pasted, or a stale one just dropped) it leaves the address.
+  $effect(() => {
+    if (session.loaded && !session.setup && !session.wallet && router.carry.period) router.setCarry('period', null);
+  });
   // The old Check a wallet and Your wallet addresses open Review, keeping what they carried
   // (?report=…, the wallet and period); Your wallet's own tab and day mean nothing on Review.
   $effect(() => {
@@ -129,14 +138,6 @@
           {#snippet lede()}<Lede sentence="There is no page at this address." />{/snippet}
           <p><a class="lnk" href="#/review">Check a wallet</a></p>
         </Page>
-      {:else if page?.wallet && session.unavailable}
-        <Page>
-          {#snippet lede()}<Lede sentence="This report is not available in this browser." />{/snippet}
-          <p class="gone-p">Paste the address to check it again, or sign in to keep your reports.</p>
-          <div class="gone-acts">
-            <Button variant="primary" onclick={() => router.go('#/review')}>Check a wallet</Button>
-          </div>
-        </Page>
       {:else if page?.wallet && page.id !== 'review' && session.none}
         <NoWallet page={page.id} />
       {:else if Screen}
@@ -155,6 +156,4 @@
 </UiProvider>
 
 <style>
-  .gone-p { margin: 0 0 16px; max-width: 60ch; color: var(--fg-muted); }
-  .gone-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>
