@@ -74,6 +74,9 @@ class Session {
   }
   /** The report the address names is being asked for by id: wallet pages wait, they are not empty. */
   readonly asking = $derived(!!router.carry.wallet && this.lookups.get(router.carry.wallet) === 'asking');
+  /** A wallet page with no wallet to show: none pasted or saved, none named in the address (the shell's one
+   *  "no wallet yet" state). Not while a report named in the address is being asked for, or on a share link. */
+  readonly none = $derived(this.loaded && !this.wallet && !this.asking && !router.share && !router.carry.wallet);
   /** The report the address names did not open in this browser (private to someone else, or gone). */
   readonly unavailable = $derived.by(() => {
     const id = router.carry.wallet;

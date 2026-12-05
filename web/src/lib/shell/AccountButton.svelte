@@ -1,39 +1,50 @@
 <!--
-  The account control in the top bar, in the same spot on desk and phone. A visitor sees Sign in (the sign-in
-  dialog). Signed in, it is the wallet they signed in with, short, and opens Account: that wallet, the saved wallets,
-  share links, Delete my data and Sign out. Account lights no place in the navigation; this button shows it is open.
+  The account button, last in the top bar, in the same spot on desk and phone. Signed out it is Sign in (the sign-in
+  dialog). Signed in it is the wallet they signed in with (wallet glyph, short address, chevron; on the phone the
+  glyph only, 44 px) and opens a menu: Signed in as…, Account, Your data, Admin for the operator, then Sign out.
+  Account lights no rail item; while it shows, this button carries aria-current=page.
 -->
 <script lang="ts">
-  import { Button } from '@platform/ui/components';
+  import { Button, Menu, type MenuEntry } from '@platform/ui/components';
   import Icon from '../components/Icon.svelte';
   import { session } from '../session.svelte';
   import { shell } from './shell.svelte';
   import { router } from '../router.svelte';
   import { short } from '../format';
+  import { signOutNow } from './signout';
 
   const here = $derived(router.route.id === 'account');
+  const addr = $derived(short(session.me?.address));
+  const items = $derived<MenuEntry[]>([
+    { heading: `Signed in as ${addr}`, key: 'h' },
+    { key: 'account', title: 'Account', href: '#/account' },
+    { key: 'data', title: 'Your data', href: '#/account?tab=data' },
+    ...(session.isAdmin ? [{ key: 'admin', title: 'Admin', href: '#/admin' } as MenuEntry] : []),
+    { separator: true, key: 'sep' },
+    { key: 'out', title: 'Sign out', onselect: () => void signOutNow() },
+  ]);
 </script>
 
 {#if session.signedIn}
-  <a class="acct" href="#/account" aria-current={here ? 'page' : undefined} title="Account (G then A)" aria-label="Account, signed in as {short(session.me?.address)}">
-    <span class="av"><Icon name="wallet" size={14} /></span><span class="mono addr">{short(session.me?.address)}</span>
-  </a>
+  <Menu label="Your account" {items} align="end">
+    {#snippet trigger({ props })}
+      <button {...props} type="button" class="tb-me" aria-current={here ? 'page' : undefined} aria-label="Your account, signed in as {addr}">
+        <Icon name="wallet" size={16} /><span class="mono addr">{addr}</span><Icon name="chevron-down" size={14} class="chev" />
+      </button>
+    {/snippet}
+  </Menu>
 {:else}
   <Button variant="primary" onclick={() => (shell.signIn = true)}>Sign in</Button>
 {/if}
 
 <style>
-  .acct { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 6px; border-radius: var(--radius-pill); background: var(--bg-card); box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--fg); text-decoration: none; font-weight: 500; }
-  .acct:hover { background: var(--bg-hover); }
-  .acct[aria-current="page"] { background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--border); }
-  .av { width: 28px; height: 28px; border-radius: var(--radius-pill); background: var(--bg-sunk); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .tb-me { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px 0 12px; border-radius: var(--radius-md); background: var(--bg-card); box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--fg); font-weight: 500; cursor: pointer; }
+  .tb-me:hover, .tb-me[data-state="open"] { background: var(--bg-hover); }
+  .tb-me[aria-current="page"] { background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--border); }
   .addr { font-size: var(--text-small); white-space: nowrap; }
+  .tb-me :global(.chev) { color: var(--fg-muted); }
   @media (width < 1024px) {
-    .acct { min-height: 44px; padding: 0 8px 0 4px; gap: 6px; }
-    .addr { font-size: var(--text-caption); }
-  }
-  @media (width < 480px) {
-    .acct { padding: 0 4px; }
-    .addr { display: none; }
+    .tb-me { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
+    .addr, .tb-me :global(.chev) { display: none; }
   }
 </style>

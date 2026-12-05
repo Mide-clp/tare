@@ -21,6 +21,7 @@
   import Toast from './lib/shell/Toast.svelte';
   import Page from './lib/components/Page.svelte';
   import Lede from './lib/components/Lede.svelte';
+  import NoWallet from './lib/components/NoWallet.svelte';
   import { shell } from './lib/shell/shell.svelte';
   import { session } from './lib/session.svelte';
   import { router } from './lib/router.svelte';
@@ -136,6 +137,8 @@
             <Button variant="primary" onclick={() => router.go('#/review')}>Check a wallet</Button>
           </div>
         </Page>
+      {:else if page?.wallet && page.id !== 'review' && session.none}
+        <NoWallet page={page.id} />
       {:else if Screen}
         {#key shown}<Screen />{/key}
       {/if}

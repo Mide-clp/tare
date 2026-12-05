@@ -1,12 +1,12 @@
 <!--
   Top bar: the page name (not a heading: the page's one h1 is its verdict, the Lede); the period switch on wallet pages; light or dark; then the account button (AccountButton: Sign in, or the signed-in wallet, which opens Account).
-  On the phone: the mark, the page name, the period switch on wallet pages, the same account button, and the menu (PhoneMenu).
+  On the phone: the page name, the period switch on wallet pages, and the same account button (44 px; the glyph only when
+  signed in). Light or dark is at the foot of the More sheet.
   No status line: service figures live on Admin only.
 -->
 <script lang="ts">
   import { Tip } from '@platform/ui/components';
   import Icon from '../components/Icon.svelte';
-  import PhoneMenu from './PhoneMenu.svelte';
   import AccountButton from './AccountButton.svelte';
   import { session } from '../session.svelte';
   import { theme } from '../theme.svelte';
@@ -17,11 +17,10 @@
   const page = $derived(pageById(router.route.id));
   const name = $derived(page?.name ?? 'Tare');
   // a wallet page whose report is not available here shows no report: no period
-  const gone = $derived(!!page?.wallet && session.unavailable);
+  const gone = $derived(!!page?.wallet && (session.unavailable || session.none));
 </script>
 
 <header class="topbar">
-  <a class="mark hand-only" href="#/review" aria-label="Tare, Review"><Icon name="scale" size={16} /></a>
   <div class="tb-title">
     <span class="tb-name">{name}</span>
   </div>
@@ -39,7 +38,6 @@
     </Tip>
   </span>
   {#if session.loaded}<AccountButton />{/if}
-  {#if session.loaded}<span class="hand-only"><PhoneMenu /></span>{/if}
 </header>
 
 <style>
@@ -47,7 +45,6 @@
   .tb-title { font: 600 var(--text-h2)/var(--text-h2-lh) var(--font-sans); letter-spacing: 0; display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; }
   .tb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .tb-grow { flex: 1; min-width: 0; }
-  .mark { width: 28px; height: 28px; border-radius: var(--radius-sm); background: var(--primary); color: var(--on-primary); align-items: center; justify-content: center; flex: none; text-decoration: none; }
   @media (width < 1024px) {
     .topbar { gap: 8px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-card); }
     .tb-title { font-size: 15px; }

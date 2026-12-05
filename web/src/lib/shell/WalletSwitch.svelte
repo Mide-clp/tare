@@ -39,7 +39,7 @@
         {#if w}
           <b>{session.shared ? 'Shared report' : nameOf(w)}</b><small>{(w.status === 'queued' || w.status === 'reading') && !w.swaps_found ? 'Reading' : tradesWords(w.swaps_found, w.window_from, w.window_to)}</small>
         {:else if session.loaded}
-          <b>No wallet yet</b><small>Check a wallet to start</small>
+          <b>No wallet yet</b><small>Paste one to start</small>
         {:else}
           <b>Loading</b><small><span class="ring" role="img" aria-label="Loading"></span></small>
         {/if}
