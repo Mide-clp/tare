@@ -89,6 +89,10 @@ class Session {
 
   async refresh(): Promise<void> {
     const sh = router.share;
+    // Waiting for its keys, Tare answers nothing but its status: ask nothing else (the Setup page shows)
+    if (!this.status || this.status.setup) {
+      try { const s = await getStatus(); if (s.setup) { this.status = s; this.error = null; this.loaded = true; return; } } catch { /* asked again below */ }
+    }
     const [st, me, ws, one] = await Promise.allSettled([getStatus(), getMe(), getWallets(), sh ? getWallet(sh.wallet) : Promise.resolve(null)]);
     if (st.status === 'fulfilled') this.status = st.value;
     if (me.status === 'fulfilled') this.me = me.value;
