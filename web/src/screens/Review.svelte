@@ -54,7 +54,7 @@
 
   const closedWords = $derived.by(() => {
     if (!status) return '';
-    if (sampleOnly) return 'Tare is showing sample data here, so it cannot check your own wallet yet.';
+    if (sampleOnly) return 'Tare is running on sample data here, so it cannot check a wallet. The sample wallet below shows what Tare would tell you.';
     if (status.stopped) return 'New wallets cannot be read for now. Reports already made stay open.';
     return 'Tare is not taking new wallets right now. Wallets already checked still open.';
   });
@@ -79,8 +79,10 @@
     ? 'Tare saves this wallet to your account. It only reads trades that are already public, and never asks for your key.'
     : `You don't need to sign in. Tare only reads trades that are already public, and never asks for your key.${allowanceWords(session.me) ? ` Without signing in you can check ${allowanceWords(session.me).replace(/^(\d+) /, '$1 wallets ').replace(' and ', ', ')}.` : ''}`);
 
-  const action = $derived(mode === 'sample' || mode === 'closed'
-    ? (sample ? { label: "See the sample wallet's trades", run: openSample } : undefined)
+  // On sample data only the sample is right below: no button (HANDOFF 5 Dec, item 16)
+  const action = $derived(mode === 'sample' ? undefined
+    : mode === 'closed'
+    ? (sample && session.wallet?.id !== sample.id ? { label: 'See the sample wallet', run: openSample } : undefined)
     : mode === 'capped'
       ? (session.signedIn ? { label: 'Your wallets', run: () => router.go('#/account') } : { label: 'Sign in', run: () => (shell.signIn = true) })
       : undefined);
