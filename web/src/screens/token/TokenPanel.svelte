@@ -40,8 +40,8 @@
 {#if view === 'empty'}
   <h2 class="slip-t">{sym}</h2>
   <p class="slip-s">No trades of this token {when}.</p>
-  <p class="note">Pick another token above, or see all your tokens on Your wallet.</p>
-  <div class="acts"><Button variant="neutral" glyph="arrow-right" href="#/wallet">Your wallet</Button></div>
+  <p class="note">Pick another token above, or see what the buys since sold made.</p>
+  <div class="acts"><Button variant="neutral" glyph="arrow-right" href="#/review">See the review</Button></div>
 {:else if view === 'error'}
   <h2 class="slip-t">{sym}</h2>
   <p class="slip-s">{error}</p>
