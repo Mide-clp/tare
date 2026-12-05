@@ -34,7 +34,7 @@
     {/snippet}
   </Menu>
 {:else}
-  <Button variant="primary" onclick={() => (shell.signIn = true)}>Sign in</Button>
+  <Button variant="neutral" onclick={() => (shell.signIn = true)}>Sign in</Button>
 {/if}
 
 <style>
