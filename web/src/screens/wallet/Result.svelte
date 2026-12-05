@@ -1,5 +1,5 @@
 <!--
-  A result (made or lost) is never coloured: a sign, a glyph and a word (wallet.js `result`). null prints the word
+  A result (made or lost) is never coloured: a sign, a glyph and a word. null prints the word
   given in `none` ("not counted", "not known") muted.
 -->
 <script lang="ts">

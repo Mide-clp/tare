@@ -1,7 +1,7 @@
 <!--
   HelpMark: the help mark (?) after a label: a section or card heading, a panel heading, a chart legend entry, a named
-  figure's label. It is the platform's InfoTip with the designer's words (lib/copy/help.ts, ported from copy.js): give
-  the label as shown and its kind, and the sentence is looked up the way copy.js does it (this screen and kind first,
+  figure's label. It is the platform's InfoTip with the words in lib/copy/help.ts: give
+  the label as shown and its kind, and the sentence is looked up most specific first (this screen and kind first,
   then the plain label, then the patterns for labels that carry a figure). A label with no sentence, or one that is
   data (a token name, a date), gets no mark. Or name the key (typed: a key not in help.ts is a type error).
   Opens on hover (250 ms) and keyboard focus on desk, on a tap on a phone, above the label (below when there is no

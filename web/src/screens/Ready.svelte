@@ -1,6 +1,6 @@
 <!--
-  Ready for bigger trades? (#/ready?size=10&check=<key>, H11; the prototype's js/screens/ready.js
-  3 Dec). A plain verdict from the wallet's own record ("Not ready for 10 SOL trades yet: 4 of 8 things are in place."),
+  Ready for bigger trades? (#/ready?size=10&check=<key>).
+  A plain verdict from the wallet's own record ("Not ready for 10 SOL trades yet: 4 of 8 things are in place."),
   the card (the count, eight steps, what is still to do, Plan a cheaper size), the track of checks (two groups, In place
   and Not yet, rows of four blocks, two on the phone; each block its short name, what the wallet has, and ✓ or ○), the
   table of all eight, and the detail panel (every check, or the picked one with what it needs and the page that helps).
@@ -34,7 +34,7 @@
   // ---- data ------------------------------------------------------------------------------------------------------
   const SIZES = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
   const asked = Number(router.route.query.get('size'));
-  // none asked: the server starts one step above the wallet's own largest trade (user audit, 5 Dec)
+  // none asked: the server starts one step above the wallet's own largest trade
   let size = $state<number | null>(SIZES.includes(asked) ? asked : null);
   const wallet = $derived(session.wallet);
   let data = $state<Ready | null>(null);

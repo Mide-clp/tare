@@ -1,5 +1,5 @@
 <!--
-  One token's chart (token.js draw): your trades of the token on a time axis, each at the price it got, as a percent
+  One token's chart: your trades of the token on a time axis, each at the price it got, as a percent
   from the first one in view. Buys are ink dots, sells hollow rings, trades left out of the costs dashed. The picked
   trade is berry with a ring that breathes when idle, a dashed time line and its cost beside it (desk). The range
   control (1 d, 7 d, 30 d; [ and ]) is the Stage's tools (Token.svelte). Dots ink in once per token and range per session.

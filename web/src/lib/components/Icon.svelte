@@ -1,7 +1,7 @@
 <!--
-  Icon: Tare's glyph set (Lucide, ISC), drawn as in the prototype (stroke 1.75, round caps, currentColor). The
+  Icon: Tare's glyph set (Lucide, ISC), drawn with stroke 1.75, round caps and currentColor. The
   platform's Glyph keeps a closed set that lacks Tare's place icons (scale, ruler, drafting compass...), so Tare keeps
-  its own map here (requests/fillproof.md R4); use Glyph for the names it has when inside platform components.
+  its own map here; use Glyph for the names it has when inside platform components.
   Decorative unless label is given. Props: name, size (default 16), label, class.
 -->
 <script lang="ts" module>

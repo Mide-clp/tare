@@ -33,7 +33,7 @@ export type PnlCheck = {
   tokens?: PnlToken[];
 };
 
-/** What each kind of source gives, in the user's words (the prototype's labels; the sentence under it is the API's). */
+/** What each kind of source gives, in the user's words (the sentence under it is the API's). */
 export const KIND: Record<string, { what: string; icon: 'chart-line' | 'wallet' | 'database' }> = {
   coingecko: { what: 'Prices', icon: 'chart-line' },
   rpc: { what: 'Your trades', icon: 'wallet' },

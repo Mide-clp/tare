@@ -72,7 +72,7 @@
     : w.status === 'error' ? 'This wallet could not be read just now'
     : 'Checking this wallet');
 
-  // Measured on the preview, 4 Dec 2026: 39 transactions were ready in 50 seconds, 1,000 in
+  // Measured on a live wallet: 39 transactions were ready in 50 seconds, 1,000 in
   // 6 minutes 42; the first priced trade came in 11 to 38 seconds. So: about 30 seconds plus 0.37 s a transaction for
   // the whole report, promised only once the count is known; before that, only the first trades.
   const mins = (secs: number) => { const m = Math.max(1, Math.round(secs / 60)); return m === 1 ? 'a minute' : `${m} minutes`; };

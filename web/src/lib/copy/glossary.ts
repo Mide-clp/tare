@@ -1,5 +1,5 @@
 /**
- * The glossary: every word Tare uses in its own sense, in four groups, in the designer's words. A word's key is its slug ("fees and tips" is fees-and-tips): help sentences name the word (help.ts), and
+ * The glossary: every word Tare uses in its own sense, in four groups. A word's key is its slug ("fees and tips" is fees-and-tips): help sentences name the word (help.ts), and
  * `#/guide?term=<word or slug>` or `shell.terms = '<word or slug>'` opens All terms at it from any page.
  */
 export const WORDS = {
@@ -10,7 +10,7 @@ export const WORDS = {
     ['price impact', 'The part of slippage your trade’s own size caused. A bigger trade in a smaller pool has more. Jupiter shows its estimate before you swap.'],
     ['delay', 'The part of slippage from the price moving while your trade was waiting to land.'],
     ['not sure which', 'Slippage that was price impact or delay, on trades where too few other trades happened to split it.'],
-    // The build does not yet count the pool's fee per trade: it stays in the price.
+    // Tare does not yet count the pool's fee per trade: it stays in the price.
     ['fees and tips', 'What you paid on top of the price: trading app fees, tips, network fees and failed transactions. Not part of slippage. The pool’s own fee is inside the price, so it is in slippage.'],
     ['trading app fee', 'What a trading app (a bot, a trading site or a wallet) takes on each trade placed through it, often 1% of the trade. Tare reads it from the payment to the app in the same transaction.'],
     ['too small to check', 'Trades under 0.01 SOL are too small to compare prices fairly. Their fees and tips are still counted.'],

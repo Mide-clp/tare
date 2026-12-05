@@ -1017,7 +1017,7 @@
       "soft": {
         "$value": "oklch(0.285 0.035 27)",
         "$type": "color",
-        "$description": "State chip ground (Tare --danger-soft). Night: chroma 0.035, as quiet as the other soft grounds (review finding 20)."
+        "$description": "State chip ground (Tare --danger-soft). Night: chroma 0.035, as quiet as the other soft grounds."
       }
     },
     "layer": {

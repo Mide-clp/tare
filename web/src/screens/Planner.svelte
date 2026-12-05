@@ -1,6 +1,6 @@
 <!--
-  Plan a trade (#/planner?token=&size=&side=&split=1); prototype js/screens/planner.js; frames FR19,
-  FR20. What a trade of a given size would cost before it is sent (nothing is ever sent).
+  Plan a trade (#/planner?token=&size=&side=&split=1).
+  What a trade of a given size would cost before it is sent (nothing is ever sent).
   Reads POST /api/plan/estimate (planner/model.ts) for the token, side and size, and GET /api/wallets/{id}/summary
   (pnl_by_token: mint, symbol) for the tokens of the wallet in view; a pasted token address works too. `token` in the
   address is a symbol of the wallet's tokens or a token address.
@@ -185,7 +185,7 @@
   }
 
   // Opened on a token Tare chose: when that token turns out to have no estimate, move on to the next one it may
-  // estimate (at most 3 tries), so the page never opens on a token it cannot answer (user audit, 5 Dec).
+  // estimate (at most 3 tries), so the page never opens on a token it cannot answer.
   let auto = $state(false);
   const tried = new Set<string>();
   $effect(() => {
@@ -468,7 +468,7 @@
         <p class="note blk">{useSplit ? 'Each of the smaller trades is weighed. ' : ''}Over a limit never stops an estimate. <a class="lnk" href="#/limits">{mine ? 'See your limits' : 'See these limits'}</a></p>
       {/if}
       {#if mint && !err}
-        <!-- Nothing that cannot be done yet is shown (copy deck section 5): one plain line instead of the place block. -->
+        <!-- Nothing that cannot be done yet is shown: one plain line instead of the place block. -->
         <p class="note blk">Tare cannot place trades yet. To make this trade, use your own wallet or trading app with the size above.</p>
       {/if}
       <p class="note attr"><CoinGeckoAttribution variant="compact" /></p>

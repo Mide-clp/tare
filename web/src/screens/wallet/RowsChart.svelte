@@ -1,6 +1,6 @@
 <!--
-  Rows on one scale (Your wallet: by token, fees and tips, who it traded with), drawn as the prototype draws them
-  (wallet.js drawRows): a name at the left, a bar from zero with its value beside it, then two columns at the right.
+  Rows on one scale (Your wallet: by token, fees and tips, who it traded with):
+  a name at the left, a bar from zero with its value beside it, then two columns at the right.
   Soft vertical gridlines with their labels on top, no axis box. A click or Enter on a row picks it; the picked row
   sits on the cursor layer. Marks ink in once per session (opacity only under reduced motion).
 -->

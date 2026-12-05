@@ -203,7 +203,7 @@
   table.fixed { table-layout: fixed; }
   th { width: var(--w); height: var(--row-head); padding: 0 var(--space-cell); background: var(--bg-sunk); color: var(--fg-muted); font: 500 var(--text-small)/1 var(--font-sans); border-block: 1px solid var(--border-subtle); white-space: nowrap; }
   td { height: var(--row-data); padding: 0 var(--space-cell); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  /* No cell clips without an ellipsis (review finding 4). A cell's content sits in .cv: where the layout holds the
+  /* No cell clips without an ellipsis. A cell's content sits in .cv: where the layout holds the
      widths (fixed) a text runs out in an ellipsis; a figure never wraps and never clips. */
   .cv { min-width: 0; }
   .fixed .cv { overflow: hidden; text-overflow: ellipsis; }

@@ -1,5 +1,5 @@
 <!--
-  Your exits (#/exits, H7 Plan your exits; the prototype's js/screens/exits.js). One sentence over every token with a
+  Your exits (#/exits, Plan your exits). One sentence over every token with a
   plan (how many planned sales went to plan, how many came early or never happened), the hero (that count, a bar of
   the four outcomes, the edit button), the chart (the plan's targets as lines and the wallet's sells as dots, one tab
   per token), the table of targets (planned price, price got, cost, how late) and the sells off the plan, and the

@@ -91,7 +91,7 @@
   .nav-i :global(.chev) { margin-left: 2px; transition: transform var(--motion-base) var(--ease-in-place); }
   .nav-i[aria-expanded="true"] :global(.chev) { transform: rotate(180deg); }
   .nav-more { padding-left: 18px; margin: 2px 0 4px 19px; border-left: 1px solid var(--border-subtle); }
-  /* A row grows with its label: a two-line name never touches the next (review finding 17). */
+  /* A row grows with its label: a two-line name never touches the next. */
   .nav-more .nav-i { min-height: 34px; padding-block: 6px; font-weight: 400; margin-bottom: 2px; }
   .nav-l { min-width: 0; }
   .nav-sep { height: 1px; background: var(--border-subtle); margin: 8px 4px; }

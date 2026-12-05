@@ -1,7 +1,7 @@
 // svelte-check for Tare's own files. Every problem in web/ fails the check. Platform files (../platform/ui) are
 // type-checked through their imports, but svelte-check cannot load platform/ui's own vite.config.ts from here (the
 // subtree has no svelte.config.js and no node_modules), so it reports one "Error in vite.config" per platform file;
-// those notices are counted and printed, not failed on (requests/fillproof.md R5). The platform runs its own check.
+// those notices are counted and printed, not failed on. The platform runs its own check.
 import { spawnSync } from 'node:child_process';
 
 const r = spawnSync('npx', ['svelte-check', '--tsconfig', './tsconfig.json', '--threshold', 'warning', '--output', 'machine-verbose'], { encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -16,6 +16,6 @@ for (const l of lines) {
   else platformOther.push(`${d.type} ${d.filename}:${d.start?.line + 1} ${d.message}`);
 }
 for (const m of mine) console.log(m);
-if (platformOther.length) { console.log(`\n${platformOther.length} problems inside platform files (not Tare's to fix; see requests/fillproof.md):`); for (const m of platformOther) console.log('  ' + m); }
-console.log(`\nsvelte-check: ${mine.length} problems in web/; ${platformConfig.length} platform files skipped by the config loader (R5).`);
+if (platformOther.length) { console.log(`\n${platformOther.length} problems inside platform files (in the shared UI library, not in web/src):`); for (const m of platformOther) console.log('  ' + m); }
+console.log(`\nsvelte-check: ${mine.length} problems in web/; ${platformConfig.length} platform files skipped by the config loader.`);
 process.exit(mine.length ? 1 : 0);

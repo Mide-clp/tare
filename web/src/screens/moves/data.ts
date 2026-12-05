@@ -1,5 +1,5 @@
 /**
- * Unexpected moves (H10): the shapes of GET /api/wallets/{id}/moves and POST /api/wallets/{id}/moves/{sig}/known
+ * Unexpected moves: the shapes of GET /api/wallets/{id}/moves and POST /api/wallets/{id}/moves/{sig}/known
  * (core/internal/api/moves.go), and the page's words that are not the server's. Every sentence about one move comes
  * from the server (title, words, detail, short); other addresses arrive in their short form only.
  */
@@ -21,11 +21,11 @@ export const getMoves = (id: string, q: string, signal?: AbortSignal) => api.get
 export const markMove = (id: string, sig: string, known: boolean, q: string) =>
   api.post<Moves>(withQ(`/api/wallets/${seg(id)}/moves/${seg(sig)}/known`, q), { known });
 
-/** The kind as the panel's kind line and the "What Tare looks for" list name it (moves.js KIND). */
+/** The kind as the panel's kind line and the "What Tare looks for" list name it. */
 export const KIND: Record<MoveKind, string> = {
   approval: 'An open permission', new_address: 'A send to a new address', unknown_program: 'An unknown program', unasked_tokens: 'Tokens sent without asking',
 };
-/** Why the kind matters, in one or two sentences (moves.js WHY): "you" on the reader's own wallet, else "this wallet". */
+/** Why the kind matters, in one or two sentences: "you" on the reader's own wallet, else "this wallet". */
 export function whyOf(k: MoveKind, you: boolean): string {
   const your = you ? 'your' : 'its', who = you ? 'you' : 'this wallet';
   switch (k) {
@@ -37,7 +37,7 @@ export function whyOf(k: MoveKind, you: boolean): string {
 }
 export const KINDS: MoveKind[] = ['approval', 'new_address', 'unknown_program', 'unasked_tokens'];
 
-/** The move's state word and tone (moves.js stateOf). */
+/** The move's state word and tone. */
 export function stateOf(m: Move): { word: string; tone: 'warning' | 'muted'; icon: 'triangle-alert' | 'check' | 'minus' } {
   if (m.known) return { word: 'Known', tone: 'muted', icon: 'check' };
   if (m.action) return { word: 'Look now', tone: 'warning', icon: 'triangle-alert' };

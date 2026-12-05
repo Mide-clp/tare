@@ -1,6 +1,6 @@
 <!--
   The review's blocks: Where it went (three findings, or why there are none),
-  Against a simple rule, the buys split five ways, and Buys since sold. Moved from Your wallet to Review (T7).
+  Against a simple rule, the buys split five ways, and Buys since sold.
   Props: trips (GET /api/wallets/{id}/trips), you (the "you" form), when (the period in words).
 -->
 <script lang="ts">
@@ -20,7 +20,7 @@
   let { trips, you = false, when = '' }: { trips: Trips; you?: boolean; when?: string } = $props();
   const W = $derived(you ? { S: 'You', s: 'you', poss: 'Your', have: 'have' } : { S: 'This wallet', s: 'it', poss: 'Its', have: 'has' });
 
-  // ---- buys since sold (T1, each buy matched to its sale) ----------------------------------------------------------------------------
+  // ---- buys since sold (each buy matched to its sale) --------------------------------------------------------------------------------
   const TRIP_COLS = [
     { key: 'label', label: 'Token', width: '96px', phoneWidth: '76px' },
     { key: 'opened', label: 'Bought', width: '112px' },
@@ -35,12 +35,12 @@
     if (!tt || !tt.closed) return undefined;
     return `${num(tt.wins)} of ${plural(tt.closed, 'buy')} made money`;
   });
-  /** One clock per page, named once (review 5, E5). */
+  /** One clock per page, named once. */
   const tzWords = $derived.by(() => {
     const m = trips?.tz_min ?? 0, h = Math.floor(Math.abs(m) / 60), mm = Math.abs(m) % 60;
     return `Times are in your time zone (UTC${m === 0 ? '' : `${m < 0 ? '−' : '+'}${h}${mm ? `:${String(mm).padStart(2, '0')}` : ''}`}).`;
   });
-  /** What the list leaves out, said once under it (review 5, E7; plan 3f: a count on the page). */
+  /** What the list leaves out, said once under it (a count on the page). */
   const tripFoot = $derived.by(() => {
     const tt = trips?.totals;
     if (!tt) return '';
@@ -85,9 +85,9 @@
       {/if}
     </section>
   {/if}
-  <!-- T6 sits under the simple rule -->
+  <!-- the trading apps' fees sit under the simple rule -->
   {#if trips.apps && trips.totals.closed}<AppsBlock apps={trips.apps} {you} />{/if}
-  <!-- a cut table with every row too few to judge is not shown (review 5, E3) -->
+  <!-- a cut table with every row too few to judge is not shown -->
   {#if trips.cuts.some((c) => c.cells.some((x) => !x.too_few))}<CutTable cuts={trips.cuts} min={trips.min_trades} tz={tzWords} total={trips.totals.closed} whose={you ? 'Your' : 'This wallet’s'} />{/if}
 {/if}
 {#if trips}

@@ -1,5 +1,5 @@
 /**
- * Plan a trade against Your limits (prototype planner.js overLimits and sizeLimits). The wallet's limits
+ * Plan a trade against Your limits. The wallet's limits
  * come from GET /api/wallets/{id}/limits (screens/limits/data.ts). A size is weighed against three of them: Largest
  * trade (the size itself), Share of a pool (the size over the pool's money, when the estimate carries the pool's size)
  * and Price impact limit (the estimate's slippage for that size). Daily loss is about trades already made, so it is

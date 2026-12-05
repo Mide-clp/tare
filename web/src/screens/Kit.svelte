@@ -1,6 +1,6 @@
 <!--
   Kit (#/kit, dev server only; never in the build): every shared component with example props, laid out as a page
-  so the shell and the parts can be compared with the prototype. The figures here are examples for building screens,
+  so the shell and the parts can be checked side by side. The figures here are examples for building screens,
   not data: real screens take every figure from the API.
 -->
 <script lang="ts">

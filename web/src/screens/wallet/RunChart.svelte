@@ -1,5 +1,5 @@
 <!--
-  Running total, trade by trade (Profit and loss, money.js drawTime; You against a simple rule, rule.js): each closed
+  Running total, trade by trade (Profit and loss; You against a simple rule): each closed
   trade is one step, in the order it was sold; the line steps up by what it made and down by what it lost. One or two
   lines (this wallet in ink; the rule as a dashed line). A shaded stretch marks the deepest fall when given. A click,
   or Enter on a focused step, picks that trade. The line traces once per session; under reduced motion it is drawn.

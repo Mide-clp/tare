@@ -1,5 +1,5 @@
 <!--
-  A check drawn as two dots on one track (prototype sources.js checkScale): Tare's figure filled, CoinGecko's open,
+  A check drawn as two dots on one track: Tare's figure filled, CoinGecko's open,
   each named above its dot, ticks under the track. Ink only: a check is not a cost. 64 px high (56 on the phone).
   Props: tare, coingecko (the two figures), d (decimals for the ticks), unit (printed after each tick, optional),
   label (what the two figures are, for the screen reader).

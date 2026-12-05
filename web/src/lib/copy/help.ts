@@ -1,6 +1,6 @@
 /**
- * Help words: the one plain sentence a help mark or dotted word opens, and the glossary word it links to. The
- * designer's words, verbatim. Components never write
+ * Help words: the one plain sentence a help mark or dotted word opens, and the glossary word it links to.
+ * Components never write
  * these words: they look a label up here (helpKey) or name a key (typed: a key that is not here is a type error).
  *
  * Keys are the label as the user sees it; the most specific wins: 'screen:kind:Label', then 'screen:Label', then
@@ -9,11 +9,11 @@
  * went") match PATTERNS; labels that are data (token names, dates, ids) match VALUES and take no mark.
  * Each entry: [sentence, glossary word or null].
  *
- * Tare's own labels sit in the last block, in the designer's words (5 Dec). When copy.js changes, port it again.
+ * Tare's own labels sit in the last block.
  */
 export const HELP = {
   /* ---- shared: the cost split, wherever it shows. The parts, in
-     their order: slippage (price impact, delay, not sure which), then fees and tips; cost terms deck 5 Dec. ---- */
+     their order: slippage (price impact, delay, not sure which), then fees and tips. ---- */
   'Slippage': ['How much more you paid than the market price at the moment you traded. On a sell, how much less you got.', 'slippage'],
   'Price impact': ['Your trade’s own size moved the price. Smaller trades, or bigger pools, have less. The same price impact Jupiter shows before you swap.', 'price impact'],
   'planner:Price impact': ['Your trade’s own size would move the price. Smaller trades, or bigger pools, have less.', 'price impact'],
@@ -105,7 +105,7 @@ export const HELP = {
   'token:Price': ['The token’s price in these dates, in SOL, with your trades on it.', null],
   'Traded': ['How much of this token you traded in these dates, in SOL.', null],
   'Your typical trade cost': ['Half your trades in this token cost more than this share of the trade, half cost less.', 'trading cost'],
-  'A typical trade cost': ['The middle cost of your trades in this token: half cost more, half less.', 'cost'], // kept: One token's panel still prints this label; copy.js now calls it "A trade in the middle cost"
+  'A typical trade cost': ['The middle cost of your trades in this token: half cost more, half less.', 'cost'], // One token's panel prints this label
   '5 min later, typically': ['How the price usually moved in the 5 minutes after your trades.', null],
   '1 hour later, typically': ['How the price usually moved in the hour after your trades.', null],
   '2 hours later, typically': ['How the price usually moved in the 2 hours after your trades.', null],
@@ -120,7 +120,7 @@ export const HELP = {
   'Buys, split': ['The buys since sold, split by how long they were held, their size or the time of day. Each group shows what it made or lost.', 'sold in full'],
   'Where it went': ['The three groups of buys that made or lost the most SOL, for better or worse. Each holds at least 10 buys.', 'sold in full'],
   'Against a simple rule': ['What every buy would have made if it had been sold 2 hours later, with the same slippage, fees and tips. A yardstick for the selling, not advice.', 'simple rule'],
-  // T6, from the designer's copy.js (5 Dec)
+  // The trading apps compared with Jupiter's rate
   'What the trading apps charged': ['What each trading app took from this wallet’s trades, beside the rate it publishes. Then what Jupiter’s own swap would have charged for the same trades.', null],
   'Paid to it': ['The fees this trading app took on these trades, read from the trades on Solana.', null],
   'Rate paid': ['What the app took, as a share of the SOL traded through it.', null],
@@ -267,7 +267,7 @@ export const HELP = {
   'No unexpected moves left open': ['Nothing in Unexpected moves still needs you.', null],
   'What it takes': ['What each thing needs.', null],
   'ready:You have': ['Where your own record stands.', null],
-  'At least 100 trades with a market price': ['Enough checked trades for the numbers to mean something.', 'market price'], // copy.js, with "priced" and "figures" in today's words
+  'At least 100 trades with a market price': ['Enough checked trades for the numbers to mean something.', 'market price'],
   'An exit plan for every token held': ['Every token still held has a written plan for when to sell. Tare never sells; the plan is yours to follow.', 'exit plan'],
   'Made one planned trade in your own wallet, and it landed near its estimate': ['A trade planned in Tare, made in your own wallet, whose cost came within 0.25% of the estimate.', 'trading cost'],
   'ready:Trades of this size cost under 2%': ['Your own trades near this size lost under 2% to slippage, fees and tips, so a bigger trade is less of a jump.', 'trading cost'],
@@ -290,6 +290,10 @@ export const HELP = {
   'Private': ['Only you can see this wallet in Tare.', null],
   'Public': ['Anyone with the address can open this wallet’s report.', null],
   'Shared links': ['Read-only links to one wallet’s report. They expire, and you can take them back.', 'share link'],
+  'account:Account': ['Who you are signed in as, and what your account keeps for any browser you sign in on.', 'sign in'],
+  'Kept with your account': ['What is saved to your account, not to this browser.', null],
+  'account:Setting': ['Something about your account or how Tare looks.', null],
+  'account:Now': ['What it is set to now.', null],
   'Ended': ['The link no longer works.', 'share link'],
   'Open': ['The link still works.', 'share link'],
 
@@ -310,8 +314,7 @@ export const HELP = {
   'New reads': ['Whether Tare is taking new wallets to read.', null],
   'Database': ['Where Tare keeps its records.', null],
 
-  /* ---- Tare's own: labels on the built screens, written by the designer 5 Dec (copy.js) ---- */
-  // Kept as the build wrote them: the two account limits (not in copy.js) and admin:Pool trade history.
+  /* ---- Tare's own: labels on the built screens ---- */
   'costs:You traded': ['The SOL value of every trade Tare checked, buys and sales together. Every percent on this page is a share of it.', 'trade'],
   'Trades checked': ['Trades Tare could compare with the market price. Only these have slippage.', 'market price'],
   'Still being checked': ['Tare is still getting market prices for these trades. They are added when it has them.', 'market price'],
@@ -390,7 +393,7 @@ export const VALUES: RegExp[] = ['^[A-Z]{2,6}$', '^[A-Z]{2,6}, ', '^[A-Z]{2,6}(V
 
 const clean = (t: string | null | undefined) => String(t ?? '').replace(/\s+/g, ' ').trim();
 export const isHelpKey = (k: string | null | undefined): k is HelpKey => !!k && Object.hasOwn(HELP, k);
-/** The key for a label as shown, most specific first (copy.js's rule); undefined when it has no sentence. */
+/** The key for a label as shown, most specific first; undefined when it has no sentence. */
 export function helpKey(label: string | null | undefined, screen?: string | null, kind?: HelpKind | null): HelpKey | undefined {
   const t = clean(label);
   if (!t || t.length > 60 || VALUES.some((re) => re.test(t))) return undefined;

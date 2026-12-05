@@ -30,7 +30,7 @@ const withQ = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '
 export const getReady = (id: string, size: number | null, q = '', signal?: AbortSignal) =>
   api.get<Ready>(withQ(`/api/wallets/${seg(id)}/ready${size ? `?size=${size}` : ''}`, q), { signal });
 
-/** Each check's help, by key: the designer's sentence for its full name. */
+/** Each check's help, by key: one sentence for its full name. */
 export const HELP_OF: Record<CheckKey, HelpKey> = {
   history: 'A month of trading history',
   checked: 'At least 100 trades with a market price',

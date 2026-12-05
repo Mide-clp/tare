@@ -1,5 +1,5 @@
 <!--
-  Check a token's detail panel (the prototype's slip): with no check picked, the token itself (its verdict, the counts
+  Check a token's detail panel: with no check picked, the token itself (its verdict, the counts
   by result, how the verdict is reached, its pools, the checks not available yet) and the picker; with a check picked,
   that check: its result, what it means for you, and the evidence one click away (what was found, read from, when).
 -->

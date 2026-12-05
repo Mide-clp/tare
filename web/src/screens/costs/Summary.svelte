@@ -22,7 +22,7 @@
   let { costs, csv, range = '', onshare, you = true }: { costs: Costs; csv: string; range?: string; onshare?: () => void; you?: boolean } = $props();
   const W = (x: string) => (you ? x : whose(x));
   const t = $derived(costs.totals);
-  // The full cost (F18): Fees and tips is everything that is not the price, failed transactions included.
+  // The full cost: Fees and tips is everything that is not the price, failed transactions included.
   const vals = $derived({ impact: t.impact_sol, timing: t.timing_sol, joined: t.impact_timing_joined_sol, fees: Math.max(0, t.cost_sol - t.impact_sol - t.timing_sol - t.impact_timing_joined_sol) });
   const outOf = (reason: string) => costs.left_out_by_reason.find((r) => r.reason === reason)?.count ?? 0;
   const tooSmall = $derived(outOf('too_small'));

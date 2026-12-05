@@ -1,5 +1,5 @@
 <!--
-  Your exits, writing a plan (exits.js edit): up to 8 targets, each a price as a multiple of the average buy price
+  Your exits, writing a plan: up to 8 targets, each a price as a multiple of the average buy price
   and how much to sell there (a share of what was bought, or enough to take the stake back). The sum of the shares
   is shown as it is typed; over 100% the save is refused here and by the server, with the sum. Saving makes a new
   version; the one before is kept. Cancel, or Escape, leaves the plan as it was.

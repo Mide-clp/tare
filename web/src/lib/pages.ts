@@ -19,8 +19,8 @@
  *             search, keys sheet). Use navPages() for those lists. Every page is built today; none carries it.
  *   screen    the screen component, loaded when first opened
  *
- * The five places, rail and phone alike: Review, What it cost, Trades, Plan a trade, How it works. Then More (the
- * operator's 5 Dec decision): Profit and loss, You against a simple rule, Your exits, Unexpected moves, Your limits,
+ * The five places, rail and phone alike: Review, What it cost, Trades, Plan a trade, How it works. Then More:
+ * Profit and loss, You against a simple rule, Your exits, Unexpected moves, Your limits,
  * Ready for bigger trades? and Where the data comes from; on the phone the fifth tab is More.
  */
 import { router } from './router.svelte';
@@ -76,7 +76,7 @@ export const PAGES: PageDef[] = [
 ];
 
 export const pageById = (id: string) => PAGES.find((p) => p.id === id);
-/** The pages a person can pick from a list: built ones only (a page not ready is in no list; review finding 5). */
+/** The pages a person can pick from a list: built ones only (a page not ready is in no list). */
 export const navPages = () => PAGES.filter((p) => !p.soon && !p.moved);
 /** The phone's four tabs before More: the built pages with a tab word, a stand-in only while one is missing. */
 export function tabPages(): PageDef[] {

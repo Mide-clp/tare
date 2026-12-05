@@ -1,5 +1,5 @@
 /**
- * Hash routes, as in the prototype: #/costs, #/token/MOSS, #/costs?swap=<sig>&tab=venue. The Go app serves
+ * Hash routes: #/costs, #/token/MOSS, #/costs?swap=<sig>&tab=venue. The Go app serves
  * index.html for every path, and the route lives after the #, so a reload or a shared link always lands here.
  *   route.id      the first segment ("costs"); "" when there is no hash
  *   route.params  the segments after it (["MOSS"] for #/token/MOSS)

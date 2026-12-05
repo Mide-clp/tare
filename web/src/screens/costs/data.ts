@@ -100,7 +100,7 @@ export const venueOf = (x: Swap) => x.venue || 'Unknown venue';
 /** the hour a trade landed, in the reader's own time zone, as the API's hour groups key it */
 export const hourOf = (x: Swap) => `${String(new Date(x.at).getHours()).padStart(2, '0')}:00`;
 export const exchangeOf = (x: Swap) => x.route_label || x.venue || 'Exchange not known';
-/** T3: the trading app a trade paid a fee to, or "Direct or unknown". */
+/** The trading app a trade paid a fee to, or "Direct or unknown". */
 export const DIRECT = 'Direct or unknown';
 export const DIRECT_HOVER = 'Tare found no fee to a trading app it knows. The trade went straight to the pool, or through an app Tare does not recognise.';
 export const appOf = (x: Swap) => x.app || DIRECT;

@@ -1,6 +1,6 @@
 <!--
-  Where the data comes from (#/sources?tab=checks&pick=); prototype js/screens/sources.js;
-  frame FR24. Every price comes from CoinGecko, every trade from the wallet's own record on Solana, and the report in
+  Where the data comes from (#/sources?tab=checks&pick=).
+  Every price comes from CoinGecko, every trade from the wallet's own record on Solana, and the report in
   view is checked against CoinGecko's own records. Users never see call counts, credits, hosts or versions here.
   Reads GET /api/sources (sources[] name, kind, provides, last_read, ok; cross_check, pnl_check) and, for
   the report in view, GET /api/wallets/{id}/cross-check and GET /api/wallets/{id}/pnl-check.

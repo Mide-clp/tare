@@ -1,5 +1,5 @@
 <!--
-  Your wallet's detail panel (wallet.js slip and tokenSlip): what is picked on the stage or in the table, else what
+  Your wallet's detail panel: what is picked on the stage or in the table, else what
   the current view adds up to. Every figure comes from GET /api/wallets/{id}/summary (and the costs totals for the
   tip). The panel's first line (the DetailPanel kind) is set by the screen.
 -->

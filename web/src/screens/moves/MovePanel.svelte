@@ -1,5 +1,5 @@
 <!--
-  Unexpected moves' detail panel (moves.js slipFor). Nothing picked: what to look at (each move a link, with its
+  Unexpected moves' detail panel. Nothing picked: what to look at (each move a link, with its
   state), the one tip when something needs a look, and "What Tare looks for" with the count of each kind. A move
   picked: its name and state, what happened, why it matters, "I know this one" (or "Move back to look at"), and its
   details. On a report the reader does not follow, the button is off and the reason shows.

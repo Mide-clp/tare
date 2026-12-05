@@ -1,5 +1,5 @@
 <!--
-  Check a token's top card (the prototype's sf-verdict): the verdict word with its glyph and colour (Avoid, Be
+  Check a token's top card: the verdict word with its glyph and colour (Avoid, Be
   careful, No problems found, Not known; never "safe"), the counts it rests on, the one action, up to three reasons in
   plain words (failed first), and one line under it: how many checks ran and how many are not available yet.
   Props: rep (null while checking or when nothing could be checked), busy, hint (the foot's words when nothing came back),

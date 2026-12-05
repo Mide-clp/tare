@@ -1,5 +1,5 @@
 /**
- * The Guide's drawing engine (ported from the prototype's js/screens/guide.js). One 3D model of convex primitives
+ * The Guide's drawing engine. One 3D model of convex primitives
  * (model.ts) is posed by t, projected by a small camera, sorted by a painter's order and painted as plain SVG with
  * three tones per material from one light at the top left. No 3D library. The drawing sheet (front view, plan, a small
  * isometric, parts list, title block) is the same model drawn as an engineer would.

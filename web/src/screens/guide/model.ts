@@ -1,10 +1,10 @@
 /**
- * The Guide's model: Tare as a user meets it, and every word of the Guide (docs/GUIDE.md; ported from the prototype's
- * js/guide-model.js). This is design content: the seven parts, their forms, the journey and the glossary. Every figure
+ * The Guide's model: Tare as a user meets it, and every word of the Guide:
+ * the seven parts, their forms, the journey and the glossary. Every figure
  * the Guide prints comes in as Facts, read from the API by Guide.svelte; when a figure is not in yet, the words go
  * without it, never with a typed number.
  *
- * The slim Guide (5 Dec): paste a wallet, Tare reads its trades from Solana, compares each with other trades in the same
+ * The Guide in short: paste a wallet, Tare reads its trades from Solana, compares each with other trades in the same
  * pool from CoinGecko, splits the slippage, shows the review, and the next trade is signed in your own wallet.
  * Seven parts, named from the user's side: your wallet, Solana, market trades from CoinGecko, Tare comparing, your
  * review, your next-trade plan, and your signature. Each kind has one form, used every time: what you bring is a folded
@@ -210,7 +210,7 @@ export const ZONES: Zone[] = [
 ];
 export const FLOOR = { cx: -16, cy: 40, rx: 84, ry: 44, x0: -114, x1: 80 };
 export const DIMS: [number, number, string][] = [[-110, -82, 'You'], [-76, -48, 'Outside'], [-30, 74, 'Tare']];
-/* marks on the model where a promise applies: one or two words, no sentence. The slim Guide has none: the stamp says
+/* marks on the model where a promise applies: one or two words, no sentence. The Guide has none: the stamp says
    where your key stays. */
 export const NOTES: { id: string; by: string; at: V3; dir: V2; text: string }[] = [];
 
@@ -334,7 +334,7 @@ export const PARTS: Part[] = [
 export const PART_BY: Record<string, Part> = Object.fromEntries(PARTS.map((p) => [p.id, p]));
 
 /* ---------- the journey: the build, then one trade's life ---------- */
-/* the slim Guide: four build steps and six trade stops. A build step may place several parts, one after another. */
+/* the Guide: four build steps and six trade stops. A build step may place several parts, one after another. */
 export type Step = {
   id: string; part: string; parts: string[]; short: string; name: string; phase: 'build' | 'life'; len: number; path?: string; others?: string;
   words: (f: Facts) => string; i: number; n: number; t0: number; t1: number;

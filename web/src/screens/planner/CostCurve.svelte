@@ -1,5 +1,5 @@
 <!--
-  Plan a trade's chart (prototype planner.js drawCurve): what each size would cost, as a share of the trade, over a
+  Plan a trade's chart: what each size would cost, as a share of the trade, over a
   size beam with a weight you slide. The line and its shaded band (how far it may be off) come from the API's model;
   past the largest recent trade the line is dashed (the real cost is likely higher). The reading at the chosen size sits on
   the line with its value at the axis; with `split` on, the size of each of the smaller trades sits on the same line.
@@ -84,7 +84,7 @@
     });
     return { pills, rows: rowsUsed[1].length ? 2 : rowsUsed[0].length ? 1 : 0 };
   });
-  const m = $derived({ l: mx.l, r: mx.r, t: 52 + lane.rows * 28, b: 66 }); // 16 px more headroom so "Cost" is not clipped (critique round 7)
+  const m = $derived({ l: mx.l, r: mx.r, t: 52 + lane.rows * 28, b: 66 }); // 16 px more headroom so "Cost" is not clipped
   const box = $derived({ x: m.l, y: m.t, w: Math.max(10, w - m.l - m.r), h: Math.max(10, h - m.t - m.b) });
   const x = (v: number) => box.x + ((Math.log(v) - lx0) / (lx1 - lx0)) * box.w;
   const xInv = (px: number) => Math.exp(lx0 + ((px - box.x) / box.w) * (lx1 - lx0));

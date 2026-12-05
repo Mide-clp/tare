@@ -62,7 +62,7 @@ export function partWords(x: number | null | undefined, d: number): string {
   if (x !== 0 && Math.abs(x) < 10 ** -d / 2) return `under ${num(10 ** -d, d)}`;
   return num(x, d);
 }
-/** One count of decimals for a list of SOL figures, from its largest (the prototype's fmt.dec). */
+/** One count of decimals for a list of SOL figures, from its largest. */
 export const listD = (xs: (number | null | undefined)[]): number => solD(Math.max(0, ...xs.map((v) => Math.abs(v ?? 0))));
 /** A SOL figure in such a list: at the list's decimals, "under 0.001 SOL" (or under the smallest it can show). */
 export function solIn(x: number | null | undefined, d: number): string {
@@ -120,7 +120,7 @@ export const short = (a: string | null | undefined) => (a ? `${a.slice(0, 4)}…
 /** A sentence with "your" made about the wallet: "Price impact" to "Price impact". */
 export const whose = (s: string) => s.replace(/^Your /, 'Its ').replace(/\byour\b/g, 'its').replace(/^You /, 'It ');
 /** A report’s name: its label, the short address, or "Shared report" when a share link hides the
- *  address (review 5, D2). */
+ *  address. */
 export const walletName = (w: { label: string | null; address: string }) =>
   w.label || (w.address ? short(w.address) : 'Shared report');
 

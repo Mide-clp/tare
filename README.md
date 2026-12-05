@@ -76,15 +76,6 @@ cd web && npm ci && npm run check && npm run check:dashes && npm run build
 
 The Go tests that need a database skip without `TARE_TEST_DSN` (any scratch Postgres 16 will do; each test makes and drops its own schema). The rest run against a synthetic CoinGecko and Solana server in `core/internal/testdb/synth`.
 
-## What is carried and what is new
-
-**What is carried and what is new.** Tare is built on `crypto-research-harness`, a private research system by the same builder, through the shared `longtail-platform` tree.
-
-**Carried from the harness (built before 1 December 2026), adapted:** reading a wallet's history from Solana; the idea of checking a fill against other trades at the same moment; the shapes of the profit-and-loss cuts with sample sizes; the comparison with one fixed simple rule; the trade-size model behind the planner.
-
-**Built from 1 December (the hackathon entry):** every price and every comparison from CoinGecko's onchain API; the cost of each trade against others in the same pool; the full cost with trading-app fees, tips and failed transactions; round trips; the review by hold time, size, hour and trading app; "where it went"; the planner on CoinGecko pool trades; share cards; every page.
-
-No data from the harness is included in Tare.
 
 ## The web app
 
@@ -105,7 +96,7 @@ root. The Dockerfile builds this folder in a node stage and copies `web/build/` 
 
 ### Tokens
 
-`brand/brand.tokens.json` holds the designer's colours, type, sizes, shadows and layers for paper (light, the
+`brand/brand.tokens.json` holds Tare's colours, type, sizes, shadows and layers for paper (light, the
 default) and night. `npm run tokens` runs before dev, build and check. It calls the platform's builder
 (`platform/design/scripts/build-tokens.mjs`), which merges the brand onto the platform's tokens and writes
 `src/generated/tokens.css` (`:root` and `:root[data-theme="night"]`), `tokens.json` and `fonts.css`, then copies
@@ -153,16 +144,14 @@ it in the screen and return its remover from an `$effect` so the commands leave 
 
 ### Help marks
 
-The help words live in `web/src/lib/copy`. They are the designer's words, kept word for word. `glossary.ts` holds the glossary
+The help words live in `web/src/lib/copy`. `glossary.ts` holds the glossary
 (`WORDS`, `TERMS`, `termOf`). `help.ts` holds `HELP`, a map from key to `[sentence, glossary word or null]`, plus
-`helpKey(label, screen, kind)`. That function finds a label's key the way copy.js does: `screen:kind:Label`, then
+`helpKey(label, screen, kind)`. That function finds a label's key in this order: `screen:kind:Label`, then
 `screen:Label`, then `kind:Label`, then `Label`, then the patterns for labels that carry a figure. It returns
 nothing for data values. `App.svelte` hands the entries to the platform's `setHelp`, and the platform's `InfoTip`
 draws each tip. A tip's glossary link (`#/guide?term=<word>`) opens All terms (`shell.terms`) at that word.
-Entries at the end of `help.ts` marked `// draft: awaiting designer` are Tare's own sentences. Replace each one when
-HELP.md gives it a sentence.
 
-To add help to a label, give it a sentence in `help.ts` (a draft if the designer has none), then place it:
+To add help to a label, give it a sentence in `help.ts`, then place it:
 
 - `HelpMark label="..." kind="heading|figure|legend"` puts the (?) mark after a heading, a figure's label or a
   legend entry.

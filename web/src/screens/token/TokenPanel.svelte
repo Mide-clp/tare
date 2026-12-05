@@ -1,5 +1,5 @@
 <!--
-  One token's detail panel (token.js slip): with no trade picked, what the token's trades cost and how; with a trade
+  One token's detail panel: with no trade picked, what the token's trades cost and how; with a trade
   picked, that trade (GET /api/wallets/{id}/swaps/{sig} adds its split in SOL, the pool, how sure and the proof).
 -->
 <script lang="ts">

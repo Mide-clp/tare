@@ -1,5 +1,5 @@
 <!--
-  What it cost (#/costs), the app's main screen (prototype js/screens/costs.js; frames FR06 to FR13).
+  What it cost (#/costs), the app's main screen.
   The verdict, the cost card (one figure, the split, one action), the stage (every trade against size, the close look
   at one trade, or the cost by token, exchange or hour), Your trades, and the detail panel (where the cost went, or the
   picked trade). Route params: swap=<signature>, close=1, tab=token|venue|hour, rider=<SOL>.
@@ -157,9 +157,9 @@
   const empty = $derived(!!t && t.swaps === 0 && !isReading);
   // every trade under 0.01 SOL: the lede says so; no card or chart of nothing
   const allSmall = $derived(!!t && !t.priced && t.left_out > 0 && (costs?.left_out_by_reason.find((r) => r.reason === 'too_small')?.count ?? 0) === t.left_out && !isReading);
-  // A fee line that is zero says it was looked for (review 5, D5).
+  // A fee line that is zero says it was looked for.
   const NONE_WORDS: Record<string, string> = { bot: 'No trading app was paid on these trades.', failed: 'No transaction failed in these dates.', tips: 'No tips were paid.', network: 'No network fees were paid.' };
-  // The full cost's fee lines (F18), in the term list's order, with where each was read.
+  // The full cost's fee lines, in the term list's order, with where each was read.
   const feeLines = $derived<CostLineIn[]>((t?.lines ?? []).filter((l) => (FEE_LINES as readonly string[]).includes(l.key))
     .map((l): CostLineIn => (l.sol > 0 ? { key: l.key, label: LINE_WORDS[l.key], value: l.sol, source: l.source ? (you ? l.source.replace(/^A trading app/, 'Your trading app') : l.source) : undefined }
       : { key: l.key, label: LINE_WORDS[l.key], value: 0, none: true, source: NONE_WORDS[l.key] }))
@@ -167,9 +167,9 @@
     .concat(t?.lines && !t.lines.some((l) => l.key === 'bot') ? [{ key: 'bot', label: LINE_WORDS.bot, value: 0, none: true, source: NONE_WORDS.bot }] : [])
     .concat(t?.lines && !t.lines.some((l) => l.key === 'failed') ? [{ key: 'failed', label: LINE_WORDS.failed, value: 0, none: true, source: NONE_WORDS.failed }] : [])
     .sort((a, b) => FEE_LINES.indexOf(a.key as never) - FEE_LINES.indexOf(b.key as never)));
-  // The count names what it counts (cross-check 1): "Your 147 trades" only when every trade was measured; a failed
+  // The count names what it counts: "Your 147 trades" only when every trade was measured; a failed
   // transaction is never a trade.
-  /** What the figure rests on, said once under the number (review 5, D4): "7 of 12 trades checked", "5 too small to
+  /** What the figure rests on, said once under the number: "7 of 12 trades checked", "5 too small to
    *  check", "1 failed transaction", "fees counted on all of them". */
   function countParts(x: NonNullable<typeof t>): string[] {
     const small = outOf('too_small'), later = outOf('call_budget'), other = Math.max(0, x.left_out - small - later);
@@ -264,8 +264,8 @@
       return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d, sub: [groupLabel(groupRow.key), plural(groupRow.priced, 'trade'), ...(pctSane(groupRow.cost_bps) ? [`${pct(groupRow.cost_bps)} of the SOL ${you ? 'you' : 'it'} traded`] : [])], parts: splitParts(s, d) };
     }
     if (t) {
-      // The full cost (F18): the price parts on the trades Tare could measure, every fee on every trade read, and
-      // failed transactions. The counts say what it rests on (C2): trades, and failed transactions apart.
+      // The full cost: the price parts on the trades Tare could measure, every fee on every trade read, and
+      // failed transactions. The counts say what it rests on: trades, and failed transactions apart.
       const d = solD(t.cost_sol);
       return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d, sub: [usd(t.cost_usd), ...(t.priced && pctSane(t.cost_bps) ? [`${pct(t.cost_bps)} of the SOL ${you ? 'you' : 'this wallet'} traded`] : []), ...countParts(t)],
         parts: splitParts({ impact: t.impact_sol, joined: t.impact_timing_joined_sol, timing: t.timing_sol, fees: feeLines.length ? feesAll : t.fees_sol }, d),
@@ -441,7 +441,7 @@
     }
     const i = sel ? rows.indexOf(sel) : -1;
     if (i >= 0) return `Trade ${num(i + 1)} of ${num(rows.length)}`;
-    // B4: with nothing picked, how many of the trades are dots
+    // With nothing picked, how many of the trades are dots
     return !close && points.length < rows.length ? `${num(points.length)} of ${plural(rows.length, 'trade')} shown` : plural(rows.length, 'trade');
   });
   const stageHeight = $derived(tab !== 'all' && groups ? `${Math.max(340, groups.length * 34 + 90)}px` : undefined);
@@ -522,7 +522,7 @@
           {#if card.kind === 'swap' && sel}
             {#if canPlan(sel.mint)}<Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(tokenParam(sel))}&size={sel.size_sol == null ? '' : +sel.size_sol.toPrecision(3)}&side={sel.side}">Plan a trade this size</Button>{/if}
           {:else}
-            <!-- A report opened through a share link: read-only, and the main action is the reader's own wallet (review 4, C6). -->
+            <!-- A report opened through a share link: read-only, and the main action is the reader's own wallet. -->
             {#if session.shared}<Button variant="primary" glyph="arrow-right" href="#/review">Check your own wallet</Button>
             {:else if planHref}<Button variant="primary" glyph="arrow-right" href={planHref}>Plan a cheaper trade</Button>{/if}
             {#if card.kind === 'all' && !session.shared}<Button onclick={() => (shareOpen = true)}>Share</Button>{/if}
@@ -645,9 +645,9 @@
     .trades :global(th), .trades :global(td) { padding: 0 8px; }
     .trades :global(td:first-child) { font-size: var(--text-small); }
   }
-  /* B7: on the phone the status word sits in the Cost cell; on desk it is in Where the cost went */
+  /* On the phone the status word sits in the Cost cell; on desk it is in Where the cost went */
   .trades :global(.ph) { display: none; }
-  /* T3: on the phone the trading app is a small second line under the trade's name, which may wrap */
+  /* On the phone the trading app is a small second line under the trade's name, which may wrap */
   .trades :global(.app-ph) { display: block; font-size: var(--text-small); color: var(--fg-muted); white-space: normal; }
   @media (width < 1024px) { .trades :global(.ph) { display: inline; } }
   .unchecked { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 var(--space-gap, 16px); padding: 12px 16px; border-radius: 12px; background: var(--bg-sunk); }

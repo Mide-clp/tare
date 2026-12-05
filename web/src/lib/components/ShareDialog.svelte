@@ -6,7 +6,7 @@
     code> once a link is made, so the foot prints it). The server refuses a card (409, its own plain words) while
     the report is being read, when trades are not checked yet, or under 0.001 SOL; the dialog shows those words.
   - The link: POST /api/wallets/{id}/share {show_address} answers {code, url, card_url, expires_at, can_take_back}.
-    A visitor can make one too (C5); it stops working after 30 days, and only a signed-in user can take it back on
+    A visitor can make one too; it stops working after 30 days, and only a signed-in user can take it back on
     Account. /r/<code> opens the report read only and is the link preview (its og:image is the wide card).
   Props: walletId, open (bindable), canShowAddress (the person follows
   this report, so the short address may go on the image).
@@ -111,7 +111,7 @@
   }
 
   const shows = 'this wallet’s dates';
-  // What the link opens, said truthfully either way (review 5, D2 and wording 6).
+  // What the link opens, said truthfully either way.
   const linkRule = $derived(`Anyone with the link can open this report: its trades, their costs and the dates. Never the wallet’s address. ${session.signedIn
       ? 'The link stops working after 30 days; you can turn it off sooner on Account.'
       : 'The link stops working after 30 days; sign in to turn it off sooner.'}`);
@@ -158,7 +158,7 @@
 <style>
   .share-seg { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: var(--text-small); margin: 4px 0 12px; }
   .muted { color: var(--fg-muted); }
-  /* the arrow sits beside its words, never above them (review 5, D6) */
+  /* the arrow sits beside its words, never above them */
   .dl { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .fit { position: relative; width: 100%; display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-md);
     box-shadow: 0 0 0 1px var(--border-subtle); background: var(--bg-sunk); margin: 0 0 12px; }

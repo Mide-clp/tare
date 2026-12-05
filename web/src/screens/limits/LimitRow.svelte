@@ -1,5 +1,5 @@
 <!--
-  One row of Your limits (prototype limits.js meter and stepper): the limit's name and what it guards; a track with
+  One row of Your limits (a meter and a stepper): the limit's name and what it guards; a track with
   how far the wallet's own trades reached over the report's dates (the part past the limit in red), the limit as a
   marker (the saved one stays as a faint mark while a change is not saved); the reading in words with its dates; and,
   when the reader may change it, minus and plus. Drag along the track, or use the arrow keys on it, to move the limit.

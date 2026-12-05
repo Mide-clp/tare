@@ -1,5 +1,5 @@
 <!--
-  Unexpected moves' chart (moves.js drawStrip): the dates as a strip, a grey bar per day for the transactions that
+  Unexpected moves' chart: the dates as a strip, a grey bar per day for the transactions that
   were not trades, and each flagged move pinned above its day on one of three lanes. A pin that needs a look is
   amber, a probably harmless one grey, a known one hollow; the picked one is ringed (the ring breathes when idle).
   Desk pins carry "Approval, 27 Nov"; phone pins carry the date, the picked one its name. With more

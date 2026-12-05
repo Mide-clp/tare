@@ -1,6 +1,6 @@
 /* Tare's own rules: the frame, a page,
-   cards, figures, state words, fields and links. Tokens only: every value is a var() over tokens.css or a measure the
-   prototype states. Each shared component keeps its own look in its .svelte file; this file holds what many share. */
+   cards, figures, state words, fields and links. Tokens only: every value is a var() over tokens.css or a fixed
+   measure. Each shared component keeps its own look in its .svelte file; this file holds what many share. */
 
 /* ---- phone measures: the tokens that change under 1024 px -------------------------------------------------------- */
 @media (width < 1024px) {

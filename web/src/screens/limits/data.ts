@@ -33,7 +33,7 @@ export const KEYS: Key[] = ['largest_trade', 'pool_share', 'daily_loss', 'price_
 export const FIELD: Record<Key, keyof LimitSet> = { largest_trade: 'max_trade_sol', pool_share: 'max_pool_pct', daily_loss: 'daily_loss_sol', price_impact: 'max_impact_pct' };
 export const NAME: Record<Key, string> = { largest_trade: 'Largest trade', pool_share: 'Share of a pool', daily_loss: 'Daily loss', price_impact: 'Price impact limit' };
 export const UNIT: Record<Key, 'SOL' | '%'> = { largest_trade: 'SOL', pool_share: '%', daily_loss: 'SOL', price_impact: '%' };
-/** What each limit guards, in one sentence (prototype limits.js PLAIN). */
+/** What each limit guards, in one sentence. */
 export const SAYS: Record<Key, string> = {
   largest_trade: 'No single trade bigger than this.',
   pool_share: 'No trade that takes more than this share of a pool’s money.',

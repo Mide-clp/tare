@@ -1,12 +1,11 @@
 <!-- copy-lint-ignore-file: operator-only page; "endpoint" and "this month" are the CoinGecko plan's own terms the operator reads on CoinGecko's dashboard -->
 <!--
-  Admin (#/admin?tab=calls&pick=), operator only; prototype js/screens/admin.js; frame FR28.
+  Admin (#/admin?tab=calls&pick=), operator only.
   Is the service healthy, how much of the CoinGecko plan is used, who used it today, and one switch that pauses new
   reads for everyone. Credits, the node and the version live here and nowhere else. Users are never shown by address.
   Reads GET /api/admin/service and GET /api/admin/usage; writes POST /api/admin/stop, /api/admin/resume and
   /api/admin/block, all with the operator's token (kept for this tab only). Anyone else sees "This page is for the
-  service operator." and a field for the operator's token. The design's jobs list (GET /api/admin/jobs) has no route
-  yet, so it is left out.
+  service operator." and a field for the operator's token. There is no jobs list yet.
   States: checking, not the operator, loading, running, paused for everyone, a source not answering,
   error. Keys: 1 and 2 the views, J and K the rows (in the table), Esc clears the pick.
 -->

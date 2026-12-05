@@ -1,4 +1,4 @@
-/* The Guide (#/guide), from the prototype's css/guide.css: a drawing workspace in Tare's light product style. White
+/* The Guide (#/guide): a drawing workspace in Tare's light product style. White
    cards on the page; the drawing is the largest card. The materials are three tones each, lit from the top left, mixed
    only from the tokens. The drawing's SVG is written by render.ts, so these rules are global, every one under .gd. */
 

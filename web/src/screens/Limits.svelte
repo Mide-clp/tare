@@ -1,5 +1,5 @@
 <!--
-  Your limits (#/limits?limit=<key>, H6). Four limits a person sets
+  Your limits (#/limits?limit=<key>). Four limits a person sets
   for a wallet: Largest trade, Share of a pool, Daily loss and Price impact limit. The lede counts the trades over the
   report's dates that went over them; the card has one row per limit (what it guards, how far the wallet's own trades
   reached, with the dates, and minus and plus); changes wait for Save changes, Undo walks them back. The detail panel

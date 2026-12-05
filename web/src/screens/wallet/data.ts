@@ -26,7 +26,7 @@ const withQ = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '
 export const getSummary = (id: string, q: string, signal?: AbortSignal) => api.get<Summary>(withQ(`/api/wallets/${seg(id)}/summary`, q), { signal });
 export const getCosts = (id: string, q: string, extra = '', signal?: AbortSignal) =>
   api.get<Costs>(withQ(`/api/wallets/${seg(id)}/costs${extra ? '?' + extra : ''}`, q), { signal });
-/** GET /api/wallets/{id}/trips (T1): each token bought from nothing and sold back to nothing is one trade. */
+/** GET /api/wallets/{id}/trips: each token bought from nothing and sold back to nothing is one trade. */
 export type Trip = { mint: string; symbol: string; opened_at: string; closed_at: string; hold_s: number; buys: number; sells: number;
   bought_sol: number; sold_sol: number; fees_sol: number; result_sol: number; cost_sol: number | null; rule_sol: number | null; token_age_s: number | null; signatures: string[] };
 /** The buys since sold in the order they were sold, added up (Profit and loss): the deepest fall runs from trade fall_from_n
@@ -41,7 +41,7 @@ export type RuleCompare = { trades: number; left_out: number; actual_sol: number
 export type Trips = { trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; rule: RuleCompare; rule_hold_h: number; money: Money; apps?: AppCompare; min_trades: number; tz_min: number;
   totals: { closed: number; wins: number; result_sol: number; cost_known: number; cost_sol: number; result_known: number; before_costs_sol: number; open: number; unknown: number; unknown_trades: number };
   closed: Trip[]; open: OpenTrip[]; unknown: { mint: string; symbol: string; reason: string; trades: number }[] };
-/** T6: each trading app's fee on the review's trades, against Jupiter's published rates (GET .../trips, apps). */
+/** Each trading app's fee on the review's trades, against Jupiter's published rates (GET .../trips, apps). */
 export type AppRate = { app: string; pct: number; source: string; read: string; assumed: boolean; note: string };
 export type AppUse = { app: string; trades: number; volume_sol: number; fee_sol: number; fee_pct: number | null; published: AppRate | null; route_sol: number; saved_sol: number; new_trades: number };
 export type AppCompare = { apps: AppUse[]; range: Range; unchecked: number; route: { name: string; pct: number; new_pct: number; new_hours: number; source: string; read: string; assumed: boolean; note: string }; note: string };
@@ -100,7 +100,7 @@ export const FEE_WORDS: Record<string, { name: string; short: string; about: str
 const FEE_ORDER = ['bot', 'tips', 'network', 'failed'];
 const OLD_KIND: Record<string, string> = { front_end: 'bot', tip: 'tips', priority: 'network', network: 'network' };
 
-/** The fee lines Your wallet shows: the same four as What it cost (review 5, D5), every one listed so a reader
+/** The fee lines Your wallet shows: the same four as What it cost, every one listed so a reader
  *  knows it was looked for. From the full cost's lines when the report has them, else from the summary's kinds. */
 export function walletFees(sum: Summary | null, costs: Costs | null): { kind: string; sol: number; count: number }[] {
   const lines = costs?.totals?.lines;
@@ -125,7 +125,7 @@ export function whenWords(r: Range | null | undefined): string {
   return `from ${dayMonth(r.from)} to ${dayMonth(r.to)}`;
 }
 
-/** "13 Nov 15:39" in the reader's own time zone (review 5, E5: one clock, named once per page with zoneName). */
+/** "13 Nov 15:39" in the reader's own time zone (one clock, named once per page with zoneName). */
 export const clock = (iso: string): string => localClock(iso);
 
 /** The reader's time zone as an offset: "UTC", "UTC+1", "UTC+5:30". */
@@ -178,7 +178,7 @@ export function tokenHref(t: { symbol?: string | null; mint?: string | null }, a
 }
 
 /**
- * The closed trades' figures as printed, one rounding for the sentence, the card and the panel (review finding 2).
+ * The closed trades' figures as printed, one rounding for the sentence, the card and the panel.
  * When the card's two parts add up to the result (lost before costs plus costs), they are rounded as one set so they
  * add up as printed; otherwise each prints at the result's decimals. Words are magnitudes; sign() gives the minus.
  */
@@ -195,7 +195,7 @@ export function closedWords(c: { net_sol: number; before_costs_sol: number; cost
 }
 export const sign = (v: number, plus = true) => (v < 0 ? MINUS : plus ? '+' : '');
 
-/** Decimals that tell an axis's ticks apart: 0.5 → 1, 0.002 → 3 (review 4, B4: no row of "0.0" labels). */
+/** Decimals that tell an axis's ticks apart: 0.5 → 1, 0.002 → 3 (no row of "0.0" labels). */
 export const stepDec = (step: number) => Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9)));
 
 /**

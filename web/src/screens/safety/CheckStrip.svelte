@@ -1,5 +1,5 @@
 <!--
-  Check a token's stage view (the prototype's js/screens/safety.js, drawStrip): every check as a square, one row per
+  Check a token's stage view: every check as a square, one row per
   question a person asks (Can you sell it? Who holds it? How does it trade?). Green passed, amber is a warning, red
   failed, a dashed square could not run; a ring is a check still waiting for its answer. On desk the question and its
   count sit at the left; on the phone above the squares. A click picks a check; the picked one carries the ring that

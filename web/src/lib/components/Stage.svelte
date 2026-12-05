@@ -142,7 +142,7 @@
   .tools { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
   .tools-sep { height: 6px; }
   .tool-t { font: 500 var(--text-caption)/1 var(--font-sans); white-space: nowrap; }
-  /* The hint: above the plot, never over its ticks (review findings 13 and 19); it fades on the first input. */
+  /* The hint: above the plot, never over its ticks; it fades on the first input. */
   .hint { margin-left: auto; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); background: var(--bg-sunk); border-radius: var(--radius-pill); padding: 4px 12px; transition: opacity 400ms linear; pointer-events: none; }
   .hint.gone { opacity: 0; }
   .foot { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 10px 4px 2px; }
@@ -159,7 +159,7 @@
     .tab { height: 44px; }
     .top { display: block; }
     .hint { display: block; width: fit-content; margin: 8px 0 0; }
-    /* The caption gets its own line under the stepper (review finding 19). */
+    /* The caption gets its own line under the stepper. */
     .foot { flex-direction: column; align-items: flex-start; gap: 8px; }
     /* A switch that runs past the edge fades out, so it reads as more, not as cut (Changes since approval). */
     .tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; }

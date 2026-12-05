@@ -4,12 +4,12 @@
   the legend (10 px swatch r3, the part's words, its value with unit); the split bar 16 px high, r8, the parts in
   --tare, --tare-2, --tare-4 (not sure which: the ramp greyed, no hatching), --tare-3 with 2 px card-coloured gaps,
   filling the card's width. One primary action at the top
-  right on desk; on the phone the order is always legend, bar, then the action full width (review finding 14). When
+  right on desk; on the phone the order is always legend, bar, then the action full width. When
   `subject` changes the parts travel to their new widths and settle (420 ms, the spring); at their place under reduced
   motion.
-  The parts (the prototype's UI.cost):
+  The parts:
   - One order everywhere, in legend, bar and screen-reader label: price impact, delay, not sure which, then fees and
-    tips (an ink part first). Price impact, delay and not sure which make up slippage (cost terms deck, 5 Dec).
+    tips (an ink part first). Price impact, delay and not sure which make up slippage.
   - A part that is zero for the set is not listed.
   - A part below zero is never a row with a minus. A negative delay is said under the rows: "The price moved 0.002 SOL
     your way while your trade was waiting to land, so the slippage is that much lower." A negative price impact (the
@@ -87,7 +87,7 @@
     const t = ws.reduce((a, w) => a + Number(w.replace(/,/g, '')), 0);
     return partWords(t, dec);
   }
-  /** The cost block's two sums, from the numbers as shown (cost terms deck, "The sums"): slippage (its parts rounded
+  /** The cost block's two sums, from the numbers as shown: slippage (its parts rounded
    *  as one set with the fees so everything adds up to the figure), fees and tips, and the total. One function, so a
    *  page's sentence and its card always print the same numbers. */
   export function costSums(parts: CostPart[], lines: CostLineIn[] | undefined, value: number, d: number) {
@@ -104,7 +104,7 @@
       totalLine: pw.length && fees.some((v) => v > 0) && ps != null && fs != null ? `Slippage ${ps} + fees and tips ${fs} = ${sumShown([ps, fs])}` : null,
     };
   }
-  /** Cost terms deck (5 Dec): the trader's words, one name everywhere. Slippage is made of Price impact, Delay and Not
+  /** The cost terms: the trader's words, one name everywhere. Slippage is made of Price impact, Delay and Not
    *  sure which; Fees and tips stays outside it. Nouns have no tense: one set of names; the lines under them keep it. */
   const NAMES: Record<CostKey, string> = { impact: 'Price impact', timing: 'Delay', joined: 'Not sure which', fees: 'Fees and tips' };
   export const PART_NAMES: Record<'past' | 'present', Record<CostKey, string>> = { past: NAMES, present: NAMES };
@@ -184,7 +184,7 @@
     const vals = [...price.map((p) => p.value ?? 0), ...feeLines.map((l) => l.value)];
     const r = partsAt(vals, value, hd);
     const priceSum = price.reduce((a, p) => a + (p.value ?? 0), 0), feeSum = feeLines.reduce((a, l) => a + l.value, 0);
-    // The sums add the numbers as shown, so the reader's own sum always matches (cost terms deck, "The sums").
+    // The sums add the numbers as shown, so the reader's own sum always matches.
     const shownP = r.parts.slice(0, price.length), shownF = r.parts.slice(price.length);
     const ps = sumShown(shownP), fs = sumShown(shownF);
     return {

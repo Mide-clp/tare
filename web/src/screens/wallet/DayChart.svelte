@@ -1,5 +1,5 @@
 <!--
-  Day by day (Your wallet, wallet.js drawFlow): SOL in above the zero line, SOL out below it, one pair of bars a day,
+  Day by day (Your wallet): SOL in above the zero line, SOL out below it, one pair of bars a day,
   and the balance at the end of each day as a line on its own scale at the right. Days with no transaction keep the
   last balance (nothing moved). A click, or Enter on a focused day, picks it. Bars ink in and the line traces once per
   session; under reduced motion the bars fade in and the line is drawn.
