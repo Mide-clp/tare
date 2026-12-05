@@ -31,7 +31,7 @@
   import { router } from '../lib/router.svelte';
   import { shell } from '../lib/shell/shell.svelte';
   import { reducedMotion } from '../lib/theme.svelte';
-  import { num } from '../lib/format';
+  import { dayMonth, num } from '../lib/format';
   import * as G from './guide/model';
   import { pct, sureWord, type Facts, type Four, type Trade } from './guide/model';
   import { getTrips } from './wallet/data';
@@ -54,7 +54,7 @@
     txs_read: number; window_from: string | null; window_to: string | null; data_label: string | null; stopped: boolean; practice_mode: boolean;
   };
   type SwapRow = Trade & { status: string; impact_timing_joined: boolean };
-  type Costs = { totals: { cost_sol: number; swaps: number; impact_sol: number; timing_sol: number; impact_timing_joined_sol: number } | null };
+  type Costs = { totals: { cost_sol: number; swaps: number; impact_sol: number; timing_sol: number; impact_timing_joined_sol: number } | null; range?: { from: string; to: string } };
   type Estimate = { enough?: boolean; cost_sol?: number; split?: { cost_sol: number } };
 
   let live = $state<GuideLive | null>(null);
@@ -63,6 +63,8 @@
   let costSol = $state<number | null>(null);
   let walletParts = $state<Four | null>(null);
   let reviewSol = $state<number | null>(null);
+  // the dates each figure covers: the review reaches further back than the cost (180 days against the report's 30)
+  let reviewDates = $state(''), costDates = $state('');
   let est = $state<{ one: number; three: number } | null>(null);
   let estTried = '';
   let n = $state(0); // bumps on Try again
@@ -90,11 +92,12 @@
       .then((c) => {
         const x = c.totals;
         costSol = x?.cost_sol ?? null;
+        costDates = c.range ? `${dayMonth(c.range.from)} to ${dayMonth(c.range.to)}` : '';
         // fees and tips: the rest of the trading cost once the slippage parts are taken out, as What it cost counts them
         walletParts = x ? [x.impact_sol, x.timing_sol, x.impact_timing_joined_sol, Math.max(0, x.cost_sol - x.impact_sol - x.timing_sol - x.impact_timing_joined_sol)].map((v) => Math.max(0, v || 0)) as Four : null;
       }).catch(() => {});
     getTrips(id, '', ctl.signal)
-      .then((r) => { reviewSol = r.totals.closed > 0 ? r.totals.result_sol : null; }).catch(() => {});
+      .then((r) => { reviewSol = r.totals.closed > 0 ? r.totals.result_sol : null; reviewDates = `${dayMonth(r.range.from)} to ${dayMonth(r.range.to)}`; }).catch(() => {});
     return () => ctl.abort();
   });
   /** The trade traced through: one whose three parts are all costs, very sure if any is, a sell if any is, the largest. */
@@ -110,7 +113,7 @@
     label: live?.label ?? null, swaps: live?.swaps, priced: live?.swaps_priced, leftOut: live?.swaps_left_out, shareA: live?.share_grade_a,
     txsRead: live?.txs_read,
     days: live?.window_from && live?.window_to ? Math.max(1, Math.round((+new Date(live.window_to) - +new Date(live.window_from)) / 864e5)) : null,
-    costSol, reviewSol, trade, one: est?.one ?? null, three: est?.three ?? null,
+    costSol, reviewSol, reviewDates, costDates, trade, one: est?.one ?? null, three: est?.three ?? null,
   });
   const split = $derived<[number, number, number]>(trade ? [Math.max(0, trade.impact_bps), Math.max(0, trade.timing_bps), Math.max(0, trade.fees_bps)] : [1, 1, 1]);
   // the parts the model shows: the trade's own (no not-sure-which part: the trade traced through is one Tare could split)
