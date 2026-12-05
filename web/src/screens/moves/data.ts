@@ -23,7 +23,7 @@ export const markMove = (id: string, sig: string, known: boolean, q: string) =>
 
 /** The kind as the panel's kind line and the "What Tare looks for" list name it (moves.js KIND). */
 export const KIND: Record<MoveKind, string> = {
-  approval: 'An open permission', new_address: 'A send to a new address', unknown_program: 'An unknown program', unasked_tokens: 'Tokens you did not ask for',
+  approval: 'An open permission', new_address: 'A send to a new address', unknown_program: 'An unknown program', unasked_tokens: 'Tokens sent without asking',
 };
 /** Why the kind matters, in one or two sentences (moves.js WHY): "you" on the reader's own wallet, else "this wallet". */
 export function whyOf(k: MoveKind, you: boolean): string {

@@ -187,7 +187,7 @@
 
 <Page aside={panel}>
   {#snippet lede()}
-    <Lede {kicker} meta={`Moves are things in ${yourWallet} that were not trades.`}>
+    <Lede {kicker} meta={`Moves are things in ${yourWallet} that were not trades. Tare shows them on this page only and sends no alerts.`}>
       {#if view === 'loading'}Reading the rest of {yourWallet}.{#if wallet && wallet.txs_total > 0}{' '}<Fig value={wallet.txs_read} d={0} /> of <Fig value={wallet.txs_total} d={0} /> transactions read.{/if}
       {:else if view === 'error'}{err}
       {:else if act.length === 1}<Fig>One thing</Fig> needs a look: {act[0].short}.

@@ -12,7 +12,7 @@ import (
 )
 
 // H10 checks (docs/FEATURES.md): an approval in the range is listed as
-// "Approval" with its token; unasked-for tokens never need action; marking a
+// "Open permission" with its token; unasked-for tokens never need action; marking a
 // move as known takes it out of the open count. Made-up test keys only.
 
 type movesBody struct {
@@ -78,9 +78,9 @@ func TestUnexpectedMoves(t *testing.T) {
 		}
 		return nil
 	}
-	// 1. the approval is listed as Approval, with its token
+	// 1. the approval is listed as Open permission, with its token
 	ap := find(got, approve)
-	if ap == nil || ap.Title != "Approval" || ap.Symbol == nil || *ap.Symbol != "MOSS" || !strings.Contains(ap.Words, "MOSS") || !ap.Action || !ap.Open {
+	if ap == nil || ap.Title != "Open permission" || ap.Symbol == nil || *ap.Symbol != "MOSS" || !strings.Contains(ap.Words, "MOSS") || !ap.Action || !ap.Open {
 		t.Fatalf("approval %+v", ap)
 	}
 	if ap.Other == nil || strings.Contains(ap.Detail, spender) || *ap.Other != spender[:4]+"…"+spender[len(spender)-4:] {
@@ -88,7 +88,7 @@ func TestUnexpectedMoves(t *testing.T) {
 	}
 	// 2. unasked-for tokens never need action
 	bt := find(got, bait)
-	if bt == nil || bt.Kind != "unasked_tokens" || bt.Action || bt.Title != "Tokens you did not ask for" || !strings.HasPrefix(bt.Words, "120,000 of an unknown token") {
+	if bt == nil || bt.Kind != "unasked_tokens" || bt.Action || bt.Title != "Tokens sent without asking" || !strings.HasPrefix(bt.Words, "120,000 of an unknown token") {
 		t.Fatalf("unasked %+v", bt)
 	}
 	for _, m := range got.Moves {

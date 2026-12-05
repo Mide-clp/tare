@@ -177,7 +177,7 @@ export const HELP = {
   'exits:Price got': ['What your sell got per token, in SOL.', null], // draft: awaiting designer
   'exits:Share sold': ['How much of what you bought this sell sold.', null], // draft: awaiting designer
   'exits:Why': ['Why the sell matched no target: it came before the price reached one, or after every target was sold.', 'exit plan'], // draft: awaiting designer
-  'Sells off the plan': ['Your sells of this token that matched no target in the plan.', 'exit plan'], // draft: awaiting designer
+  'Sales off the plan': ['Sales of this token that matched no target in the plan.', 'exit plan'], // draft: awaiting designer
 
   /* ---- Unexpected moves ---- */
   'Flagged moves': ['Things in your wallet that were not trades and may need a look.', null],
@@ -190,11 +190,11 @@ export const HELP = {
   'Look now': ['This could cost you. Look at it today.', null],
   'Probably harmless': ['Unusual but unlikely to cost you. Nothing needs doing.', null],
   'Known': ['Tare knows this address or program. Nothing needs doing.', null],
-  'Approval': ['You let another address spend one of your tokens. That stays open until you take it back.', 'address'],
+  'Open permission': ['You let another address spend one of your tokens. That stays open until you take it back.', 'address'],
   'An open permission': ['Another address can still spend one of your tokens.', 'address'],
   'Sent to a new address': ['SOL or tokens went to an address this wallet never used before.', 'address'],
   'A send to a new address': ['SOL or tokens went to an address this wallet never used before.', 'address'],
-  'Tokens you did not ask for': ['Tokens that arrived without you asking. Often bait: leave them alone.', null],
+  'Tokens sent without asking': ['Tokens that arrived without being asked for. Often bait: leave them alone.', null],
   'An unknown program': ['A program Tare does not know was called by your wallet.', null],
   'Unknown program': ['A program Tare does not know was called by your wallet.', null],
 

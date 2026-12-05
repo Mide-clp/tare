@@ -43,7 +43,7 @@
   {:else if data.moves.length}
     <p class="slip-s">You have marked every move as known.</p>
   {/if}
-  {#if data.need_you > 0}<div class="blk"><Tip>Until you know what a move was, do not sign anything new from this wallet.</Tip></div>{/if}
+  {#if data.need_you > 0}<div class="blk"><Tip>Until the move is explained, sign nothing new from this wallet.</Tip></div>{/if}
   <Disclosure summary="What Tare looks for">
     <dl class="rows">
       {#each KINDS as k (k)}<div class="rows-r"><dt>{KIND[k]}<HelpMark label={KIND[k]} kind="figure" /></dt><dd>{num(data.counts[k] ?? 0)}</dd></div>{/each}

@@ -27,7 +27,7 @@ type moveRow struct {
 	Signature string    `json:"signature"`
 	At        time.Time `json:"at"`
 	Kind      string    `json:"kind"`
-	Title     string    `json:"title"`  // "Approval", "Sent to a new address", "Unknown program", "Tokens you did not ask for"
+	Title     string    `json:"title"`  // "Open permission", "Sent to a new address", "Unknown program", "Tokens sent without asking"
 	Words     string    `json:"words"`  // what happened, one sentence
 	Short     string    `json:"short"`  // the same in a few words, for the page's sentence
 	Detail    string    `json:"detail"` // the details, in sentences
@@ -70,10 +70,10 @@ type dayCount struct {
 
 // The kinds' names on the page (PRODUCT-VOICE: Unexpected moves, never alerts).
 var moveTitles = map[moves.Kind]string{
-	moves.Approval:       "Approval",
+	moves.Approval:       "Open permission",
 	moves.NewAddress:     "Sent to a new address",
 	moves.UnknownProgram: "Unknown program",
-	moves.UnaskedTokens:  "Tokens you did not ask for",
+	moves.UnaskedTokens:  "Tokens sent without asking",
 }
 
 // Read-only words: the sample wallet, and a report the caller does not follow.
@@ -404,7 +404,7 @@ func moveWords(m moves.Move, syms map[string]string, you bool, readFrom time.Tim
 			from = "From " + other + ". "
 		}
 		row.Detail = from + "Tokens nobody asked for are often bait. Nothing needs doing."
-		row.Short = "tokens arrived that " + strings.ToLower(subj) + " did not ask for"
+		row.Short = "tokens sent without asking"
 	}
 	return row
 }

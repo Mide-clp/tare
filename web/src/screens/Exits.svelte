@@ -1,6 +1,6 @@
 <!--
   Your exits (#/exits, H7 Plan your exits; the prototype's js/screens/exits.js). One sentence over every token with a
-  plan (how many planned sells went to plan, how many came early or never happened), the hero (that count, a bar of
+  plan (how many planned sales went to plan, how many came early or never happened), the hero (that count, a bar of
   the four outcomes, the edit button), the chart (the plan's targets as lines and the wallet's sells as dots, one tab
   per token), the table of targets (planned price, price got, cost, how late) and the sells off the plan, and the
   detail panel (the plan, or the picked target, and every earlier version of the plan).
@@ -80,10 +80,10 @@
   const settled = $derived(c.FILLED + c['SOLD EARLY'] + c.MISSED);
   const lates = $derived((list?.tokens ?? []).filter((t) => t.plan).flatMap((t) => t.match.steps).filter((s) => s.status === 'FILLED' && s.late_min != null).map((s) => s.late_min!));
   const lateAvg = $derived(lates.length ? lates.reduce((a, b) => a + b, 0) / lates.length : null);
-  /** the lede: "2 of your 5 planned sells went to plan. The other 3 came early. 1 target is still waiting." */
+  /** the lede: "2 of your 5 planned sales went to plan. The other 3 came early. 1 target is still waiting." */
   const head = $derived.by(() => {
     const ex = !!list?.example, all = c.FILLED === settled;
-    let pre = all ? (settled === 1 ? `${your} ` : 'All ') : '', post = all ? (settled === 1 ? ' planned sell went to plan.' : ` of ${your} planned sells went to plan.`) : ` of ${your} ${plural(settled, 'planned sell')} went to plan.`;
+    let pre = all ? (settled === 1 ? `${your} ` : 'All ') : '', post = all ? (settled === 1 ? ' planned sale went to plan.' : ` of ${your} planned sales went to plan.`) : ` of ${your} ${plural(settled, 'planned sale')} went to plan.`;
     if (ex) pre = `On this example plan, ${pre}`;
     else pre = pre.charAt(0).toUpperCase() + pre.slice(1);
     const off = c['SOLD EARLY'] + c.MISSED;
@@ -123,14 +123,14 @@
     { key: 'planned', label: 'Planned price', align: 'right' as const, figure: true, width: '132px' },
     { key: 'got', label: 'Price got', align: 'right' as const, figure: true, width: '132px' },
     { key: 'late', label: 'Late', align: 'right' as const, width: '96px' },
-    { key: 'cost', label: 'Cost, % of the sell', align: 'right' as const, figure: true, width: '96px', help: 'Cost' as const },
+    { key: 'cost', label: 'Trading cost, % of the sale', align: 'right' as const, figure: true, width: '96px', help: 'Trading cost' as const },
   ];
   const OFF_COLS = [
     { key: 'when', label: 'When', width: '128px' },
     { key: 'mult', label: 'Sold at', align: 'right' as const, figure: true, width: '80px' },
     { key: 'share', label: 'Share sold', align: 'right' as const, figure: true, width: '96px' },
     { key: 'why', label: 'Why' },
-    { key: 'cost', label: 'Cost, % of the sell', align: 'right' as const, figure: true, width: '96px', help: 'Cost' as const },
+    { key: 'cost', label: 'Trading cost, % of the sale', align: 'right' as const, figure: true, width: '96px', help: 'Trading cost' as const },
   ];
 
   // ---- keys --------------------------------------------------------------------------------------------------------
@@ -164,7 +164,7 @@
 {#snippet panel()}
   <DetailPanel kind={sel ? `${sym}, target ${sel.n}` : 'Exit plan'} bind:open={sheet} onclose={() => (sheet = false)}>
     {#if view === 'loading'}
-      <p class="note">Matching {your} sells to {your} plans.</p>
+      <p class="note">Matching {your} sales to {your} plans.</p>
     {:else if !token}
       <p class="note">{view === 'error' ? 'Nothing is shown rather than a guess.' : `When ${you ? 'you buy' : 'this wallet buys'} a token, its plan shows here.`}</p>
     {:else if sel}
@@ -215,13 +215,13 @@
 
 <Page aside={view === 'empty' ? undefined : panel}>
   {#snippet lede()}
-    <Lede {kicker} meta="An exit plan says at what price {you ? 'you will' : 'to'} sell, and how much. Tare never sells for {you ? 'you' : 'anyone'}.">
+    <Lede {kicker} meta="An exit plan says at what price {you ? 'you will' : 'to'} sell, and how much. Tare never sells: it shows how each sale went against the plan.">
       {#if !wallet}Pick a wallet to see its exits.
-      {:else if view === 'loading'}Matching {your} sells to {your} plans.
+      {:else if view === 'loading'}Matching {your} sales to {your} plans.
       {:else if view === 'error'}{err}
       {:else if view === 'empty'}{you ? 'You have' : 'This wallet has'} no buys Tare can match a plan to yet.
       {:else if list && !list.planned}{you ? 'You have' : 'This wallet has'} no exit plan yet. A plan written before the price moves is easier to follow.
-      {:else if !settled}{#if list?.example}On this example plan, none{:else}None{/if} of {your} planned sells has happened yet. {plural(c.WAITING, 'target')} {c.WAITING === 1 ? 'is' : 'are'} waiting.
+      {:else if !settled}{#if list?.example}On this example plan, none{:else}None{/if} of {your} planned sales has happened yet. {plural(c.WAITING, 'target')} {c.WAITING === 1 ? 'is' : 'are'} waiting.
       {:else}{head.pre}<Fig value={c.FILLED} d={0} />{head.post}
       {/if}
     </Lede>
@@ -241,7 +241,7 @@
       <section class="card card-pad hero" aria-label="Planned sells">
         <div class="read">
           <p class="big"><span class="fig-v">{view === 'loading' ? '' : num(c.FILLED)}</span><span class="fig-u">&nbsp;of {num(settled)}</span></p>
-          <p class="sub-l">{view === 'loading' ? 'planned sells' : settled === 1 ? 'planned sell went to plan' : 'planned sells went to plan'}{#if lateAvg != null && view === 'ready'}<span class="muted">, {lateWords(lateAvg).replace('on time', 'on time on average').replace(/ late$/, ' late on average')}</span>{/if}</p>
+          <p class="sub-l">{view === 'loading' ? 'planned sales' : settled === 1 ? 'planned sell went to plan' : 'planned sales went to plan'}{#if lateAvg != null && view === 'ready'}<span class="muted">, {lateWords(lateAvg).replace('on time', 'on time on average').replace(/ late$/, ' late on average')}</span>{/if}</p>
         </div>
         <div class="act">
           {#if canEdit && token}<Button variant="primary" onclick={edit}>{token.plan ? `Edit the plan for ${sym}` : `Write a plan for ${sym}`}</Button>
@@ -261,7 +261,7 @@
   {/snippet}
 
   {#if view !== 'empty' && view !== 'error'}
-    <Stage label="{you ? 'Your' : 'Its'} plan and {your} sells" {tabs} bind:tab={() => token?.mint ?? '', setTab} {tools}
+    <Stage label="{you ? 'Your' : 'Its'} plan and {your} sales" {tabs} bind:tab={() => token?.mint ?? '', setTab} {tools}
       hint={view === 'ready' && steps.length && !picked ? 'Click a target to see how it went' : undefined}
       step={{ label: view !== 'ready' ? null : sel ? `Target ${sel.n} of ${steps.length}` : steps.length ? plural(steps.length, 'target') : 'No plan', noun: 'target', prev: () => step(-1), next: () => step(1) }}>
       {#snippet children()}
@@ -281,7 +281,7 @@
     <Table title="Targets in the plan" meta={token?.plan ? token.plan.sentence : undefined} label="Targets in the plan for {sym}" columns={COLS}
       rows={view === 'ready' ? steps : []} rowKey={(r) => String(r.n)} selected={sel ? String(sel.n) : null}
       hideOnPhone={['sell', 'planned', 'got', 'cost']}
-      empty={view === 'loading' ? 'Matching the sells.' : 'No targets. Without a plan, nothing tells you when to sell.'}
+      empty={view === 'loading' ? 'Matching the sales.' : 'No targets. Without a plan, nothing tells you when to sell.'}
       onselect={(r, via) => pick(r.n, via)}>
       {#snippet cell(col, r)}
         {#if col.key === 'n'}Target {r.n}
@@ -297,7 +297,7 @@
     </Table>
 
     {#if offPlan.length}
-      <Table title="Sells off the plan" meta="Sells that matched no target" label="Sells of {sym} that matched no target" columns={OFF_COLS}
+      <Table title="Sales off the plan" meta="Sales that matched no target" label="Sales of {sym} that matched no target" columns={OFF_COLS}
         rows={offPlan} rowKey={(r) => r.signature} hideOnPhone={['share', 'cost']}>
         {#snippet cell(col, r)}
           {#if col.key === 'when'}{clock(r.at)}

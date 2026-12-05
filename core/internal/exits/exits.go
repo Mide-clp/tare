@@ -73,7 +73,7 @@ func Problems(steps []Step) []string {
 	for i, s := range steps {
 		n := i + 1
 		if math.IsNaN(s.AtMultiple) || !(s.AtMultiple > 1) || s.AtMultiple > MaxMultiple {
-			out = append(out, fmt.Sprintf("Step %d: the price must be above 1× your average buy price and at most %s×.", n, Mult(MaxMultiple)))
+			out = append(out, fmt.Sprintf("Step %d: the price must be above 1× the average buy price and at most %s×.", n, Mult(MaxMultiple)))
 		} else if i > 0 && !(s.AtMultiple > steps[i-1].AtMultiple) {
 			out = append(out, fmt.Sprintf("Step %d: its price must be higher than step %d's.", n, n-1))
 		}

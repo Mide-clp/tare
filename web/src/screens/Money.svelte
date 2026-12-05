@@ -136,11 +136,12 @@
 
   // ---- the table -------------------------------------------------------------------------------------------------
   const COLS = [
-    { key: 'label', label: 'Token', width: '96px', phoneWidth: '76px' },
     { key: 'sold', label: 'Sold', width: '112px' },
+    { key: 'label', label: 'Token', width: '96px', phoneWidth: '76px' },
     { key: 'held', label: 'Held for' },
-    { key: 'size', label: 'Put in, SOL', align: 'right' as const, figure: true, width: '84px' },
-    { key: 'result', label: 'Made or lost on it', align: 'right' as const, figure: true, width: '176px', phoneWidth: '132px' },
+    { key: 'size', label: 'Size, SOL', align: 'right' as const, figure: true, width: '84px' },
+    { key: 'cost', label: 'Trading cost, SOL', align: 'right' as const, figure: true, width: '96px' },
+    { key: 'result', label: 'Made or lost', align: 'right' as const, figure: true, width: '150px', phoneWidth: '132px' },
     { key: 'run', label: 'Running total, SOL', align: 'right' as const, figure: true, width: '104px' },
   ];
   const PAGE = 50;
@@ -207,13 +208,18 @@
       <h3 class="p-t">Where it went</h3>
       <p class="muted p-s">{plural(money.closed, 'buy')} since sold, {dates}</p>
       <dl class="rows">
+        {#if split}
+          <dt>From the price change{split.rest ? `, ${num(tt.cost_known)} checked` : ''}</dt><dd>{sgn(split.before)}{THIN}SOL</dd>
+          <dt>Slippage, fees and tips</dt><dd class="is-tare">{sgn(-tt.cost_sol)}{THIN}SOL</dd>
+          {#if split.rest}<dt>{plural(split.rest, 'buy')} not checked</dt><dd>{sgn(split.restSol)}{THIN}SOL</dd>{/if}
+        {/if}
         <dt class="tot">Made or lost</dt><dd class="tot"><Result value={money.net_sol} none="" /></dd>
-        <dt>Made money</dt><dd>{num(money.wins)} of {num(money.closed)}</dd>
       </dl>
       <p class="note">Pick a step on the line or a row in the list to see one buy.</p>
       {#if money.closed > 1}
         <Disclosure summary="How steady is this?">
           <dl class="rows">
+            <dt>Buys that made money</dt><dd>{num(money.wins)} of {num(money.closed)}</dd>
             <dt>A typical buy</dt><dd>{sgn(money.typical_sol, 3)}{THIN}SOL</dd>
             <dt>Likely range of a typical buy</dt><dd>{sgn(money.typical_lo_sol, 3)} to {sgn(money.typical_hi_sol, 3)}{THIN}SOL</dd>
           </dl>
@@ -267,7 +273,8 @@
       {#if view === 'loading'}
         <p class="wait">The line grows as each sale is matched to its buy.<span class="ring" role="img" aria-label="Still adding up"></span></p>
       {:else if t === 'run'}
-        <RunChart lines={[{ key: 'you', label: W.S, values: rows.map((r) => r.result_sol) }]} labels={rows.map((r) => `${r.label}, sold ${dayMonth(r.closed_at)}`)}
+        <RunChart lines={[{ key: 'you', label: 'Made or lost', values: rows.map((r) => r.result_sol) },
+          ...(split && !split.rest ? [{ key: 'gross', label: 'Price change alone', values: rows.map((r) => r.result_sol + (r.cost_sol ?? 0)), dashed: true }] : [])]} labels={rows.map((r) => `${r.label}, sold ${dayMonth(r.closed_at)}`)}
           picked={picked} onpick={(i) => pickBuy(i)} fall={money && money.fall_sol > 0 ? { from: money.fall_from_n, to: money.fall_to_n } : null}
           inkKey="money-run" aria="Running total of what was made or lost, buy by buy, in the order they were sold" />
       {:else}
@@ -277,14 +284,14 @@
     {/snippet}
     {#snippet caption()}
       {#if view === 'loading'}The line grows as each sale is matched to its buy.
-      {:else if tab === 'run'}The running total, made or lost, one step per buy in the order it was sold, after slippage, fees and tips.{#if money && money.fall_sol > 0}{" "}Shaded: the deepest fall, <Fig>{MINUS}{num(money.fall_sol, 2)}{THIN}SOL</Fig>.{/if} <CoinGeckoAttribution variant="compact" />
+      {:else if tab === 'run'}The running total, made or lost, one step per buy in the order it was sold, after slippage, fees and tips.{#if split && !split.rest}{" "}Dashed: the price change alone; the gap between the lines is what slippage, fees and tips took.{/if}{#if money && money.fall_sol > 0}{" "}Shaded: the deepest fall, <Fig>{MINUS}{num(money.fall_sol, 2)}{THIN}SOL</Fig>.{/if} <CoinGeckoAttribution variant="compact" />
       {:else}What each group of buys made or lost, in SOL. A group under {trips?.min_trades} buys shows its count only. Click a row to see it.{/if}
     {/snippet}
   </Stage>
 
   <Table title="{W.poss === 'Your' ? 'Your' : 'This wallet’s'} buys since sold" meta={view === 'ready' && tt ? `${num(tt.wins)} of ${plural(tt.closed, 'buy')} made money, newest sale first` : undefined}
     label="Buys since sold" columns={COLS} rows={view === 'ready' ? tableRows : []} rowKey={(r) => r.key} selected={tab === 'run' ? pick : null}
-    hideOnPhone={['sold', 'held', 'size']} attribution={view === 'ready'}
+    hideOnPhone={['sold', 'held', 'size', 'cost', 'run']} attribution={view === 'ready'}
     empty={view === 'loading' ? 'Buys show here as each sale is matched.' : 'Nothing sold yet.'}
     onselect={(r, via) => { if (tab !== 'run') setTab('run'); pickBuy(r.n - 1, via === 'key' ? 'key' : 'pointer'); }}
     onopen={(r) => router.go(`#/costs?swap=${encodeURIComponent(r.key)}`)}>
@@ -294,6 +301,7 @@
       {:else if c.key === 'held'}{heldWords(r.hold_s)}
       {:else if c.key === 'size'}{num(r.bought_sol, 2)}
       {:else if c.key === 'result'}<Result value={r.result_sol} none="" />
+      {:else if c.key === 'cost'}{#if r.cost_sol == null}<span class="muted">not known</span>{:else}<span class="is-tare">{num(r.cost_sol, 3)}</span>{/if}
       {:else if c.key === 'run'}{sgn(r.run)}{/if}
     {/snippet}
     {#snippet foot()}
