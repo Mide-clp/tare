@@ -303,7 +303,9 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		}
 		good, after, err := s.Accounts.Take(ctx, who.Owner(), limits...)
 		if err == nil && good {
-			good, after, err = s.Accounts.Take(ctx, "ip:"+who.IPHash, IPLimits...)
+			if good, after, err = s.Accounts.Take(ctx, "ip:"+who.IPHash, IPLimits...); err != nil || !good {
+				s.Accounts.Give(ctx, who.Owner(), limits...) // the refused attempt is not counted
+			}
 		}
 		if err != nil {
 			s.dbFail(w, err)
@@ -316,6 +318,8 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		}
 		id, err = s.Engine.AddWallet(ctx, addr, "", nil, nil)
 		if err != nil {
+			s.Accounts.Give(ctx, who.Owner(), limits...)
+			s.Accounts.Give(ctx, "ip:"+who.IPHash, IPLimits...)
 			s.dbFail(w, err)
 			return
 		}
@@ -328,8 +332,10 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		// A report pasted again an hour or more after its last read reads
 		// its new transactions first (user audit, 5 Dec: never yesterday's
 		// report for today's paste). Within the refresh limit, else as is.
+		// A report whose last read failed is read again at once: an earlier
+		// failure never blocks the next attempt.
 		var stale bool
-		_ = s.DB.QueryRow(ctx, `select status in ('ready', 'error') and updated_at < now() - interval '1 hour' from wallets where id = $1`, id).Scan(&stale)
+		_ = s.DB.QueryRow(ctx, `select status = 'error' or (status = 'ready' and updated_at < now() - interval '1 hour') from wallets where id = $1`, id).Scan(&stale)
 		if stale && s.Accounts != nil {
 			if good, _, err := s.Accounts.Take(ctx, who.Owner(), RefreshLimits...); err == nil && good {
 				if err := s.Engine.Refresh(ctx, id); err != nil {

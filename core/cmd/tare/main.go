@@ -34,6 +34,7 @@ import (
 	"github.com/mide-clp/tare/internal/accounts"
 	"github.com/mide-clp/tare/internal/api"
 	"github.com/mide-clp/tare/internal/app"
+	"github.com/mide-clp/tare/internal/callctx"
 	"github.com/mide-clp/tare/internal/cg"
 	"github.com/mide-clp/tare/internal/chain"
 	"github.com/mide-clp/tare/internal/pipeline"
@@ -180,13 +181,13 @@ func serve(ctx context.Context) error {
 	log.Printf("live: CoinGecko and the node at %s", info.RPCHost)
 	loops.Go(ctx, "cg-usage", func(ctx context.Context) {
 		for {
-			if u, err := c.KeyUsage(ctx); err == nil {
+			if u, err := c.KeyUsage(callctx.WithBackground(ctx)); err == nil {
 				_ = sources.SaveUsage(ctx, db, &u, time.Now())
 			}
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(10 * time.Minute):
+			case <-time.After(time.Hour): // background work: once an hour, so it never eats the visitors' share
 			}
 		}
 	})

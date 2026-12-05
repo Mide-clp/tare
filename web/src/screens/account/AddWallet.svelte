@@ -36,7 +36,9 @@
       await session.refresh();
       onsaved?.(w);
     } catch (err) {
-      error = err instanceof ApiError ? err.message : 'That did not work. Try again.';
+      // one plain line; the field and button stay open for the next try
+      error = err instanceof ApiError && err.status === 429 ? `${walletsAgain(null, err.retryAfter)} Wallets already saved stay open.`
+        : err instanceof ApiError ? err.message : 'Tare did not answer. Check your connection, then try again.';
     } finally { busy = false; }
   }
 </script>
@@ -51,7 +53,7 @@
         oninput={() => { error = null; if (value.trim().length >= 32) shown = true; }} onblur={() => { if (value.trim()) shown = true; }} />
     </label>
     {#if !closed}
-      <Button variant="primary" size={large ? 'lg' : 'md'} type="submit" pending={busy} pendingLabel="Saving" unavailable={capped ? 'Try again later' : undefined}>Save this wallet</Button>
+      <Button variant="primary" size={large ? 'lg' : 'md'} type="submit" pending={busy} pendingLabel="Saving">Save this wallet</Button>
     {/if}
   </div>
   <p class="field-msg" id="acct-add-msg" role="status" class:is-danger={bad} class:is-ok={!closed && !error && shown && check.ok === true}>

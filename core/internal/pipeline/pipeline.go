@@ -142,7 +142,11 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 			switch x.status {
 			case "queued", "reading":
 				if err := e.Read(ctx, x.id); err != nil {
-					e.fail(ctx, x.id, "Tare could not finish reading this wallet. Try again later.", err)
+					words := "Tare could not finish reading this wallet. Try again later."
+					if e.giveBack(ctx, x.id) {
+						words += " Nothing was counted against your daily limit."
+					}
+					e.fail(ctx, x.id, words, err)
 					return
 				}
 				// price the trades found so far between reads, so the report
@@ -176,10 +180,12 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 	if err := e.Rebuild(callctx.WithWallet(ctx, id), id); err != nil {
 		e.Logf("rebuild positions: %v", err)
 	}
-	if err := e.CrossCheck(ctx, id); err != nil {
+	// the checks against CoinGecko's own lists are background work: they stop first at a ceiling
+	bg := callctx.WithBackground(ctx)
+	if err := e.CrossCheck(bg, id); err != nil {
 		e.Logf("cross-check: %v", err)
 	}
-	if err := e.PnLCheck(ctx, id); err != nil {
+	if err := e.PnLCheck(bg, id); err != nil {
 		e.Logf("P&L check: %v", err)
 	}
 	if e.earlyBuys() {
@@ -212,14 +218,31 @@ func (e *Engine) failPricing(ctx context.Context, id int64, err error) {
 		return
 	}
 	words := fmt.Sprintf("Tare read this wallet's %s but could not get prices for them just now.", countWords(found, "trade"))
-	if by != nil && *by != "" {
-		// give back the report check this read took
-		_, _ = e.DB.Exec(ctx, `update allowances set n = greatest(n - 1, 0) where owner = $1 and
-			((kind = 'report_hour' and window_start = date_trunc('hour', $2::timestamptz)) or (kind = 'report_day' and window_start = $3))`,
-			*by, at, at.UTC().Truncate(24*time.Hour))
+	if by != nil && *by != "" && e.giveBack(ctx, id) {
 		words += " Nothing was counted against your daily limit."
 	}
 	e.fail(ctx, id, words, err)
+}
+
+// giveBack returns the report check a read took to whoever asked for it,
+// when that read failed on Tare's side (the wallet was never read in full or
+// never priced): a failed attempt never uses up a visitor's or user's limit.
+// It reports whether one was given back. Only a wallet's first read took one.
+func (e *Engine) giveBack(ctx context.Context, id int64) bool {
+	var by *string
+	var at time.Time
+	if err := e.DB.QueryRow(ctx, `select requested_by, created_at from wallets where id = $1 and status <> 'ready'
+		and not exists (select 1 from swaps where wallet_id = $1 and status = 'priced')`, id).Scan(&by, &at); err != nil || by == nil || *by == "" {
+		return false
+	}
+	ct, err := e.DB.Exec(ctx, `update allowances set n = greatest(n - 1, 0) where owner = $1 and n > 0 and
+		((kind = 'report_hour' and window_start = date_trunc('hour', $2::timestamptz)) or (kind = 'report_day' and window_start = $3))`,
+		*by, at, at.UTC().Truncate(24*time.Hour))
+	if err == nil && ct.RowsAffected() > 0 {
+		_, _ = e.DB.Exec(ctx, `update wallets set requested_by = null where id = $1`, id)
+		return true
+	}
+	return false
 }
 
 // countWords is "773 trades", or "1 trade"; with no noun, the number alone.

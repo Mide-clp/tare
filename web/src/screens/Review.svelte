@@ -20,7 +20,7 @@
   import Hero from './start/Hero.svelte';
   import ReportProgress from './start/ReportProgress.svelte';
   import YourWallets from './start/YourWallets.svelte';
-  import { cappedBy, working } from './start/reports';
+  import { working } from './start/reports';
   import { walletsAgain } from '../lib/when';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import Icon from '../lib/components/Icon.svelte';
@@ -34,18 +34,18 @@
   const desk = new MediaQuery('(width >= 1024px)', true);
   let value = $state('');
   let error = $state<string | null>(null);
-  let refused = $state<string | null>(null);
   let busy = $state(false);
   let made = $state<Wallet | null>(null);
   let field = $state<HTMLInputElement | null>(null);
 
   const status = $derived(session.status);
   const reportId = $derived(router.route.query.get('report'));
-  const capped = $derived(cappedBy(session.me));
   const mine = $derived(session.wallets.filter((w) => w.yours && w.id !== reportId));
 
   const closed = $derived(!!status && (!status.can_add_wallet || status.stopped));
-  const mode = $derived<'open' | 'closed' | 'capped'>(closed ? 'closed' : capped || refused ? 'capped' : 'open');
+  // A limit or a failed attempt never locks the field: the server answers each try, and a wallet already checked
+  // still opens. The refusal is the one line under the field.
+  const mode = $derived<'open' | 'closed' | 'capped'>(closed ? 'closed' : 'open');
 
   const closedWords = $derived.by(() => {
     if (!status) return '';
@@ -60,18 +60,10 @@
     const w = current?.id === reportId ? current : made?.id === reportId ? made : session.wallets.find((x) => x.id === reportId) ?? null;
     return w && working(w) ? w.address : null;
   });
-  const cappedWords = $derived.by(() => {
-    if (refused) return refused;
-    if (!capped) return '';
-    return `${walletsAgain(capped)} Wallets already checked still open.`;
-  });
   const reassure = $derived(session.signedIn
     ? 'Tare saves this wallet to your account. It only reads trades that are already public, and never asks for your key.'
     : 'You don’t need to sign in. Tare only reads trades that are already public, and never asks for your key.');
 
-  const action = $derived(mode === 'capped'
-      ? (session.signedIn ? { label: 'Your wallets', run: () => router.go('#/account') } : { label: 'Sign in', run: () => (shell.signIn = true) })
-      : undefined);
 
   async function check(address: string) {
     busy = true; error = null;
@@ -83,7 +75,7 @@
       void session.refresh();
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
-      if (err?.status === 429) refused = `${walletsAgain(null, err.retryAfter)} Wallets already checked still open.`;
+      if (err?.status === 429) error = `${walletsAgain(null, err.retryAfter)} Wallets already checked still open.`;
       else error = err ? err.message : 'That did not work. Try again.';
     } finally { busy = false; }
   }
@@ -160,15 +152,15 @@
   let shareOpen = $state(false);
   let counts = $state(false);
 
-  // A signed-in user is not capped by the visitor's count: forget a visitor's 429 after sign-in.
-  $effect(() => { void session.signedIn; refused = null; });
+  // A signed-in user is not limited by the visitor's count: forget a visitor's refusal after sign-in.
+  $effect(() => { void session.signedIn; error = null; });
   // The field takes the keys on a desk when there is something to type.
   $effect(() => { if (desk.current && mode === 'open' && !reportId && field) field.focus({ preventScroll: true }); });
 </script>
 
 <Page>
   <div class="start">
-    <Hero bind:value bind:error bind:field {mode} reading={readingWallet} words={mode === 'closed' ? closedWords : cappedWords} {reassure} {busy} {action} onsubmit={check} />
+    <Hero bind:value bind:error bind:field {mode} reading={readingWallet} words={closedWords} {reassure} {busy} onsubmit={check} />
     {#if reportId}
       <ReportProgress id={reportId} initial={made} onclose={another} onchange={(w) => (current = w)} />
     {:else if wallet && stillReading(wallet)}

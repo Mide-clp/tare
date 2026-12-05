@@ -50,7 +50,7 @@ type Client struct {
 	// OnCall, when set, is told about every call (Sources counts them).
 	OnCall func(Call)
 	// Allow, when set, is asked before every call; its error is returned without calling (a daily ceiling).
-	Allow func() error
+	Allow func(ctx context.Context) error
 
 	mu         sync.Mutex
 	noAnalyst  bool // a trades/range call was refused for the plan
@@ -106,7 +106,7 @@ func (c *Client) do(ctx context.Context, endpoint, path string, q url.Values, ou
 		u += "?" + q.Encode()
 	}
 	if c.Allow != nil {
-		if err := c.Allow(); err != nil {
+		if err := c.Allow(ctx); err != nil {
 			return nil, err
 		}
 	}

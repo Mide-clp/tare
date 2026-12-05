@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/mide-clp/tare/internal/callctx"
 )
 
 // ErrCeiling is returned instead of a call once a source's daily ceiling is
@@ -15,20 +17,25 @@ var ErrCeiling = errors.New("daily call ceiling reached")
 
 // Ceiling caps one source's calls per UTC day, across every visitor and job.
 // The day's count starts from what source_calls already holds, so a restart
-// does not reset it. Daily <= 0 means no ceiling.
+// does not reset it. Daily <= 0 means no ceiling. Background work (callctx
+// WithBackground) stops at BackgroundShare of Daily, so visitors always keep
+// the rest for the wallets they add.
 type Ceiling struct {
 	DB     *pgxpool.Pool
 	Source string
 	Daily  int
-	Now    func() time.Time // tests
+	// BackgroundShare is the part of Daily background work may use (0: half).
+	BackgroundShare float64
+	Now             func() time.Time // tests
 
 	mu  sync.Mutex
 	day string
 	n   int
 }
 
-// Allow counts one call, or returns ErrCeiling when the day's ceiling is reached.
-func (c *Ceiling) Allow() error {
+// Allow counts one call, or returns ErrCeiling when the day's ceiling is
+// reached (for background work, its share of it).
+func (c *Ceiling) Allow(ctx context.Context) error {
 	if c == nil || c.Daily <= 0 {
 		return nil
 	}
@@ -42,7 +49,15 @@ func (c *Ceiling) Allow() error {
 	if day != c.day {
 		c.day, c.n = day, c.stored(day)
 	}
-	if c.n >= c.Daily {
+	limit := c.Daily
+	if callctx.Background(ctx) {
+		share := c.BackgroundShare
+		if share <= 0 || share > 1 {
+			share = 0.5
+		}
+		limit = int(float64(c.Daily) * share)
+	}
+	if c.n >= limit {
 		return ErrCeiling
 	}
 	c.n++

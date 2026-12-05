@@ -34,7 +34,7 @@ type Reader struct {
 	rpc    Caller
 	OnCall func(Call)
 	// Allow, when set, is asked before every call; its error is returned without calling (a daily ceiling).
-	Allow func() error
+	Allow func(ctx context.Context) error
 }
 
 // NewLive reads from the node at rpcURL. The URL may carry a key; it is
@@ -48,7 +48,7 @@ func NewWith(c Caller) *Reader { return &Reader{rpc: c} }
 
 func (r *Reader) call(ctx context.Context, method string, params any, out any) error {
 	if r.Allow != nil {
-		if err := r.Allow(); err != nil {
+		if err := r.Allow(ctx); err != nil {
 			return err
 		}
 	}

@@ -287,6 +287,17 @@ func (s *Service) Take(ctx context.Context, owner string, limits ...Limit) (bool
 	return true, 0, tx.Commit(ctx)
 }
 
+// Give hands back one use of each limit taken in this window, for an
+// attempt that was refused or failed after Take: a failed attempt never
+// counts against the next one.
+func (s *Service) Give(ctx context.Context, owner string, limits ...Limit) {
+	now := s.now().UTC()
+	for _, l := range limits {
+		_, _ = s.DB.Exec(ctx, `update allowances set n = n - 1 where owner = $1 and kind = $2 and window_start = $3 and n > 0`,
+			owner, l.Kind, now.Truncate(l.Window))
+	}
+}
+
 // Cleanup removes expired sessions, nonces and old allowance windows, and
 // the reports nobody follows that nobody opened in retain (the retention
 // rule). A public report is kept. It returns the reports removed.
