@@ -15,14 +15,13 @@
  *   wallet    a wallet page: it shows one report (session.wallet), the period switch and the "Sample data" chip
  *   sample    shows the "Sample data" chip in replay (default: same as wallet, plus planner and sources)
  *   keys      the letter after G that jumps here (listed in the keys sheet)
- *   soon      not built yet: its screen is ComingSoon, reached only by a direct link; it is in no list a person
- *             picks pages from (sidebar, tab bar, More sheet, search, keys sheet). Use navPages() for those lists.
+ *   soon      a page not built yet: it is in no list a person picks pages from (sidebar, tab bar, More sheet,
+ *             search, keys sheet). Use navPages() for those lists. Every page is built today; none carries it.
  *   screen    the screen component, loaded when first opened
  *
- * Pages not built yet carry soon: true (their address opens ComingSoon) and are left out of every list. When a
- * screen lands, drop soon and point screen at it. The five places, in order: What it cost, Your wallet, Plan a trade,
- * Check a token, then More, with How it works at its top. Until Check a token drops soon the sidebar shows three and
- * the phone's fourth tab is Add.
+ * The five places, rail and phone alike: Review, What it cost, Trades, Plan a trade, How it works. Then More (the
+ * operator's 5 Dec decision): Profit and loss, You against a simple rule, Your exits, Unexpected moves, Your limits,
+ * Ready for bigger trades? and Where the data comes from; on the phone the fifth tab is More.
  */
 import { router } from './router.svelte';
 import type { Component } from 'svelte';
