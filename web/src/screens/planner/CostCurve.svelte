@@ -11,11 +11,16 @@
   import { pct } from '../../lib/format';
   import { untrack } from 'svelte';
   import { at, curve as curveOf, STEPS, sizeWords, type Band, type Split } from './model';
+  import type { LaneLimit } from './limits';
   import { pct as pctTick, num } from '../../lib/format';
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { reducedMotion } from '../../lib/theme.svelte';
 
-  let { bands, max = 0, size, split, showSplit = false, label, onsize, oncommit, hand = false }: {
+  let { bands, max = 0, size, split, showSplit = false, label, onsize, oncommit, hand = false, limits = [], lanePrefix = 'Your limits', laneOne = 'Your limit' }: {
+    /** Your limits on the size line (planner/limits.ts laneLimits); none: no lane. */
+    limits?: LaneLimit[];
+    /** the lane's lead words for several limits and for one: "Your limits", "Example limits" */
+    lanePrefix?: string; laneOne?: string;
     bands: Band[];
     /** The largest recent trade (Plan.max_sol): past it a size is bigger than any recent trade. */
     max?: number;
@@ -53,9 +58,34 @@
   // The beam runs from a quarter of the smallest of (the first band, the size) to four times the largest.
   const X0 = $derived(Math.max(0.001, Math.min(bands[0]?.size_sol ?? 0.1, size) / 2));
   const X1 = $derived(Math.max(lastBand, size) * 4);
-  const m = $derived({ l: hand ? 44 : 60, r: hand ? 16 : 24, t: 52, b: 66 }); // 16 px more headroom so "Cost" is not clipped (critique round 7)
-  const box = $derived({ x: m.l, y: m.t, w: Math.max(10, w - m.l - m.r), h: Math.max(10, h - m.t - m.b) });
+  const mx = $derived({ l: hand ? 44 : 60, r: hand ? 16 : 24 });
   const lx0 = $derived(Math.log(X0)), lx1 = $derived(Math.log(X1));
+  // the size line's x, which the limits lane needs before the plot's top is known
+  const hx = (v: number) => mx.l + ((Math.log(v) - lx0) / (lx1 - lx0)) * Math.max(10, w - mx.l - mx.r);
+
+  // ---- the limits lane (HANDOFF 5 Dec, prototype planner.js drawCurve): each limit a quiet line down to the beam,
+  // its words in a pill in a lane over the plot, so nothing drawn in the plot runs into them. Limits whose lines stand
+  // close share one pill; a pill that would touch another drops to a second row.
+  const lane = $derived.by(() => {
+    const near = hand ? 90 : 120, right = w - mx.r;
+    const groups: { ls: LaneLimit[]; lx: number[] }[] = [];
+    for (const l of limits.filter((l) => l.size >= X0 && l.size <= X1)) {
+      const lx = hx(l.size), last = groups[groups.length - 1];
+      if (last && lx - last.lx[last.lx.length - 1] < near) { last.ls.push(l); last.lx.push(lx); } else groups.push({ ls: [l], lx: [lx] });
+    }
+    const rowsUsed: { a: number; b: number }[][] = [[], []];
+    const pills = groups.map((g) => {
+      const text = (hand ? '' : `${g.ls.length > 1 ? lanePrefix : laneOne}: `) + g.ls.map((l) => l.text).join(', ');
+      const lw = tw(text), x0 = Math.min(Math.max(g.lx[0] - 14, 4), right - lw);
+      let row = rowsUsed.findIndex((r) => r.every((o) => x0 > o.b + 6 || x0 + lw < o.a - 6));
+      if (row < 0) row = 1;
+      rowsUsed[row].push({ a: x0, b: x0 + lw });
+      return { key: g.ls.map((l) => l.key).join('-'), text, lw, x0, row, lxs: g.lx };
+    });
+    return { pills, rows: rowsUsed[1].length ? 2 : rowsUsed[0].length ? 1 : 0 };
+  });
+  const m = $derived({ l: mx.l, r: mx.r, t: 52 + lane.rows * 28, b: 66 }); // 16 px more headroom so "Cost" is not clipped (critique round 7)
+  const box = $derived({ x: m.l, y: m.t, w: Math.max(10, w - m.l - m.r), h: Math.max(10, h - m.t - m.b) });
   const x = (v: number) => box.x + ((Math.log(v) - lx0) / (lx1 - lx0)) * box.w;
   const xInv = (px: number) => Math.exp(lx0 + ((px - box.x) / box.w) * (lx1 - lx0));
 
@@ -143,6 +173,11 @@
         {#if Math.abs(y(v) - pY) > 14}<text x={box.x - 10} y={y(v) + 4} text-anchor="end">{pctTick(v, 0)}</text>{/if}
       {/each}
       <text class="ax-unit" x={box.x - 10} y={box.y - 10} text-anchor="end">Cost</text>
+      {#each lane.pills as p (p.key)}
+        {@const ly = 8 + p.row * 28}
+        {#each p.lxs as lx, i (i)}<line class="cc-limit" x1={px(lx)} x2={px(lx)} y1={ly + 22} y2={by - 4} />{/each}
+        <g class="cc-lane" transform="translate({Math.round(p.x0)} {ly})"><rect width={p.lw} height="22" rx="11" /><text x={p.lw / 2} y="15" text-anchor="middle">{p.text}</text></g>
+      {/each}
       <g clip-path="url(#cc-clip)">
         <path class="range-tare" d={bandPath} />
         <path class="ln-tare" class:trace={!traced} pathLength="1" d={path(known.map((e) => [x(e.size_sol), y(e.cost_bps)]))} />
@@ -197,6 +232,9 @@
   .chart .cc-read text { fill: var(--bg-card); font-weight: 500; }
   .cc-point { fill: var(--tare); stroke: var(--bg-sunk); stroke-width: 3; }
   .cc-part { fill: var(--bg-card); stroke: var(--tare); stroke-width: 2.5; }
+  .cc-limit { stroke: var(--danger); stroke-width: 1; stroke-dasharray: 2 3; opacity: .7; }
+  .cc-lane rect { fill: var(--bg-card); stroke: var(--border); }
+  .chart .cc-lane text { fill: var(--fg); font-weight: 500; }
   .cc-pill rect { fill: var(--tare-soft); }
   .chart .cc-pill text { fill: var(--tare-ink); font-weight: 500; }
   .cc-track { fill: var(--border-subtle); }

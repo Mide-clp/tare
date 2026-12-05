@@ -25,6 +25,8 @@ export type Plan = {
   estimate?: Est; cost_sol?: number; split?: Split; sizes?: Est[]; curve?: Est[]; bands?: Band[]; beyond_words?: string;
   /** The largest recent trade the fit used: a size above it is bigger than any recent trade. */
   max_sol?: number;
+  /** The pool's money in SOL, from its size as CoinGecko last gave it: a size's share of the pool (Your limits). */
+  pool_reserve_sol?: number;
   /** Every size the API was asked about is past the largest recent trade; the words say so instead of a table. */
   all_beyond?: boolean; all_beyond_words?: string;
 };
