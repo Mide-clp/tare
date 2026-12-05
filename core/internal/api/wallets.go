@@ -13,6 +13,7 @@ import (
 
 	"github.com/mide-clp/tare/internal/accounts"
 	"github.com/mide-clp/tare/internal/pipeline"
+	"github.com/mide-clp/tare/internal/sources"
 )
 
 // Wallet is the report object of the contract. Its "id" is the report's
@@ -292,6 +293,10 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !exists {
+		// A source's daily ceiling is used up: say when to come back rather than start a read that cannot finish.
+		if s.Ceiling != nil && s.Ceiling() && s.ceilingWait(w, sources.ErrCeiling) {
+			return
+		}
 		limits, max, calls := VisitorLimits, VisitorMaxTxs, VisitorMaxCGCalls
 		if who.SignedIn() {
 			limits, max, calls = UserLimits, UserMaxTxs, UserMaxCGCalls

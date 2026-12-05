@@ -80,6 +80,8 @@ func (s *Server) tokenCheck(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, tokencheck.ErrNotToken):
 		fail(w, http.StatusNotFound, "not_token", "This address is not a token. It may be a wallet or a pool: paste the token's own address.")
 		return
+	case s.ceilingWait(w, err):
+		return
 	case errors.Is(err, tokencheck.ErrNoAnswer):
 		fail(w, http.StatusBadGateway, "source", "Tare could not check this token just now. Try again later.")
 		return

@@ -153,6 +153,8 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, cg.ErrNoAnalyst):
 		fail(w, http.StatusServiceUnavailable, "no_analyst", "Plan a trade is not available just now. Try again later.")
 		return
+	case s.ceilingWait(w, err):
+		return
 	case err != nil:
 		fail(w, http.StatusBadGateway, "source", "Tare could not get prices just now. Try again later.")
 		return

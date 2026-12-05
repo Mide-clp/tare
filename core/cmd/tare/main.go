@@ -171,6 +171,10 @@ func serve(ctx context.Context) error {
 	c := cg.NewLive(clients.New(""), cgKey.Get)
 	r := chain.NewLiveURL(rpcNow, rpcPace())
 	counter.Hook(c, r)
+	// Daily call ceilings across every visitor and job, kept from source_calls across restarts; reset at 00:00 UTC.
+	cgCeil := &sources.Ceiling{DB: db, Source: sources.CoinGecko, Daily: envInt(app.EnvPrefix+"COINGECKO_DAILY", 700)}
+	rpcCeil := &sources.Ceiling{DB: db, Source: sources.Solana, Daily: envInt(app.EnvPrefix+"RPC_DAILY", 200000)}
+	c.Allow, r.Allow = cgCeil.Allow, rpcCeil.Allow
 	info.RPCHost = clients.HostOnly(rpcNow())
 	e := pipeline.New(db, c, r, store.Hasher{Salt: salt}, pipeline.Config{SOLUSDPool: cfg.SOLUSDPool, MaxTxs: cfg.MaxTxs})
 	log.Printf("live: CoinGecko and the node at %s", info.RPCHost)
@@ -243,7 +247,7 @@ func serve(ctx context.Context) error {
 		return fmt.Errorf("share cards: %w", err)
 	}
 	s := &api.Server{DB: db, Engine: e, Info: info, Wake: poke, Static: static(cfg.WebDir), Accounts: acc, AdminToken: adminToken.Get,
-		Cards: cards, PublicURL: cfg.PublicURL}
+		Cards: cards, PublicURL: cfg.PublicURL, Ceiling: func() bool { return cgCeil.Reached() || rpcCeil.Reached() }}
 	return listen(ctx, cfg.Addr, s.Handler())
 }
 
@@ -309,4 +313,12 @@ func rpcPace() time.Duration {
 		return 400 * time.Millisecond
 	}
 	return 120 * time.Millisecond
+}
+
+// envInt is an integer variable, or def when unset or not a number.
+func envInt(k string, def int) int {
+	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv(k))); err == nil {
+		return n
+	}
+	return def
 }

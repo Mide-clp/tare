@@ -49,6 +49,8 @@ type Client struct {
 	base string // Root unless set (tests)
 	// OnCall, when set, is told about every call (Sources counts them).
 	OnCall func(Call)
+	// Allow, when set, is asked before every call; its error is returned without calling (a daily ceiling).
+	Allow func() error
 
 	mu         sync.Mutex
 	noAnalyst  bool // a trades/range call was refused for the plan
@@ -102,6 +104,11 @@ func (c *Client) do(ctx context.Context, endpoint, path string, q url.Values, ou
 	u := root + "/api/v3" + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()
+	}
+	if c.Allow != nil {
+		if err := c.Allow(); err != nil {
+			return nil, err
+		}
 	}
 	r, err := c.get.GetJSON(clients.Fresh(ctx), u, c.headers(), out)
 	call := Call{Endpoint: endpoint, URL: clients.SafeURL(u), At: time.Now().UTC(), Err: err, Wallet: callctx.Wallet(ctx)}

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mide-clp/tare/internal/accounts"
+	"github.com/mide-clp/tare/internal/sources"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -61,6 +62,19 @@ type Server struct {
 	// PublicURL is the app's own address for absolute links
 	// (TARE_PUBLIC_URL, "https://tare.example"); "": the request's host.
 	PublicURL string
+	// Ceiling reports that a source's daily call ceiling is used up (nil: none). Answers that need a fresh call
+	// then wait for 00:00 UTC with the neutral limit line; nothing says which source or how many calls.
+	Ceiling func() bool
+}
+
+// ceilingWait answers 429 with the limit line and the time to 00:00 UTC when err came from a used-up ceiling.
+func (s *Server) ceilingWait(w http.ResponseWriter, err error) bool {
+	if err == nil || !(errors.Is(err, sources.ErrCeiling) || (s.Ceiling != nil && s.Ceiling())) {
+		return false
+	}
+	send(w, http.StatusTooManyRequests, map[string]any{"error": LimitWords, "code": "rate_limited",
+		"retry_after_s": int(sources.UntilReset(time.Now()).Seconds()) + 1})
+	return true
 }
 
 // Handler is the whole HTTP surface.

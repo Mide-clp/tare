@@ -69,7 +69,7 @@ type Service struct {
 	Salt string
 	// Secure marks cookies Secure (the hosted copy runs on HTTPS).
 	Secure bool
-	// TrustProxy takes the client address from X-Forwarded-For.
+	// TrustProxy takes the client address from X-Forwarded-For: its last entry, the one the proxy in front added.
 	TrustProxy bool
 	Now        func() time.Time
 }
@@ -102,7 +102,11 @@ func NewToken(n int) string {
 func (s *Service) clientIP(r *http.Request) string {
 	if s.TrustProxy {
 		if f := r.Header.Get("X-Forwarded-For"); f != "" {
-			return strings.TrimSpace(strings.Split(f, ",")[0])
+			// the last entry is the one our proxy added; earlier ones are whatever the visitor sent
+			parts := strings.Split(f, ",")
+			if ip := strings.TrimSpace(parts[len(parts)-1]); ip != "" {
+				return ip
+			}
 		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
