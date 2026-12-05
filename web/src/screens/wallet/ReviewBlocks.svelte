@@ -20,11 +20,11 @@
 
   // ---- buys since sold (T1, each buy matched to its sale; HANDOFF 5 Dec) ----------------------------------------------------------------------------
   const TRIP_COLS = [
-    { key: 'label', label: 'Token', width: '96px' },
+    { key: 'label', label: 'Token', width: '96px', phoneWidth: '76px' },
     { key: 'opened', label: 'Bought', width: '112px' },
     { key: 'held', label: 'Held for' },
     { key: 'size', label: 'Put in, SOL', align: 'right' as const, figure: true, width: '84px' },
-    { key: 'result', label: 'Made or lost on it', align: 'right' as const, figure: true, width: '176px' },
+    { key: 'result', label: 'Made or lost on it', align: 'right' as const, figure: true, width: '176px', phoneWidth: '132px' },
     { key: 'cost', label: 'Trading costs on it, SOL', align: 'right' as const, figure: true, width: '96px' },
   ];
   const tripRows = $derived((trips?.closed ?? []).map((x) => ({ ...x, key: x.signatures[0], label: x.symbol || short(x.mint), mono: !x.symbol })).reverse());
@@ -70,7 +70,10 @@
       <h2 class="where-t">Against a simple rule<HelpMark label="Against a simple rule" kind="figure" /></h2>
       {#if trips.rule.trades}
         {@const r = trips.rule}
-        <p>If {you ? 'you' : 'this wallet'} had sold every buy {trips.rule_hold_h} hours after making it, {you ? 'you' : 'it'} would have {r.rule_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(r.rule_sol), 2)}{THIN}SOL</Fig>. <b>{r.diff_sol >= 0 ? (you ? 'Your own selling did better' : 'Its own selling did better') : 'The rule did better'}</b>, by <Fig>{num(Math.abs(r.diff_sol), 2)}{THIN}SOL</Fig>.</p>
+        {@const unsure = r.lo_sol <= 0 && r.hi_sol >= 0}
+        <p>If {you ? 'you' : 'this wallet'} had sold {r.left_out ? `each of the ${r.trades} buys Tare could price` : 'every buy'} {trips.rule_hold_h} hours after making it, {you ? 'you' : 'it'} would have {r.rule_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(r.rule_sol), 2)}{THIN}SOL</Fig>.
+          {#if unsure}<b>Too close to call:</b> {r.diff_sol >= 0 ? (you ? 'your own selling' : 'its own selling') : 'the rule'} came out <Fig>{num(Math.abs(r.diff_sol), 2)}{THIN}SOL</Fig> ahead, inside what Tare cannot be sure of.
+          {:else}<b>{r.diff_sol >= 0 ? (you ? 'Your own selling did better' : 'Its own selling did better') : 'The rule did better'}</b>, by <Fig>{num(Math.abs(r.diff_sol), 2)}{THIN}SOL</Fig>.{/if}</p>
         <div class="rule-bars" aria-hidden="true">
           {#each [[you ? 'You' : 'This wallet', r.actual_sol, 'ink'], ['The rule', r.rule_sol, 'faint']] as [w, v, k] (w)}
             {@const m = Math.max(1e-9, Math.abs(r.actual_sol), Math.abs(r.rule_sol))}
@@ -88,7 +91,7 @@
 {/if}
 {#if trips}
   <Table title="Buys since sold" meta={tripMeta} label="Buys since sold" columns={TRIP_COLS}
-    rows={tripRows} rowKey={(r) => r.key} hideOnPhone={['opened', 'size']}
+    rows={tripRows} rowKey={(r) => r.key} hideOnPhone={['opened', 'size', 'cost']}
     empty={`Nothing bought ${when} has been sold yet.`}
     onopen={(r) => router.go(`#/token/${encodeURIComponent(r.mint)}`)}>
     {#snippet cell(c, r)}
