@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"time"
@@ -30,22 +31,23 @@ func fillOf(x SwapRow) review.Fill {
 	return f
 }
 
-// trips is GET /api/wallets/{id}/trips (T1 round trips): every token
-// bought from nothing and sold back to nothing in the dates read, as one
-// closed trade with its result after costs, hold time, size and the hour
-// it opened; tokens still held apart, valued at the latest price when
-// there is one; and the tokens Tare could not follow, with why.
-func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
-	wl, good := s.walletFor(w, r)
-	if !good {
-		return
-	}
-	ctx := r.Context()
-	rg := rangeOf(r, wl)
+// reviewed is a wallet's review (T1, T2, T4, T5): the buys matched to their
+// sales over the dates read, their totals, the splits, where it went and
+// the simple rule. The trips API and the share card both read it.
+type reviewed struct {
+	rg     Range
+	trades int
+	b      review.Book
+	cuts   []review.Cut
+}
+
+// reviewOf works out a wallet's review over rg (widened back to the dates
+// the review read, unless narrow), with the hour split in loc.
+func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool, loc *time.Location) (reviewed, error) {
 	// The review reaches back past the report (up to 180 days, coordinator
 	// 5 Dec): pairing a buy with its sale needs no price. A narrower period
 	// asked for (day, week) is kept as asked.
-	if r.URL.Query().Get("from") == "" && r.URL.Query().Get("day") == "" {
+	if !narrow {
 		var rf *time.Time
 		if err := s.DB.QueryRow(ctx, `select review_from from wallets where id = $1`, wl.ID).Scan(&rf); err == nil && rf != nil && rf.Before(rg.From) {
 			rg.From = *rf
@@ -53,8 +55,7 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := s.swapRows(ctx, `where s.wallet_id = $1 and s.block_time between $2 and $3 order by s.block_time, s.id`, wl.ID, rg.From, rg.To)
 	if err != nil {
-		s.dbFail(w, err)
-		return
+		return reviewed{}, err
 	}
 	// T5: each buy's price 2 hours later, where the pipeline found one
 	rule := map[int64]float64{}
@@ -131,6 +132,20 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	if b.Unknown == nil {
 		b.Unknown = []review.Unknown{}
 	}
+	cuts := []review.Cut{review.ByHold(b.Closed), review.BySize(b.Closed), review.ByHour(b.Closed, loc), review.ByAge(b.Closed), review.ByApp(b.Closed)}
+	return reviewed{rg: rg, trades: len(rows), b: b, cuts: cuts}, nil
+}
+
+// trips is GET /api/wallets/{id}/trips (T1 round trips): every token
+// bought from nothing and sold back to nothing in the dates read, as one
+// closed trade with its result after costs, hold time, size and the hour
+// it opened; tokens still held apart, valued at the latest price when
+// there is one; and the tokens Tare could not follow, with why.
+func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
+	wl, good := s.walletFor(w, r)
+	if !good {
+		return
+	}
 	// T2 cuts. The hour cut is in the reader's time zone: tz is minutes
 	// east of UTC (UTC+1 is 60), as the browser knows it.
 	tz, _ := strconv.Atoi(r.URL.Query().Get("tz"))
@@ -138,8 +153,14 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 		tz = 0
 	}
 	loc := time.FixedZone("", tz*60)
-	cuts := []review.Cut{review.ByHold(b.Closed), review.BySize(b.Closed), review.ByHour(b.Closed, loc), review.ByAge(b.Closed), review.ByApp(b.Closed)}
-	ok(w, map[string]any{"range": rg, "trades": len(rows), "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
+	q := r.URL.Query()
+	v, err := s.reviewOf(r.Context(), wl, rangeOf(r, wl), q.Get("from") != "" || q.Get("day") != "", loc)
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	rg, b, cuts := v.rg, v.b, v.cuts
+	ok(w, map[string]any{"range": rg, "trades": v.trades, "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
 		"cuts": cuts, "min_trades": review.MinTrades, "tz_min": tz, "where": review.WhereItWent(cuts, 3),
 		"rule": review.AgainstRule(b.Closed), "rule_hold_h": 2,
 		"note": "Each buy is matched to its sales, first in first out; a buy sold in full is in closed. result_sol is after fees, tips and price moves (SOL out less SOL in less fees and tips). cost_sol is missing when a trade in it could not be checked; such trades count in the result, not in the cost. Tokens sold with no buy in these dates, sold past what was bought, or traded against another token are left out (unknown)."})
