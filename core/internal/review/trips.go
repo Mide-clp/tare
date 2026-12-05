@@ -32,6 +32,7 @@ type Fill struct {
 	SOL       float64
 	SOLQuoted bool
 	FeesSOL   float64 // fees and tips paid on this trade, in SOL
+	App       string  // the trading app paid in this transaction, "" for direct or unknown (T3)
 	// CostSOL is the trade's full cost (worse price plus fees and tips),
 	// nil when its price could not be checked.
 	CostSOL *float64
@@ -65,6 +66,9 @@ type Trip struct {
 	// price 2 hours later.
 	RuleSOL    *float64 `json:"rule_sol"`
 	Signatures []string `json:"signatures"`
+	// App is the trading app the buy went through (T3), "" for direct or
+	// unknown.
+	App string `json:"app"`
 }
 
 // Win is true when the trade made money after costs.
@@ -174,7 +178,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 		switch f.Side {
 		case "buy":
 			l := &lot{t: Trip{Mint: f.Mint, Symbol: f.Symbol, Opened: f.At, Buys: 1, BoughtSOL: f.SOL, FeesSOL: f.FeesSOL,
-				Signatures: []string{f.Signature}}, tokens: f.Tokens, left: f.Tokens, costKnown: f.CostSOL != nil, ruleKnown: f.RulePrice != nil}
+				Signatures: []string{f.Signature}, App: f.App}, tokens: f.Tokens, left: f.Tokens, costKnown: f.CostSOL != nil, ruleKnown: f.RulePrice != nil}
 			if f.CostSOL != nil {
 				l.cost = *f.CostSOL
 			}

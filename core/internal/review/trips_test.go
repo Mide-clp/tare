@@ -272,3 +272,38 @@ func TestRuleSameCosts(t *testing.T) {
 		t.Fatalf("%+v", x)
 	}
 }
+
+func TestCutByApp(t *testing.T) {
+	var trips []Trip
+	for i := 0; i < 12; i++ {
+		trips = append(trips, Trip{App: "Pump.fun app", BoughtSOL: 1, ResultSOL: -0.1})
+	}
+	for i := 0; i < 3; i++ {
+		trips = append(trips, Trip{BoughtSOL: 1, ResultSOL: 0.2})
+	}
+	c := ByApp(trips)
+	if c.Key != "app" || len(c.Cells) != 2 {
+		t.Fatalf("cells %+v", c.Cells)
+	}
+	if c.Cells[0].Label != "Pump.fun app" || c.Cells[0].Trades != 12 || c.Cells[0].TooFew {
+		t.Errorf("app row %+v", c.Cells[0])
+	}
+	if c.Cells[1].Label != DirectOrUnknown || c.Cells[1].Trades != 3 || !c.Cells[1].TooFew {
+		t.Errorf("direct row %+v", c.Cells[1])
+	}
+	f := WhereItWent([]Cut{c}, 3)
+	if len(f) != 1 || f[0].Lead != "Buys through Pump.fun app" {
+		t.Errorf("finding %+v", f)
+	}
+}
+
+func TestBuildCarriesApp(t *testing.T) {
+	t0 := time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC)
+	b := Build([]Fill{
+		{Signature: "a", At: t0, Mint: "M", Side: "buy", Tokens: 100, SOL: 1, SOLQuoted: true, App: "Pump.fun app"},
+		{Signature: "b", At: t0.Add(time.Minute), Mint: "M", Side: "sell", Tokens: 100, SOL: 1.2, SOLQuoted: true},
+	})
+	if len(b.Closed) != 1 || b.Closed[0].App != "Pump.fun app" {
+		t.Fatalf("closed %+v", b.Closed)
+	}
+}

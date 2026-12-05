@@ -103,6 +103,38 @@ func ByHold(trips []Trip) Cut {
 	})
 }
 
+// DirectOrUnknown is the app cut's row for trades that paid no fee to an
+// app Tare knows: straight to the pool, or an app Tare does not recognise.
+const DirectOrUnknown = "Direct or unknown"
+
+// ByApp cuts by the trading app each buy went through (T3), most buys
+// first, with direct or unknown last.
+func ByApp(trips []Trip) Cut {
+	n := map[string]int{}
+	for _, t := range trips {
+		if t.App != "" {
+			n[t.App]++
+		}
+	}
+	names := make([]string, 0, len(n))
+	for a := range n {
+		names = append(names, a)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if n[names[i]] != n[names[j]] {
+			return n[names[i]] > n[names[j]]
+		}
+		return names[i] < names[j]
+	})
+	bs := make([]bucket, 0, len(names)+1)
+	for _, a := range names {
+		a := a
+		bs = append(bs, bucket{a, a, func(t Trip) bool { return t.App == a }})
+	}
+	bs = append(bs, bucket{"direct", DirectOrUnknown, func(t Trip) bool { return t.App == "" }})
+	return cut("app", "Trading app", trips, bs)
+}
+
 // BySize cuts by the SOL put in, in four bands cut at the wallet's own
 // quartiles, so each band holds about a quarter of its trades. The cut
 // points are rounded to two significant figures for the labels, and the
@@ -215,6 +247,11 @@ func cutNoun(cut, cell, label string) string {
 			return "Buys made in the " + lower(name) + " (" + hours + ")"
 		}
 		return "Buys made " + lower(label)
+	case "app":
+		if cell == "direct" {
+			return "Buys with no fee to a known trading app"
+		}
+		return "Buys through " + label
 	}
 	return label
 }

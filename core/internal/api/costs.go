@@ -28,12 +28,15 @@ var LeftOutWords = map[string]string{
 
 // SwapRow is one swap as the blotter shows it.
 type SwapRow struct {
-	ID            int64      `json:"id"`
-	Signature     string     `json:"signature"`
-	At            time.Time  `json:"at"`
-	Slot          int64      `json:"slot"`
-	Mint          string     `json:"mint"`
-	Symbol        *string    `json:"symbol"`
+	ID        int64     `json:"id"`
+	Signature string    `json:"signature"`
+	At        time.Time `json:"at"`
+	Slot      int64     `json:"slot"`
+	Mint      string    `json:"mint"`
+	Symbol    *string   `json:"symbol"`
+	// App is the trading app this trade paid a fee to (T3), nil for direct
+	// or unknown: no fee to an app Tare knows.
+	App           *string    `json:"app"`
 	Side          string     `json:"side"`
 	SizeSOL       *float64   `json:"size_sol"`
 	SizeUSD       *float64   `json:"size_usd"`
@@ -109,7 +112,8 @@ const swapCols = `s.id, s.signature, s.block_time, s.slot, s.mint, t.symbol, s.s
 	b.grade, s.status, s.left_out_reason, s.estimated_bps, s.pool_address, s.pool_source, s.multi_pool,
 	coalesce(b.sol_usd, (select u.price from sol_usd u where u.minute <= date_trunc('minute', s.block_time) order by u.minute desc limit 1)),
 	coalesce(b.in_usd, false), b.impact_usd, b.timing_usd, b.explicit_usd, b.notional_usd, b.computed_at,
-	s.fee_base, s.fee_priority, s.tip, s.front_end_fee`
+	s.fee_base, s.fee_priority, s.tip, s.front_end_fee,
+	(select min(p.app) from payments p where p.wallet_id = s.wallet_id and p.signature = s.signature)`
 
 const swapFrom = ` from swaps s left join benchmarks b on b.swap_id = s.id left join tokens t on t.mint = s.mint `
 
@@ -120,7 +124,7 @@ func scanSwap(r scanner) (SwapRow, error) {
 		&x.CostBps, &x.CostBpsLo, &x.CostBpsHi, &x.CostUSD, &x.ImpactBps, &x.TimingBps, &x.FeesBps, &x.Joined,
 		&x.Grade, &x.Status, &x.LeftOutReason, &x.EstimatedBps, &x.PoolAddress, &x.PoolSource, &x.MultiPool,
 		&x.SolUSD, &x.InUSD, &x.impactUSD, &x.timingUSD, &x.feesUSD, &x.notionalUSD, &x.computedAt,
-		&x.baseLam, &x.prioLam, &x.tipLam, &x.paidLam)
+		&x.baseLam, &x.prioLam, &x.tipLam, &x.paidLam, &x.App)
 	if err != nil {
 		return x, err
 	}

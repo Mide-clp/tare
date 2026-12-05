@@ -253,6 +253,10 @@ func serve(ctx context.Context) error {
 	if e == nil {
 		return errors.New("no CoinGecko key and no replay set: nothing to show")
 	}
+	// T3: name the trading app on payments stored before its account was listed
+	if err := e.LabelApps(ctx); err != nil {
+		log.Printf("trading apps: %v", err)
+	}
 	if cfg.Mode == "live" {
 		if err := e.Rederive(ctx); err != nil {
 			log.Printf("derive stored trades again: %v", err)

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
+	"github.com/mide-clp/tare/internal/apps"
 	"github.com/mide-clp/tare/internal/callctx"
 	"sync"
 	"time"
@@ -386,9 +387,13 @@ func (e *Engine) storeTx(ctx context.Context, id int64, addr string, s chain.Sig
 // insertPayments stores the transaction's outside payments (F18).
 func insertPayments(ctx context.Context, tx pgx.Tx, h store.Hasher, id int64, f *swaps.Facts) error {
 	for _, p := range f.Payments {
-		if _, err := tx.Exec(ctx, `insert into payments (wallet_id, signature, account_hash, account_short, lamports, block_time)
-			values ($1, $2, $3, $4, $5, $6) on conflict do nothing`,
-			id, f.Signature, h.Hash(p.Account), Short(p.Account), p.Lamports, f.BlockTime); err != nil {
+		var app *string
+		if n := apps.Name(p.Account); n != "" {
+			app = &n
+		}
+		if _, err := tx.Exec(ctx, `insert into payments (wallet_id, signature, account_hash, account_short, lamports, block_time, app)
+			values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing`,
+			id, f.Signature, h.Hash(p.Account), Short(p.Account), p.Lamports, f.BlockTime, app); err != nil {
 			return err
 		}
 	}

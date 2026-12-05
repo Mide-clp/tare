@@ -17,6 +17,9 @@ func fillOf(x SwapRow) review.Fill {
 	if x.Symbol != nil {
 		f.Symbol = *x.Symbol
 	}
+	if x.App != nil {
+		f.App = *x.App
+	}
 	if f.SOLQuoted {
 		f.SOL = x.quoteAmt
 	}
@@ -115,7 +118,7 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 		tz = 0
 	}
 	loc := time.FixedZone("", tz*60)
-	cuts := []review.Cut{review.ByHold(b.Closed), review.BySize(b.Closed), review.ByHour(b.Closed, loc)}
+	cuts := []review.Cut{review.ByHold(b.Closed), review.BySize(b.Closed), review.ByHour(b.Closed, loc), review.ByApp(b.Closed)}
 	ok(w, map[string]any{"range": rg, "trades": len(rows), "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
 		"cuts": cuts, "min_trades": review.MinTrades, "tz_min": tz, "where": review.WhereItWent(cuts, 3),
 		"rule": review.AgainstRule(b.Closed), "rule_hold_h": 2,
