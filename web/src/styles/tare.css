@@ -129,3 +129,6 @@ html.theme-fade, html.theme-fade * { transition: background-color var(--motion-t
   .tare-dialog .d-buttons { flex-direction: column-reverse; }
   .tare-dialog .d-buttons .btn-wrap, .tare-dialog .d-buttons .btn { width: 100%; }
 }
+
+/* Night error ground at the same weight as the other soft grounds (HANDOFF 5 Dec, item 20). */
+:root[data-theme="night"] { --bg-danger: oklch(0.300 0.045 27); --bg-danger-subtle: oklch(0.300 0.045 27); }

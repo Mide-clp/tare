@@ -7,7 +7,7 @@
   The picked row is `selected` (a row key, bindable), so a pick made elsewhere (a chart dot, ?swap= in the address,
   the page's own keys) moves the cursor here, and a pick made here reaches the page through onselect.
   Keys, with the table focused (one tab stop): J or Down, K or Up move the cursor and call onselect(row, 'key');
-  Enter calls onopen; Space calls onselect. A click picks (onselect(row, 'pointer')), a double click opens.
+  Enter calls onopen; Space calls onselect. A click picks (onselect(row, 'pointer')); a double click also opens, as a shortcut no screen names (HANDOFF 5 Dec, item 19).
   A row picked with these keys is scrolled into view when off screen; so is a page's pick when `jump` is set (the page's
   own keys made it), which also jumps instead of gliding. A pick made on a chart never scrolls the page.
 

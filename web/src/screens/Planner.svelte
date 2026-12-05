@@ -25,7 +25,6 @@
   import Tip from '../lib/components/Tip.svelte';
   import StateChip from '../lib/components/StateChip.svelte';
   import Icon from '../lib/components/Icon.svelte';
-  import PracticeSwitch from '../lib/components/PracticeSwitch.svelte';
   import { toast } from '../lib/toast.svelte';
   import PlanCard from './planner/PlanCard.svelte';
   import PlanControls from './planner/PlanControls.svelte';
@@ -256,7 +255,6 @@
   const beyondLine = $derived(plan?.beyond_words ?? 'Bigger than any recent trade in this pool, so the real cost is likely higher than this.');
   const splitLine = 'Leave a few minutes between the trades so the price can recover.';
   const what = $derived(side === 'buy' ? `Buy ${sym || 'a token'} with ${sizeWords(shownSize)} SOL` : `Sell ${sizeWords(shownSize)} SOL of ${sym || 'a token'}`);
-  const placeWhy = 'Placing trades from Tare is coming soon.';
 
   // After too many plans, Try again waits for the time the API gave.
   let waiting = $state(false);
@@ -279,7 +277,7 @@
   {#if err}
     <div class="err" role="alert">
       {#if err.code !== 'no_pool'}
-        <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? 'You have planned a lot of trades. Wait a minute, then try again.' : err.code === 'replay' ? 'Not in the sample data' : 'Tare has no estimate for this yet'}</p>
+        <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? 'You have planned a lot of trades. Wait a minute, then try again.' : err.code === 'replay' ? 'Not in the sample data' : err.code === 'source' || err.status === 0 ? 'Tare could not reach CoinGecko just now.' : 'Tare has no estimate for this yet'}</p>
         <p>{err.words}</p>
       {/if}
       {#if err.code === 'replay' || err.code === 'no_pool'}
@@ -355,7 +353,7 @@
           label="What each size of {sym} would cost, as a share of the trade. {sizeWords(shownSize)} SOL would cost {pct(reading.est.cost_bps)}."
           onsize={(v) => (live = v)} oncommit={commit} />
       {:else}
-        <p class="pl-empty">{loading ? 'Working out the cost line.' : tooFew || allBeyond ? 'Too few people traded this pool lately to estimate a cost.' : err ? 'Tare has no estimate to draw yet.' : !mint ? 'Pick a token to draw its cost line.' : 'Working out the cost line.'}</p>
+        <p class="pl-empty">{loading ? 'Working out the cost line.' : tooFew || allBeyond ? 'Too few people traded this pool lately to estimate a cost.' : err ? (err.code === 'source' || err.status === 0 ? 'Tare could not reach CoinGecko just now.' : 'Tare has no estimate to draw yet.') : !mint ? 'Pick a token to draw its cost line.' : 'Working out the cost line.'}</p>
       {/if}
     {/snippet}
     {#snippet caption()}

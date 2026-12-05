@@ -103,6 +103,7 @@
     { key: 'trades', label: 'Trades', align: 'right', figure: true, width: '72px', sortable: true, sortValue: (w) => w.swaps_found },
     { key: 'cost', label: 'Cost', align: 'right', figure: true, width: '80px', sortable: true, sortValue: (w) => costs[w.id]?.totals.cost_bps ?? -1 },
     { key: 'status', label: 'Report', width: '150px' },
+    { key: 'open', label: '', width: '64px' },
   ];
   type LinkRow = ShareLink & Record<string, unknown>;
   const linkCols: TableColumn<LinkRow>[] = [
@@ -193,9 +194,10 @@
               {:else if costs[w.id]?.totals.cost_bps != null}<span class="is-tare">{pct(costs[w.id]!.totals.cost_bps)}</span>
               {:else}<span class="muted">None checked yet</span>{/if}
             {:else if c.key === 'status'}{@const l = statusLook(w)}<StateChip tone={l.tone} icon={l.icon}>{l.word}</StateChip>
+            {:else if c.key === 'open'}{#if w.status === 'ready'}<a class="open" href="#/costs" onclick={(e) => { e.preventDefault(); e.stopPropagation(); openWallet(w); }}>Open</a>{/if}
             {/if}
           {/snippet}
-          {#snippet foot()}Click a wallet to rename it, share it or open its report.{/snippet}
+          {#snippet foot()}Click a wallet to rename it or share it. Open goes to its report.{/snippet}
         </Table>
       {:else if tab === 'shares'}
         <Table title="Share links" label="Share links made on this visit" columns={linkCols} rows={shares.made as LinkRow[]} rowKey={(l) => l.token}

@@ -192,11 +192,9 @@ export const HELP = {
 
   /* ---- Plan a trade ---- */
   'What each size would cost': ['The estimated cost at each trade size, so you can pick a cheaper one.', 'cost'],
-  'Against your limits': ['How this trade sits against the limits you set.', 'limit'],
   'Where the cost goes': ['The estimate split by cause: your trade size, the price moving before your trade lands, and fees and tips.', 'cost'],
   'Of the trade': ['The estimated cost as a share of the trade.', 'cost'],
   'Likely range': ['Where the real cost will most likely fall.', 'cost'],
-  'Your size limit': ['The largest trade you allowed yourself.', 'limit'],
   'At the fair price you would get': ['What you would get at today’s fair price, with no costs.', 'fair price'],
   'You would get about': ['What you would likely get, after fees, tips and price moves.', null],
   'In one trade': ['The estimated cost if you trade it all at once.', 'cost'],
