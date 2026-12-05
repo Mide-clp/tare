@@ -303,7 +303,7 @@
     const fees = feeLines.length ? feesAll : t.fees_sol;
     const parts = [['size', t.impact_sol], ['wait', t.timing_sol], ['joined', t.impact_timing_joined_sol], ['fees', fees]] as const;
     const [top, v] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
-    if (top === 'size') return `${shareWords(t.impact_sol / t.cost_sol)} of it was slippage from the size of the trades.`;
+    if (top === 'size') return `${shareWords(t.impact_sol / t.cost_sol)} of it was price impact.`;
     const lead = v / t.cost_sol > 0.5 ? 'Most of it' : 'The largest part';
     // "not sure which" never leads the verdict: the share of what was traded does
     if (top === 'joined') return '';
