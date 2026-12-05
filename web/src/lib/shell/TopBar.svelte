@@ -1,5 +1,5 @@
 <!--
-  Top bar: the page name (not a heading: the page's one h1 is its verdict, the Lede); the period switch on wallet pages; light or dark; then the account button (AccountButton: Sign in, or the signed-in wallet, which opens Account).
+  Top bar: the page name (not a heading: the page's one h1 is its verdict, the Lede); the period switch on wallet pages; light or dark; then the account button (AccountButton: the You menu, signed in or not).
   On the phone: only the page name and the same account button (44 px; the glyph only when signed in); the period
   switch is desk only. Light or dark is at the foot of the More sheet.
   No status line: service figures live on Admin only.
@@ -13,9 +13,12 @@
   import { router } from '../router.svelte';
   import { pageById } from '../pages';
   import Period from './Period.svelte';
+  import { YOU, youOpen } from './you';
 
   const page = $derived(pageById(router.route.id));
-  const name = $derived(page?.name ?? 'Tare');
+  // on Account the name is the open place's (Account, Your wallets, Shared links, Your data)
+  const you = $derived(youOpen(router.route));
+  const name = $derived(you ? YOU.find((y) => y.key === you)!.name : page?.name ?? 'Tare');
   // a wallet page whose report is not available here shows no report: no period
   const gone = $derived(!!page?.wallet && session.none);
 </script>

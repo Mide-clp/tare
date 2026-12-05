@@ -289,7 +289,7 @@ export const HELP = {
   'account:Cost': ['What trading cost this wallet in the last month: slippage, fees and tips.', 'trading cost'],
   'Private': ['Only you can see this wallet in Tare.', null],
   'Public': ['Anyone with the address can open this wallet’s report.', null],
-  'Share links': ['Read-only links to one wallet’s report. They expire, and you can take them back.', 'share link'],
+  'Shared links': ['Read-only links to one wallet’s report. They expire, and you can take them back.', 'share link'],
   'Ended': ['The link no longer works.', 'share link'],
   'Open': ['The link still works.', 'share link'],
 
@@ -376,7 +376,7 @@ const PATTERN_SRC: [string, HelpKey][] = [
   ['^\\d+ wallets?$', 'Wallets traded with'],
   ['^[\\d.,]+ SOL$', 'wallet:Fees and tips'],
   ['^\\d+ of \\d+ in place$', 'All eight'],
-  ['^\\d+ links? open$', 'Share links'],
+  ['^\\d+ links? open$', 'Shared links'],
   ['^Your [A-Z]{2,6} trades$', 'Your token trades'],
   ['^Ended ', 'Ended'],
   ['^Answering', 'Answering'],

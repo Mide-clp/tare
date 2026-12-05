@@ -1,7 +1,7 @@
 <!--
-  Account for someone not signed in. A visitor sees what signing in
-  adds and what this browser keeps for now (GET /api/me: reports, allowances); someone who opened a share link sees
-  that the report is read only. Signing in moves the reports this browser made into the account (the API does it).
+  The You places for someone not signed in, one state per place (section): what the place is, what this browser
+  holds now (GET /api/me, the wallets checked here), and Sign in. None is hidden and none is a dead end. Someone who
+  opened a share link sees that the report is read only. Signing in moves the reports this browser made into the account (the API does it).
 -->
 <script lang="ts">
   import { Button } from '@platform/ui/components';
@@ -14,17 +14,32 @@
   import { router } from '../../lib/router.svelte';
   import { num, plural } from '../../lib/format';
   import HelpMark from '../../lib/components/HelpMark.svelte';
+  import type { YouSection } from '../../lib/shell/you';
+  import { nameOf, statusLook } from '../start/reports';
 
-  let { shared = false }: { shared?: boolean } = $props();
+  let { shared = false, section = 'overview' }: { shared?: boolean; section?: YouSection } = $props();
   const me = $derived(session.me);
   const reports = $derived(me?.reports ?? 0);
+  const checked = $derived(session.wallets.filter((w) => w.yours));
+  const today = $derived(me?.allowances.find((a) => a.kind === 'report_day'));
   const sentence = $derived(shared ? 'You are reading a report someone shared with you. Nothing of yours is saved.'
+    : section === 'wallets' ? 'Wallets you check stay in this browser until you sign in.'
+    : section === 'shares' ? 'Sign in to see your shared links and turn them off.'
+    : section === 'data' ? 'Until you sign in, what you check is kept with this browser only.'
     : reports ? `You have checked ${plural(reports, 'wallet')} as a visitor. ${reports === 1 ? 'It is' : 'They are'} kept with this browser only.`
     : 'You are using Tare as a visitor. Nothing of yours is saved yet.');
+  function open(id: string) { session.useWallet(id); router.go('#/review'); }
 </script>
 
+{#snippet signIn()}
+  <div class="acct-foot">
+    <Button variant="primary" size="lg" onclick={() => (shell.signIn = true)}>Sign in with a Solana wallet</Button>
+    <p class="calm"><Icon name="shield-check" size={14} />You sign a message, not a transaction. No key, no fee.</p>
+  </div>
+{/snippet}
+
 <Page>
-  {#snippet lede()}<Lede kicker={['Account']} {sentence} />{/snippet}
+  {#snippet lede()}<Lede kicker={shared ? ['Account'] : ['You', 'Not signed in']} {sentence} />{/snippet}
   <div class="solo">
     {#if shared}
       <section class="card acct-card" aria-labelledby="sh-t">
@@ -35,6 +50,39 @@
           <Button variant="neutral" size="lg" onclick={() => (shell.signIn = true)}>Sign in</Button>
         </div>
       </section>
+    {:else if section === 'wallets'}
+      <section class="card acct-card" aria-labelledby="vw-t">
+        <h2 id="vw-t">Checked in this browser</h2>
+        {#if checked.length}
+          <ul class="here">
+            {#each checked as w (w.id)}
+              <li><span class:mono={!w.label} class="nm">{nameOf(w)}</span><span class="muted">{plural(w.swaps_found, 'trade')}</span>
+                {#if w.status === 'ready'}<a class="lnk" href="#/review" onclick={(e) => { e.preventDefault(); open(w.id); }}>Open</a>{:else}<span class="muted">{statusLook(w).word}</span>{/if}</li>
+            {/each}
+          </ul>
+        {:else}
+          <p>None yet. <a class="lnk" href="#/review">Paste a wallet on Review</a> to check it.</p>
+        {/if}
+        <p>Sign in to save them, name them and keep them private.</p>
+        {@render signIn()}
+      </section>
+    {:else if section === 'shares'}
+      <section class="card acct-card" aria-labelledby="vs-t">
+        <h2 id="vs-t">Links made without signing in</h2>
+        <p>A link you make as a visitor opens one report, read only, and stops after 30 days. It cannot be listed here or turned off sooner. Signed in, every link you make is listed here and you can turn it off at any time.</p>
+        {@render signIn()}
+      </section>
+    {:else if section === 'data'}
+      <section class="card acct-card" aria-labelledby="vd-t">
+        <h2 id="vd-t">What this browser keeps for now</h2>
+        <dl class="rows">
+          <div class="rows-r"><dt>Wallets you checked</dt><dd class="fig">{num(reports)}</dd></div>
+          <div class="rows-r"><dt>New wallets checked today</dt><dd class="fig">{num(today?.used ?? 0)} of {num(today?.limit ?? 0)}</dd></div>
+          <div class="rows-r"><dt>A visitor code in this browser</dt><dd>Kept only as a scrambled code</dd></div>
+        </dl>
+        <p>When you sign in, these move into your account, where you can take a copy or delete all of it.</p>
+        {@render signIn()}
+      </section>
     {:else}
       <section class="card acct-card" aria-labelledby="vi-t">
         <h2 id="vi-t">Sign in to keep your wallets</h2>
@@ -43,19 +91,16 @@
           <li><Icon name="lock" size={16} /><div><b>Keep reports private</b><span>Share one by link, only when you choose.</span></div></li>
           <li><Icon name="circle-user" size={16} /><div><b>Use any browser</b><span>Sign in anywhere and your wallets are there.</span></div></li>
         </ul>
-        <div class="acct-foot">
-          <Button variant="primary" size="lg" onclick={() => (shell.signIn = true)}>Sign in with a Solana wallet</Button>
-          <p class="calm"><Icon name="shield-check" size={14} />You sign a message, not a transaction. No key, no fee.</p>
-        </div>
+        {@render signIn()}
       </section>
-      <section class="card kept" aria-label="What this browser keeps for now">
+      {#if section === 'overview'}<section class="card kept" aria-label="What this browser keeps for now">
         <Disclosure summary="What this browser keeps for now">
           <dl class="rows">
             <div class="rows-r"><dt>Wallets you checked<HelpMark label="Wallets you checked" kind="figure" /></dt><dd class="fig">{num(reports)}</dd></div>
           </dl>
           <p class="note">When you sign in, the wallets you checked move into your account.</p>
         </Disclosure>
-      </section>
+      </section>{/if}
     {/if}
   </div>
 </Page>
@@ -70,6 +115,9 @@
   .gains li :global(.ic) { color: var(--fg-muted); margin-top: 1px; }
   .gains b { display: block; font-weight: 600; font-size: var(--text-body); margin-bottom: 2px; }
   .gains span { color: var(--fg-muted); }
+  .here { margin: 0; padding: 0; list-style: none; }
+  .here li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--border-subtle); }
+  .here .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .acct-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .calm { display: flex; gap: 8px; align-items: center; margin: 0; font-size: var(--text-small); color: var(--fg-muted); }
   .calm :global(.ic) { color: var(--ok); }

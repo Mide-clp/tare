@@ -107,7 +107,7 @@
       <div class="d-buttons">
         {#if done}
           <Button variant="neutral" onclick={close}>Close</Button>
-          <Button variant="primary" onclick={() => { close(); router.go('#/account'); }}>Go to your account</Button>
+          <Button variant="primary" onclick={() => { close(); router.go('#/account/wallets'); }}>Go to your wallets</Button>
         {:else}
           <Button variant="neutral" onclick={close}>{wallets && !wallets.length ? 'Carry on as a visitor' : 'Not now'}</Button>
         {/if}

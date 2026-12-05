@@ -1,6 +1,6 @@
 <!--
   The phone's More sheet, opened by the fifth tab: How it works, then the More pages, then the
-  wallet switch, then Light or dark at its foot. Account is the top bar's account button. A bottom sheet on Bits Dialog (radius 20 at the top, a grab
+  wallet switch, the You group (you.ts, both states), then Light or dark at its foot. A bottom sheet on Bits Dialog (radius 20 at the top, a grab
   handle), up in 240 ms, at once under reduced motion. It is sized to show everything; on a short screen the list
   scrolls and fades out at the cut, so the cut reads as more. Escape or a tap outside closes it; focus returns to More.
 -->
@@ -13,6 +13,9 @@
   import { session } from '../session.svelte';
   import { router } from '../router.svelte';
   import { theme } from '../theme.svelte';
+  import { short } from '../format';
+  import { signOutNow } from './signout';
+  import { YOU, youOpen } from './you';
 
   // How it works first (a place on the rail), then the More pages; the operator's Admin last
   const listed = $derived([...sheetPages(), ...navPages().filter((p) => p.place === 'admin' && session.isAdmin)]);
@@ -46,6 +49,18 @@
         <p class="lab" id="more-wallet">Wallet</p>
         <div class="wallet" role="group" aria-labelledby="more-wallet"><WalletSwitch compact /></div>
         <div class="sep"></div>
+        <p class="lab you-h" id="more-you"><span>You</span><span class:mono={session.signedIn}>{session.signedIn ? short(session.me?.address) : 'Not signed in'}</span></p>
+        <div role="group" aria-labelledby="more-you">
+          {#each YOU as y (y.key)}
+            <a class="row" href={y.href} aria-current={youOpen(router.route) === y.key ? 'page' : undefined} onclick={close}><Icon name={y.icon} size={18} /><span>{y.name}</span><Icon name="chevron-right" size={14} class="go" /></a>
+          {/each}
+          {#if session.signedIn}
+            <button class="row" type="button" onclick={() => { close(); void signOutNow(); }}><Icon name="arrow-right" size={18} /><span>Sign out</span></button>
+          {:else}
+            <button class="row is-in" type="button" onclick={() => { close(); shell.signIn = true; }}><Icon name="wallet" size={18} /><span>Sign in</span></button>
+          {/if}
+        </div>
+        <div class="sep"></div>
         <button class="row" type="button" onclick={() => theme.toggle()}><Icon name={theme.current === 'night' ? 'sun' : 'moon'} size={18} /><span>{theme.current === 'night' ? 'Light' : 'Dark'}</span></button>
       </div>
     </Dialog.Content>
@@ -54,7 +69,7 @@
 
 <style>
   :global(.sheet-scrim) { position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--scrim); animation: dim-in var(--motion-enter) var(--ease-enter) both; }
-  :global(.more-sheet) { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-dialog); max-height: 85dvh; display: flex; flex-direction: column; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); background: var(--bg-float); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-dialog); outline: none; }
+  :global(.more-sheet) { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-dialog); max-height: calc(100dvh - 24px); display: flex; flex-direction: column; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); background: var(--bg-float); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-dialog); outline: none; }
   @media (prefers-reduced-motion: no-preference) { :global(.more-sheet) { animation: tare-sheet-up var(--motion-sheet) var(--ease-studio) both; } }
   @keyframes -global-tare-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
   .grab { display: block; flex: none; width: 36px; height: 4px; border-radius: 2px; background: var(--border); margin: 0 auto 8px; }
@@ -68,5 +83,7 @@
   .row :global(.go) { margin-left: auto; }
   .sep { height: 1px; background: var(--border-subtle); margin: 6px 4px; }
   .lab { margin: 6px 10px 6px; font-size: var(--text-caption); line-height: var(--text-caption-lh); color: var(--fg-muted); }
+  .you-h { display: flex; justify-content: space-between; gap: 8px; }
+  .row.is-in { font-weight: 600; }
   .wallet { padding: 0 2px 4px; }
 </style>

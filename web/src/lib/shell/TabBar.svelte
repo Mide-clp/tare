@@ -11,7 +11,7 @@
 
   const tabs = tabPages();
   const cur = $derived(router.route.id);
-  const inSheet = $derived(sheetPages().some((p) => p.id === cur || p.id === placeOf(cur)));
+  const inSheet = $derived(cur === 'account' || sheetPages().some((p) => p.id === cur || p.id === placeOf(cur)));
 </script>
 
 <nav class="tabbar hand-only" aria-label="Pages" style:--tabs={tabs.length + 1}>

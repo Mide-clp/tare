@@ -1,10 +1,11 @@
 <!--
-  Account (#/account): the user's own controls. Three forms by who is asking:
-    visitor            not signed in: what signing in adds, what this browser keeps (account/Visitor)
+  Account: the You places (you.ts), each with its own address: Account #/account, Your wallets #/account/wallets,
+  Shared links #/account/shares, Your data #/account/data (the old ?tab= still opens the same place).
+    visitor            not signed in: each place says what it is, what this browser holds now, and Sign in (account/Visitor)
     shared             not signed in and holding a share link (?share= in the address): the report is read only
-    new                signed in with no saved wallet: one example row and one field (account/FirstUse)
-    signed in          tabs Your wallets, Share links (tab=shares), Your data (tab=data); a table and the detail panel
-  Keys: 1 2 3 the tabs, N add a wallet, J and K the rows (the table's), Enter opens a wallet, Escape clears the pick.
+    new                signed in with no saved wallet, on Your wallets: one example row and one field (account/FirstUse)
+    signed in          four tabs in that order; a table and the detail panel
+  Keys: 1 2 3 4 the tabs, N add a wallet, J and K the rows (the table's), Enter opens a wallet, Escape clears the pick.
   Reads GET /api/me, GET /api/wallets (session), GET /api/wallets/{id}/costs for each ready wallet; writes through
   the panel (label, privacy, refresh, share, remove), POST /api/wallets and DELETE /api/me.
 -->
@@ -34,19 +35,22 @@
   import DeleteData from './account/DeleteData.svelte';
   import { signOutNow } from '../lib/shell/signout';
   import { copy, shares, type ShareLink } from './account/shares.svelte';
+  import { YOU, sectionOf, youHref, type YouSection } from '../lib/shell/you';
+  import { theme } from '../lib/theme.svelte';
 
   const phone = new MediaQuery('(width < 1024px)', false);
-  type Tab = 'wallets' | 'shares' | 'data';
-  const TABS: { id: Tab; label: string }[] = [{ id: 'wallets', label: 'Your wallets' }, { id: 'shares', label: 'Share links' }, { id: 'data', label: 'Your data' }];
+  type Tab = YouSection;
+  const TABS: { id: Tab; label: string }[] = YOU.map((y) => ({ id: y.key, label: y.name }));
 
   const shared = session.shared;
-  const tab = $derived<Tab>((['shares', 'data'] as const).find((t) => t === router.route.query.get('tab')) ?? 'wallets');
+  const tab = $derived<Tab>(sectionOf(router.route.params, router.route.query));
   const mine = $derived(session.wallets.filter((w) => w.yours));
   const me = $derived(session.me);
 
   let pickId = $state<string | null>(null);
   let pickLink = $state<string | null>(null);
   let pickKept = $state<string | null>(null);
+  let pickSet = $state<string | null>(null);
   let sheet = $state(false);
   let deleting = $state(false);
   let turningOff = $state<ShareLink | null>(null);
@@ -58,8 +62,8 @@
 
   function setTab(t: Tab) {
     if (t === tab) return;
-    pickId = null; pickLink = null; pickKept = null; sheet = false;
-    router.setQuery({ tab: t === 'wallets' ? null : t });
+    pickId = null; pickLink = null; pickKept = null; pickSet = null; sheet = false;
+    router.go(youHref(t));
   }
   function addWallet() {
     setTab('wallets');
@@ -92,8 +96,9 @@
   // ---- the lede, per tab -----------------------------------------------------------------------------------------
   const privateN = $derived(mine.filter((w) => w.private).length);
   const openLinks = $derived(shares.made.filter((l) => !l.off).length);
-  const sentence = $derived(tab === 'data' ? 'Your data is yours. Take a copy, or delete all of it, at any time.'
-    : tab === 'shares' ? 'A share link opens one wallet\'s report, read only, until you turn it off.'
+  const sentence = $derived(tab === 'overview' ? `You are signed in as ${short(me?.address)}. Your account keeps your wallets, limits and plans for any browser you sign in on.`
+    : tab === 'data' ? 'Your data is yours. Take a copy, or delete all of it, at any time.'
+    : tab === 'shares' ? (openLinks ? `${plural(openLinks, 'shared link')} ${openLinks === 1 ? 'is' : 'are'} open. Each opens one wallet, read only, until you turn it off.` : 'A shared link opens one wallet\'s report, read only, until you turn it off.')
     : `You keep ${plural(mine.length, 'wallet')} here. ${privateN === 0 ? (mine.length === 1 ? 'It is public.' : 'All are public.') : privateN === mine.length ? (mine.length === 1 ? 'It is private.' : 'All are private.') : `${num(privateN)} ${privateN === 1 ? 'is' : 'are'} private.`}`);
 
   // ---- tables ----------------------------------------------------------------------------------------------------
@@ -125,6 +130,18 @@
     ];
     return rows;
   });
+  type Setting = { id: string; name: string; now: string; words: string };
+  const settings = $derived.by<Setting[]>(() => [
+    { id: 'address', name: 'Signed in with', now: short(me?.address), words: 'The wallet you proved is yours by signing a message. Tare never asks for its key.' },
+    { id: 'addresses', name: 'Wallets you signed in with', now: plural(me?.addresses.length ?? 0, 'address', 'addresses'), words: 'Each one you sign in with joins this account.' },
+    { id: 'theme', name: 'Light or dark', now: theme.current === 'night' ? 'Dark' : 'Light', words: 'How Tare looks in this browser.' },
+    { id: 'limits', name: 'Limits on your trades', now: 'On Your limits', words: 'Plan a trade weighs every size against them.' },
+  ]);
+  const setPick = $derived(settings.find((x) => x.id === pickSet) ?? null);
+  const setCols: TableColumn<Setting>[] = [
+    { key: 'name', label: 'Setting' },
+    { key: 'now', label: 'Now', align: 'right', width: '180px' },
+  ];
   const keptPick = $derived(kept.find((k) => k.id === pickKept) ?? null);
   const keptCols: TableColumn<Kept>[] = [
     { key: 'what', label: 'What Tare keeps' },
@@ -138,9 +155,9 @@
     if (!session.signedIn || e.metaKey || e.ctrlKey || e.altKey || ui.blocking > 0 || shell.signIn || shell.search || deleting) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    if (e.key === '1' || e.key === '2' || e.key === '3') { setTab(TABS[Number(e.key) - 1].id); e.preventDefault(); }
+    if (e.key >= '1' && e.key <= '4') { setTab(TABS[Number(e.key) - 1].id); e.preventDefault(); }
     else if (e.key.toLowerCase() === 'n' && !e.repeat) { addWallet(); e.preventDefault(); }
-    else if (e.key === 'Escape' && (pickId || pickLink || pickKept)) { pickId = null; pickLink = null; pickKept = null; sheet = false; }
+    else if (e.key === 'Escape' && (pickId || pickLink || pickKept || pickSet)) { pickId = null; pickLink = null; pickKept = null; pickSet = null; sheet = false; }
   }
   function tabKey(e: KeyboardEvent) {
     const i = TABS.findIndex((x) => x.id === tab);
@@ -157,7 +174,7 @@
 {#if !session.loaded}
   <Page>{#snippet lede()}<Lede kicker={['Account']} sentence="Reading your account." />{/snippet}</Page>
 {:else if !session.signedIn}
-  <Visitor {shared} />
+  <Visitor {shared} section={tab} />
 {:else if !mine.length && tab === 'wallets'}
   <FirstUse onsaved={(w) => { pickId = w.id; }} />
 {:else}
@@ -173,12 +190,21 @@
       </div>
       <span class="head-acts">
         {#if tab === 'wallets'}<Button variant="primary" glyph="plus" onclick={addWallet} title="Add a wallet (N)">Add a wallet</Button>{/if}
+        {#if tab === 'data' && phone.current}<Button variant="primary" onclick={() => { pickKept = null; sheet = true; }}>Copy or delete</Button>{/if}
         <Button variant="neutral" onclick={() => void signOutNow()}>Sign out</Button>
       </span>
     </div>
 
     <div id="acct-body" role="tabpanel" aria-labelledby="acct-tab-{tab}">
-      {#if tab === 'wallets'}
+      {#if tab === 'overview'}
+        <Table title="Account" label="Kept with your account" columns={setCols} rows={settings} rowKey={(x) => x.id}
+          onselect={(x) => { pickSet = x.id; sheet = true; }}>
+          {#snippet cell(c, x)}
+            {#if c.key === 'name'}<b class="nm">{x.name}</b>{:else if x.id === 'address'}<span class="mono">{x.now}</span>{:else}{x.now}{/if}
+          {/snippet}
+          {#snippet foot()}Click a setting to see what it does.{/snippet}
+        </Table>
+      {:else if tab === 'wallets'}
         <Table title="Your wallets" label="Your wallets" columns={walletCols} rows={mine} rowKey={(w) => w.id} hideOnPhone={['address', 'trades', 'status']}
           onselect={(w) => { pickId = w.id; sheet = true; }} onopen={openWallet} empty="No saved wallets yet. Add one with the button above.">
           {#snippet cell(c, w)}
@@ -198,7 +224,7 @@
           {#snippet foot()}Click a wallet to rename it or share it. Open goes to its report.{/snippet}
         </Table>
       {:else if tab === 'shares'}
-        <Table title="Share links" label="Share links made on this visit" columns={linkCols} rows={shares.made as LinkRow[]} rowKey={(l) => l.token}
+        <Table title="Shared links" label="Shared links made on this visit" columns={linkCols} rows={shares.made as LinkRow[]} rowKey={(l) => l.token}
           onselect={(l) => { pickLink = l.token; sheet = true; }} empty="You have made no links on this visit. Pick a wallet on the right to make one. Copy it then: Tare shows a link only once.">
           {#snippet cell(c, l)}
             {#if c.key === 'name'}<b class="nm">{l.name}</b>
@@ -221,9 +247,22 @@
     </div>
 
     {#snippet aside()}
-      <DetailPanel kind={tab === 'wallets' ? (picked ? 'This wallet' : 'Add a wallet') : tab === 'shares' ? 'Share links' : 'Your data'} bind:open={sheet}
-        onclose={() => { pickId = null; pickLink = null; pickKept = null; }}>
-        {#if tab === 'wallets'}
+      <DetailPanel kind={tab === 'overview' ? (setPick ? 'Setting' : 'Account') : tab === 'wallets' ? (picked ? 'This wallet' : 'Add a wallet') : tab === 'shares' ? 'Shared links' : 'Your data'} bind:open={sheet}
+        onclose={() => { pickId = null; pickLink = null; pickKept = null; pickSet = null; }}>
+        {#if tab === 'overview'}
+          {#if setPick}
+            <h2 class="slip-t">{setPick.name}</h2>
+            <p class="note slip-sub">{setPick.words}</p>
+            <dl class="rows picked"><div class="rows-r"><dt>Now</dt><dd class:mono={setPick.id === 'address'}>{setPick.now}</dd></div></dl>
+            {#if setPick.id === 'theme'}<div class="acts"><Button variant="neutral" glyph={theme.current === 'night' ? 'sun' : 'moon'} onclick={() => theme.toggle()}>{theme.current === 'night' ? 'Use light' : 'Use dark'}</Button></div>
+            {:else if setPick.id === 'limits'}<div class="acts"><Button variant="neutral" glyph="arrow-right" onclick={() => router.go('#/limits')}>Your limits</Button></div>{/if}
+          {:else}
+            <h2 class="slip-t">Kept with your account</h2>
+            <p class="note slip-sub">Your wallets, limits and plans follow you to any browser you sign in on.</p>
+            <p class="note">Pick a setting to see what it does. Limits on your trades are on Your limits.</p>
+            <div class="acts"><Button variant="neutral" glyph="arrow-right" onclick={() => router.go('#/limits')}>Your limits</Button></div>
+          {/if}
+        {:else if tab === 'wallets'}
           {#if picked}
             <WalletPanel w={picked} costs={costs[picked.id]} onremoved={() => { pickId = null; sheet = false; }} />
           {:else}
@@ -298,7 +337,7 @@
   .head-acts { display: inline-flex; gap: 8px; flex-wrap: wrap; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: calc(12px - var(--space-section)); }
   .seg { height: auto; }
-  .seg button { height: 30px; padding: 0 12px; }
+  .seg button { height: 30px; padding: 0 12px; white-space: nowrap; }
   .nm { font-weight: 500; }
   .slip-k { margin: 0 0 2px; font-size: var(--text-small); color: var(--fg-muted); }
   .slip-t { margin: 0; font: 600 var(--text-h1)/var(--text-h1-lh) var(--font-sans); }
@@ -314,6 +353,7 @@
   .picked { margin-bottom: 0; }
   @media (width < 1024px) {
     .head { margin-bottom: 12px; }
+    .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
     .acts :global(.btn-wrap) { flex: 1 1 auto; }
     .acts :global(.btn) { width: 100%; }
   }

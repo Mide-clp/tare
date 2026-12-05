@@ -2,7 +2,8 @@
   Sidebar (desk, 1024 px and up): a floating card 12 px in from the window, radius 20, the raised
   shadow. Brand; the wallet switcher (the report wallet pages show, and its trades); search, which opens the command
   bar; the places from the page config; More, which expands in place and is open while the current page is inside
-  it; Admin for the operator; the foot with the CoinGecko attribution. The account button is in the top bar.
+  it; Admin for the operator; at the foot the You group (you.ts: "You" with the short address or "Not signed in",
+  Account, Your wallets, Shared links, Your data, then Sign out or Sign in; the open place lit), then the CoinGecko line.
 -->
 <script lang="ts">
   import { CoinGeckoAttribution } from '@platform/ui/components';
@@ -12,6 +13,9 @@
   import { router } from '../router.svelte';
   import { session } from '../session.svelte';
   import { shell } from './shell.svelte';
+  import { short } from '../format';
+  import { signOutNow } from './signout';
+  import { YOU, youOpen } from './you';
 
   const main = navPages().filter((p) => p.place === 'main');
   const more = navPages().filter((p) => p.place === 'more');
@@ -20,6 +24,7 @@
   const inMore = $derived(more.some((p) => p.id === cur));
   let opened = $state<boolean | null>(null);
   const moreOpen = $derived(opened ?? inMore);
+  const youHere = $derived(youOpen(router.route));
   const tipOf = (p: PageDef) => (p.keys ? `${p.name} (G then ${p.keys.toUpperCase()})` : p.name);
 </script>
 
@@ -52,6 +57,17 @@
       {@render item(adminPage)}
     {/if}
   </div>
+  <div class="side-you" role="group" aria-labelledby="side-you-h">
+    <p class="you-h"><span id="side-you-h">You</span><span class:mono={session.signedIn} class="you-who">{session.signedIn ? short(session.me?.address) : 'Not signed in'}</span></p>
+    {#each YOU as y (y.key)}
+      <a class="you-i" href={y.href} aria-current={youHere === y.key ? 'page' : undefined}><Icon name={y.icon} size={16} /><span>{y.name}</span></a>
+    {/each}
+    {#if session.signedIn}
+      <button class="you-i" type="button" onclick={() => void signOutNow()}><Icon name="arrow-right" size={16} /><span>Sign out</span></button>
+    {:else}
+      <button class="you-i is-in" type="button" onclick={() => (shell.signIn = true)}><Icon name="wallet" size={16} /><span>Sign in</span></button>
+    {/if}
+  </div>
   <div class="side-foot">
     <p class="side-data"><span>Prices:</span> <CoinGeckoAttribution variant="compact" /></p>
   </div>
@@ -79,6 +95,14 @@
   .nav-more .nav-i { min-height: 34px; padding-block: 6px; font-weight: 400; margin-bottom: 2px; }
   .nav-l { min-width: 0; }
   .nav-sep { height: 1px; background: var(--border-subtle); margin: 8px 4px; }
+  .side-you { padding: 8px 12px; border-top: 1px solid var(--border-subtle); }
+  .you-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; padding: 2px 10px 4px; font-size: var(--text-caption); line-height: var(--text-caption-lh); font-weight: 600; color: var(--fg); }
+  .you-who { color: var(--fg-muted); font-weight: 400; white-space: nowrap; }
+  .you-i { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 6px 10px; border-radius: var(--radius-md); color: var(--fg-muted); text-decoration: none; font-size: var(--text-small); line-height: var(--text-small-lh); width: 100%; text-align: left; cursor: pointer; }
+  .you-i:hover { background: var(--bg-hover); color: var(--fg); }
+  .you-i[aria-current="page"] { background: var(--bg-sunk); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border-subtle); }
+  .you-i[aria-current="page"] :global(.ic) { color: var(--tare); }
+  .you-i.is-in { color: var(--fg); font-weight: 600; }
   .side-foot { padding: 12px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 6px; }
   .side-data { display: flex; gap: 4px; align-items: center; margin: 0 0 0 0; padding-left: 0; font-size: var(--text-caption); line-height: var(--text-caption-lh); color: var(--fg-muted); }
   .side-data :global([data-component="CoinGeckoAttribution"] .src) { color: var(--fg); font-weight: 500; text-decoration: none; }

@@ -24,7 +24,7 @@ By default Postgres runs in Docker beside Tare, with its files in `DATA_DIR/post
 ### Keeping data
 
 - **Backups.** Everything is in `DATA_DIR`: stop the stack and copy the folder, or run `docker compose exec postgres pg_dump -U tare tare > tare.sql` while it runs. With an external database, back that database up as you already do.
-- **How long reports stay.** A report that no signed-in user saved is removed after 30 days without being opened. Saved reports stay until their owner removes them or deletes their data on Account.
+- **How long reports stay.** A report that no signed-in user saved is removed after 30 days without being opened. Saved reports stay until their owner removes them or deletes their data on Your data.
 - **The operator's pages.** Put a long random token in `tare_admin_token` in the keys folder to open `#/admin` and `/api/admin/*` (sent as a bearer token). Without the file those routes are off.
 - **Call ceilings.** Tare stops calling CoinGecko after `TARE_COINGECKO_DAILY` calls a day (default 700) and the Solana node after `TARE_RPC_DAILY` (default 200,000), across every visitor; both reset at 00:00 UTC. Every setting is listed with its default in `.env.example`.
 
@@ -44,7 +44,7 @@ By default Postgres runs in Docker beside Tare, with its files in `DATA_DIR/post
 | More: Your limits | Limits you set (largest trade, share of a pool, daily loss, price impact) and the trades that went over them. |
 | More: Ready for bigger trades? | Eight checks, worked out from your own trades, before trading one step above your largest size. |
 | More: Where the data comes from | Every source Tare reads, when it last read it, and the wallet's trades checked against CoinGecko's list for the same wallet. |
-| Account (top bar) | The wallet you signed in with, your saved wallets, share links, and your data to copy or delete. |
+| You (rail foot, top bar menu, phone More sheet) | Account `#/account`, Your wallets `#/account/wallets`, Shared links `#/account/shares`, Your data `#/account/data` (copy or delete), then Sign in or Sign out. Signed out, each says what signing in adds. |
 
 ## How CoinGecko API is used
 

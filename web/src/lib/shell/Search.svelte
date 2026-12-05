@@ -12,11 +12,15 @@
   import { session } from '../session.svelte';
   import { theme } from '../theme.svelte';
   import { short } from '../format';
+  import { YOU } from './you';
+  import { signOutNow } from './signout';
 
   const groups = $derived.by<CommandGroup[]>(() => {
-    const pages: CommandItem[] = navPages().filter((p) => p.place !== 'admin' || session.isAdmin).map((p) => ({
+    const pages: CommandItem[] = navPages().filter((p) => (p.place !== 'admin' || session.isAdmin) && p.id !== 'account').map((p) => ({
       value: `page:${p.id}`, trail: [p.name], keywords: ['page'], kbd: p.keys ? `g ${p.keys}` : undefined, run: () => router.go(hrefOf(p)),
     }));
+    // the You places, each by its own name, signed in or not
+    const you: CommandItem[] = YOU.map((y) => ({ value: `you:${y.key}`, trail: ['You', y.name], keywords: ['account', ...y.keywords], run: () => router.go(y.href) }));
     const wallets: CommandItem[] = session.wallets.map((w) => ({
       value: `wallet:${w.id}`, trail: ['Wallets', w.label || short(w.address)], keywords: [w.address, w.yours ? 'yours' : ''],
       run: () => { session.useWallet(w.id); if (!pageOf()?.wallet) router.go('#/costs'); },
@@ -25,12 +29,13 @@
       { value: 'act:theme', trail: ['Light or dark'], keywords: ['theme', 'dark', 'light', 'night'], kbd: 't', run: () => theme.toggle() },
       { value: 'act:check', trail: ['Check another wallet'], keywords: ['add', 'paste', 'address'], run: () => router.go('#/review') },
       session.signedIn
-        ? { value: 'act:account', trail: ['Your account'], keywords: ['sign out', 'data'], run: () => router.go('#/account') }
+        ? { value: 'act:signout', trail: ['Sign out'], keywords: ['account', 'leave'], run: () => void signOutNow() }
         : { value: 'act:signin', trail: ['Sign in'], keywords: ['wallet', 'account'], run: () => { shell.signIn = true; } },
       { value: 'act:keys', trail: ['Keys'], keywords: ['shortcuts', 'keyboard'], kbd: '?', run: () => { shell.keys = true; } },
     ];
     return [
       { id: 'pages', heading: 'Pages', items: pages },
+      { id: 'you', heading: 'You', items: you },
       ...(wallets.length ? [{ id: 'wallets', heading: 'Wallets', items: wallets }] : []),
       ...commands.sets,
       { id: 'actions', heading: 'Actions', items: actions },

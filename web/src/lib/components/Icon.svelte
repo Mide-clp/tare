@@ -47,6 +47,7 @@
   import Weight from '@lucide/svelte/icons/weight';
   import SquareDashed from '@lucide/svelte/icons/square-dashed';
   import LogOut from '@lucide/svelte/icons/log-out';
+  import Link from '@lucide/svelte/icons/link';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import Info from '@lucide/svelte/icons/info';
@@ -109,6 +110,7 @@
     'weight': Weight,
     'square-dashed': SquareDashed,
     'log-out': LogOut,
+    'link': Link,
     'arrow-up-right': ArrowUpRight,
     'circle-alert': CircleAlert,
     'info': Info,

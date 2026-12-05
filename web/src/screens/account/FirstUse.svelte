@@ -23,7 +23,7 @@
       <h2 id="fu-t">Save your first wallet</h2>
       <AddWallet large {onsaved} />
     </section>
-    <p class="foot"><a class="lnk" href="#/account?tab=data">What Tare keeps about you <Icon name="arrow-right" size={14} /></a>
+    <p class="foot"><a class="lnk" href="#/account/data">What Tare keeps about you <Icon name="arrow-right" size={14} /></a>
       <Button variant="neutral" onclick={() => void signOutNow()}>Sign out</Button></p>
   </div>
 </Page>
