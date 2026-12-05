@@ -39,6 +39,8 @@ type reviewed struct {
 	trades int
 	b      review.Book
 	cuts   []review.Cut
+	rows   []SwapRow
+	born   map[string]time.Time
 }
 
 // reviewOf works out a wallet's review over rg (widened back to the dates
@@ -133,7 +135,7 @@ func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool,
 		b.Unknown = []review.Unknown{}
 	}
 	cuts := []review.Cut{review.ByHold(b.Closed), review.BySize(b.Closed), review.ByHour(b.Closed, loc), review.ByAge(b.Closed), review.ByApp(b.Closed)}
-	return reviewed{rg: rg, trades: len(rows), b: b, cuts: cuts}, nil
+	return reviewed{rg: rg, trades: len(rows), b: b, cuts: cuts, rows: rows, born: born}, nil
 }
 
 // trips is GET /api/wallets/{id}/trips (T1 round trips): every token
@@ -160,8 +162,13 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rg, b, cuts := v.rg, v.b, v.cuts
+	// T6: each app's fee against Jupiter's published rate; the review still answers without it
+	ac, err := s.appCompare(r.Context(), wl.ID, v.rows, v.born)
+	if err != nil {
+		ac = AppCompare{Apps: []AppUse{}}
+	}
 	ok(w, map[string]any{"range": rg, "trades": v.trades, "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
 		"cuts": cuts, "min_trades": review.MinTrades, "tz_min": tz, "where": review.WhereItWent(cuts, 3),
-		"rule": review.AgainstRule(b.Closed), "rule_hold_h": 2, "money": review.MoneyOf(b.Closed),
+		"rule": review.AgainstRule(b.Closed), "rule_hold_h": 2, "money": review.MoneyOf(b.Closed), "apps": ac,
 		"note": "Each buy is matched to its sales, first in first out; a buy sold in full is in closed. result_sol is after slippage, fees and tips (SOL out less SOL in less fees and tips). cost_sol is missing when a trade in it could not be checked; such trades count in the result, not in the cost. Tokens sold with no buy in these dates, sold past what was bought, or traded against another token are left out (unknown)."})
 }

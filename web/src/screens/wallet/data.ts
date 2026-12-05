@@ -38,9 +38,13 @@ export type CutCell = { key: string; label: string; trades: number; wins: number
 export type Cut = { key: string; label: string; cells: CutCell[] };
 export type Finding = { cut: string; cell: string; trades: number; wins: number; result_sol: number; others: number; others_wins: number; lead: string; sentence: string; compare: string };
 export type RuleCompare = { trades: number; left_out: number; actual_sol: number; rule_sol: number; diff_sol: number; lo_sol: number; hi_sol: number };
-export type Trips = { trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; rule: RuleCompare; rule_hold_h: number; money: Money; min_trades: number; tz_min: number;
+export type Trips = { trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; rule: RuleCompare; rule_hold_h: number; money: Money; apps?: AppCompare; min_trades: number; tz_min: number;
   totals: { closed: number; wins: number; result_sol: number; cost_known: number; cost_sol: number; result_known: number; before_costs_sol: number; open: number; unknown: number; unknown_trades: number };
   closed: Trip[]; open: OpenTrip[]; unknown: { mint: string; symbol: string; reason: string; trades: number }[] };
+/** T6: each trading app's fee on the review's trades, against Jupiter's published rates (GET .../trips, apps). */
+export type AppRate = { app: string; pct: number; source: string; read: string; assumed: boolean; note: string };
+export type AppUse = { app: string; trades: number; volume_sol: number; fee_sol: number; fee_pct: number | null; published: AppRate | null; route_sol: number; saved_sol: number; new_trades: number };
+export type AppCompare = { apps: AppUse[]; route: { name: string; pct: number; new_pct: number; new_hours: number; source: string; read: string; assumed: boolean; note: string }; note: string };
 /** The hour cut is in the reader's time zone (tz: minutes east of UTC). */
 export const getTrips = (id: string, q: string, signal?: AbortSignal) => api.get<Trips>(withQ(`/api/wallets/${seg(id)}/trips?tz=${-new Date().getTimezoneOffset()}`, q), { signal });
 

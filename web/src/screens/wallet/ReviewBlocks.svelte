@@ -11,6 +11,7 @@
   import Result from './Result.svelte';
   import CutTable from './CutTable.svelte';
   import RuleWords from './RuleWords.svelte';
+  import AppsBlock from './AppsBlock.svelte';
   import { router } from '../../lib/router.svelte';
   import { partWords } from '../../lib/format';
   import { dayMonth, num, plural, short, signed, THIN } from '../../lib/format';
@@ -86,6 +87,7 @@
   {/if}
   <!-- a cut table with every row too few to judge is not shown (review 5, E3) -->
   {#if trips.cuts.some((c) => c.cells.some((x) => !x.too_few))}<CutTable cuts={trips.cuts} min={trips.min_trades} tz={tzWords} total={trips.totals.closed} whose={you ? 'Your' : 'This wallet’s'} />{/if}
+  {#if trips.apps}<AppsBlock apps={trips.apps} {you} dates={`from ${dayMonth(trips.range.from)} to ${dayMonth(trips.range.to)}`} />{/if}
 {/if}
 {#if trips}
   <Table title="Buys since sold" meta={tripMeta} label="Buys since sold" columns={TRIP_COLS}
