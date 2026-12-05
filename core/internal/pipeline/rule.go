@@ -27,7 +27,8 @@ func (e *Engine) RulePrices(ctx context.Context, id int64) error {
 	rows, err := e.DB.Query(ctx, `select s.id, s.mint, s.block_time, s.pool_address from swaps s
 		where s.wallet_id = $1 and s.side = 'buy' and s.quote_mint = $2 and s.pool_address is not null
 		and s.block_time + interval '2 hours' < $3
-		and not exists (select 1 from rule_prices r where r.swap_id = s.id) order by s.block_time`, id, swaps.WSOL, e.Cfg.Now())
+		and not exists (select 1 from rule_prices r where r.swap_id = s.id)
+		and ($4 or coalesce(s.left_out_reason, '') <> $5) order by s.block_time`, id, swaps.WSOL, e.Cfg.Now(), e.earlyBuys(), Early)
 	if err != nil {
 		return err
 	}

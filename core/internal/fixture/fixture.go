@@ -47,6 +47,10 @@ type Manifest struct {
 	// transactions for the review (buys paired with their sales, never
 	// priced); nil in sets made before the review reached past the window.
 	ReviewFrom *time.Time `json:"review_from,omitempty"`
+	// EarlyBuys is set when the recording matched the review-only buys to
+	// their pools and read their 2-hour candles (the simple rule and token
+	// age for buys before the window); replay asks for them only then.
+	EarlyBuys bool `json:"early_buys,omitempty"`
 	SOLUSDPool  string    `json:"sol_usd_pool"`
 	Files       int       `json:"files"`
 	Engine      string    `json:"engine"`

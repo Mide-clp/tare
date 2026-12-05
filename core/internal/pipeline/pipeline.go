@@ -32,6 +32,10 @@ type Config struct {
 	// ReviewWindow is how far back its transactions are read so buys can be
 	// paired with their sales (the review; never priced). Within MaxTxs.
 	ReviewWindow time.Duration
+	// EarlyBuys has replay match the review-only buys to pools and price
+	// their simple rule; live reads always do (a recording made before
+	// that step does not hold those replies).
+	EarlyBuys bool
 	// MaxTxs caps the transactions read for one wallet (0: no cap).
 	MaxTxs int
 	// Now is the clock; the replay set fixes it at the recording time.
@@ -202,8 +206,10 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 	if err := e.PnLCheck(ctx, id); err != nil {
 		e.Logf("P&L check: %v", err)
 	}
-	if err := e.EarlyPools(ctx, id); err != nil {
-		e.Logf("pools of the early buys: %v", err)
+	if e.earlyBuys() {
+		if err := e.EarlyPools(ctx, id); err != nil {
+			e.Logf("pools of the early buys: %v", err)
+		}
 	}
 	if err := e.RulePrices(ctx, id); err != nil {
 		e.Logf("simple rule prices: %v", err)

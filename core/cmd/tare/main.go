@@ -207,7 +207,7 @@ func serve(ctx context.Context) error {
 		counter.Hook(rc, rr)
 		now := m.Now
 		demo = pipeline.New(sdb, rc, rr, store.Hasher{Salt: salt}, pipeline.Config{SOLUSDPool: m.SOLUSDPool,
-			Now: func() time.Time { return now }, Source: "replay", ReviewWindow: m.ReviewWindow()})
+			Now: func() time.Time { return now }, Source: "replay", ReviewWindow: m.ReviewWindow(), EarlyBuys: m.EarlyBuys})
 		if _, err := fixture.Prepare(ctx, db, demo, m); err != nil {
 			log.Printf("demo: %v", err)
 		} else {

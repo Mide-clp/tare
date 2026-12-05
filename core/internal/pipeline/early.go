@@ -62,3 +62,7 @@ func (e *Engine) EarlyPools(ctx context.Context, id int64) error {
 	}
 	return nil
 }
+
+// earlyBuys is whether the review-only buys get a pool and a rule price:
+// always live; in replay only when the recording holds them.
+func (e *Engine) earlyBuys() bool { return e.Cfg.Source != "replay" || e.Cfg.EarlyBuys }

@@ -44,7 +44,7 @@ func TestNewestSetReplays(t *testing.T) {
 		}
 	}
 	now := m.Now
-	e := pipeline.New(db, c, r, store.Hasher{Salt: "t"}, pipeline.Config{SOLUSDPool: m.SOLUSDPool, Now: func() time.Time { return now }, Source: "replay", ReviewWindow: m.ReviewWindow()})
+	e := pipeline.New(db, c, r, store.Hasher{Salt: "t"}, pipeline.Config{SOLUSDPool: m.SOLUSDPool, Now: func() time.Time { return now }, Source: "replay", ReviewWindow: m.ReviewWindow(), EarlyBuys: m.EarlyBuys})
 	e.Logf = t.Logf
 	id, err := Prepare(ctx, db, e, m)
 	if err != nil {

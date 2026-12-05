@@ -160,6 +160,7 @@ func Run(ctx context.Context, db *pgxpool.Pool, c *cg.Client, r *chain.Reader, o
 		u := rf.UTC()
 		m.ReviewFrom = &u
 	}
+	m.EarlyBuys = true // a live recording runs every step
 	m.Engine = benchmark.EngineVersion
 	if err := fixture.Finish(out, m); err != nil {
 		return res, err
