@@ -6,7 +6,7 @@
   Put it in <Page>'s aside snippet. Props: kind (the panel's first line: "This trade"), open (bindable, the phone
   sheet), onclose, help (a key in lib/copy/help.ts: a help mark (?) right after the kind line, desk and phone alike;
   the kind line is often a value, a date or a period, so it is never looked up), children. Inside, headings and named figures take a HelpMark after their words
-  (<dt>Fair price<HelpMark label="Fair price" kind="figure" /></dt>).
+  (<dt>Market price<HelpMark label="Market price" kind="figure" /></dt>).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';

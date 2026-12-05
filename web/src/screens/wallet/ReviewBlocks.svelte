@@ -77,7 +77,7 @@
             <span class="rb-l">{w}</span><span class="rb-t"><i class="rb-b rb-{k}" class:neg={+v < 0} style:width="{(Math.abs(+v) / m) * 50}%"></i></span><span class="rb-v">{signed(+v, 2)}{THIN}SOL</span>
           {/each}
         </div>
-        <p class="note">On the same {plural(r.trades, 'buy')}, with the same fees, tips and price moves. {#if r.lo_sol > 0}The gap is likely between {num(r.lo_sol, 2)} and {num(r.hi_sol, 2)} SOL.{:else if r.hi_sol < 0}The gap is likely between {num(-r.hi_sol, 2)} and {num(-r.lo_sol, 2)} SOL.{:else}The gap is likely between {num(-r.lo_sol, 2)} SOL in the rule’s favour and {num(r.hi_sol, 2)} SOL in {you ? 'yours' : 'this wallet’s'}, so Tare cannot say which is better.{/if}{#if r.left_out}{' '}{plural(r.left_out, 'buy')} {r.left_out === 1 ? 'is' : 'are'} left out: Tare has no price 2 hours after {r.left_out === 1 ? 'it' : 'them'}.{/if}</p>
+        <p class="note">On the same {plural(r.trades, 'buy')}, with the same slippage, fees and tips. {#if r.lo_sol > 0}The gap is likely between {num(r.lo_sol, 2)} and {num(r.hi_sol, 2)} SOL.{:else if r.hi_sol < 0}The gap is likely between {num(-r.hi_sol, 2)} and {num(-r.lo_sol, 2)} SOL.{:else}The gap is likely between {num(-r.lo_sol, 2)} SOL in the rule’s favour and {num(r.hi_sol, 2)} SOL in {you ? 'yours' : 'this wallet’s'}, so Tare cannot say which is better.{/if}{#if r.left_out}{' '}{plural(r.left_out, 'buy')} {r.left_out === 1 ? 'is' : 'are'} left out: Tare has no price 2 hours after {r.left_out === 1 ? 'it' : 'them'}.{/if}</p>
       {:else}
         <p>Tare has no prices 2 hours after these buys yet, so it cannot compare them with the rule.</p>
       {/if}

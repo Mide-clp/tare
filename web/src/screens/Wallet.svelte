@@ -133,7 +133,7 @@
     // The same rounding as the sentence (closedWords): when the two parts add up to the figure they are rounded
     // together; otherwise each keeps the figure's decimals on its own.
     const d = cw?.adds ? undefined : cw?.d;
-    const c: CostPart = { key: 'impact', label: 'Fees, tips and price moves', value: closed.cost_sol, d };
+    const c: CostPart = { key: 'impact', label: 'Slippage, fees and tips', value: closed.cost_sol, d };
     if (closed.net_sol >= 0) return [{ key: 'ink', label: you ? 'You kept' : 'It kept', value: closed.net_sol, d, help: 'You kept' }, c];
     if (closed.before_costs_sol > 0) return [{ key: 'ink', label: 'Tokens rose in price', value: closed.before_costs_sol, d }, c];
     return [{ key: 'ink', label: 'Tokens fell in price', value: -closed.before_costs_sol }, c];
@@ -270,7 +270,7 @@
 
 {#snippet splitLine()}
   {#if closed && cw}
-    <p class="split">{#if closed.net_sol < 0 && closed.before_costs_sol <= 0}<Fig>{cw.before} SOL</Fig> because the tokens were worth less when {W.s} sold than when {W.s} bought. <Fig>{cw.cost} SOL</Fig> went on fees, tips and the price moving against {you ? 'your' : 'its'} trades.{:else if closed.before_costs_sol > 0}The tokens rose <Fig>{cw.before} SOL</Fig> in price; <Fig>{cw.cost} SOL</Fig> of that went on fees, tips and price moves.{:else}<Fig>{cw.cost} SOL</Fig> went on fees, tips and price moves.{/if}</p>
+    <p class="split">{#if closed.net_sol < 0 && closed.before_costs_sol <= 0}<Fig>{cw.before} SOL</Fig> because the tokens were worth less when {W.s} sold than when {W.s} bought. <Fig>{cw.cost} SOL</Fig> went on slippage, fees and tips.{:else if closed.before_costs_sol > 0}The tokens rose <Fig>{cw.before} SOL</Fig> in price; <Fig>{cw.cost} SOL</Fig> of that went on slippage, fees and tips.{:else}<Fig>{cw.cost} SOL</Fig> went on slippage, fees and tips.{/if}</p>
   {/if}
 {/snippet}
 
@@ -295,7 +295,7 @@
       {:else if view === 'empty'}{noneWords}
       {:else if sum && closed}
         {#if partial}Tare stopped reading after <span class="plain"><Fig value={wallet?.txs_read ?? null} d={0} /></span> of <span class="plain"><Fig value={wallet?.txs_total ?? null} d={0} /></span> transactions. What was read is below.
-        {:else if !closed.trades}{W.S} bought tokens {when} but {W.have} not sold any in full yet.{#if sum.totals.priced > 0}{' '}{W.poss} {plural(sum.totals.priced, 'trade')} cost <Fig>{sol(sum.money.all.cost_sol_all)}</Fig> in fees, tips and price moves.{/if}
+        {:else if !closed.trades}{W.S} bought tokens {when} but {W.have} not sold any in full yet.{#if sum.totals.priced > 0}{' '}{W.poss} {plural(sum.totals.priced, 'trade')} cost <Fig>{sol(sum.money.all.cost_sol_all)}</Fig> in slippage, fees and tips.{/if}
         {:else}{W.S} {closed.net_sol < 0 ? 'lost' : 'made'} <span class="plain"><Fig>{cw?.net} SOL</Fig></span> on {plural(closed.tokens, 'token')} {W.s} bought and sold, {when}.{/if}
       {/if}
     </Lede>

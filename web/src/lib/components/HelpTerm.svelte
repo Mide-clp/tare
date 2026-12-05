@@ -3,7 +3,7 @@
   heading: the words keep their place and width, a dotted rule says there is more, and the words themselves open the
   same tip as HelpMark (hover, keyboard focus, tap; Escape or a tap outside closes). Words with no sentence print as
   they are. Lookup as HelpMark (label as shown, kind, or a typed key).
-  <HelpTerm label="Cost" kind="column">Cost</HelpTerm>     <HelpTerm key="Fair price">fair price</HelpTerm>
+  <HelpTerm label="Cost" kind="column">Cost</HelpTerm>     <HelpTerm key="Market price">market price</HelpTerm>
   Props: label (defaults to nothing: give it unless you give key), kind, key, screen, side, children (the words).
 -->
 <script lang="ts">

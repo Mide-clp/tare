@@ -160,14 +160,6 @@
       return [part('joined', t.impact_sol + t.timing_sol + t.impact_timing_joined_sol), part('fees', t.fees_sol)];
     return [part('impact', t.impact_sol), part('timing', t.timing_sol), part('fees', t.fees_sol)];
   });
-  // the split under the figure (critique round 7): worse prices against fees and tips, the two adding to the figure
-  const splitWords = $derived.by(() => {
-    if (view !== 'ready' || !t || !t.priced || !(t.cost_sol > 0)) return '';
-    const d = solD(t.cost_sol), f = 10 ** d;
-    const fees = Math.round(t.fees_sol * f) / f, price = Math.round(t.cost_sol * f) / f - fees;
-    if (price <= 0 || fees <= 0) return '';
-    return `${num(price, d)} SOL because ${you ? 'you' : 'it'} got worse prices than other traders. ${num(fees, d)} SOL on fees and tips.`;
-  });
   const cardSub = $derived(view === 'ready' && t ? [t.cost_bps == null ? 'Could not be checked' : `${pct(t.cost_bps)} of the SOL ${you ? 'you' : 'it'} traded`, plural(t.swaps, 'trade')]
     : view === 'empty' ? [`No ${sym} trades ${when}`] : view === 'loading' ? ['Still checking'] : ['Tare could not work this out']);
 
@@ -217,7 +209,6 @@
 
 <svelte:window onkeydown={onkey} />
 
-{#snippet splitFoot()}<span class="split-l">{splitWords}</span>{/snippet}
 
 {#snippet panel()}
   <DetailPanel kind={sel ? `${clock(sel.at)} UTC` : yw(`Your ${sym} trades`)} bind:open={sheet} onclose={() => (sheet = false)}>
@@ -244,7 +235,7 @@
         {:else}<p>Pick another token, or see what this wallet made on the buys it has since sold.</p><Button variant="primary" glyph="arrow-right" href="#/review">See the review</Button>{/if}
       </section>
     {:else}
-    <CostCard label="What these trades cost" value={view === 'ready' && t ? t.cost_sol : null} d={solD(t?.cost_sol)} sub={cardSub} {parts} its={!you} subject={mint} foot={splitWords ? splitFoot : undefined}>
+    <CostCard label="What these trades cost" value={view === 'ready' && t ? t.cost_sol : null} d={solD(t?.cost_sol)} sub={cardSub} {parts} its={!you} subject={mint}>
       {#snippet action()}
         {#if view === 'ready'}<Button variant="primary" glyph="arrow-right" href={planHref}>Plan the next {sym} trade</Button>
         {:else if view === 'error'}<Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button>{/if}

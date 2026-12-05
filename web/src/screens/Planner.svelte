@@ -251,8 +251,8 @@
    *  price is no cost: 0, and the sentence says so. */
   const fig = (v: number) => (v <= 0 ? '0' : v < 0.001 ? 'under 0.001' : num(v, solDec(v)));
   const solFig = (v: number) => `${fig(v)} SOL`;
-  /** The likely range of a cost, never a negative one: "up to 1.5%" when the low end is at or below the fair price. */
-  const range = (lo: number, hi: number) => (hi <= 0 ? 'at the fair price or better' : lo <= 0 ? `up to ${pct(hi)}` : `${pct(lo)} to ${pct(hi)}`);
+  /** The likely range of a cost, never a negative one: "up to 1.5%" when the low end is at or below the market price. */
+  const range = (lo: number, hi: number) => (hi <= 0 ? 'at the market price or better' : lo <= 0 ? `up to ${pct(hi)}` : `${pct(lo)} to ${pct(hi)}`);
   const beyondLine = $derived(plan?.beyond_words ?? 'Bigger than any recent trade in this pool, so the real cost is likely higher than this.');
   const splitLine = 'Leave a few minutes between the trades so the price can recover.';
   const what = $derived(side === 'buy' ? `Buy ${sym || 'a token'} with ${sizeWords(shownSize)} SOL` : `Sell ${sizeWords(shownSize)} SOL of ${sym || 'a token'}`);
@@ -302,9 +302,9 @@
       {:else if tooFew && plan}The <span class:mono={monoOf(mint)}>{sym}</span> pool had only <Fig>{num(plan.trades || plan.trades_read)}</Fig> recent {(plan.trades || plan.trades_read) === 1 ? 'trade' : 'trades'}, too few to say what a trade would cost.
       {:else if allBeyond}{allBeyondLine}
       {:else if reading && reading.cost_sol <= 0}
-        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost you almost nothing. Recent trades this size got the same price as everyone else, or better.
+        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost you almost nothing. Recent trades this size got the market price or better.
       {:else if reading}
-        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost you {reading.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(reading.cost_sol)}</Fig> in worse price and fees.
+        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost you {reading.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(reading.cost_sol)}</Fig> in slippage and fees.
         {#if reading.cost_sol < 0.001}A trade this small costs the same in one go or in parts.{:else if splitHelps}Split into {reading.split.trades} smaller trades, it would cost {reading.split.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(reading.split.cost_sol)}</Fig>.{:else}Splitting would not make this cheaper.{/if}
       {:else}Working out what <Fig>{sizeWords(size)} SOL</Fig> of {sym || 'this token'} would cost.{/if}
     </Lede>

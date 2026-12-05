@@ -49,8 +49,8 @@
   // "Most of it" only when that part is over half the cost; otherwise it is the largest part.
   const lead = $derived(t.cost_sol > 0 && (parts.find(([k]) => k === biggest)?.[1] ?? 0) / t.cost_sol > 0.5 ? 'Most of it' : 'The largest part');
   const tip = $derived(
-    biggest === 'impact' ? `${lead} came from trade size. Smaller trades, or bigger pools, would have cost less.`
-    : biggest === 'timing' ? `${lead} came from the price moving before your trades landed. A tighter slippage limit or a faster send would have cost less.`
+    biggest === 'impact' ? `${lead} was price impact. Smaller trades, or bigger pools, would have cost less.`
+    : biggest === 'timing' ? `${lead} was delay. A lower max slippage or a faster send would have cost less.`
     : biggest === 'fees' && (t.bot_sol ?? 0) >= vals.fees / 2 ? `${lead} was fees and tips, most of those to a trading app. A cheaper app, or none, would have cost less.`
     : biggest === 'fees' ? `${lead} was fees and tips. A lower priority fee or tip would have cost less.`
     : null);
@@ -64,8 +64,8 @@
     {#each parts as [k], i (k)}
       <div class="rows-r"><dt><span class="sw sw-{k}"></span>{W(PART_WORDS[k])}<HelpMark label={W(PART_WORDS[k])} kind="figure" key={PART_HELP[k]} /></dt><dd><span class="fig"><span class="fig-v">{pw[i]}</span><span class="fig-u">{THIN}SOL</span></span></dd></div>
     {/each}
-    {#if yourWay > 0}<p class="note">The price moved {sol(yourWay, d)} your way before some trades landed, so the cost is that much lower.</p>{/if}
-    <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} {d} unit="SOL" /></dd></div>
+    {#if yourWay > 0}<p class="note">The price moved {sol(yourWay, d)} your way while some trades were waiting to land, so the slippage is that much lower.</p>{/if}
+    <div class="rows-r is-total"><dt>Trading cost<HelpMark label="Trading cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} {d} unit="SOL" /></dd></div>
   </dl>
   <div class="gtn">
     <div class="gtn-r"><span class="gtn-l">{costs.wallet.yours && !costs.wallet.demo ? 'You traded, in all' : 'Traded, in all'}<HelpMark label="You traded" kind="figure" /></span><Fig value={t.volume_sol} d={solD(t.volume_sol)} unit="SOL" /></div>

@@ -36,19 +36,19 @@
 <Page>
   {#snippet lede()}
     <Lede kicker={['Example wallet', 'Examples for building screens']} meta="Every figure on this page is an example.">
-      Your <Fig>6</Fig> example trades lost <Fig>0.52 SOL</Fig> to costs. Most of it was <HelpTerm label="Your size moved the price">trade size moving the price</HelpTerm>.
+      Your <Fig>6</Fig> example trades lost <Fig>0.52 SOL</Fig> to costs. Most of it was <HelpTerm label="Price impact">price impact</HelpTerm>.
     </Lede>
   {/snippet}
   {#snippet top()}
     <CostCard value={0.52} subject={pick.id} sub={['$81', '1.57% of what you traded']}
-      parts={[{ key: 'impact', label: 'Your size moved the price', value: pick.impact / 100 }, { key: 'timing', label: 'Price moved while waiting', value: pick.timing / 100 }, { key: 'fees', label: 'Fees and tips', value: pick.fees / 100 }]}>
+      parts={[{ key: 'impact', label: 'Price impact', value: pick.impact / 100 }, { key: 'timing', label: 'Delay', value: pick.timing / 100 }, { key: 'fees', label: 'Fees and tips', value: pick.fees / 100 }]}>
       {#snippet action()}<Button variant="primary" glyph="arrow-right" onclick={() => toast('An example action.')}>Plan a cheaper trade</Button>{/snippet}
     </CostCard>
   {/snippet}
 
   <Stage label="Example chart" tabs={[{ key: 'every', label: 'Every trade' }, { key: 'token', label: 'By token' }, { key: 'venue', label: 'By exchange' }, { key: 'hour', label: 'By time of day' }]} bind:tab
     tools={[{ key: 'in', label: 'Zoom in', icon: 'zoom-in', keys: '+', onclick: () => {} }, { key: 'out', label: 'Zoom out', icon: 'zoom-out', keys: '-', onclick: () => {} }, { key: 'reset', label: 'Fit', icon: 'rotate-ccw', keys: '0', onclick: () => {} }, { sep: true, key: 's' }, { key: 'focus', label: 'Focus on the chart', icon: 'maximize-2', keys: 'f', onclick: () => {} }]}
-    hint="Click a dot to see that trade" legend={[{ label: 'Your size moved the price', swatch: 'sw-impact' }, { label: 'Fees and tips', swatch: 'sw-fees' }]} step={{ label: 'Trades', prev: () => {}, next: () => {} }}>
+    hint="Click a dot to see that trade" legend={[{ label: 'Price impact', swatch: 'sw-impact' }, { label: 'Fees and tips', swatch: 'sw-fees' }]} step={{ label: 'Trades', prev: () => {}, next: () => {} }}>
     {#snippet children({ tab: t })}
       <div style="position: absolute; inset: 0" bind:clientWidth={kw} bind:clientHeight={kh}>
       <svg class="chart" width={kw} height={kh} aria-label="Example dots">
@@ -79,10 +79,10 @@
     <DetailPanel kind="This trade" bind:open={sheet}>
       <h2 class="slip-t">{pick.token} · {pick.when}</h2>
       <dl class="rows">
-        <div class="rows-r"><dt><span class="sw sw-impact"></span>Your size moved the price</dt><dd>{(pick.impact / 100).toFixed(2)}%</dd></div>
-        <div class="rows-r"><dt><span class="sw sw-timing"></span>Price moved while waiting</dt><dd>{(pick.timing / 100).toFixed(2)}%</dd></div>
+        <div class="rows-r"><dt><span class="sw sw-impact"></span>Price impact</dt><dd>{(pick.impact / 100).toFixed(2)}%</dd></div>
+        <div class="rows-r"><dt><span class="sw sw-timing"></span>Delay</dt><dd>{(pick.timing / 100).toFixed(2)}%</dd></div>
         <div class="rows-r"><dt><span class="sw sw-fees"></span>Fees and tips</dt><dd>{(pick.fees / 100).toFixed(2)}%</dd></div>
-        <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare">{((pick.impact + pick.timing + pick.fees) / 100).toFixed(2)}%</dd></div>
+        <div class="rows-r is-total"><dt>Trading cost<HelpMark label="Trading cost" kind="figure" /></dt><dd class="is-tare">{((pick.impact + pick.timing + pick.fees) / 100).toFixed(2)}%</dd></div>
       </dl>
       <div style="margin: 14px 0"><Tip>Most of it came from size. Splitting bigger trades would have cost less.</Tip></div>
       <Disclosure summary="How sure are these numbers?"><p class="note">An example disclosure body.</p></Disclosure>

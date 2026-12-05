@@ -156,7 +156,7 @@
     {@render title(`You ${closed.net_sol < 0 ? 'lost' : 'made'} ${cw.net} SOL`, `On the ${plural(closed.tokens, 'token')} bought and sold in full, ${when}.`)}
     <dl class="rows blk">
       <div class="rows-r"><dt>{closed.before_costs_sol > 0 ? 'Tokens rose in price' : 'Tokens fell in price'}<HelpMark label={closed.before_costs_sol > 0 ? 'Tokens rose in price' : 'Tokens fell in price'} kind="figure" /></dt><dd><Fig>{sign(closed.before_costs_sol)}{cw.before}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
-      <div class="rows-r"><dt><span class="sw sw-impact"></span>Fees, tips and price moves<HelpMark label="Fees, tips and price moves" kind="figure" /></dt><dd class="is-tare"><Fig>{sign(-closed.cost_sol)}{cw.cost}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
+      <div class="rows-r"><dt><span class="sw sw-impact"></span>Slippage, fees and tips<HelpMark label="Slippage, fees and tips" kind="figure" /></dt><dd class="is-tare"><Fig>{sign(-closed.cost_sol)}{cw.cost}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
       <div class="rows-r is-total"><dt>{closed.net_sol < 0 ? 'You lost' : 'You kept'}<HelpMark label={closed.net_sol < 0 ? 'You lost' : 'You kept'} kind="figure" /></dt><dd><Fig>{sign(closed.net_sol)}{cw.net}{THIN}<span class="fig-u">SOL</span></Fig></dd></div>
     </dl>
     {#if share}<div class="blk"><Tip>{share} of the trading costs came from trades that were too big for their pool. Smaller trades would have cost less.</Tip></div>{/if}

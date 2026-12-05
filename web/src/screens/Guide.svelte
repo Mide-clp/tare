@@ -499,13 +499,13 @@
             {#if trade}
               {@const tot = split[0] + split[1] + split[2] || 1}
               <h3>One trade: {trade.side} {num(trade.size_sol, trade.size_sol < 10 ? 2 : 1)} SOL of {trade.symbol ?? 'a token'}</h3>
-              <div class="gd-split" role="img" aria-label="Cost split: your trade size moved the price {pct(trade.impact_bps)}, the price moved before your trade landed {pct(trade.timing_bps)}, network fees and tips {pct(trade.fees_bps)}">
+              <div class="gd-split" role="img" aria-label="Trading cost: price impact {pct(trade.impact_bps)}, delay {pct(trade.timing_bps)}, fees and tips {pct(trade.fees_bps)}">
                 <span class="gd-split-impact" style:flex={split[0] / tot}></span><span class="gd-split-timing" style:flex={split[1] / tot}></span><span class="gd-split-fees" style:flex={split[2] / tot}></span>
               </div>
               <dl class="gd-rows">
-                <div><dt><i class="gd-sw gd-split-impact"></i>Your trade size moved the price</dt><dd class="gd-num">{pct(trade.impact_bps)}</dd></div>
-                <div><dt><i class="gd-sw gd-split-timing"></i>The price moved before your trade landed</dt><dd class="gd-num">{pct(trade.timing_bps)}</dd></div>
-                <div><dt><i class="gd-sw gd-split-fees"></i>Network fees and tips</dt><dd class="gd-num">{pct(trade.fees_bps)}</dd></div>
+                <div><dt><i class="gd-sw gd-split-impact"></i>Price impact</dt><dd class="gd-num">{pct(trade.impact_bps)}</dd></div>
+                <div><dt><i class="gd-sw gd-split-timing"></i>Delay</dt><dd class="gd-num">{pct(trade.timing_bps)}</dd></div>
+                <div><dt><i class="gd-sw gd-split-fees"></i>Fees and tips</dt><dd class="gd-num">{pct(trade.fees_bps)}</dd></div>
                 <div><dt>Cost, {sureWord(trade.grade)}</dt><dd><b class="gd-num gd-tare">{pct(trade.cost_bps)}</b></dd></div>
               </dl>
               {#if dataLine}<p class="gd-hint gd-label">{dataLine}</p>{/if}

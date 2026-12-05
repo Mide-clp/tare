@@ -1,5 +1,5 @@
 <!--
-  The detail panel for one trade (?swap=): when and where, the trade and how sure, what the fair price would have
+  The detail panel for one trade (?swap=): when and where, the trade and how sure, what the market price would have
   given against what it gave, the cost split, See the moment and Plan this size, then disclosures for how sure, the
   fees line by line, the same trade in other pools, and the proof (pool, trade and price record).
   Reads GET /api/wallets/{id}/swaps/{sig}; until it answers, the row's own figures show with rings for the rest.
@@ -48,7 +48,7 @@
   // One reason per panel (product review 4, B3), the plainer one when the API has it.
   const reasonWords = $derived(x.left_out_reason === 'call_budget' ? 'Tare has not checked this trade yet. Sign in and it checks the rest of the trades.'
     : x.left_out_reason === 'too_small' ? 'This trade is under 0.01 SOL, too small to compare prices fairly. Its fees and tips are still counted.'
-    : detail?.grade_reason ? detail.grade_reason : `${(x.left_out_words ?? 'no fair price to compare it with').replace(/^./, (c) => c.toUpperCase())}.`);
+    : detail?.grade_reason ? detail.grade_reason : `${(x.left_out_words ?? 'no market price to compare it with').replace(/^./, (c) => c.toUpperCase())}.`);
 </script>
 
 {#snippet feeList()}
@@ -103,10 +103,10 @@
         {:else}
           <div class="rows-r"><dt>Working out the split</dt><dd><Fig value={null} /></dd></div>
         {/if}
-        <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={x.cost_sol} {d} unit="SOL" /></dd></div>
+        <div class="rows-r is-total"><dt>Trading cost<HelpMark label="Trading cost" kind="figure" /></dt><dd class="is-tare"><Fig value={x.cost_sol} {d} unit="SOL" /></dd></div>
       </dl>
       <!-- A price move in the trade's favour is said under the rows, never as a row with a minus (HANDOFF, cost breakdown) -->
-      {#if detail && yourWay > 0}<p class="note way">The price moved <span class="fig">{partWords(yourWay, d)}{THIN}SOL</span> your way before your trade landed, so the cost is that much lower.</p>{/if}
+      {#if detail && yourWay > 0}<p class="note way">The price moved <span class="fig">{partWords(yourWay, d)}{THIN}SOL</span> your way while your trade was waiting to land, so the slippage is that much lower.</p>{/if}
     </section>
     <div class="btn-row">
       <Button glyph="scan-search" onclick={onmoment}>See the price around this trade</Button>
@@ -117,10 +117,10 @@
         <p class="note">{detail.grade_line}</p>
         <dl class="rows">
           <div class="rows-r"><dt>Your price<HelpMark label="Your price" kind="figure" /></dt><dd>{price(x.swap_price)} {unitOf(x.price_unit)}</dd></div>
-          <div class="rows-r"><dt>Fair price<HelpMark label="Fair price" kind="figure" /></dt><dd>{price(x.fair_price)} {unitOf(x.price_unit)}</dd></div>
+          <div class="rows-r"><dt>Market price<HelpMark label="Market price" kind="figure" /></dt><dd>{price(x.fair_price)} {unitOf(x.price_unit)}</dd></div>
           <!-- One row for the trades of about this size (HANDOFF, cost breakdown): what they usually cost, and how many -->
           {#if detail.median_bps != null && detail.median_bps >= 0}<div class="rows-r"><dt>What trades this size usually cost here<HelpMark label="Other trades of about your size" kind="figure" key="Trades your size, typical cost" /></dt><dd>{pct(detail.median_bps)}<span class="muted">, from {plural(detail.comparables.length, 'trade')}</span></dd></div>
-          {:else if detail.median_bps != null}<p class="note">Other trades of about your size usually got a better price than the fair price here ({plural(detail.comparables.length, 'trade')}).</p>{/if}
+          {:else if detail.median_bps != null}<p class="note">Other trades of about your size usually got a better price than the market price here ({plural(detail.comparables.length, 'trade')}).</p>{/if}
         </dl>
       </Disclosure>
       {@render feeList()}

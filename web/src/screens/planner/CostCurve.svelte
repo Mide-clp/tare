@@ -97,7 +97,7 @@
   const readW = $derived(tw(readText) - 4);
   const splitX = $derived(split ? x(Math.max(split.size_sol_each, X0)) : 0);
   const splitY = $derived(split ? y(split.cost_bps) : 0);
-  const splitText = $derived(split ? `Each of ${split.trades}: ${split.cost_bps <= 0 ? 'fair price or better' : pct(split.cost_bps)}` : '');
+  const splitText = $derived(split ? `Each of ${split.trades}: ${split.cost_bps <= 0 ? 'market price or better' : pct(split.cost_bps)}` : '');
   const splitW = $derived(tw(splitText));
   const wx = $derived(Math.min(Math.max(pX - ww / 2, 4), w - ww - 4));
 
@@ -175,7 +175,7 @@
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <rect class="hit" x={box.x - 12} y={box.y} width={box.w + 24} height={h - box.y} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} />
       <g class="cc-poise" role="slider" tabindex="0" aria-label="Trade size" aria-valuemin={X0} aria-valuemax={X1} aria-valuenow={size}
-        aria-valuetext="{weightText}, would cost {at(bands, size).cost_bps <= 0 ? 'nothing, the fair price or better' : `${pct(at(bands, size).cost_bps)} of what you would trade`}" onkeydown={key}>
+        aria-valuetext="{weightText}, would cost {at(bands, size).cost_bps <= 0 ? 'nothing, the market price or better' : `${pct(at(bands, size).cost_bps)} of what you would trade`}" onkeydown={key}>
         <circle class="cc-knob" cx={pX} cy={by} r="8" />
         <line class="cc-hook" x1={px(pX)} x2={px(pX)} y1={by + 8} y2={by + 14} />
         <rect class="cc-weight" x={Math.round(wx)} y={by + 14} width={ww} height="26" rx="8" />

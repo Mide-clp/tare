@@ -57,9 +57,9 @@ export const isGrade = (g: unknown): g is Grade => g === 'A' || g === 'B' || g =
 
 /** The cost parts in the term list's words (PRODUCT-VOICE section 7), in the order they are listed and drawn. */
 export const PART_WORDS = {
-  impact: 'Your trade size moved the price',
-  timing: 'The price moved before your trade landed',
-  joined: "Trade size or price move, can't tell which",
+  impact: 'Price impact',
+  timing: 'Delay',
+  joined: "Not sure which",
   fees: 'Fees and tips',
 } as const;
 export const PART_ORDER = ['impact', 'timing', 'joined', 'fees'] as const;
@@ -68,7 +68,7 @@ export const PART_ORDER = ['impact', 'timing', 'joined', 'fees'] as const;
  * that does not claim the pool's fee is in it).
  */
 export const PART_HELP: Record<keyof typeof PART_WORDS, HelpKey> = {
-  impact: 'Your trade size moved the price', timing: 'The price moved before your trade landed', joined: "Trade size or price move, can't tell which", fees: 'Fees and tips',
+  impact: 'Price impact', timing: 'Delay', joined: "Not sure which", fees: 'Fees and tips',
 };
 
 export const FEE_WORDS: Record<string, string> = { bot: 'Trading app fee', tip: 'Tip', network: 'Network fee', priority: 'Priority fee', front_end: 'Trading app fee' };
@@ -139,7 +139,7 @@ export function shareWords(share: number): string {
 }
 
 /**
- * What the trade would have returned at the fair price, and what it did return, in the unit the trade was paid out
+ * What the trade would have returned at the market price, and what it did return, in the unit the trade was paid out
  * in. Worked from the swap's own token amount and prices (the API does not send it yet). null when unknown.
  */
 export function weigh(x: Swap): { gross: number; net: number; unit: string } | null {

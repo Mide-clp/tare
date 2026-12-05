@@ -161,7 +161,7 @@
   const d = $derived(tt ? Math.max(2, solD(tt.result_sol)) : 2);
   const parts = $derived.by<CostPart[]>(() => {
     if (!tt || !tt.closed) return [];
-    const c: CostPart = { key: 'impact', label: 'Fees, tips and price moves', value: tt.cost_sol, d };
+    const c: CostPart = { key: 'impact', label: 'Slippage, fees and tips', value: tt.cost_sol, d };
     if (tt.result_sol >= 0) return [{ key: 'ink', label: you ? 'You kept' : 'This wallet kept', value: tt.result_sol, d }, c];
     if (before > 0) return [{ key: 'ink', label: 'Tokens rose in price', value: before, d }, c];
     return [{ key: 'ink', label: 'Tokens fell in price', value: -before, d }, c];
@@ -204,8 +204,8 @@
             <Button variant="primary" glyph="arrow-right" href="#/costs">See what it cost</Button>
           </div>
         {:else}
-          <p class="ans-s">{you ? 'You' : 'This wallet'} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)} SOL</Fig> on the buys {you ? 'you have' : 'it has'} since sold, {#if readCapped && trips}in {you ? 'your' : 'its'} latest {num(wallet.max_txs)} transactions, {dayMonth(trips.range.from)} to {dayMonth(trips.range.to)}{:else}{dates}{/if}.</p>
-          <p class="ans-split">{#if tt.result_sol >= 0 && before > 0}<Fig>{num(before, d)} SOL</Fig> because the tokens rose in price, less <Fig>{num(tt.cost_sol, d)} SOL</Fig> on fees, tips and price moves.{:else if before > 0}The tokens rose <Fig>{num(before, d)} SOL</Fig> in price, but fees, tips and price moves took <Fig>{num(tt.cost_sol, d)} SOL</Fig>.{:else}<Fig>{num(-before, d)} SOL</Fig> because the tokens fell in price, and <Fig>{num(tt.cost_sol, d)} SOL</Fig> on fees, tips and price moves.{/if}</p>
+          <p class="ans-s">{you ? 'You' : 'This wallet'} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)} SOL</Fig> on the {plural(tt.closed, 'buy')} {you ? 'you have' : 'it has'} since sold, {#if readCapped && trips}in {you ? 'your' : 'its'} latest {num(wallet.max_txs)} transactions, {dayMonth(trips.range.from)} to {dayMonth(trips.range.to)}{:else}{dates}{/if}.</p>
+          <p class="ans-split">{#if tt.result_sol >= 0 && before > 0}<Fig>{num(before, d)} SOL</Fig> because the tokens rose in price, less <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{:else if before > 0}The tokens rose <Fig>{num(before, d)} SOL</Fig> in price, but slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>.{:else}<Fig>{num(-before, d)} SOL</Fig> because the tokens fell in price, and <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{/if}</p>
           <CostCard label="Made or lost on the buys since sold" value={Math.abs(tt.result_sol)} {d} {parts} subject={wallet.id} help="wallet:Made"
             sub={[`Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`]}>
             {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">See what it cost</Button>{/snippet}
@@ -225,7 +225,7 @@
                 <dt>Could not be checked</dt><dd>{num(tt.closed - tt.cost_known)}</dd>
                 {#if noBuy.length}<dt>Sent to this wallet, not bought</dt><dd>{num(noBuy.length)}</dd>{/if}
               </dl>
-              <p class="muted">{#if noBuy.length}A token sent to this wallet has no price paid, so Tare cannot say what was made on it. {/if}{#if held.length}{listWords(held.slice(0, 5))}{held.length > 5 ? ` and ${plural(held.length - 5, 'other')}` : ''} {held.length === 1 ? 'is' : 'are'} still held, so {held.length === 1 ? 'it is' : 'they are'} not in this until sold.{/if} A buy that could not be checked counts in what was made, not in fees, tips and price moves.</p>
+              <p class="muted">{#if noBuy.length}A token sent to this wallet has no price paid, so Tare cannot say what was made on it. {/if}{#if held.length}{listWords(held.slice(0, 5))}{held.length > 5 ? ` and ${plural(held.length - 5, 'other')}` : ''} {held.length === 1 ? 'is' : 'are'} still held, so {held.length === 1 ? 'it is' : 'they are'} not in this until sold.{/if} A buy that could not be checked counts in what was made, not in slippage, fees and tips.</p>
             </div>
           {/if}
           <ReviewBlocks trips={trips!} {you} />

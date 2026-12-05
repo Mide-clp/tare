@@ -240,8 +240,8 @@ export const PARTS: Part[] = [
     ex: [0, 6, 4], lab: [-7, 84, 22.6], labDir: [-0.3, -1], rest: [-7, 84, 25],
     prims: sourceForm(CGB[0], CGB[1], CGB[2], CGB[3], 20, candleEmblem(CGB[0], CGB[1], CGB[2], 20)) },
   { n: 4, id: 'compare', kind: 'working', name: 'Tare comparing', short: 'Tare comparing', at: 'Tare',
-    does: 'Compares your price with what other people got, and says why yours was worse.',
-    words: 'Tare compares your price with what other people got in the same pool just before you. It says why yours was worse: your own trade size pushing the price, or the price moving before your trade landed. When too few people traded then to tell, it says so. Then it adds every fee: your trading app’s fee, the pool’s fee, Solana’s fees and tips. Transactions that did not go through count too.',
+    does: 'Compares your price with the market price, and splits the gap into price impact and delay.',
+    words: 'Tare compares your price with the market price: what the token traded at in the same pool just before you. The gap is your slippage. Tare splits it into price impact (your trade’s own size moved the price) and delay (the price moved while your trade was waiting to land). When too few people traded then to split it, it says so. Then it adds every fee: your trading app’s fee, the pool’s fee, Solana’s fees and tips. Transactions that did not go through count too.',
     use: { action: 'How sure are these numbers?', href: '#/costs', where: 'What it cost' },
     live: (f) => [...(f.priced != null ? [['Trades checked', num(f.priced)] as [string, string]] : []), ...(f.leftOut != null ? [['Could not be checked, each with the reason', num(f.leftOut)] as [string, string]] : [])],
     ex: [0, 0, 8], lab: [-10, 23, 17.2], labDir: [0.2, -1], rest: [-10, 23, 20],
@@ -307,11 +307,11 @@ const LIFE_IN: StepIn[] = [
     words: (f) => (f.trade ? `You ${sideWord(f.trade.side)} ${tradeName(f.trade)} from your wallet.` : 'You make a trade from your wallet.') },
   { id: 'recorded', part: 'solana', short: 'Recorded', name: 'Solana records it', len: 1.4, path: 'walletSol', words: 'The trade is written to Solana’s public record.' },
   { id: 'found', part: 'compare', short: 'Found', name: 'Tare finds it', len: 1.2, path: 'solTare', words: 'Tare finds it from your address alone.' },
-  { id: 'compared', part: 'compare', short: 'Compared', name: 'Tare compares your price with the fair price', len: 1.7, others: 'cgTare', words: 'Tare sets it beside other people’s trades in the same pool, in the same second.' },
+  { id: 'compared', part: 'compare', short: 'Compared', name: 'Tare compares your price with the market price', len: 1.7, others: 'cgTare', words: 'Tare sets it beside other people’s trades in the same pool, in the same second.' },
   { id: 'split', part: 'compare', short: 'Split', name: 'Tare splits the cost by cause', len: 1.2,
     words: (f) => (f.trade
-      ? `Your trade size moved the price ${pct(f.trade.impact_bps)}, the price moved before your trade landed ${pct(f.trade.timing_bps)}, network fees and tips ${pct(f.trade.fees_bps)}.`
-      : 'The gap is split by cause: your trade size moving the price, the price moving before your trade landed, and network fees and tips.') },
+      ? `Price impact ${pct(f.trade.impact_bps)}, delay ${pct(f.trade.timing_bps)}, fees and tips ${pct(f.trade.fees_bps)}.`
+      : 'Slippage is split into price impact and delay. Fees and tips are added on top.') },
   { id: 'report', part: 'report', short: 'Report', name: 'It shows in your cost report', len: 1.2, path: 'tareReport',
     words: (f) => (f.trade ? `It shows in your cost report: it cost ${pct(f.trade.cost_bps)} of the trade, and Tare is ${sureWord(f.trade.grade)}.` : 'It lands in your cost report, with how sure the number is.') },
   { id: 'next', part: 'plan', short: 'Plan', name: 'It shapes the plan for your next trade', len: 1.3, path: 'reportPlan',
@@ -374,7 +374,7 @@ export const LAYERS: Layer[] = [
 /* ---------- the rest, short ---------- */
 export const NEVER = 'Tare never holds your key. Trades you choose to place are approved in your own wallet.';
 /* the words that open in place when they show in the Guide's sentences */
-export const MARKED = ['fair price', 'pool', 'the price moved before your trade landed', 'fees and tips', 'could not be checked', 'how sure', 'slippage', 'priority fee', 'sample wallet', 'share link'];
+export const MARKED = ['market price', 'max slippage', 'slippage', 'price impact', 'delay', 'pool', 'fees and tips', 'could not be checked', 'how sure', 'priority fee', 'sample wallet', 'share link'];
 /* the glossary lives in lib/copy/glossary.ts (shared with every page's help marks); the Guide reads it as before */
 export const WORDS: Record<string, [string, string][]> = Object.fromEntries(GROUPS.map((g) => [g, termsIn(g).map((t) => [t.word, t.meaning] as [string, string])]));
 export const DEF: Record<string, string> = Object.fromEntries(Object.values(WORDS).flat().map(([w, d]) => [w, d]));

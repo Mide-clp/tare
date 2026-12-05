@@ -30,9 +30,9 @@
   const tw = $derived(t ? (joined ? pw([t.impact_sol + t.timing_sol + t.impact_timing_joined_sol, t.fees_sol], t.cost_sol) : pw([t.impact_sol, t.timing_sol, t.fees_sol], t.cost_sol)) : []);
   const sw = $derived(detail?.split && sel ? (detail.split.joined ? pw([detail.split.impact_sol + detail.split.timing_sol, detail.split.fees_sol], sel.cost_sol ?? 0) : pw([detail.split.impact_sol, detail.split.timing_sol, detail.split.fees_sol], sel.cost_sol ?? 0)) : []);
   const tip = $derived(t && t.cost_sol > 0 && t.impact_sol / t.cost_sol > 0.5
-    ? 'Most of it came from your trade size moving the price. Smaller trades, or one trade split in steps, would have cost less.'
+    ? 'Most of it was price impact. Smaller trades, or one trade split in steps, would have cost less.'
     : t && t.cost_sol > 0 && t.timing_sol / t.cost_sol > 0.5
-      ? 'Most of it came from the price moving before your trades landed. Trading at a quieter hour, or with a lower slippage setting, would have cost less.' : null);
+      ? 'Most of it was delay. Trading at a quieter hour, or with a lower max slippage, would have cost less.' : null);
   const tone = (g: string | null) => (g === 'A' ? 'ok' : g === 'B' ? 'muted' : 'warning') as 'ok' | 'muted' | 'warning';
   const name = $derived(tok?.name && tok.name !== sym ? `${sym}, ${tok.name}` : sym);
 </script>
@@ -64,11 +64,11 @@
         <div class="rows-r"><dt><span class="sw sw-timing"></span>{PART_WORDS.timing}<HelpMark label={PART_WORDS.timing} kind="figure" /></dt><dd><span class="fig"><span class="fig-v">{tw[1]}</span><span class="fig-u">{THIN}SOL</span></span></dd></div>
       {/if}
       <div class="rows-r"><dt><span class="sw sw-fees"></span>{PART_WORDS.fees}<HelpMark label={PART_WORDS.fees} kind="figure" /></dt><dd><span class="fig"><span class="fig-v">{tw[joined ? 1 : 2]}</span><span class="fig-u">{THIN}SOL</span></span></dd></div>
-      <div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} d={solD(t.cost_sol)} unit="SOL" /></dd></div>
+      <div class="rows-r is-total"><dt>Trading cost<HelpMark label="Trading cost" kind="figure" /></dt><dd class="is-tare"><Fig value={t.cost_sol} d={solD(t.cost_sol)} unit="SOL" /></dd></div>
     </dl>
     {#if tip}<div class="blk"><Tip>{tip}</Tip></div>{/if}
   {:else}
-    <dl class="rows"><div class="rows-r is-total"><dt>Total cost<HelpMark label="Total cost" kind="figure" /></dt><dd><Fig value={null} /></dd></div></dl>
+    <dl class="rows"><div class="rows-r is-total"><dt>Trading cost<HelpMark label="Trading cost" kind="figure" /></dt><dd><Fig value={null} /></dd></div></dl>
   {/if}
   <p class="note pick">Pick a dot or a row to see one trade.</p>
   {#if tok}

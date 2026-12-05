@@ -142,7 +142,7 @@
         {/if}
       </div>
 
-      <p class="d-note" id="share-shows">The image shows {shows}: what it made or lost, its fees, tips and price moves, and where it went. Never its address.</p>
+      <p class="d-note" id="share-shows">The image shows {shows}: what it made or lost, its slippage, fees and tips, and where it went. Never its address.</p>
       {#if !session.shared}<p class="d-note">{linkRule}</p>{/if}
 
       <div class="d-buttons">

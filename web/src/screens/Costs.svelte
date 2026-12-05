@@ -29,8 +29,8 @@
   import { addCommands } from '../lib/commands.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { reducedMotion } from '../lib/theme.svelte';
-  import { dayMonth, num, plural, short, sol, usd, windowWords } from '../lib/format';
-  import CostCard, { type CostLineIn, type CostPart } from '../lib/components/CostCard.svelte';
+  import { dayMonth, num, plural, short, sol, THIN, usd, windowWords } from '../lib/format';
+  import CostCard, { costSums, type CostLineIn, type CostPart } from '../lib/components/CostCard.svelte';
   import FieldChart, { type FieldPoint } from './costs/FieldChart.svelte';
   import CloseChart from './costs/CloseChart.svelte';
   import GroupsChart from './costs/GroupsChart.svelte';
@@ -237,12 +237,12 @@
     return s;
   }
   /**
-   * The card's parts in the term list's order. A price move in the trade's favour is not a bare negative row: it
-   * leaves the legend and is said in words under the card (yourWay).
+   * The card's parts in the term list's order. A delay in the trade's favour stays in: the card takes it out of the
+   * legend and says it in words under the rows.
    */
   function splitParts(s: { impact: number; joined: number; timing: number; fees: number }, base: number): CostPart[] {
     return PART_ORDER.map((k) => [k, s[k]] as const)
-      .filter(([k, v]) => (k !== 'joined' || Math.abs(v) > 0) && !(k === 'timing' && v < 0))
+      .filter(([k, v]) => k !== 'joined' || Math.abs(v) > 0)
       .map(([k, v]) => ({ key: k, value: v })); // CostCard names them and prints them at the hero's decimals
   }
   const card = $derived.by(() => {
@@ -252,7 +252,7 @@
         ? (sp.joined ? { impact: 0, joined: sp.impact_sol + sp.timing_sol, timing: 0, fees: sp.fees_sol } : { impact: sp.impact_sol, joined: 0, timing: sp.timing_sol, fees: sp.fees_sol })
         : partsOfSwaps([sel]);
       const d = solD(sel.cost_sol);
-      return { kind: 'swap' as const, subject: sel.signature, value: sel.cost_sol, d, sub: [usd(sel.cost_usd, 2), `${pct(sel.cost_bps)} of the trade`], yourWay: s.timing < 0 ? -s.timing : 0,
+      return { kind: 'swap' as const, subject: sel.signature, value: sel.cost_sol, d, sub: [usd(sel.cost_usd, 2), `${pct(sel.cost_bps)} of the trade`],
         parts: splitParts(s, d).filter((p) => p.key !== 'impact' || !sel.impact_timing_joined).filter((p) => p.key !== 'timing' || !sel.impact_timing_joined) };
     }
     if (groupRow) {
@@ -260,13 +260,13 @@
       const d = solD(groupRow.cost_sol);
       const s = partsOfSwaps(list);
       s.fees = Math.max(0, groupRow.cost_sol - s.impact - s.timing - s.joined);
-      return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d, sub: [groupLabel(groupRow.key), plural(groupRow.priced, 'trade'), ...(pctSane(groupRow.cost_bps) ? [`${pct(groupRow.cost_bps)} of the SOL ${you ? 'you' : 'it'} traded`] : [])], yourWay: s.timing < 0 ? -s.timing : 0, parts: splitParts(s, d) };
+      return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d, sub: [groupLabel(groupRow.key), plural(groupRow.priced, 'trade'), ...(pctSane(groupRow.cost_bps) ? [`${pct(groupRow.cost_bps)} of the SOL ${you ? 'you' : 'it'} traded`] : [])], parts: splitParts(s, d) };
     }
     if (t) {
       // The full cost (F18): the price parts on the trades Tare could measure, every fee on every trade read, and
       // failed transactions. The counts say what it rests on (C2): trades, and failed transactions apart.
       const d = solD(t.cost_sol);
-      return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d, sub: [usd(t.cost_usd), ...(t.priced && pctSane(t.cost_bps) ? [`${pct(t.cost_bps)} of the SOL ${you ? 'you' : 'this wallet'} traded`] : []), ...countParts(t)], yourWay: t.timing_sol < 0 ? -t.timing_sol : 0,
+      return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d, sub: [usd(t.cost_usd), ...(t.priced && pctSane(t.cost_bps) ? [`${pct(t.cost_bps)} of the SOL ${you ? 'you' : 'this wallet'} traded`] : []), ...countParts(t)],
         parts: splitParts({ impact: t.impact_sol, joined: t.impact_timing_joined_sol, timing: t.timing_sol, fees: feeLines.length ? feesAll : t.fees_sol }, d),
         lines: feeLines.length ? feeLines : undefined };
     }
@@ -291,16 +291,8 @@
   const signedIn = $derived(!!session.me?.signed_in);
   // a cost over the whole trade cannot be read as a percent (A2)
   const pctSane = (bps: number | null | undefined) => bps != null && Math.abs(bps) <= 10000;
-  /** "3.76 SOL because it got worse prices than other traders. 3.01 SOL on fees and tips." Both at the total's
-   *  decimals, the price part taken as the rounded total less the rounded fees, so they add up to the figure. */
-  const splitWords = $derived.by(() => {
-    if (!t || !t.priced || !(t.cost_sol > 0)) return '';
-    const d = solD(t.cost_sol), f = 10 ** d;
-    const fees = Math.round((feeLines.length ? feesAll : t.fees_sol) * f) / f;
-    const price = Math.round(t.cost_sol * f) / f - fees;
-    if (price <= 0 || fees <= 0) return '';
-    return `${sol(price, d)} because ${you ? 'you' : 'it'} got worse prices than other traders. ${sol(fees, d)} on fees and tips.`;
-  });
+  /** The lede's sum, from the card's own rounding: "16.15 SOL: 15.18 SOL slippage plus 0.97 SOL fees and tips". */
+  const ledeSums = $derived(card?.kind === 'all' && t?.priced ? costSums(card.parts, card.lines, card.value, card.d) : null);
   const share = $derived(t && t.cost_bps ? (t.impact_bps ?? 0) / t.cost_bps : 0);
   // The lede names the largest part: size alone, the wait, or fees and tips (and the bot's share of those).
   const leadWords = $derived.by(() => {
@@ -308,15 +300,15 @@
     const fees = feeLines.length ? feesAll : t.fees_sol;
     const parts = [['size', t.impact_sol], ['wait', t.timing_sol], ['joined', t.impact_timing_joined_sol], ['fees', fees]] as const;
     const [top, v] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
-    if (top === 'size') return `${shareWords(t.impact_sol / t.cost_sol)} was ${you ? 'your' : 'its'} own trade size pushing the price.`;
+    if (top === 'size') return `${shareWords(t.impact_sol / t.cost_sol)} was price impact.`;
     const lead = v / t.cost_sol > 0.5 ? 'Most of it' : 'The largest part';
-    // "can't tell which" never leads the verdict (product review 2, N1): the share of what was traded does
+    // "not sure which" never leads the verdict (product review 2, N1): the share of what was traded does
     if (top === 'joined') return '';
     if (top === 'fees') {
       const bot = t.bot_sol ?? 0;
       return `Fees and tips were ${sol(fees, solD(t.cost_sol))} of it.${bot >= fees * 0.5 ? ' Most of that went to a trading app.' : ''}`;
     }
-    return `${lead} was the price moving before ${you ? 'your' : 'its'} trades landed.`;
+    return `${lead} was delay.`;
   });
 
   // ---- behaviour ---------------------------------------------------------------------------------------------------
@@ -472,10 +464,8 @@
 <svelte:window onkeydown={onkey} />
 
 {#snippet weighFoot()}
-  {#if splitWords && card?.kind === 'all'}<span class="weigh-split">{splitWords}</span>{/if}
-  {#if card && card.yourWay > 0}<span class="way">The price moved {sol(card.yourWay, card.d)} your way before {card.kind === 'swap' ? 'your trade' : 'some trades'} landed, so the cost is that much lower.</span>{/if}
   {#if close && sel && sel.fair_price != null}
-    <span>Fair price<span class="fig">{price(sel.fair_price)} {sel.price_unit}</span></span>
+    <span>Market price<span class="fig">{price(sel.fair_price)} {sel.price_unit}</span></span>
     <span>Your price<span class="fig">{price(sel.swap_price)} {sel.price_unit}</span></span>
   {/if}
 {/snippet}
@@ -492,7 +482,8 @@
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
       {:else if noPrices && t}Tare could not get prices for <Fig>{num(t.pending)}</Fig> trades just now. The <Fig>{num(t.priced)}</Fig> it checked are below. Try again in a few minutes.
       {:else if t && !t.priced && tooSmall && tooSmall === t.left_out}{you ? 'Your' : 'This wallet\'s'} {plural(tooSmall, 'trade')} {tooSmall === 1 ? 'is' : 'are all'} under 0.01 SOL, too small to check prices on.{#if t.cost_sol > 0}{' '}{you ? 'You' : 'It'} paid <Fig>{sol(t.cost_sol)}</Fig> in fees and tips.{/if}
-      {:else if t}Trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol)}</Fig>{#if !pctSane(t.cost_bps)}. The trades are too small for a percent to mean anything.{:else if leadWords}. {leadWords}{:else if t.cost_bps != null}, {pct(t.cost_bps, true)} of the SOL {you ? 'you' : 'it'} traded.{:else}.{/if}{/if}
+      {:else if t && ledeSums?.slippage && ledeSums.fees && ledeSums.totalLine}Trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig> on {plural(t.swaps, 'trade')}: <Fig>{ledeSums.slippage}{THIN}SOL</Fig> slippage plus <Fig>{ledeSums.fees}{THIN}SOL</Fig> fees and tips.{#if leadWords && pctSane(t.cost_bps)} {leadWords}{/if}
+      {:else if t}Trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig> on {plural(t.swaps, 'trade')}{#if !pctSane(t.cost_bps)}. The trades are too small for a percent to mean anything.{:else if leadWords}. {leadWords}{:else if t.cost_bps != null}, {pct(t.cost_bps, true)} of the SOL {you ? 'you' : 'it'} traded.{:else}.{/if}{/if}
     </Lede>
   {/snippet}
 
@@ -522,7 +513,7 @@
       <NoTrades sample={!!wallet?.demo} dates={costs ? rangeWords(costs.range.from, costs.range.to) : ''} />
     {:else if card}
       <CostCard its={!you} value={card.value} d={card.d} sub={card.sub} parts={card.parts} subject={card.subject} lines={card.kind === 'all' ? card.lines : undefined} priceSource={PRICE_SOURCE}
-        label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={(card.kind === 'swap' && sel?.fair_price != null) || card.yourWay > 0 || splitWords ? weighFoot : undefined}>
+        label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={card.kind === 'swap' && sel?.fair_price != null ? weighFoot : undefined}>
         {#snippet action()}
           {#if card.kind === 'swap' && sel}
             {#if canPlan(sel.mint)}<Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(tokenParam(sel))}&size={sel.size_sol == null ? '' : +sel.size_sol.toPrecision(3)}&side={sel.side}">Plan a trade this size</Button>{/if}
@@ -577,7 +568,7 @@
       {#if first}Dots appear as each trade is checked.
       {:else if tab === 'hour'}Hours are in your time zone ({zoneWords}). Each dot is what a typical trade in that hour cost. The dashed line is the typical trade overall. <CoinGeckoAttribution variant="compact" />
       {:else if tab !== 'all'}Most costly first. Each dot is what a typical trade in that group cost. The dashed line is the typical trade overall. Click a row to see its trades. <CoinGeckoAttribution variant="compact" />
-      {:else if close && sel}Other people's trades in the same pool, 5 minutes either side. The dashed line is the fair price{#if detail?.arrival?.gap_s != null}, from a trade <Fig value={detail.arrival.gap_s} d={0} unit={detail.arrival.gap_s === 1 ? 'second' : 'seconds'} /> before yours{/if}. <CoinGeckoAttribution variant="compact" />
+      {:else if close && sel}Other people's trades in the same pool, 5 minutes either side. The dashed line is the market price{#if detail?.arrival?.gap_s != null}, from a trade <Fig value={detail.arrival.gap_s} d={0} unit={detail.arrival.gap_s === 1 ? 'second' : 'seconds'} /> before yours{/if}. <CoinGeckoAttribution variant="compact" />
       {:else if isReading}Dots appear as each trade is checked.
       {:else if riderOn}
         {@const b = bandAt(rider)}
@@ -659,5 +650,4 @@
   @media (width < 1024px) { .trades :global(.ph) { display: inline; } }
   .unchecked { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 var(--space-gap, 16px); padding: 12px 16px; border-radius: 12px; background: var(--bg-sunk); }
   @media (max-width: 720px) { .unchecked { flex-direction: column; align-items: flex-start; } }
-  .weigh-split { display: block; flex-basis: 100%; font-size: var(--text-body); line-height: var(--text-body-lh); color: var(--fg); }
 </style>

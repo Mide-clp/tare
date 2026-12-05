@@ -11,7 +11,7 @@
   Later copies of a term on the same page stand down; the mark rides on the label's last word.
   Column heads and status words take the dotted word instead (HelpTerm; Table and StateChip do it themselves).
   <h2 class="card-t">Your tokens<HelpMark label="Your tokens" kind="heading" /></h2>
-  <dt>Fair price<HelpMark label="Fair price" kind="figure" /></dt>
+  <dt>Market price<HelpMark label="Market price" kind="figure" /></dt>
   Props: label, kind (heading, legend, axis, figure, column, badge), key (instead of the lookup), screen (defaults to
   the page in view), side ('top' default, 'bottom' where the data sits above the label).
 -->

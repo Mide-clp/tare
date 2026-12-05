@@ -1,7 +1,7 @@
 <!--
   The close look (close=1): other people's trades in the same pool, five minutes either side of the picked trade, as
-  a stepped line in percent from the fair price; the fair price dashed; the price range in the trade's own block as a
-  soft band; the trade itself in berry with its cost drawn as the drop from the fair price, in its parts.
+  a stepped line in percent from the market price; the market price dashed; the price range in the trade's own block as a
+  soft band; the trade itself in berry with its cost drawn as the drop from the market price, in its parts.
   Reads the swap detail: series, band, fair_price, swap_price, arrival, split. The line traces once per session.
 -->
 <script lang="ts">
@@ -41,7 +41,7 @@
     return d;
   });
 
-  // The drop from the fair price to the trade, in its parts (only the parts that cost; a part in the trade's favour
+  // The drop from the market price to the trade, in its parts (only the parts that cost; a part in the trade's favour
   // takes no length).
   const drop = $derived.by(() => {
     const sp = detail.split;
@@ -64,19 +64,19 @@
     const l = Math.max(6, Math.min(w - 6 - tw(mine), cx - tw(mine) / 2));
     return { x: l, y: cy + (below ? 30 : -22), anchor: 'start' as const, l, r: l + tw(mine) };
   });
-  // "Fair price" sits at the right end of its line, or the left end when the trade's label is in the way.
-  const fairAtLeft = $derived(!!mine && Math.abs(mineAt.y - (y(0) - 7)) < 16 && mineAt.r > box.x + box.w - 8 - tw('Fair price') - 30);
+  // "Market price" sits at the right end of its line, or the left end when the trade's label is in the way.
+  const fairAtLeft = $derived(!!mine && Math.abs(mineAt.y - (y(0) - 7)) < 16 && mineAt.r > box.x + box.w - 8 - tw('Market price') - 30);
   const trace = firstView('costs-close-trace') && !reduced();
 </script>
 
 <div class="fill" bind:clientWidth={w} bind:clientHeight={h}>
   {#if w > 0}
-    <svg class="chart" width={w} height={h} role="img" aria-label="Other trades in the same pool, five minutes either side of yours, against the fair price. Your {s.side} came out {pct(s.cost_bps)} worse, with fees.">
+    <svg class="chart" width={w} height={h} role="img" aria-label="Other trades in the same pool, five minutes either side of yours, against the market price. Your {s.side} came out {pct(s.cost_bps)} worse, with fees.">
       {#each yTicks as v (v)}
         <line class="grid-line" x1={box.x} x2={box.x + box.w} y1={px(y(v))} y2={px(y(v))} />
         <text x={box.x - 10} y={y(v) + 4} text-anchor="end">{signedPct(v)}</text>
       {/each}
-      <text class="ax-unit" x={box.x + box.w} y={box.y - 14} text-anchor="end">From the fair price</text>
+      <text class="ax-unit" x={box.x + box.w} y={box.y - 14} text-anchor="end">From the market price</text>
       {#each xTicks as t (t)}<text x={x(t)} y={box.y + box.h + 22} text-anchor="middle">{minLabel(t)}</text>{/each}
 
       {#if detail.band && Math.abs(y(bp(detail.band.lo)) - y(bp(detail.band.hi))) >= 0}
@@ -93,7 +93,7 @@
       {/each}
 
       <line class="ln-ref" x1={box.x} x2={box.x + box.w} y1={px(y(0))} y2={px(y(0))} />
-      <text class="lbl halo" x={fairAtLeft ? box.x + 8 : box.x + box.w - 8} y={y(0) - 7} text-anchor={fairAtLeft ? 'start' : 'end'}>Fair price</text>
+      <text class="lbl halo" x={fairAtLeft ? box.x + 8 : box.x + box.w - 8} y={y(0) - 7} text-anchor={fairAtLeft ? 'start' : 'end'}>Market price</text>
 
       <line class="xh-line" x1={px(x(0))} x2={px(x(0))} y1={box.y} y2={box.y + box.h} />
       {#each drop as r (r.k)}<rect class="tp-{r.k}" x={px(x(0)) - 4.5} y={r.y} width="8" height={Math.max(0.5, r.h)} />{/each}
@@ -101,9 +101,9 @@
       <circle class="dot is-cost" cx={x(0)} cy={y(sv)} r="5" />
       {#if mine}<text class="lbl halo" x={mineAt.x} y={mineAt.y} text-anchor={mineAt.anchor}>{mine}</text>{/if}
     </svg>
-    <ChartMark label="From the fair price" x={box.x + box.w} y={box.y - 14} before />
-    {#if fairAtLeft}<ChartMark label="Fair price" kind="legend" x={box.x + 8} y={y(0) - 7} anchor="start" />
-    {:else}<ChartMark label="Fair price" kind="legend" x={box.x + box.w - 8} y={y(0) - 7} before />{/if}
+    <ChartMark label="From the market price" x={box.x + box.w} y={box.y - 14} before />
+    {#if fairAtLeft}<ChartMark label="Market price" kind="legend" x={box.x + 8} y={y(0) - 7} anchor="start" />
+    {:else}<ChartMark label="Market price" kind="legend" x={box.x + box.w - 8} y={y(0) - 7} before />{/if}
     {#if detail.band}<ChartMark label="Prices at the moment of your trade" key="costs:Prices in your trade's block" kind="legend" x={box.x + 8} y={Math.max(y(bp(detail.band.hi)), y(bp(detail.band.lo))) + 15} anchor="start" />{/if}
   {/if}
 </div>
