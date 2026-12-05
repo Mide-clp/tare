@@ -16,7 +16,7 @@
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity';
   import Page from '../lib/components/Page.svelte';
-  import { api, ApiError, type Wallet } from '../lib/api';
+  import { api, ApiError, getWallet, type Wallet } from '../lib/api';
   import { session } from '../lib/session.svelte';
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
@@ -122,11 +122,26 @@
       router.setQuery({ report: null });
     }
   });
-  const wallet = $derived(session.wallet);
+  // the wallet in view, with its progress while it is read (asked every 3 s; the review loads when it is done)
+  let live = $state<Wallet | null>(null);
+  const wallet = $derived(live && live.id === session.wallet?.id ? live : session.wallet);
+  $effect(() => {
+    const w = session.wallet;
+    live = null;
+    if (!w || !stillReading(w)) return;
+    const t = setInterval(async () => {
+      try {
+        const now = await getWallet(w.id);
+        live = now;
+        if (!stillReading(now)) { clearInterval(t); void session.refresh(); }
+      } catch { /* the next tick asks again */ }
+    }, 3000);
+    return () => clearInterval(t);
+  });
   let trips = $state<Trips | null>(null);
   let tripsErr = $state(false);
   $effect(() => {
-    const w = session.wallet, q = periodQuery(w, shell.period);
+    const w = wallet, q = periodQuery(w, shell.period);
     trips = null; tripsErr = false;
     if (!w || stillReading(w)) return;
     const ac = new AbortController();
@@ -170,8 +185,13 @@
       <ReportProgress id={reportId} initial={made} onclose={another} onchange={(w) => (current = w)} />
     {:else if wallet && stillReading(wallet)}
       <section class="card ans" aria-label="The review">
-        <p class="ans-s">Tare is reading this wallet.</p>
-        <p class="muted">Reading {num(wallet.txs_read)}{wallet.txs_total ? ` of ${num(wallet.txs_total)}` : ''} transactions. This takes about a minute. You can leave this page; the review waits for you.</p>
+        <p class="ans-s">Tare is reading this wallet</p>
+        <p class="muted">Reading {num(wallet.txs_read)}{wallet.txs_total ? ` of ${num(wallet.txs_total)}` : ''} transactions. This takes about a minute. You can leave this page.</p>
+        <dl class="rows">
+          <dt>Transactions read</dt><dd>{num(wallet.txs_read)}{wallet.txs_total ? ` of ${num(wallet.txs_total)}` : ''}</dd>
+          <dt>Trades found so far</dt><dd>{num(wallet.swaps_found)}</dd>
+          <dt>Checked so far</dt><dd>{num(wallet.swaps_priced)}</dd>
+        </dl>
       </section>
     {:else if wallet && tt}
       <section class="ans-wrap" aria-label="The review">
@@ -230,6 +250,8 @@
   .ans-s { margin: 0; font: 600 22px/1.35 var(--font-sans); }
   .ans-split { margin: 0; }
   .cap { margin: 0; font-size: var(--text-small); }
+  .rows { display: grid; grid-template-columns: 1fr max-content; gap: 4px 16px; margin: 0; font-size: var(--text-small); }
+  .rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   .ans-acts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0; }
   .lnk { background: none; border: 0; padding: 0; color: var(--fg); text-decoration: underline; cursor: pointer; font: inherit; }
   .counts { padding: 16px 20px; }
