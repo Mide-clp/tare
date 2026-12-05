@@ -30,7 +30,7 @@ export const WORDS = {
   'Your record': [
     ['sold in full', 'A token you bought and have sold all of. Only these count in what you made or lost.'], ['profit and loss', 'What you made or lost, with slippage, fees and tips already taken off.'],
     ['simple rule', '"Sell everything 2 hours after each buy." A yardstick for your own selling.'], ['exit plan', 'Your own list of steps for selling a token. Tare never acts on it.'],
-    ['limit', 'A number you set: largest size, share of a pool, daily loss or price impact limit.'], ['practice mode', 'Plan a trade builds and checks each order but does not open your wallet. On from the start.'], ['place a trade', 'Open a checked order in your own wallet, which asks you to approve it. One trade at a time. Coming soon.'], ['trial run', 'A test of an order on Solana that changes nothing, run before your wallet opens.']
+    ['limit', 'A number you set: largest size, share of a pool, daily loss or price impact limit.'], ['place a trade', 'Open a checked order in your own wallet, which asks you to approve it. One trade at a time. Coming soon.'], ['trial run', 'A test of an order on Solana that changes nothing, run before your wallet opens.']
   ],
   'Your account': [
     ['address', 'A wallet’s public name on Solana. Anyone can read what it did. It is not a key.'],
