@@ -72,7 +72,7 @@ func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool,
 	}
 	// T2 by token age: each token's first known pool
 	born := map[string]time.Time{}
-	if br, err := s.DB.Query(ctx, `select tp.mint, min(p.created_at) from token_pools tp join pools p on p.address = tp.pool_address
+	if br, err := s.mkt(wl).Query(ctx, `select tp.mint, min(p.created_at) from token_pools tp join pools p on p.address = tp.pool_address
 		where p.created_at is not null and tp.mint in (select distinct mint from swaps where wallet_id = $1) group by tp.mint
 		union all
 		select p.base_mint, min(p.created_at) from pools p where p.created_at is not null and p.base_mint in (select distinct mint from swaps where wallet_id = $1) group by p.base_mint`, wl.ID); err == nil {

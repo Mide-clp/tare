@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"fmt"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"net/http"
 	"strconv"
 	"strings"
@@ -35,8 +36,8 @@ func shortSig(s string) string {
 
 // tradesOf reads a pool's stored trades with each one's price of mint in
 // the unit the swap was compared in.
-func (s *Server) tradesOf(ctx context.Context, x SwapRow, where string, args ...any) ([]tradePoint, error) {
-	rows, err := s.DB.Query(ctx, `select c.trade_id, c.block_time, c.block_number, c.kind, c.from_token, c.to_token, c.from_amount, c.to_amount,
+func (s *Server) tradesOf(ctx context.Context, db *pgxpool.Pool, x SwapRow, where string, args ...any) ([]tradePoint, error) {
+	rows, err := db.Query(ctx, `select c.trade_id, c.block_time, c.block_number, c.kind, c.from_token, c.to_token, c.from_amount, c.to_amount,
 		c.price_from_usd, c.price_to_usd, c.volume_usd, c.tx_hash `+where, args...)
 	if err != nil {
 		return nil, err
@@ -121,7 +122,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 	if x.PoolAddress != nil {
 		var name, dex *string
 		var reserve *float64
-		_ = s.DB.QueryRow(ctx, `select name, dex, reserve_usd from pools where address = $1`, *x.PoolAddress).Scan(&name, &dex, &reserve)
+		_ = s.mkt(wl).QueryRow(ctx, `select name, dex, reserve_usd from pools where address = $1`, *x.PoolAddress).Scan(&name, &dex, &reserve)
 		pool = map[string]any{"address": *x.PoolAddress, "name": pipeline.CleanSymbolPtr(name), "dex": dex, "reserve_usd": reserve, "source": x.PoolSource, "multi_pool": x.MultiPool}
 	}
 
@@ -131,13 +132,13 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 	var band any
 	if x.PoolAddress != nil {
 		if b.ArrivalID != nil {
-			as, err := s.tradesOf(ctx, x, `from cg_trades c where c.trade_id = $1`, *b.ArrivalID)
+			as, err := s.tradesOf(ctx, s.mkt(wl), x, `from cg_trades c where c.trade_id = $1`, *b.ArrivalID)
 			if err == nil && len(as) == 1 {
 				a := as[0]
 				arrival = map[string]any{"trade_id": a.TradeID, "at": a.At, "price": a.Price, "gap_s": b.Gap, "block_number": a.Block}
 			}
 		}
-		cs, err := s.tradesOf(ctx, x, `from benchmark_trades bt join cg_trades c on c.trade_id = bt.trade_id
+		cs, err := s.tradesOf(ctx, s.mkt(wl), x, `from benchmark_trades bt join cg_trades c on c.trade_id = bt.trade_id
 			where bt.swap_id = $1 and bt.role = 'comparable' order by c.block_time, c.trade_id`, x.ID)
 		if err == nil {
 			fair := f0(x.FairPrice)
@@ -152,7 +153,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 			}
 			comps = cs
 		}
-		ss, err := s.tradesOf(ctx, x, `from cg_trades c where c.pool_address = $1 and c.block_time between $2 and $3 and not c.anomalous
+		ss, err := s.tradesOf(ctx, s.mkt(wl), x, `from cg_trades c where c.pool_address = $1 and c.block_time between $2 and $3 and not c.anomalous
 			order by c.block_number, c.block_time, c.trade_id`, *x.PoolAddress, x.At.Add(-5*time.Minute), x.At.Add(5*time.Minute))
 		if err == nil {
 			series = ss
@@ -212,7 +213,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	others := []map[string]any{}
-	if rows, err := s.DB.Query(ctx, `select o.pool_address, p.name, p.dex, o.cost_bps, o.trades_in_minute from other_pools o
+	if rows, err := s.mkt(wl).Query(ctx, `select o.pool_address, p.name, p.dex, o.cost_bps, o.trades_in_minute from other_pools o
 		left join pools p on p.address = o.pool_address where o.swap_id = $1 order by o.cost_bps`, x.ID); err == nil {
 		for rows.Next() {
 			var a string
@@ -228,7 +229,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 
 	snaps := []map[string]any{}
 	if len(b.Hashes) > 0 {
-		if rows, err := s.DB.Query(ctx, `select hash, url, fetched_at, source from snapshots where hash = any($1) order by fetched_at`, b.Hashes); err == nil {
+		if rows, err := s.mkt(wl).Query(ctx, `select hash, url, fetched_at, source from snapshots where hash = any($1) order by fetched_at`, b.Hashes); err == nil {
 			for rows.Next() {
 				var h, u, src string
 				var at time.Time

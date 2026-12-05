@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"log"
 	"net/http"
 	"os"
@@ -188,15 +189,24 @@ func serve(ctx context.Context) error {
 	// The demo report is always served from the newest replay set, in its
 	// own engine, whatever the mode.
 	var demo *pipeline.Engine
+	var sampleDB *pgxpool.Pool
 	if dir, err := fixture.Pick(cfg.Fixtures, recordings); err != nil {
 		log.Printf("no replay set: %v", err)
 	} else if m, err := fixture.Load(dir); err != nil {
 		log.Printf("replay set %s: %v", dir, err)
 	} else {
 		rc, rr := cg.NewReplay(dir), chain.NewReplay(dir)
+		// the sample is priced from its recording alone, in its own copies
+		// of the market data (one source: the same on every copy of Tare)
+		sdb, err := store.OpenSample(ctx, cfg.DatabaseURL)
+		if err != nil {
+			return err
+		}
+		defer sdb.Close()
+		sampleDB = sdb
 		counter.Hook(rc, rr)
 		now := m.Now
-		demo = pipeline.New(db, rc, rr, store.Hasher{Salt: salt}, pipeline.Config{SOLUSDPool: m.SOLUSDPool,
+		demo = pipeline.New(sdb, rc, rr, store.Hasher{Salt: salt}, pipeline.Config{SOLUSDPool: m.SOLUSDPool,
 			Now: func() time.Time { return now }, Source: "replay"})
 		if _, err := fixture.Prepare(ctx, db, demo, m); err != nil {
 			log.Printf("demo: %v", err)
@@ -322,7 +332,7 @@ func serve(ctx context.Context) error {
 		return fmt.Errorf("share cards: %w", err)
 	}
 	s := &api.Server{DB: db, Engine: e, Info: info, Wake: poke, Static: static(cfg.WebDir), Accounts: acc, AdminToken: adminToken.Get,
-		Cards: cards, PublicURL: cfg.PublicURL}
+		Cards: cards, PublicURL: cfg.PublicURL, SampleDB: sampleDB}
 	srv := &http.Server{Addr: cfg.Addr, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()

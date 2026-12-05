@@ -74,8 +74,8 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 		where pool_address = any($1) and (from_token = $2 or to_token = $2) and not anomalous
 		and block_time between $3::timestamptz - interval '15 minutes' and $3::timestamptz + interval '15 minutes'
 		order by abs(extract(epoch from block_time - $3::timestamptz)) limit 1`
-	e0 := s.DB.QueryRow(ctx, price, ps, mint, first).Scan(&at0, &p0)
-	e1 := s.DB.QueryRow(ctx, price, ps, mint, last).Scan(&at1, &p1)
+	e0 := s.mkt(wl).QueryRow(ctx, price, ps, mint, first).Scan(&at0, &p0)
+	e1 := s.mkt(wl).QueryRow(ctx, price, ps, mint, last).Scan(&at1, &p1)
 	if e0 == nil && e1 == nil && p0 != nil && p1 != nil && *p0 > 0 && last.Sub(first) >= 5*time.Minute && at1.After(at0) {
 		move = map[string]any{"from": at0, "to": at1, "price_from_usd": *p0, "price_to_usd": *p1,
 			"pct": 100 * (*p1 - *p0) / *p0, "words": "The market price at your first and at your last trade of it."}

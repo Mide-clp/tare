@@ -40,9 +40,12 @@ type Info struct {
 
 // Server holds what the handlers need.
 type Server struct {
-	DB     *pgxpool.Pool
-	Engine *pipeline.Engine
-	Info   Info
+	DB *pgxpool.Pool
+	// SampleDB is the sample engine's connection (its own market data first,
+	// migration 0017); nil in tests, where everything is one database.
+	SampleDB *pgxpool.Pool
+	Engine   *pipeline.Engine
+	Info     Info
 	// Wake is called after a write that queued work (add, refresh).
 	Wake func()
 	// Static serves the web build for every path outside /api; nil: 404.
@@ -498,4 +501,14 @@ func nilIfEmpty(v string) any {
 		return nil
 	}
 	return v
+}
+
+// mkt is the connection for a wallet's market data (pool trades, candles,
+// pools, SOL prices): the sample's own copies for the sample wallet, so its
+// screens read what it was priced from.
+func (s *Server) mkt(wl Wallet) *pgxpool.Pool {
+	if wl.Demo && s.SampleDB != nil {
+		return s.SampleDB
+	}
+	return s.DB
 }

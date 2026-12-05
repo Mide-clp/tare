@@ -190,7 +190,9 @@ func Prepare(ctx context.Context, db *pgxpool.Pool, e *pipeline.Engine, m Manife
 	}
 	// the engine's version is part of the key: a new pricing rule re-prices
 	// the sample wallet on the next start
-	key := m.Hash() + "/" + benchmark.EngineVersion
+	// "/own-market-data": the sample moved to its own market data (migration
+	// 0017), so a sample priced before that is priced again once
+	key := m.Hash() + "/" + benchmark.EngineVersion + "/own-market-data"
 	if last != key {
 		if _, err := db.Exec(ctx, `delete from wallets where source = 'replay'`); err != nil {
 			return 0, err

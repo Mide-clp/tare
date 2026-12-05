@@ -31,6 +31,19 @@ func Open(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 
+// OpenSample opens the sample engine's connection: its own copies of the
+// market data first (migration 0017), then the app's tables.
+func OpenSample(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("database url: %w", err)
+	}
+	cfg.ConnConfig.RuntimeParams["search_path"] = app.Slug + "_sample," + app.Slug + ",public"
+	cfg.ConnConfig.RuntimeParams["timezone"] = "UTC"
+	cfg.MaxConns = 4
+	return pgxpool.NewWithConfig(ctx, cfg)
+}
+
 // Migrate applies the platform's base folder, then the app's.
 func Migrate(ctx context.Context, pool *pgxpool.Pool, logf func(string, ...any)) ([]string, error) {
 	if _, err := pool.Exec(ctx, `create schema if not exists `+pgx.Identifier{app.Slug}.Sanitize()); err != nil {
