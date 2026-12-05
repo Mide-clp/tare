@@ -39,7 +39,7 @@ func TestMoneyFiguresAgree(t *testing.T) {
 		if p.State == "inherited" && p.InMoney {
 			t.Errorf("a token that arrived by transfer counts in the result")
 		}
-		// only a token sold in full has a result (copy deck bugs 1 and 2)
+		// only a token sold in full has a result
 		if (p.State == "closed") != (p.ResultSOL != nil) && p.InMoney {
 			t.Errorf("token in state %s has result %v", p.State, p.ResultSOL)
 		}

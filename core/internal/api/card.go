@@ -20,17 +20,17 @@ import (
 	"github.com/mide-clp/tare/internal/accounts"
 )
 
-// The share card (F19): a report's full cost as an image, Wide 1200 x 630
+// The share card: a report's full cost as an image, Wide 1200 x 630
 // (posts and link previews) or Square 1080 x 1080, drawn here by the
 // platform's sharecard in Tare's paper theme. A card is read by people
 // other than the wallet's owner, so it says "this wallet", never "you".
 // Only a finished report gets one,
-// and only when its full cost is at least CardFloorSOL (C8).
+// and only when its full cost is at least CardFloorSOL.
 
-// CardFloorSOL is the smallest full cost worth a card (C8).
+// CardFloorSOL is the smallest full cost worth a card.
 const CardFloorSOL = 0.001
 
-// cardPctLeadSOL: under this full cost the percent leads and SOL comes second (C8).
+// cardPctLeadSOL: under this full cost the percent leads and SOL comes second.
 const cardPctLeadSOL = 0.1
 
 // ShareLinkDays is how long a share link opens its report.
@@ -42,7 +42,7 @@ const (
 	cardSource  = "Prices: Data by CoinGecko API"
 )
 
-// The parts' names on a card, in "this wallet" words (C3), in the cost
+// The parts' names on a card, in "this wallet" words, in the cost
 // card's order; Tone is the theme's colour for each (themes/tare).
 var cardParts = []struct {
 	key, name string

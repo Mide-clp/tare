@@ -155,7 +155,7 @@ func TestRoutesOnTheSyntheticWallet(t *testing.T) {
 	if sum := tt.ImpactSOL + tt.TimingSOL + tt.ImpactTimingJoinedSOL + tt.FeesSOL + tt.FailedSOL; math.Abs(sum-tt.CostSOL) > 1e-9 {
 		t.Fatalf("parts %v, cost %v", sum, tt.CostSOL)
 	}
-	// F18: the lines add up to the one number, in SOL and in percent
+	// The full cost: the lines add up to the one number, in SOL and in percent
 	var lineSOL, lineBps float64
 	for _, l := range tt.Lines {
 		lineSOL += l.SOL

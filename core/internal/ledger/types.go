@@ -1,9 +1,7 @@
 package ledger
 
-// Extracted from the harness's meme/core/internal/model/wallet_ms.go
-// (AddressLabel, LedgerKind, LedgerSource, LedgerRow, Fees) at commit
-// 6053522e. Changes: QuoteRaw added; LedgerColumns dropped (it named the
-// desk's table). See docs/COPIED.md.
+// The ledger's types: AddressLabel, LedgerKind, LedgerSource, LedgerRow and
+// Fees.
 
 import "time"
 
@@ -20,8 +18,7 @@ const (
 	LabelFrontEndFee AddressLabel = "front_end_fee"
 )
 
-// Labels answers which known account an address is. Declared here in place
-// of the harness's wallets.Labels interface.
+// Labels answers which known account an address is.
 type Labels interface {
 	Label(address string) (AddressLabel, bool)
 }

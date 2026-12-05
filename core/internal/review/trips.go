@@ -1,4 +1,4 @@
-// Package review turns a wallet's trades into round trips (T1): each time a
+// Package review turns a wallet's trades into round trips: each time a
 // token was bought from nothing and then sold back to nothing is one closed
 // trade, with its result after every cost, how long it was held, its size
 // and the hour it was opened. Tokens still held are open trades, shown
@@ -6,10 +6,8 @@
 // sold past what was bought, or traded against another token) is left out
 // of the review with a count, never guessed.
 //
-// The pairing is the harness's position book idea (crypto-research-harness
-// core/internal/portfolio and meme/core/internal/mywallets: a position
-// opens on the first buy and closes when the holding is back to zero), ported
-// as code only and cut down to SOL-quoted trades.
+// The pairing is a position book: a position opens on the first buy and
+// closes when the holding is back to zero, for SOL-quoted trades only.
 package review
 
 import (
@@ -32,15 +30,15 @@ type Fill struct {
 	SOL       float64
 	SOLQuoted bool
 	FeesSOL   float64 // fees and tips paid on this trade, in SOL
-	App       string  // the trading app paid in this transaction, "" for direct or unknown (T3)
+	App       string  // the trading app paid in this transaction, "" for direct or unknown
 	// CostSOL is the trade's full cost (worse price plus fees and tips),
 	// nil when its price could not be checked.
 	CostSOL *float64
-	// RulePrice is a buy's token price in SOL 2 hours after it (T5), nil
+	// RulePrice is a buy's token price in SOL 2 hours after it, nil
 	// when not known.
 	RulePrice *float64
 	// TokenBorn is when the token's first known pool was made, nil when
-	// Tare holds no pool for it (T2 by token age).
+	// Tare holds no pool for it.
 	TokenBorn *time.Time
 }
 
@@ -72,7 +70,7 @@ type Trip struct {
 	// pool; nil when no pool is known.
 	AgeSec     *int64   `json:"token_age_s"`
 	Signatures []string `json:"signatures"`
-	// App is the trading app the buy went through (T3), "" for direct or
+	// App is the trading app the buy went through, "" for direct or
 	// unknown.
 	App string `json:"app"`
 }

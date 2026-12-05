@@ -1,5 +1,5 @@
 // Package decode turns a pump.fun curve or PumpSwap transaction into trades
-// and lifecycle events (M2 brief 7). Amounts and reserves come from the
+// and lifecycle events. Amounts and reserves come from the
 // programs' Anchor events, which are authoritative and cover every
 // instruction version; instructions are only classified. Anything the pinned
 // IDL does not describe is refused, never guessed at, and failed transactions
@@ -22,14 +22,14 @@ const (
 )
 
 // Trade is one decoded swap. Its key is (Signature, Outer, Inner): a bundle of
-// five buys is five trades with one signature (M2 brief 7.5 rule 7).
+// five buys is five trades with one signature.
 type Trade struct {
 	Signature string `json:"signature"`
 	Slot      uint64 `json:"slot"`
 	Outer     int    `json:"outer"` // top level instruction index
 	Inner     int    `json:"inner"` // index of the event in that instruction's inner set
 	// EventIndex is the event's position among the transaction's decoded
-	// events (trades and lifecycle), the key meme_trades uses with Signature.
+	// events (trades and lifecycle), a key together with Signature.
 	EventIndex int     `json:"event_index"`
 	Program    Program `json:"program"`
 	Event      string  `json:"event"`   // TradeEvent, PostCompleteBuyEvent, BuyEvent or SellEvent
@@ -75,7 +75,7 @@ func (t *Trade) SOLQuote() bool { return t.QuoteKnown && t.QuoteMint == WSOLMint
 
 // EffectiveQuoteReserve is the SOL side of the market the event reports: the
 // curve's real quote reserves, or the PumpSwap pool quote reserves plus its
-// signed virtual quote reserves (M2 brief 7.5 rule 6). It may be negative.
+// signed virtual quote reserves. It may be negative.
 func (t *Trade) EffectiveQuoteReserve() *big.Int {
 	if t.Program == PumpSwap {
 		v := new(big.Int).SetUint64(t.PoolQuoteReserves)
@@ -150,7 +150,7 @@ type Seen struct {
 	Inner   int     `json:"inner"` // -1 for a top level instruction
 }
 
-// Reject is a refusal, for meme_decode_rejects (M2 brief 7.5 rule 3).
+// Reject is a refusal: a transaction the decoder would not read.
 type Reject struct {
 	Signature     string  `json:"signature"`
 	Slot          uint64  `json:"slot"`

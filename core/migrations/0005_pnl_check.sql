@@ -1,4 +1,4 @@
--- F17 P&L cross-check: CoinGecko's realised P&L for the tokens a report
+-- P&L cross-check: CoinGecko's realised P&L for the tokens a report
 -- traded (its figures cover the wallet's whole history). Live reports only:
 -- replay sets never hold this reply (it is the wallet's lifetime P&L).
 create table cg_wallet_pnl (

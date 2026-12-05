@@ -7,7 +7,7 @@ import (
 
 func f(v float64) *float64 { return &v }
 
-// FEATURES.md H14 check 1: buy 10 at 1 and 10 at 3, sell 10 at 4 ->
+// Buy 10 at 1 and 10 at 3, sell 10 at 4 ->
 // realised +20, 10 left at an average of 2.
 func TestAverageCost(t *testing.T) {
 	t0 := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)

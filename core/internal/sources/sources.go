@@ -1,5 +1,5 @@
 // Package sources counts every call to CoinGecko and the Solana node per UTC
-// day and endpoint (H16 Words and data sources), and keeps the last /key
+// day and endpoint, and keeps the last /key
 // reading.
 package sources
 

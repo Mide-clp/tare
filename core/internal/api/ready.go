@@ -12,7 +12,7 @@ import (
 	"github.com/mide-clp/tare/internal/limits"
 )
 
-// H11 Ready for bigger trades? Eight checks on a wallet's own record before
+// Ready for bigger trades? Eight checks on a wallet's own record before
 // it trades a bigger size, each in place or not yet, with what it needs,
 // what the wallet has and the page that helps. It advises and blocks
 // nothing: Tare cannot place trades, and every trade is signed in the
@@ -29,8 +29,7 @@ var ReadySizes = []float64{0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50}
 const ReadyDefaultSize = 1
 
 // stepAbove is the first size the page offers above the wallet's own
-// largest trade (user audit, 5 Dec: never a size the user did not trade
-// towards), or the largest size offered.
+// largest trade (never a size the user did not trade towards), or the largest size offered.
 func stepAbove(largest float64) float64 {
 	if largest <= 0 {
 		return ReadyDefaultSize

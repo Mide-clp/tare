@@ -7,7 +7,7 @@ import (
 	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
-// F18: a fee paid to an account Tare has no label for is still found, taken
+// A fee paid to an account Tare has no label for is still found, taken
 // out of the trade's price and kept as a payment.
 func TestUnlabelledBotFeeIsFound(t *testing.T) {
 	_, raw := synth.Build(jupiterBuy(false))

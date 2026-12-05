@@ -1,4 +1,4 @@
--- F18 The full cost: SOL a wallet sent, inside a trade, to an account
+-- The full cost: SOL a wallet sent, inside a trade, to an account
 -- outside the trade (a trading app's fee account, or a sending service's
 -- tip account). The account is a third party: kept hashed, with its short
 -- form (first and last four characters) for the breakdown's "sent to".

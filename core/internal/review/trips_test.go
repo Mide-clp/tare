@@ -151,7 +151,7 @@ func trip(holdMin int, size, result float64, cost *float64, opened time.Time) Tr
 	return Trip{Opened: opened, HoldSec: int64(holdMin * 60), BoughtSOL: size, ResultSOL: result, CostSOL: cost}
 }
 
-// T2 by hold time, worked by hand: 12 quick trades (10 lost 0.1, 2 made 0.3)
+// By hold time, worked by hand: 12 quick trades (10 lost 0.1, 2 made 0.3)
 // and 3 long ones; the long cell is too few to judge.
 func TestCutByHold(t *testing.T) {
 	var ts []Trip
@@ -179,7 +179,7 @@ func TestCutByHold(t *testing.T) {
 	}
 }
 
-// T2 by size: bands at the wallet's own quartiles, every trade in exactly one.
+// By size: bands at the wallet's own quartiles, every trade in exactly one.
 func TestCutBySize(t *testing.T) {
 	var ts []Trip
 	for i := 1; i <= 20; i++ {
@@ -203,7 +203,7 @@ func TestCutBySize(t *testing.T) {
 	}
 }
 
-// T2 by hour, in the reader's time zone.
+// By hour, in the reader's time zone.
 func TestCutByHour(t *testing.T) {
 	lagos := time.FixedZone("UTC+1", 3600)
 	ts := []Trip{trip(1, 1, 0, nil, time.Date(2026, 11, 10, 23, 30, 0, 0, time.UTC))} // 00:30 next day in UTC+1
@@ -215,7 +215,7 @@ func TestCutByHour(t *testing.T) {
 	}
 }
 
-// T4: the largest cells by absolute SOL, never one under MinTrades.
+// Where it went: the largest cells by absolute SOL, never one under MinTrades.
 func TestWhereItWent(t *testing.T) {
 	var ts []Trip
 	for i := 0; i < 12; i++ {
@@ -243,7 +243,7 @@ func TestWhereItWent(t *testing.T) {
 	}
 }
 
-// T5 by hand: buy 100 tokens for 1 SOL (fee 0.01), sold for 0.8 SOL (fee
+// The simple rule by hand: buy 100 tokens for 1 SOL (fee 0.01), sold for 0.8 SOL (fee
 // 0.01): -0.22. The rule sells at 0.012 SOL a token 2 hours later: 1.2 -
 // 1 - 0.02 = +0.18, so the rule did 0.40 SOL better.
 func TestAgainstRule(t *testing.T) {

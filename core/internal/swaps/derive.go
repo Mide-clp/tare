@@ -1,9 +1,9 @@
-// Package swaps turns one transaction into what the wallet did in it (F2
-// Swap reader): the swaps it made, priced in their quote, its fees and
+// Package swaps turns one transaction into what the wallet did in it: the
+// swaps it made, priced in their quote, its fees and
 // tips, its other balance changes, and the facts the pool matcher needs.
 //
-// The balance changes come from the carried ledger decoder; the venue and
-// router from the carried program table. Nothing here calls out.
+// The balance changes come from the ledger decoder; the venue and
+// router from the program table. Nothing here calls out.
 package swaps
 
 import (
@@ -68,7 +68,7 @@ const (
 	KindOther       Kind = "other"
 )
 
-// Entry is one row of the wallet's ledger (H1 Your wallet).
+// Entry is one row of the wallet's ledger.
 type Entry struct {
 	Kind         Kind
 	Mint         string // "" for SOL
@@ -128,7 +128,7 @@ type Facts struct {
 	SOLDelta    int64 // the wallet's lamport change, fees included
 	SOLAfter    int64 // the wallet's lamports after the transaction; -1 when unknown
 	// Payments are the SOL the wallet sent, inside a trade, to accounts
-	// outside the trade (trading-app fees and tips to sending services, F18).
+	// outside the trade (trading-app fees and tips to sending services).
 	// They are out of the swap's quote and in its FrontEndFee.
 	Payments []Payment
 }
@@ -360,7 +360,7 @@ const systemTransfer = 2
 // the price, and are not looked at. Token accounts (wrapped SOL), the wallet
 // itself and labelled accounts (Jito's tip accounts) are skipped, and so is
 // an account that kept nothing (a temporary wrapped SOL account closed in
-// the same transaction). [Heuristic, checked on the preview's wallets, 4 Dec]
+// the same transaction). [Heuristic, checked on real wallets]
 func paidOut(tx *decode.Tx, wi int, labels ledger.Labels) map[string]int64 {
 	if wi != 0 || tx.Failed {
 		return nil

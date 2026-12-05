@@ -1,11 +1,8 @@
 package benchmark
 
-// Three helpers copied from the harness's
-// meme/core/internal/retro/reconcile/reconcile.go (ErrorBps :442, Median
-// :469, MADBps :485) at commit 6053522e. ErrorBps is renamed BetterBps: it
-// is positive when the booked price was better than the reference. The
-// engine reports cost (positive when worse) and negates it in one place,
-// CostBps. See docs/COPIED.md.
+// Three helpers: BetterBps, Median and MADBps. BetterBps is positive when
+// the booked price was better than the reference. The engine reports cost
+// (positive when worse) and negates it in one place, CostBps.
 
 import (
 	"math"

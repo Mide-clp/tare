@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Money is the Profit and loss page's figures (H8), from the same closed
+// Money is the Profit and loss page's figures, from the same closed
 // trades as the review: the result, how steady it is, and the deepest fall
 // of the running total.
 type Money struct {

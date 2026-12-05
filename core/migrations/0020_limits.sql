@@ -1,4 +1,4 @@
--- Your limits (H6): a person's own four limits for a wallet report. Plan a
+-- Your limits: a person's own four limits for a wallet report. Plan a
 -- trade weighs each size against them and Your limits lists the trades that
 -- went over. Tare never blocks anything with them. Limits are versioned as
 -- exit plans are: saving sets replaced_at on the version in force and adds

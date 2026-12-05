@@ -79,7 +79,7 @@ func TestShareCardAndLink(t *testing.T) {
 		t.Fatalf("unknown report: %d", c)
 	}
 
-	// C5: a visitor makes a link; it ends in 30 days and cannot be taken back
+	// A visitor makes a link; it ends in 30 days and cannot be taken back
 	var link madeLink
 	if c := v.do("POST", base+"/share", map[string]any{}, &link); c != 201 {
 		t.Fatalf("visitor share: %d", c)
@@ -113,7 +113,7 @@ func TestShareCardAndLink(t *testing.T) {
 	if code, b, _ := other.raw("GET", "/api/wallets/"+link.Code+"/costs", nil); code != 200 || strings.Contains(string(b), wl.Token) {
 		t.Fatalf("costs by share code: %d, token leaked %v", code, strings.Contains(string(b), wl.Token))
 	}
-	// D2: a link made without the address hides it from the report it opens
+	// A link made without the address hides it from the report it opens
 	if code, b, _ := other.raw("GET", "/api/wallets/"+link.Code, nil); code != 200 || strings.Contains(string(b), e.world.Wallet) || !strings.Contains(string(b), `"address_hidden":true`) {
 		t.Fatalf("report by a link without the address: %d %s", code, b)
 	}

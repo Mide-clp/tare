@@ -1,4 +1,4 @@
--- Unexpected moves (H10): the moves someone who follows a report marked as
+-- Unexpected moves: the moves someone who follows a report marked as
 -- known. One row per report and transaction; a marked move stays listed but
 -- no longer counts as open. The moves themselves are worked out from txs.raw
 -- on each read, so nothing else is stored.

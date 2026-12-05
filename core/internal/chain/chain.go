@@ -1,4 +1,4 @@
-// Package chain reads a wallet from a Solana node (F2 Swap reader): its
+// Package chain reads a wallet from a Solana node: its
 // signatures, newest first, 1,000 a page, and each transaction as the node
 // returned it. Reads only; it never holds or asks for a key.
 //

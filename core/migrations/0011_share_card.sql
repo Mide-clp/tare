@@ -1,4 +1,4 @@
--- Share links for the share card (F19). A visitor may make one for a report
+-- Share links for the share card. A visitor may make one for a report
 -- they follow: it is kept against the visitor's hash,
 -- cannot be taken back, and ends after 30 days like every new link. The
 -- owner chooses whether the card shows the wallet's short address.

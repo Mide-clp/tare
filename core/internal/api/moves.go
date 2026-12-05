@@ -15,7 +15,7 @@ import (
 	"github.com/mide-clp/tare/internal/pipeline"
 )
 
-// Unexpected moves (H10): GET /api/wallets/{id}/moves lists the things in a
+// Unexpected moves: GET /api/wallets/{id}/moves lists the things in a
 // wallet's stored transactions that were not trades and may need a look;
 // POST /api/wallets/{id}/moves/{sig}/known marks one as known (or, with
 // {"known": false}, moves it back). Shown on the page only: Tare sends no

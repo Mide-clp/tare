@@ -7,7 +7,7 @@ import (
 	"github.com/mide-clp/tare/internal/pipeline"
 )
 
-// tokenView is H3 One token: GET /api/wallets/{id}/tokens/{mint}: what the
+// tokenView is One token: GET /api/wallets/{id}/tokens/{mint}: what the
 // report's trades of one token cost, the position Tare keeps for it, and how
 // far its market price moved between the first and the last of those trades.
 // The trades themselves are GET /api/wallets/{id}/swaps?mint=.

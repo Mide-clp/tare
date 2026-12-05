@@ -27,7 +27,7 @@ var tokenChecks tokencheck.Cache
 // works meanwhile.
 func checkRetryWords(time.Duration) string { return LimitWords }
 
-// tokenCheck is H5 Check a token: GET /api/token-check/{mint}. It runs the
+// tokenCheck is Check a token: GET /api/token-check/{mint}. It runs the
 // checks Tare can answer today from Solana and CoinGecko and says what
 // each found. Nothing about the person asking is kept.
 func (s *Server) tokenCheck(w http.ResponseWriter, r *http.Request) {

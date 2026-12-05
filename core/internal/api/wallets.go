@@ -330,12 +330,17 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		// A report pasted again an hour or more after its last read reads
-		// its new transactions first (user audit, 5 Dec: never yesterday's
-		// report for today's paste). Within the refresh limit, else as is.
+		// its new transactions first (never yesterday's report for today's
+		// paste). Within the refresh limit, else as is.
 		// A report whose last read failed is read again at once: an earlier
 		// failure never blocks the next attempt.
 		var stale bool
 		_ = s.DB.QueryRow(ctx, `select status = 'error' or (status = 'ready' and updated_at < now() - interval '1 hour') from wallets where id = $1`, id).Scan(&stale)
+		// With today's call ceiling used up a new read could not get prices and would turn a good report into an
+		// error, so the report opens as it is.
+		if stale && s.Ceiling != nil && s.Ceiling() {
+			stale = false
+		}
 		if stale && s.Accounts != nil {
 			if good, _, err := s.Accounts.Take(ctx, who.Owner(), RefreshLimits...); err == nil && good {
 				if err := s.Engine.Refresh(ctx, id); err != nil {

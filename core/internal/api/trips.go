@@ -31,7 +31,7 @@ func fillOf(x SwapRow) review.Fill {
 	return f
 }
 
-// reviewed is a wallet's review (T1, T2, T4, T5): the buys matched to their
+// reviewed is a wallet's review: the buys matched to their
 // sales over the dates read, their totals, the splits, where it went and
 // the simple rule. The trips API and the share card both read it.
 type reviewed struct {
@@ -46,8 +46,8 @@ type reviewed struct {
 // reviewOf works out a wallet's review over rg (widened back to the dates
 // the review read, unless narrow), with the hour split in loc.
 func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool, loc *time.Location) (reviewed, error) {
-	// The review reaches back past the report (up to 180 days
-	// 5 Dec): pairing a buy with its sale needs no price. A narrower period
+	// The review reaches back past the report (up to 180 days):
+	// pairing a buy with its sale needs no price. A narrower period
 	// asked for (day, week) is kept as asked.
 	if !narrow {
 		var rf *time.Time
@@ -59,7 +59,7 @@ func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool,
 	if err != nil {
 		return reviewed{}, err
 	}
-	// T5: each buy's price 2 hours later, where the pipeline found one
+	// The simple rule: each buy's price 2 hours later, where the pipeline found one
 	rule := map[int64]float64{}
 	if rr, err := s.DB.Query(ctx, `select r.swap_id, r.price_sol from rule_prices r join swaps s on s.id = r.swap_id
 		where s.wallet_id = $1 and r.status = 'ok'`, wl.ID); err == nil {
@@ -72,7 +72,7 @@ func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool,
 		}
 		rr.Close()
 	}
-	// T2 by token age: each token's first known pool
+	// By token age: each token's first known pool
 	born := map[string]time.Time{}
 	if br, err := s.mkt(wl).Query(ctx, `select tp.mint, min(p.created_at) from token_pools tp join pools p on p.address = tp.pool_address
 		where p.created_at is not null and tp.mint in (select distinct mint from swaps where wallet_id = $1) group by tp.mint
@@ -138,7 +138,7 @@ func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool,
 	return reviewed{rg: rg, trades: len(rows), b: b, cuts: cuts, rows: rows, born: born}, nil
 }
 
-// trips is GET /api/wallets/{id}/trips (T1 round trips): every token
+// trips is GET /api/wallets/{id}/trips (round trips): every token
 // bought from nothing and sold back to nothing in the dates read, as one
 // closed trade with its result after costs, hold time, size and the hour
 // it opened; tokens still held apart, valued at the latest price when
@@ -148,7 +148,7 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	if !good {
 		return
 	}
-	// T2 cuts. The hour cut is in the reader's time zone: tz is minutes
+	// The cuts. The hour cut is in the reader's time zone: tz is minutes
 	// east of UTC (UTC+1 is 60), as the browser knows it.
 	tz, _ := strconv.Atoi(r.URL.Query().Get("tz"))
 	if tz < -14*60 || tz > 14*60 {
@@ -162,7 +162,7 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rg, b, cuts := v.rg, v.b, v.cuts
-	// T6: each app's fee against Jupiter's published rate; the review still answers without it
+	// Each app's fee against Jupiter's published rate; the review still answers without it
 	// over What it cost's own dates and trades, so the two pages give the same counts
 	crg := rangeOf(r, wl)
 	var inCost []SwapRow

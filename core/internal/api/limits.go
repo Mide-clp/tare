@@ -11,7 +11,7 @@ import (
 	"github.com/mide-clp/tare/internal/limits"
 )
 
-// H6 Your limits. Four numbers a person sets for a wallet: the largest
+// Your limits. Four numbers a person sets for a wallet: the largest
 // trade, the largest share of a pool, the most lost in a day and the most
 // price impact. The page weighs the wallet's own trades over the report's
 // dates against them and lists the trades that went over; Plan a trade

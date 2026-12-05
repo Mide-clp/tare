@@ -62,7 +62,7 @@ func TestSyntheticWalletEndToEnd(t *testing.T) {
 		t.Logf("grade %s status %s reason %s: %d", g, st, r, n)
 	}
 	rows.Close()
-	// F5 check 1: impact + timing + fees = total for every priced swap
+	// impact + timing + fees = total for every priced swap
 	var bad int
 	_ = e.DB.QueryRow(ctx, `select count(*) from benchmarks b join swaps s on s.id = b.swap_id where s.wallet_id = $1 and b.grade <> 'none'
 		and abs(b.impact_bps + b.timing_bps + b.fees_bps - b.total_bps) > 1e-9`, id).Scan(&bad)
@@ -98,7 +98,7 @@ func TestSyntheticWalletEndToEnd(t *testing.T) {
 	if npos == 0 || marked == 0 {
 		t.Errorf("positions %d, marked %d", npos, marked)
 	}
-	// reading again fetches nothing new (F2 check 4)
+	// reading again fetches nothing new
 	if err := e.Refresh(ctx, id); err != nil {
 		t.Fatal(err)
 	}

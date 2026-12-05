@@ -1,4 +1,4 @@
-// Package accounts knows who is asking (F9 Accounts): a signed-in user
+// Package accounts knows who is asking: a signed-in user
 // (a Solana wallet that signed a one-time message), or an anonymous visitor
 // (a random cookie). Only hashes of cookie values are stored. It also
 // keeps the per-owner allowances that share the service's keys fairly.

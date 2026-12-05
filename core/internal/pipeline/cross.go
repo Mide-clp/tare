@@ -11,7 +11,7 @@ import (
 )
 
 // CrossCheck reads CoinGecko's own list of the wallet's trades over the
-// report's window and keeps it beside Tare's swaps (F13). It never fails the
+// report's window and keeps it beside Tare's swaps. It never fails the
 // report: a reply that does not come is noted on the wallet instead.
 func (e *Engine) CrossCheck(ctx context.Context, id int64) error {
 	ctx = callctx.WithWallet(ctx, id)
@@ -63,8 +63,8 @@ func (e *Engine) CrossCheck(ctx context.Context, id int64) error {
 // (100 tokens each, largest realised P&L first).
 const PnLPages = 10
 
-// PnLCheck reads CoinGecko's realised P&L for the tokens the report traded
-// (F17), paging until every one is found or PnLPages run out.
+// PnLCheck reads CoinGecko's realised P&L for the tokens the report traded,
+// paging until every one is found or PnLPages run out.
 func (e *Engine) PnLCheck(ctx context.Context, id int64) error {
 	ctx = callctx.WithWallet(ctx, id)
 	status := "done"

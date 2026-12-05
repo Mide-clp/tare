@@ -1,9 +1,7 @@
 // Package venues names the program a swap ran on.
 //
-// Copied from the harness's meme/core/internal/mywallets/programs.go at
-// commit 6053522e and changed: the NFT and staking rows and flags are
-// dropped, and the router rule that lived inside mywallets.Parse
-// (parse.go:296-316) is added as Route. See docs/COPIED.md.
+// The known programs, by id, and RouteOf: the router rule that names the
+// exchange behind an aggregator.
 package venues
 
 import (
@@ -27,7 +25,7 @@ const (
 	VenueUnlabelled Venue = ""
 )
 
-// JupiterV6 is the Jupiter aggregator program (the harness reads it from
+// JupiterV6 is the Jupiter aggregator program (as in
 // platform/go/wallet.JupiterV6).
 const JupiterV6 = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
 

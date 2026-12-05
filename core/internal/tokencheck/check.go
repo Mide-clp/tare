@@ -1,4 +1,4 @@
-// Package tokencheck is Check a token (H5): it reads what Tare can read
+// Package tokencheck is Check a token: it reads what Tare can read
 // about one token today and says, in plain words, what each check found.
 //
 // Every check here answers from data Tare really reads, with few calls:
@@ -746,7 +746,7 @@ func joinAnd(p []string) string {
 
 // poolName is the pool's name as CoinGecko gives it ("BONK / SOL"), unless
 // both sides read the same (a tokenized stock's pool can say "AMD / AMD"):
-// then the other side is named from its mint (copy deck bug 6).
+// then the other side is named from its mint.
 func poolName(p cg.Pool, mint string) string {
 	sides := strings.Split(p.Name, " / ")
 	if len(sides) != 2 || strings.TrimSpace(sides[0]) != strings.TrimSpace(sides[1]) {

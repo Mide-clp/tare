@@ -8,7 +8,7 @@ import (
 	"github.com/mide-clp/tare/internal/apps"
 )
 
-// T6: every rate shown names its page and the day it was read, and the
+// Every rate shown names its page and the day it was read, and the
 // app rows add up to the trades the review read, each priced at Jupiter's
 // published rate (never below its lowest, never above its highest).
 func TestAppCompareNamesItsRates(t *testing.T) {

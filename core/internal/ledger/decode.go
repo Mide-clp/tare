@@ -1,5 +1,4 @@
-// Package ledger is the MS ledger (the MS brief 5.1 and 5.2; workstream S2):
-// a venue agnostic reading of one wallet's balance changes per transaction,
+// Package ledger is the wallet ledger: a venue agnostic reading of one wallet's balance changes per transaction,
 // the tape copy, the history reads, and the positions built from the
 // ledger with FIFO lots and marked at exitable value.
 //
@@ -50,8 +49,7 @@ const LamportsPerSignature = 5000
 // transfer, not a trade.
 const TransferThreshold = 1000
 
-// SOLPrice gives SOL's USD price at a block time, from the desk's own
-// Jupiter Price v3 series (meme_market_mood.sol_usd). ok false leaves a
+// SOLPrice gives SOL's USD price at a block time. ok false leaves a
 // stable quoted row unpriced (quote_delta_lamports null), never priced at
 // today's SOL price.
 type SOLPrice func(at time.Time) (usd float64, ok bool)
@@ -81,7 +79,7 @@ type txView struct {
 }
 
 // view reads either encoding: json (message.accountKeys) or base64 (the
-// shape Helius history and the desk's getTransaction reads return).
+// shapes Helius history and getTransaction return).
 func view(raw json.RawMessage) (*txView, error) {
 	var top struct {
 		Result json.RawMessage `json:"result"`

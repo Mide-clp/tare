@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Operator's bug, 5 Dec: one failed attempt blocked every retry. A refusal
+// One failed attempt never blocks a retry. A refusal
 // at the daily ceiling and a read that fails on Tare's side each leave the
 // visitor's limit as it was, say what to do in one line, and the next paste
 // of the same address goes through and reads again.

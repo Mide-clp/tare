@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -24,5 +25,25 @@ func TestNewWalletWaitsForTheDailyCeiling(t *testing.T) {
 	}
 	if s, _ := body["retry_after_s"].(float64); s <= 0 || s > 86401 {
 		t.Fatalf("retry_after_s = %v", body["retry_after_s"])
+	}
+}
+
+// With the ceiling used up, a report already read still opens when pasted again, as it is: no new read that
+// could not get prices.
+func TestKnownWalletOpensAsItIsAtTheCeiling(t *testing.T) {
+	e := setup(t)
+	p := e.person(t)
+	wl := p.add(e.world.Wallet)
+	ctx := context.Background()
+	if _, err := e.api.DB.Exec(ctx, `update wallets set updated_at = now() - interval '2 hours' where token = $1`, wl.Token); err != nil {
+		t.Fatal(err)
+	}
+	e.api.Ceiling = func() bool { return true }
+	if c := p.do("POST", "/api/wallets", map[string]string{"address": e.world.Wallet}, nil); c != 200 && c != 201 {
+		t.Fatalf("paste again at the ceiling: %d", c)
+	}
+	var status string
+	if err := e.api.DB.QueryRow(ctx, `select status from wallets where token = $1`, wl.Token).Scan(&status); err != nil || status != "ready" {
+		t.Fatalf("status %s %v", status, err)
 	}
 }

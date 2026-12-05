@@ -1,11 +1,8 @@
-// Package basis is the cost basis behind every profit figure (H14 Cost
-// basis): an append-only log of buys and sells, replayed at average cost.
+// Package basis is the cost basis behind every profit figure: an
+// append-only log of buys and sells, replayed at average cost.
 //
-// LogRow, Account and ReplayCosts are carried from the harness's
-// core/internal/portfolio/ledger.go (:30, :45, :57) at commit 6053522e,
-// without its events write path. The position states (open, closed,
-// inherited, free, complex) are those of meme/core/internal/mywallets
-// (book.go, Rebuild :72). See docs/COPIED.md.
+// LogRow, Account and ReplayCosts keep the log and replay it. A position
+// is open, closed, inherited, free or complex.
 package basis
 
 import (

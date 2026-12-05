@@ -22,7 +22,7 @@ var Rates = map[string]Rate{
 		Note: "The page lists a net fee of 0.95% down to 0.75% with SOL cashback that brings each tier to 1%. Tare takes 1% before cashback; the page shows no date."},
 }
 
-// Route is the cheaper route T6 compares with: Jupiter's own swap, at the
+// Route is the cheaper route each app is compared with: Jupiter's own swap, at the
 // rates its fee page publishes.
 type Route struct {
 	Name     string  `json:"name"`

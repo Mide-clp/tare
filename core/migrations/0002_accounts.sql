@@ -96,7 +96,7 @@ create table sig_queue (
 -- The demo report is served from a replay set in any mode.
 alter table wallets add column source text not null default 'live' check (source in ('live', 'replay'));
 
--- Recordings of the demo replay set (F7), made by the app on its own.
+-- Recordings of the demo replay set, made by the app on its own.
 create table recordings (
     id          bigserial primary key,
     started_at  timestamptz not null default now(),

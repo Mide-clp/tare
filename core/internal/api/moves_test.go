@@ -11,7 +11,7 @@ import (
 	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
-// H10 checks (docs/FEATURES.md): an approval in the range is listed as
+// Unexpected moves: an approval in the range is listed as
 // "Open permission" with its token; unasked-for tokens never need action; marking a
 // move as known takes it out of the open count. Made-up test keys only.
 

@@ -7,7 +7,7 @@ import (
 	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
-// H14 check 2: a position whose average cost is diluted (a buy not priced,
+// A position whose average cost is diluted (a buy not priced,
 // or units that arrived by transfer) claims no cost and no profit.
 func TestNoProfitClaimOnAnIncompleteBasis(t *testing.T) {
 	e, w := newSynthetic(t)

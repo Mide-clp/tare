@@ -1,4 +1,4 @@
--- Live only (operator, 5 Dec): Tare reads real wallets with live data and
+-- Live only: Tare reads real wallets with live data and
 -- nothing else. Every stored sample goes: the sample wallet and everything
 -- under it, the sample's own copies of the market data, the log of
 -- recordings, and the columns that told a sample from a live report.

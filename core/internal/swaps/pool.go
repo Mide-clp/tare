@@ -1,8 +1,8 @@
 package swaps
 
-// Pool match (F3 Pool match): the pool a swap traded in is the one of the
+// Pool match: the pool a swap traded in is the one of the
 // token's CoinGecko pools whose address is among the accounts the
-// transaction touched. [VERIFY: spike S4, that this holds on every venue]
+// transaction touched. [VERIFY: that this holds on every venue]
 
 // PoolRef is one of the token's pools as CoinGecko lists them.
 type PoolRef struct {

@@ -1,8 +1,7 @@
-// Package limits is H6 Your limits: four numbers a person sets for a wallet
+// Package limits is Your limits: four numbers a person sets for a wallet
 // (the largest trade, the largest share of a pool, the most lost in a day
 // and the most price impact), the wallet's own trades weighed against them,
-// and the trades that went over. Carried from the harness's rails, cut from
-// its 21 limits to these 4. Nothing here blocks a trade or an estimate: a
+// and the trades that went over. Nothing here blocks a trade or an estimate: a
 // limit only warns.
 package limits
 
@@ -32,7 +31,7 @@ const (
 // Keys is the four limits in order.
 var Keys = []string{LargestTrade, PoolShare, DailyLoss, PriceImpact}
 
-// Names are the limits as the screens name them (cost terms deck, 5 Dec).
+// Names are the limits as the screens name them.
 var Names = map[string]string{
 	LargestTrade: "Largest trade",
 	PoolShare:    "Share of a pool",

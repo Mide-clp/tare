@@ -423,7 +423,7 @@ func (c *Client) KeyUsage(ctx context.Context) (Usage, error) {
 		Remaining: k.CurrentRemainingMonthlyCalls, RatePerMin: k.RateLimitRequestPerMinute}, nil
 }
 
-// WalletTrade is one row of CoinGecko's wallet trades (F13). Confirmed on a
+// WalletTrade is one row of CoinGecko's wallet trades. Confirmed on a
 // Solana trader wallet on 3 Dec 2026: same attributes as pool trades plus
 // pool_address; from/to bound the window; meta.next_cursor pages.
 type WalletTrade struct {
@@ -477,7 +477,7 @@ func (c *Client) WalletTrades(ctx context.Context, wallet string, from, to time.
 	return ts, nil
 }
 
-// PnLToken is one token of CoinGecko's wallet P&L (F17). Confirmed on
+// PnLToken is one token of CoinGecko's wallet P&L. Confirmed on
 // Solana on 3 Dec 2026: GET /onchain/wallets/{address}/pnl?networks=solana
 // covers the wallet's whole history (no period), 100 tokens a page (page=N),
 // largest realised P&L first.

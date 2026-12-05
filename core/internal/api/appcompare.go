@@ -25,7 +25,7 @@ type AppUse struct {
 	NewTrades int        `json:"new_trades"`
 }
 
-// AppCompare is the T6 answer: one row per app, and the route compared with.
+// AppCompare compares each trading app's fee with Jupiter's rate: one row per app, and the route compared with.
 type AppCompare struct {
 	Apps  []AppUse   `json:"apps"`
 	Range Range      `json:"range"` // What it cost's dates: the trades counted here are its trades
@@ -35,7 +35,7 @@ type AppCompare struct {
 	Unchecked int `json:"unchecked"`
 }
 
-// appCompare works T6 out over the review's swaps. A swap's app fee is what
+// appCompare works the comparison out over the review's swaps. A swap's app fee is what
 // it paid to accounts whose payments rise with the trade's size (the same
 // test as the cost report's Fees and tips); tips and network fees are left
 // out, since every route pays them. Token age decides Jupiter's rate per

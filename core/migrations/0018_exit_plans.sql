@@ -1,4 +1,4 @@
--- Exit plans (H7 Plan your exits): a person's own steps for selling a token
+-- Exit plans (Plan your exits): a person's own steps for selling a token
 -- they bought, kept per wallet report and token. Tare never sells; it only
 -- matches the wallet's sells to the steps. Plans are versioned: saving a new
 -- plan sets replaced_at on the one in force and adds the next version, so

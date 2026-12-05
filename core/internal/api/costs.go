@@ -35,7 +35,7 @@ type SwapRow struct {
 	Slot      int64     `json:"slot"`
 	Mint      string    `json:"mint"`
 	Symbol    *string   `json:"symbol"`
-	// App is the trading app this trade paid a fee to (T3), nil for direct
+	// App is the trading app this trade paid a fee to, nil for direct
 	// or unknown: no fee to an app Tare knows.
 	App           *string    `json:"app"`
 	Side          string     `json:"side"`
@@ -248,7 +248,7 @@ type costTotals struct {
 	FeesBps               *float64 `json:"fees_bps"`
 	ImpactTimingJoinedSOL float64  `json:"impact_timing_joined_sol"`
 	ImpactTimingJoinedBps *float64 `json:"impact_timing_joined_bps"`
-	// F18 The full cost: the fee lines, exact from the chain for every
+	// The full cost: the fee lines, exact from the chain for every
 	// trade read. FeesSOL is their sum; CostSOL adds the price parts and
 	// failed transactions. CostBps is CostSOL over VolumeSOL.
 	NetworkSOL float64 `json:"network_sol"`
@@ -346,7 +346,7 @@ func (x SwapRow) priced() bool {
 	return x.Status == "priced" && x.CostUSD != nil && x.SolUSD != nil && *x.SolUSD > 0 && x.notionalUSD != nil
 }
 
-// totals adds up the swaps (F18 The full cost). The price parts (size,
+// totals adds up the swaps (the full cost). The price parts (size,
 // waiting, or the two joined) come from the priced swaps; the fees come
 // from the chain for every swap read, priced or not: the network and
 // priority fee, tips, and SOL paid to accounts outside the trade. The cost
@@ -656,7 +656,7 @@ const solMint = swaps.WSOL
 func routeWords(l string) string {
 	router, venue, ok := strings.Cut(l, " → ")
 	if !ok {
-		// "Orca · through Jupiter": the exchange, then the app (review 5, E4)
+		// "Orca · through Jupiter": the exchange, then the app
 		return strings.Replace(exchangeWords(l), ", through ", " · through ", 1)
 	}
 	if router == venues.AnotherApp || router == "" {

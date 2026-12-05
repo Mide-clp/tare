@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// T1: every trade lands in exactly one place (a closed trade, a token still
+// Every trade lands in exactly one place (a closed trade, a token still
 // held, or a token left out), and a token sold in full in one go has the
 // same result on Your wallet and as a closed trade.
 func TestTripsAccountForEveryTrade(t *testing.T) {

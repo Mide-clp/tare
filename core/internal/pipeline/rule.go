@@ -11,7 +11,7 @@ import (
 	"github.com/mide-clp/tare/internal/swaps"
 )
 
-// RuleHold is the simple rule's one fixed exit (T5): sell everything 2
+// RuleHold is the simple rule's one fixed exit: sell everything 2
 // hours after the buy.
 const RuleHold = 2 * time.Hour
 

@@ -7,7 +7,7 @@ import (
 	"math/big"
 )
 
-// Account layouts the desk reads by RPC (M2 brief 6.6): the curve account, the
+// Account layouts read by RPC: the curve account, the
 // PumpSwap pool and the curve's Global account. Fields are read in the IDL's
 // order; an older, shorter account reads its missing trailing fields as zero.
 
@@ -31,8 +31,8 @@ var poolSpec = eventSpec{PumpSwap, "Pool", 9, []field{
 	{"protocol_fees", tU64}, {"creator_fees", tU64},
 }}
 
-// globalPrefixSpec is the head of the Global account: the fields the desk
-// needs for curve progress. The rest of the account is not read.
+// globalPrefixSpec is the head of the Global account: the fields needed
+// for curve progress. The rest of the account is not read.
 var globalPrefixSpec = eventSpec{Curve, "Global", 8, []field{
 	{"initialized", tBool}, {"authority", tPubkey}, {"fee_recipient", tPubkey},
 	{"initial_virtual_token_reserves", tU64}, {"initial_virtual_sol_reserves", tU64},

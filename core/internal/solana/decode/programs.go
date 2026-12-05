@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 )
 
-// Program names the two pump.fun programs the desk decodes (M2 brief 3.2:
-// the curve and PumpSwap only).
+// Program names the two pump.fun programs the decoder reads (the
+// curve and PumpSwap only).
 type Program string
 
 const (
@@ -14,14 +14,14 @@ const (
 	PumpSwap Program = "pumpswap"
 )
 
-// Program ids (M2 brief, conventions).
+// Program ids.
 const (
 	CurveProgramID    = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
 	PumpSwapProgramID = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
 )
 
 // SOL as a quote mint: the default pubkey (an older event or curve with no
-// quote mint) or wrapped SOL (M2 brief 7.5 rule 4).
+// quote mint) or wrapped SOL.
 const (
 	DefaultPubkey = "11111111111111111111111111111111"
 	WSOLMint      = "So11111111111111111111111111111111111111112"
@@ -36,7 +36,7 @@ func IsSOLQuote(mint string) bool {
 // anchorEventTag is the first 8 bytes of every Anchor self CPI event
 // instruction: Anchor's EVENT_IX_TAG, the u64 0x1d9acb512ea545e4 (the first
 // 8 bytes of sha256("anchor:event")), written little endian as the bytes
-// e4 45 a5 2e 51 cb 9a 1d (M2 brief 7.2).
+// e4 45 a5 2e 51 cb 9a 1d.
 var anchorEventTag = mustHex("e445a52e51cb9a1d")
 
 // Instruction is one IDL instruction: its name, discriminator, the account

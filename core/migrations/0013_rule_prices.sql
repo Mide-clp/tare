@@ -1,4 +1,4 @@
--- T5 against a simple rule: for each buy, the token's price 2 hours later
+-- Against a simple rule: for each buy, the token's price 2 hours later
 -- (the rule sells every buy then), in SOL, from the pool's minute candles.
 -- status: ok, or no_price when the pool had no trade within 30 minutes
 -- before that moment.

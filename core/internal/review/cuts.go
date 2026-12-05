@@ -9,7 +9,7 @@ import (
 )
 
 // MinTrades is the fewest closed trades a cell needs before Tare reads
-// anything into it; below it the cell says "too few to judge" (plan T2).
+// anything into it; below it the cell says "too few to judge".
 const MinTrades = 10
 
 // Cell is one row of a cut: the closed trades in one bucket.
@@ -107,7 +107,7 @@ func ByHold(trips []Trip) Cut {
 // app Tare knows: straight to the pool, or an app Tare does not recognise.
 const DirectOrUnknown = "Direct or unknown"
 
-// ByApp cuts by the trading app each buy went through (T3), most buys
+// ByApp cuts by the trading app each buy went through, most buys
 // first, with direct or unknown last.
 func ByApp(trips []Trip) Cut {
 	n := map[string]int{}
@@ -136,7 +136,7 @@ func ByApp(trips []Trip) Cut {
 }
 
 // ByAge cuts by how old the token was when it was bought, from its first
-// known pool (T2 by token age), with a row for buys of a token whose pools
+// known pool, with a row for buys of a token whose pools
 // Tare does not hold.
 func ByAge(trips []Trip) Cut {
 	a := func(lo, hi time.Duration) func(Trip) bool {
@@ -237,7 +237,7 @@ func solWords(v float64) string {
 	return s
 }
 
-// Finding is one line of "where it went" (T4): a group of buys that made or
+// Finding is one line of "where it went": a group of buys that made or
 // lost the most SOL, as a plain sentence with its counts.
 type Finding struct {
 	Cut       string  `json:"cut"`
@@ -355,7 +355,7 @@ func solFig(v float64) string {
 	return "under 0.001"
 }
 
-// Rule is the comparison with the simple rule (T5) on the closed trades
+// Rule is the comparison with the simple rule on the closed trades
 // whose buys all have a price 2 hours later.
 type Rule struct {
 	Trades    int     `json:"trades"`     // closed trades compared

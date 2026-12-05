@@ -20,7 +20,7 @@ type Tx struct {
 	Outer     []Ix
 	Inner     map[int][]Ix // by outer instruction index
 	// Meta keeps the balance fields for cross checks; the decoder itself does
-	// not infer anything from balances (M2 brief 7.5 rule 3).
+	// not infer anything from balances.
 	Meta TxMeta
 }
 
@@ -84,7 +84,7 @@ var (
 // ParseNotification reads one message as received: a Helius
 // transactionNotification, a getTransaction JSON-RPC reply, or a bare
 // getTransaction result. All three carry the transaction as base64 and the
-// inner instruction data as base58 (M2 brief 7.2).
+// inner instruction data as base58.
 func ParseNotification(raw []byte) (*Tx, error) {
 	var top struct {
 		Method string `json:"method"`

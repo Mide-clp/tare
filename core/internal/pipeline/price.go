@@ -174,7 +174,7 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 		return e.leaveOut(ctx, walletID, p, "too_small", sizeUSD, solUSD, "Too small to measure: under 0.01 SOL, the token's smallest unit and the pool's rounding outweigh the price.")
 	}
 
-	// F3 Pool match
+	// Pool match
 	refs, err := e.TokenPools(ctx, p.Mint)
 	if err != nil && !errors.Is(err, cg.ErrNotFound) {
 		return err
@@ -190,9 +190,9 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 	pool := m.Pool.Address
 	multi := p.Multi || m.Multi
 
-	// F1: the pool's trades around the swap. A busy pool trades thousands
+	// The pool's trades around the swap. A busy pool trades thousands
 	// of times an hour, and its whole hours cost CoinGecko 20 or more pages a
-	// trade (the preview, 3 Dec 2026: 8 s a trade). So the 3 minutes
+	// trade (about 8 s a trade). So the 3 minutes
 	// around the swap come first; when they hold enough trades to be very
 	// sure, the hours are not read.
 	from, to := p.At.Add(-lookBack), p.At.Add(lookAhead)
@@ -243,7 +243,7 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 		QuoteUSD: quoteUSD, MultiPool: multi}
 	res := benchmark.Price(sw, bts, candle, benchmark.DefaultParams)
 
-	// F10 Other pools
+	// Other pools
 	var others []otherPool
 	if res.Grade != benchmark.GradeNone && res.ArrivalPx > 0 {
 		others = e.otherPools(ctx, p, refs, pool, res, sw)
@@ -274,8 +274,7 @@ func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.Poo
 		}
 		tried++
 		// one minute is needed, so reads take that minute, not the hour
-		// (other pools cost most of a light wallet's CoinGecko calls on the
-		// preview, 4 Dec 2026)
+		// (other pools cost most of a light wallet's CoinGecko calls)
 		if err := e.ensureTrades(ctx, r.Address, minute, minute.Add(time.Minute), time.Minute); err != nil {
 			continue
 		}

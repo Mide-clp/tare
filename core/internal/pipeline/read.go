@@ -384,7 +384,7 @@ func (e *Engine) storeTx(ctx context.Context, id int64, addr string, s chain.Sig
 	return tx.Commit(ctx)
 }
 
-// insertPayments stores the transaction's outside payments (F18).
+// insertPayments stores the transaction's outside payments.
 func insertPayments(ctx context.Context, tx pgx.Tx, h store.Hasher, id int64, f *swaps.Facts) error {
 	for _, p := range f.Payments {
 		var app *string

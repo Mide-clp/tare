@@ -6,14 +6,14 @@ import (
 	"math/big"
 )
 
-// The fee side of the pump programs (M4 brief 4.2; M4 W1). This file adds,
-// beside the M2 account readers in accounts.go:
+// The fee side of the pump programs. This file adds, beside the account
+// readers in accounts.go:
 //
 //   - FeeConfig, the fee program's config account: the market cap tiers the
 //     curve and PumpSwap charge by (pump_fees.json at the pinned commit);
 //   - CurveAccount and PoolAccount, every field of the curve and pool accounts
-//     (the M2 views keep only what the series needs; the fill engine needs the
-//     creator fee, cashback, fee bucket and post completion fields too);
+//     (the views in accounts.go keep only part; these add the creator fee,
+//     cashback, fee bucket and post completion fields);
 //   - GlobalAccount, every field of the curve's Global (the fee fallback,
 //     creator_fee_configurable, the migration fee);
 //   - AMMGlobalConfig, PumpSwap's GlobalConfig (its fee fallback).

@@ -1,15 +1,11 @@
-// Package moves finds a wallet's unexpected moves (H10): things in its
+// Package moves finds a wallet's unexpected moves: things in its
 // stored transactions that were not trades and may need a look. Four kinds:
 // an approval (another address may now spend one of its tokens), SOL or
 // tokens sent to an address the wallet never used before, a call to a
 // program not on the known list, and tokens it did not ask for.
 //
-// Ported from the harness's meme/core/internal/acctwatch (classify.go: the
-// instruction walk, the approval and authority tags, the "signed by the
-// wallet" split and the alert kinds). The harness compared the wallet with
-// the desk's own orders and a pinned sweep address; Tare has neither, so
-// "sent to an address the wallet never used" replaces "not the sweep
-// address", and "no order behind it" is dropped (docs/FEATURES.md, H10).
+// Classify walks the instructions, tags approvals and authority changes,
+// and splits what the wallet signed from what it did not.
 //
 // It reads stored transactions only (txs.raw): no node and no market data.
 package moves

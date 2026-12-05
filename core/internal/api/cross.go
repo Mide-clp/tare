@@ -20,7 +20,7 @@ var crossWords = map[string]string{
 	"":            "Compared once the report is finished.",
 }
 
-// crossCheck is F13: GET /api/wallets/{id}/cross-check compares Tare's
+// crossCheck is the CoinGecko cross-check: GET /api/wallets/{id}/cross-check compares Tare's
 // swaps with CoinGecko's own list of the wallet's trades, by transaction.
 func (s *Server) crossCheck(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

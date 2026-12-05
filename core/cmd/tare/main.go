@@ -191,7 +191,7 @@ func serve(ctx context.Context) error {
 			}
 		}
 	})
-	// T3: name the trading app on payments stored before its account was listed
+	// Name the trading app on payments stored before its account was listed
 	if err := e.LabelApps(ctx); err != nil {
 		log.Printf("trading apps: %v", err)
 	}

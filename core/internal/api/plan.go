@@ -100,7 +100,7 @@ func (s *Server) tokenName(ctx context.Context, mint string) string {
 // MaxPlanSOL is the largest size the planner takes.
 const MaxPlanSOL = 100000
 
-// planEstimate is F11 Size planner: POST /api/plan/estimate
+// planEstimate is the size planner: POST /api/plan/estimate
 // {"mint": "...", "side": "buy"|"sell", "size_sol": 5}. Nothing is sent.
 func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -176,7 +176,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	if v := s.poolVenue(ctx, d.Pool); v != "" {
 		out["venue"] = v
 	}
-	// H6: the pool's money in SOL, so Plan a trade can weigh a size's share
+	// The pool's money in SOL, so Plan a trade can weigh a size's share
 	// of the pool against Your limits (stored figures only, no call)
 	if v := s.poolReserveSOL(ctx, d.Pool); v > 0 {
 		out["pool_reserve_sol"] = v

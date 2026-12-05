@@ -1,4 +1,4 @@
-// Package planner is F11 Size planner: from a pool's recent trades it fits
+// Package planner is the size planner: from a pool's recent trades it fits
 // how the cost of a trade grew with its size, and estimates the cost of a
 // size before it is sent. Nothing here sends anything.
 //

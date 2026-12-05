@@ -5,8 +5,7 @@ package decode
 // TestTablesMatchIDL: every instruction with its discriminator, account count
 // and the positions of the accounts the decoder reads (mint, base_mint,
 // quote_mint, bonding_curve, pool), and every event name. An instruction or
-// event under either program that is not listed here is refused (M2 brief 7.5
-// rule 3).
+// event under either program that is not listed here is refused.
 
 var curveInstructions = []Instruction{
 	{"add_quote_control_mint", "020e3d8aaa8e0e5f", 6, nil},

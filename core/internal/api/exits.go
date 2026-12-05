@@ -11,7 +11,7 @@ import (
 	"github.com/mide-clp/tare/internal/exits"
 )
 
-// H7 Plan your exits. A plan is the wallet's own steps for selling a token;
+// Plan your exits. A plan is the wallet's own steps for selling a token;
 // each sell of the token is matched to a step. Every price here is the
 // wallet's own (SOL over tokens of its trades), so this page makes no
 // CoinGecko call.

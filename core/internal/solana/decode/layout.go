@@ -25,7 +25,7 @@ type field struct{ Name, Type string }
 // eventSpec is the layout of one event the decoder reads. Required is the
 // count of leading fields that must be present (strict on the head); the rest
 // are read while bytes remain and default to zero when absent (tolerant on the
-// tail; M2 brief 7.5 rule 2). TestTablesMatchIDL walks every field of every
+// tail). TestTablesMatchIDL walks every field of every
 // spec against the pinned IDL.
 type eventSpec struct {
 	Program  Program
@@ -43,7 +43,7 @@ var tradeEventSpec = eventSpec{Curve, "TradeEvent", 22, []field{
 	{"creator", tPubkey}, {"creator_fee_basis_points", tU64}, {"creator_fee", tU64},
 	{"track_volume", tBool}, {"total_unclaimed_tokens", tU64}, {"total_claimed_tokens", tU64},
 	{"current_sol_volume", tU64}, {"last_update_timestamp", tI64}, {"ix_name", tString},
-	// variable from here (M2 brief 7.4)
+	// variable from here
 	{"mayhem_mode", tBool}, {"cashback_fee_basis_points", tU64}, {"cashback", tU64},
 	{"buyback_fee_basis_points", tU64}, {"buyback_fee", tU64}, {"shareholders", tShareholder},
 	{"quote_mint", tPubkey}, {"quote_amount", tU64}, {"virtual_quote_reserves", tU64},

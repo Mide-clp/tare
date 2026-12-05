@@ -176,7 +176,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 
 	var lam struct{ Base, Prio, Tip, FE int64 }
 	_ = s.DB.QueryRow(ctx, `select fee_base, fee_priority, tip, front_end_fee from swaps where id = $1`, x.ID).Scan(&lam.Base, &lam.Prio, &lam.Tip, &lam.FE)
-	// Fees and tips, line by line, each with where it was read (F18)
+	// Fees and tips, line by line, each with where it was read
 	bot, outTips, err := s.tradeFees(ctx, wl.ID, x.Signature)
 	if err != nil {
 		bot = lam.FE

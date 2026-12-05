@@ -10,7 +10,7 @@ import (
 
 // The hour still running is read up to now, not to its end: CoinGecko
 // refuses a range that ends in the future, and one refusal used to stop a
-// whole wallet's pricing (preview, 3 Dec 2026).
+// whole wallet's pricing.
 func TestEnsureTradesStopsAtNow(t *testing.T) {
 	e, w := newSynthetic(t)
 	ctx := context.Background()

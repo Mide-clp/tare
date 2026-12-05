@@ -1,4 +1,4 @@
--- F13 CoinGecko cross-check: CoinGecko's own list of a report's trades,
+-- CoinGecko cross-check: CoinGecko's own list of a report's trades,
 -- read once each time the report finishes, and how that went.
 create table cg_wallet_trades (
     wallet_id  bigint not null references wallets(id) on delete cascade,

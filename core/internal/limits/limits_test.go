@@ -9,7 +9,7 @@ func f(v float64) *float64 { return &v }
 
 var t0 = time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)
 
-// H6 check 1: a size over the largest trade reads over, with both figures.
+// A size over the largest trade reads over, with both figures.
 func TestSizeOverLargestTradeReadsOver(t *testing.T) {
 	s := Example()
 	cs := CheckSize(s, 12, f(1.5), f(3.5))
@@ -28,7 +28,7 @@ func TestSizeOverLargestTradeReadsOver(t *testing.T) {
 	}
 }
 
-// H6 check 3: every past trade over a limit is listed with the limits it
+// Every past trade over a limit is listed with the limits it
 // broke, newest first; a trade over two limits is listed twice.
 func TestTradesOverALimitListEachLimitBroken(t *testing.T) {
 	s := Set{MaxTradeSOL: 10, MaxPoolPct: 2, DailyLossSOL: 5, MaxImpactPct: 3}

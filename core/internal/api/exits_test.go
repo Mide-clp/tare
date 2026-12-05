@@ -39,7 +39,7 @@ type exitOne struct {
 
 func share(v float64) *float64 { return &v }
 
-// H7: a plan over 100% is refused with the sum; a saved plan replaces the
+// A plan over 100% is refused with the sum; a saved plan replaces the
 // one in force, which is kept with its dates; only the person who added the
 // wallet may write.
 func TestExitPlansVersionedAndGuarded(t *testing.T) {

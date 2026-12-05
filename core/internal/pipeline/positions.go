@@ -10,7 +10,7 @@ import (
 )
 
 // Rebuild replays the wallet's cost-basis log into positions and marks
-// what is still held at CoinGecko's price now (H1 Your wallet, H14 Cost basis).
+// what is still held at CoinGecko's price now.
 func (e *Engine) Rebuild(ctx context.Context, id int64) error {
 	rows, err := e.DB.Query(ctx, `select id, mint, side, qty_raw::text, decimals, usd, at from position_log where wallet_id = $1 order by at, id`, id)
 	if err != nil {
@@ -97,7 +97,7 @@ func (e *Engine) Rebuild(ctx context.Context, id int64) error {
 		}
 		// A complex position (a buy Tare could not price, booked at no cost) or
 		// a free one (some units arrived by transfer) has a diluted average
-		// cost: no cost and no profit figure is claimed for it (H14 check 2).
+		// cost: no cost and no profit figure is claimed for it.
 		var cost, realised *float64
 		if p.State != basis.Complex && p.State != basis.Free {
 			cost, realised = &p.CostUSD, &p.RealisedUSD

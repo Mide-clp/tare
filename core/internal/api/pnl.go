@@ -11,7 +11,7 @@ import (
 )
 
 // PnLGapPct is the gap, in percent of CoinGecko's figure, above which a
-// token is marked (F17 check 2). Gaps under PnLGapMinUSD are not marked.
+// token is marked. Gaps under PnLGapMinUSD are not marked.
 const (
 	PnLGapPct    = 5.0
 	PnLGapMinUSD = 1.0
@@ -107,7 +107,7 @@ var pnlWords = map[string]string{
 	"":            "Compared once the report is finished.",
 }
 
-// pnlCheck is F17: GET /api/wallets/{id}/pnl-check.
+// pnlCheck is the P&L cross-check: GET /api/wallets/{id}/pnl-check.
 func (s *Server) pnlCheck(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	wl, good := s.walletFor(w, r)

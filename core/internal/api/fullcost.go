@@ -18,7 +18,7 @@ import (
 // account is taken for a tip, when its amounts do not say (fewer than three
 // payments, or neither the amount nor the share is steady). Trading apps
 // charge about 0.5 to 1% a trade; tips to sending services are flat and
-// small (0.01 to 0.05% of the preview's trades, 4 Dec).
+// small (0.01 to 0.05% of a trade on real wallets).
 const FeeShareMin = 0.002
 
 type paidAcct struct {
@@ -129,7 +129,7 @@ func (s *Server) tradeFees(ctx context.Context, walletID int64, sig string) (bot
 
 // fullTotals is totals with the outside payments split into trading-app
 // fees and tips, failed transactions added (whole-wallet views only), and
-// the breakdown's lines with where the money went (F18).
+// the breakdown's lines with where the money went.
 func (s *Server) fullTotals(ctx context.Context, id int64, rows []SwapRow, from, to time.Time, withFailed bool) (costTotals, error) {
 	pays, accts, err := s.walletPayments(ctx, id)
 	if err != nil {
@@ -315,7 +315,7 @@ func pctWords(p float64) string {
 
 // failedTxs lists the wallet's failed transactions in the period: when, what
 // it tried (the exchange or app it went through), the fee it paid and why it
-// failed, in plain words (F18).
+// failed, in plain words.
 func (s *Server) failedTxs(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.walletFor(w, r)
 	if !good {

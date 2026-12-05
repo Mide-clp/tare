@@ -89,7 +89,7 @@ func TestGradeTable(t *testing.T) {
 			if r.GradeReason == "" {
 				t.Fatal("no reason given")
 			}
-			// F5: the parts add up to the total, in bps and in dollars
+			// the parts add up to the total, in bps and in dollars
 			if !near(r.ImpactBps+r.TimingBps+r.FeesBps, r.TotalBps) {
 				t.Fatalf("parts %v+%v+%v != total %v", r.ImpactBps, r.TimingBps, r.FeesBps, r.TotalBps)
 			}

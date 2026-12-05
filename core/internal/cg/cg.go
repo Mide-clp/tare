@@ -1,5 +1,4 @@
-// Package cg makes every CoinGecko call the app makes (F1 CoinGecko data
-// layer): onchain pool trades, candles, a token's pools, pools many at once,
+// Package cg makes every CoinGecko call the app makes: onchain pool trades, candles, a token's pools, pools many at once,
 // token prices now, and the key's usage.
 //
 // Live calls go through the platform HTTP client (rate limited per host,

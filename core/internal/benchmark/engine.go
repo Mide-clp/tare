@@ -1,10 +1,9 @@
-// Package benchmark is the market price engine (F4 Fair price) and the cost
-// split (F5 Cost split): one swap against its pool's CoinGecko trades.
+// Package benchmark is the market price engine (fair price) and the cost
+// split: one swap against its pool's CoinGecko trades.
 //
-// The method is carried from the harness's fill reconciliation (same token,
-// same side, a window around the trade, a size band of 0.25x to 4x, the
-// median and its spread); the code is new, because the harness's Compute
-// needed pool reserves and knew only pump.fun paths.
+// The method: trades of the same token, on the same side, in a window around
+// the trade and in a size band of 0.25x to 4x, give a median and its spread.
+// It needs no pool reserves and works for any pool.
 //
 // Everything here is pure: the same inputs give the same output, to the bit.
 package benchmark
@@ -50,7 +49,7 @@ func (s Swap) Price() float64 {
 type Trade struct {
 	ID        string
 	TxHash    string
-	Block     int64 // the slot (spike S3)
+	Block     int64 // the slot
 	At        time.Time
 	Side      Side    // buy or sell of the token
 	TokenAmt  float64 // whole units of the token
@@ -92,7 +91,7 @@ func (g Grade) Rank() int {
 	return 3
 }
 
-// Params are the method's thresholds (FEATURES.md F4 Fair price).
+// Params are the method's thresholds (fair price).
 type Params struct {
 	AGapS, BGapS     float64       // arrival trade at most this many seconds before
 	AWindow, BWindow time.Duration // comparables within this of the swap

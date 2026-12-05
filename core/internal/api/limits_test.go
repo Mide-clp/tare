@@ -38,7 +38,7 @@ type limitsResp struct {
 	Trades int `json:"trades"`
 }
 
-// H6 through the routes: a wallet starts on the example limits, unsaved;
+// Your limits through the routes: a wallet starts on the example limits, unsaved;
 // saving makes a new version and keeps the old one with its dates (check
 // 2); the trades over a limit are listed with the limit each broke, and a
 // largest trade over the limit reads over with both figures (checks 1 and

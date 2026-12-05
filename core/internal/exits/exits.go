@@ -1,11 +1,9 @@
-// Package exits is H7 Plan your exits: a person writes down where they plan
+// Package exits is Plan your exits: a person writes down where they plan
 // to sell a token, in up to 8 steps, and Tare later shows how each step went
 // against the wallet's own sells. Tare never sells for anyone.
 //
-// The plan model, its rules and Describe are ported (code only) from the
-// harness's exit ladders (crypto-research-harness meme/core/internal/model
-// ladder.go and meme/core/internal/ladder). The harness's watcher, which
-// fired sells, is not carried: Match is new. Every price here comes from the
+// The plan model, its rules and Describe say what a plan is; Match pairs
+// its steps with the wallet's sells, and nothing here sells. Every price here comes from the
 // wallet's own trades (SOL in or out over tokens), never from a market feed.
 package exits
 

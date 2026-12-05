@@ -134,7 +134,7 @@ func (s *Server) txsCSV(w http.ResponseWriter, r *http.Request) {
 	cw.Flush()
 }
 
-// --- summary (H1 Your wallet)
+// --- summary (Your wallet)
 
 func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.walletFor(w, r)
@@ -198,7 +198,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 		dc.swaps++
 		dc.cost += x.fullSOL()
 	}
-	// failed transactions' fees, on the day they were paid (F18)
+	// failed transactions' fees, on the day they were paid
 	if rows, err := s.DB.Query(ctx, `select date_trunc('day', block_time)::date::text, sum(fee_lamports)::float8 / 1e9 from txs
 		where wallet_id = $1 and failed and fee_payer and route is not null and block_time between $2 and $3 group by 1`, args...); err == nil {
 		for rows.Next() {
@@ -313,8 +313,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			// Only a token sold in full has a result, so the rows add up to the
-			// headline; one still held has lost or made nothing yet (copy deck
-			// bugs 1 and 2).
+			// headline; one still held has lost or made nothing yet.
 			var rowResult any
 			if state == "closed" || !inMoney {
 				rowResult = result

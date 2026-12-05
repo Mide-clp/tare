@@ -1,6 +1,6 @@
 // Package api serves the JSON the web reads (the private API contract): the
-// shell's status and sources, wallets, the wallet summary (H1), the costs
-// and swaps (H2, F5, F6) and the CSV exports. Every word it sends is plain;
+// shell's status and sources, wallets, the wallet summary, the costs
+// and swaps and the CSV exports. Every word it sends is plain;
 // third-party addresses never leave the database except as hashes.
 package api
 

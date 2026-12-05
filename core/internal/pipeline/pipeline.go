@@ -1,8 +1,7 @@
 // Package pipeline runs the work behind a wallet: read its transactions
-// from Solana (F2 Swap reader), match each swap to its pool (F3 Pool
-// match), fetch the pool's CoinGecko trades (F1 CoinGecko data layer), price
-// each swap (F4 Fair price, F5 Cost split), and keep the cost-basis log (H14
-// Cost basis).
+// from Solana, match each swap to its pool, fetch the pool's CoinGecko
+// trades, price each swap (fair price and cost split), and keep the
+// cost-basis log.
 package pipeline
 
 import (

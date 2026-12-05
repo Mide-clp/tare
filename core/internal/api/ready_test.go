@@ -22,7 +22,7 @@ func checkBy(cs []readyCheck, key string) readyCheck {
 	return readyCheck{}
 }
 
-// H11 check 1: every check says what it needs and what the wallet has, with
+// Every check says what it needs and what the wallet has, with
 // units, and names the page that helps.
 func TestReadyEachCheckSaysNeedsAndHas(t *testing.T) {
 	cs := readyChecks(goodFacts())
@@ -57,7 +57,7 @@ func TestReadyEachCheckSaysNeedsAndHas(t *testing.T) {
 	}
 }
 
-// H11 check 2: a check that cannot be worked out reads not yet with why,
+// A check that cannot be worked out reads not yet with why,
 // never in place.
 func TestReadyUnknownIsNeverMet(t *testing.T) {
 	f := goodFacts()
@@ -125,7 +125,7 @@ type readyResp struct {
 	You     bool         `json:"you"`
 }
 
-// H11 through the route: eight checks at the size asked, a size not
+// Ready for bigger trades through the route: eight checks at the size asked, a size not
 // offered refused, someone else reads it as this wallet; limits and plans saved
 // on the limits and exits pages move their checks.
 func TestReadyRoute(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 )
 
 // LabelApps names the trading app on stored payments to a known fee
-// account (T3). Accounts are kept hashed with this install's salt, so the
+// account. Accounts are kept hashed with this install's salt, so the
 // match is by hash. It is cheap and safe to run at every start: a name
 // added to the list reaches payments stored before it.
 func (e *Engine) LabelApps(ctx context.Context) error {
