@@ -43,6 +43,8 @@ export type PageDef = {
   moved?: boolean;
   sample?: boolean;
   keys?: string;
+  /** shows the period switch (Day, Week, Month): only pages whose figures follow it (HANDOFF 5 Dec) */
+  period?: boolean;
   /** a page outside the five: the place it lights in the rail and tabs */
   under?: string;
   screen: () => Promise<{ default: Component }>;
@@ -51,8 +53,8 @@ export type PageDef = {
 export const PAGES: PageDef[] = [
   // The five places (PLAN-v3 T7; HANDOFF redraw item 7), rail and phone tabs alike, in this order.
   { id: 'review', name: 'Review', icon: 'lightbulb', place: 'main', tab: 'Review', wallet: true, keys: 'r', screen: () => import('../screens/Review.svelte') },
-  { id: 'costs', name: 'What it cost', icon: 'scale', place: 'main', tab: 'Cost', wallet: true, keys: 'c', screen: () => import('../screens/Costs.svelte') },
-  { id: 'token', name: 'Trades', icon: 'chart-line', place: 'main', tab: 'Trades', wallet: true, keys: 'k', screen: () => import('../screens/Token.svelte') },
+  { id: 'costs', name: 'What it cost', icon: 'scale', place: 'main', tab: 'Cost', wallet: true, keys: 'c', period: true, screen: () => import('../screens/Costs.svelte') },
+  { id: 'token', name: 'Trades', icon: 'chart-line', place: 'main', tab: 'Trades', wallet: true, keys: 'k', period: true, screen: () => import('../screens/Token.svelte') },
   { id: 'planner', name: 'Plan a trade', icon: 'ruler', place: 'main', tab: 'Plan', sample: true, keys: 'p', screen: () => import('../screens/Planner.svelte') },
   { id: 'guide', name: 'How it works', icon: 'drafting-compass', place: 'main', tab: 'How it works', keys: 'h', screen: () => import('../screens/Guide.svelte') },
   // Outside the five: each lights the place it belongs to (under), while aria-current stays on the exact page.
@@ -65,8 +67,8 @@ export const PAGES: PageDef[] = [
   { id: 'money', name: 'Profit and loss', icon: 'chart-line', place: 'more', wallet: true, keys: 'm', screen: () => import('../screens/Money.svelte') },
   { id: 'rule', name: 'You against a simple rule', icon: 'git-compare', place: 'more', wallet: true, keys: 'u', screen: () => import('../screens/Rule.svelte') },
   { id: 'exits', name: 'Your exits', icon: 'flag', place: 'more', wallet: true, keys: 'x', screen: () => import('../screens/Exits.svelte') },
-  { id: 'moves', name: 'Unexpected moves', icon: 'trending-down', place: 'more', wallet: true, keys: 'v', screen: () => import('../screens/Moves.svelte') },
-  { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'more', wallet: true, keys: 'l', screen: () => import('../screens/Limits.svelte') },
+  { id: 'moves', name: 'Unexpected moves', icon: 'trending-down', place: 'more', wallet: true, keys: 'v', period: true, screen: () => import('../screens/Moves.svelte') },
+  { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'more', wallet: true, keys: 'l', period: true, screen: () => import('../screens/Limits.svelte') },
   { id: 'ready', name: 'Ready for bigger trades?', icon: 'circle-check', place: 'more', wallet: true, keys: 'b', screen: () => import('../screens/Ready.svelte') },
   { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'more', sample: true, keys: 'd', screen: () => import('../screens/Sources.svelte') },
   // The old Check a wallet: #/review opens Review (App.svelte), keeping its ?report.

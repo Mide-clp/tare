@@ -30,7 +30,7 @@
   import Fig from '../lib/components/Fig.svelte';
   import ShareDialog from '../lib/components/ShareDialog.svelte';
   import ReviewBlocks from './wallet/ReviewBlocks.svelte';
-  import { getTrips, periodQuery, resultSplit, stillReading, type Trips } from './wallet/data';
+  import { getTrips, resultSplit, stillReading, type Trips } from './wallet/data';
   import { dayMonth, num, plural, sol, solD, walletName } from '../lib/format';
 
   const desk = new MediaQuery('(width >= 1024px)', true);
@@ -141,7 +141,8 @@
   let trips = $state<Trips | null>(null);
   let tripsErr = $state(false);
   $effect(() => {
-    const w = wallet, q = periodQuery(w, shell.period);
+    // every buy Tare read (up to 180 days), named in the kicker and sentence; no period switch here (HANDOFF 5 Dec)
+    const w = wallet, q = '';
     trips = null; tripsErr = false;
     if (!w || stillReading(w)) return;
     const ac = new AbortController();

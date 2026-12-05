@@ -19,11 +19,10 @@
   import Result from './wallet/Result.svelte';
   import { getWallet, type Wallet } from '../lib/api';
   import { session } from '../lib/session.svelte';
-  import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { MINUS, dayMonth, num, plural, THIN, walletName } from '../lib/format';
-  import { getTrips, heldWords, localClock, periodQuery, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
+  import { getTrips, heldWords, localClock, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
 
   // ---- data: the review's own source ----------------------------------------------------------------------------
   let live = $state<Wallet | null>(null);
@@ -41,7 +40,8 @@
   let failed = $state(false);
   let reload = $state(0);
   $effect(() => {
-    const w = wallet, q = periodQuery(w, shell.period);
+    // every buy Tare read (up to 180 days), named in the kicker and sentence; no period switch here (HANDOFF 5 Dec)
+    const w = wallet, q = '';
     void reload;
     trips = null; failed = false;
     if (!w || stillReading(w)) return;
@@ -182,7 +182,7 @@
             <span class="rb-l">{w}</span><span class="rb-t"><i class="rb-b rb-{k}" class:neg={+v < 0} style:width="{(Math.abs(+v) / m) * 50}%"></i></span><span class="rb-v">{sgn(+v)}{THIN}SOL</span>
           {/each}
         </div>
-        <p class="note cmp-n"><RuleWords {r} {hold} {you} part="note" /></p>
+        <p class="note cmp-n"><RuleWords {r} {hold} {you} part="note" total={trips?.totals.closed ?? 0} /></p>
       </section>
     {:else if view !== 'loading'}
       <div class="card pad">{#if view === 'error'}<Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button>{:else}<Button variant="primary" href="#/review">See the review</Button>{/if}</div>

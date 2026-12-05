@@ -22,11 +22,10 @@
   import Result from './wallet/Result.svelte';
   import { getWallet, type Wallet } from '../lib/api';
   import { session } from '../lib/session.svelte';
-  import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { MINUS, dayMonth, num, plural, signed, solD, THIN, walletName } from '../lib/format';
-  import { getTrips, heldWords, localClock, periodQuery, resultSplit, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
+  import { getTrips, heldWords, localClock, resultSplit, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
 
   // ---- data: the review's own source ----------------------------------------------------------------------------
   let live = $state<Wallet | null>(null);
@@ -44,7 +43,8 @@
   let failed = $state(false);
   let reload = $state(0);
   $effect(() => {
-    const w = wallet, q = periodQuery(w, shell.period);
+    // every buy Tare read (up to 180 days), named in the kicker and sentence; no period switch here (HANDOFF 5 Dec)
+    const w = wallet, q = '';
     void reload;
     trips = null; failed = false;
     if (!w || stillReading(w)) return;

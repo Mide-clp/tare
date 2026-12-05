@@ -34,7 +34,7 @@
     {/if}
   </div>
   <div class="tb-grow"></div>
-  {#if page?.wallet && !gone}
+  {#if page?.period && !gone}
     <span class="tb-period"><Period /></span>
   {/if}
   <span class="no-hand">
