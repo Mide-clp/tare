@@ -11,7 +11,7 @@
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { unescape, type Group } from './data';
 
-  let { rows, picked = null, typical = null, label = unescape, onpick }: { rows: Group[]; picked?: string | null; typical?: number | null; label?: (key: string) => string; onpick: (key: string | null) => void } = $props();
+  let { rows, picked = null, typical = null, whose = 'This wallet’s', label = unescape, onpick }: { rows: Group[]; picked?: string | null; typical?: number | null; whose?: string; label?: (key: string) => string; onpick: (key: string | null) => void } = $props();
   let w = $state(0), h = $state(0);
   const narrow = $derived(w < 600);
   const m = $derived(narrow ? { l: 92, r: 96, t: 64, b: 30 } : { l: 168, r: 316, t: 40, b: 30 });
@@ -22,7 +22,7 @@
   const xMax = $derived(Math.ceil(maxBps / step) * step);
   const x = $derived(lin(0, xMax, box.x, box.x + box.w));
   const ticks = $derived(Array.from({ length: Math.round(xMax / step) + 1 }, (_, i) => i * step));
-  const cN = $derived(box.x + box.w + 80), cS = $derived(narrow ? w - 12 : box.x + box.w + 176), cB = $derived(box.x + box.w + 262);
+  const cN = $derived(box.x + box.w + 96), cS = $derived(narrow ? w - 12 : box.x + box.w + 176), cB = $derived(box.x + box.w + 262);
   const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
   const key = (e: KeyboardEvent, k: string) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onpick(picked === k ? null : k); } };
 </script>
@@ -57,7 +57,7 @@
       {#if typical != null}
         {@const mx = px(x(typical))}
         <line class="ln-ref" x1={mx} x2={mx} y1={box.y - 6} y2={box.y + rh * rows.length} />
-        <text class="lbl-m" x={mx + 5} y={box.y + rh * rows.length + 18}>{pct(typical)} for a typical trade</text>
+        <text class="lbl-m" x={mx + 5} y={box.y + rh * rows.length + 18}>{whose} typical trade, {pct(typical)}</text>
       {/if}
     </svg>
     <!-- the titles sit over right-aligned figure columns, so each mark goes before its title -->

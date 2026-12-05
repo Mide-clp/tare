@@ -69,7 +69,7 @@
 {/snippet}
 
 {#snippet foot()}
-  {#if link}<button type="button" class="lnk" onclick={open}>See the sample wallet's trades <Icon name="arrow-right" size={14} /></button>{:else}<span></span>{/if}
+  {#if link}<button type="button" class="lnk" onclick={open}>See the sample wallet <Icon name="arrow-right" size={14} /></button>{:else}<span></span>{/if}
   <CoinGeckoAttribution variant="compact" />
 {/snippet}
 

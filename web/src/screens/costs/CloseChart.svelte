@@ -76,7 +76,7 @@
         <line class="grid-line" x1={box.x} x2={box.x + box.w} y1={px(y(v))} y2={px(y(v))} />
         <text x={box.x - 10} y={y(v) + 4} text-anchor="end">{signedPct(v)}</text>
       {/each}
-      <text class="ax-unit" x="12" y={box.y - 14}>From the fair price</text>
+      <text class="ax-unit" x={box.x + box.w} y={box.y - 14} text-anchor="end">From the fair price</text>
       {#each xTicks as t (t)}<text x={x(t)} y={box.y + box.h + 22} text-anchor="middle">{minLabel(t)}</text>{/each}
 
       {#if detail.band && Math.abs(y(bp(detail.band.lo)) - y(bp(detail.band.hi))) >= 0}
@@ -101,7 +101,7 @@
       <circle class="dot is-cost" cx={x(0)} cy={y(sv)} r="5" />
       {#if mine}<text class="lbl halo" x={mineAt.x} y={mineAt.y} text-anchor={mineAt.anchor}>{mine}</text>{/if}
     </svg>
-    <ChartMark label="From the fair price" x={12} y={box.y - 14} anchor="start" />
+    <ChartMark label="From the fair price" x={box.x + box.w} y={box.y - 14} before />
     {#if fairAtLeft}<ChartMark label="Fair price" kind="legend" x={box.x + 8} y={y(0) - 7} anchor="start" />
     {:else}<ChartMark label="Fair price" kind="legend" x={box.x + box.w - 8} y={y(0) - 7} before />{/if}
     {#if detail.band}<ChartMark label="Prices at the moment of your trade" key="costs:Prices in your trade's block" kind="legend" x={box.x + 8} y={Math.max(y(bp(detail.band.hi)), y(bp(detail.band.lo))) + 15} anchor="start" />{/if}

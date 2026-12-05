@@ -519,7 +519,7 @@
         {#snippet note()}{live && reading(live) ? `${num(live.swaps_priced)} of ${num(live.swaps_found)} checked` : 'Adding up'}{/snippet}
       </CostCard>
     {:else if empty}
-      <NoTrades sample={!!wallet?.demo} />
+      <NoTrades sample={!!wallet?.demo} dates={costs ? rangeWords(costs.range.from, costs.range.to) : ''} />
     {:else if card}
       <CostCard its={!you} value={card.value} d={card.d} sub={card.sub} parts={card.parts} subject={card.subject} lines={card.kind === 'all' ? card.lines : undefined} priceSource={PRICE_SOURCE}
         label={card.kind === 'swap' ? 'What this trade cost' : 'What it cost'} foot={(card.kind === 'swap' && sel?.fair_price != null) || card.yourWay > 0 || splitWords ? weighFoot : undefined}>
@@ -566,7 +566,7 @@
             pendingNote={isReading && waiting > 0 ? `${plural(waiting, 'trade')} still being checked` : null} />
         {/if}
       {:else if groups}
-        <GroupsChart rows={groups} picked={group} label={groupLabel} typical={t?.median_bps ?? null} onpick={(k) => (group = k)} />
+        <GroupsChart rows={groups} picked={group} label={groupLabel} typical={t?.median_bps ?? null} whose={you ? 'Your' : 'This wallet’s'} onpick={(k) => (group = k)} />
       {:else if groupErr}
         <div class="well-msg"><div class="err" role="alert"><p class="err-t"><Icon name="triangle-alert" size={16} />Tare could not load this view</p><p>{groupErr}</p><Button glyph="rotate-cw" onclick={retry}>Try again</Button></div></div>
       {:else}
@@ -583,7 +583,7 @@
         {@const b = bandAt(rider)}
         {#if b?.median_bps != null}Trades of about <Fig value={rider} d={rider < 1 ? 2 : 1} unit="SOL" /> usually cost <b>{pct(b.median_bps)}</b>. That is from {plural(b.n, 'trade')}. Drag the line to try another size.
         {:else}You have no trades near <Fig value={rider} d={1} unit="SOL" />. Plan a trade estimates sizes you have not traded.{/if}
-      {:else}Each dot is one trade. The line is what a trade of that size usually cost. Further right is bigger. <CoinGeckoAttribution variant="compact" />{/if}
+      {:else}Each dot is one trade. The line is what a trade of that size usually cost. Further right is bigger, and the scale gives small trades more room. <CoinGeckoAttribution variant="compact" />{/if}
     {/snippet}
   </Stage>
   {/if}

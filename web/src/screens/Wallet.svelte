@@ -334,7 +334,7 @@
   {/snippet}
 
   {#snippet top()}
-    {#if view === 'empty'}<NoTrades sample={!!wallet?.demo} />{:else}
+    {#if view === 'empty'}<NoTrades sample={!!wallet?.demo} dates={sum?.range ? periodRange(shell.period, sum.range.from, sum.range.to) : ''} />{:else}
     <CostCard label="What you made or lost on tokens you sold" value={view === 'ready' && closed?.trades ? Math.abs(closed.net_sol) : null} d={solD(closed?.net_sol)}
       none={view === 'ready' && closed && !closed.trades ? 'Nothing sold in full yet' : undefined}
       sub={cardSub} parts={cardParts} subject={wallet?.id} help="wallet:Made" foot={view === 'ready' && closed?.trades && cw ? splitLine : undefined}>
