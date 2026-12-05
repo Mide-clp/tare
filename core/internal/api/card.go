@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/mide-clp/tare/internal/review"
 	"html/template"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -36,7 +38,7 @@ const ShareLinkDays = 30
 
 // The card's fixed words.
 const (
-	cardPromise = "See what Solana trades really cost."
+	cardPromise = "Where Solana trading makes and loses money, and what it costs."
 	cardSource  = "Prices: Data by CoinGecko API"
 	cardChip    = "Sample data"
 )
@@ -101,108 +103,71 @@ func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link str
 		return cardView{}, &refusal{"not_ready", "This report did not finish reading, so it has no card. Read the wallet again first."}, nil
 	}
 	if wl.SwapsUnchecked > 0 {
-		return cardView{}, &refusal{"not_checked", fmt.Sprintf("%s in this report are not checked yet, so a card would show only part of the cost. The card can be made once every trade is checked.",
+		return cardView{}, &refusal{"not_checked", fmt.Sprintf("%s in this report are not checked yet, so a card would show only part of the picture. The card can be made once every trade is checked.",
 			plural(wl.SwapsUnchecked, "trade"))}, nil
 	}
-	rg := rangeOf(&http.Request{URL: &url.URL{}}, wl)
-	rows, err := s.swapRows(ctx, `where s.wallet_id = $1 and s.block_time between $2 and $3 order by s.block_time, s.id`, wl.ID, rg.From, rg.To)
+	// The card carries the review (PLAN-v3 redraw 6, HANDOFF 5 Dec): what this
+	// wallet made or lost on the buys it has since sold, the split whose two
+	// numbers make it, and where it went. Its subject is always this wallet,
+	// and it never carries an address.
+	v, err := s.reviewOf(ctx, wl, rangeOf(&http.Request{URL: &url.URL{}}, wl), false, time.UTC)
 	if err != nil {
 		return cardView{}, nil, err
 	}
-	t, err := s.fullTotals(ctx, wl.ID, rows, rg.From, rg.To, true)
-	if err != nil {
-		return cardView{}, nil, err
+	t := v.b.Sum()
+	if t.Closed == 0 {
+		return cardView{}, &refusal{"nothing_sold", "This wallet has not sold any of its buys yet, so there is nothing made or lost to put on a card."}, nil
 	}
-	if t.Pending > 0 {
-		return cardView{}, &refusal{"reading", "This report is still being read. The card can be made once every trade is checked."}, nil
-	}
-	if !(t.CostSOL >= CardFloorSOL) {
-		return cardView{}, &refusal{"too_small", "This wallet's trades cost under 0.001 SOL, too little to put on a card."}, nil
-	}
-
-	// who, when, the count it rests on
 	who := "This wallet"
-	switch {
-	case wl.Demo:
+	if wl.Demo {
 		who = SampleWalletLabel
-	case showAddr:
-		who = "Wallet " + shortAddress(wl.Address)
 	}
-	from := rg.From
-	if from.IsZero() && len(rows) > 0 {
-		from = rows[0].At
-	}
-	when := windowWords(from, rg.To)
-	// every trade, counted once: the same count as What it cost (copy deck bug 5)
-	count := plural(t.Swaps, "trade")
-	// failed transactions when the line has room for them (the square card
-	// holds about 68 characters at its kicker's size)
-	if failed := " · " + plural(t.FailedTxs, "failed transaction"); t.FailedTxs > 0 && len([]rune(joinWords(" · ", who, when, count)+failed)) <= 68 {
-		count += failed
-	}
+	when := windowWords(v.rg.From, v.rg.To)
+	dates := "from " + dayMonth(v.rg.From) + " to " + dayMonth(v.rg.To)
+	count := fmt.Sprintf("%d of %s checked", t.CostKnown, plural(t.Closed, "buy"))
 
-	d := solDecimals(t.CostSOL)
-	sol := numAt(t.CostSOL, d)
-	pct := ""
-	if t.CostBps != nil {
-		pct = pctAt(*t.CostBps / 100)
+	res, cost := t.ResultSOL, t.CostSOL
+	before := res + cost
+	d := solDecimals(math.Abs(res))
+	if d < 2 {
+		d = 2
 	}
-	usd := ""
-	if t.CostUSD > 0 {
-		usd = usdWords(t.CostUSD)
+	fig := func(x float64) string { return numAt(math.Abs(x), d) }
+	verb, trend := "made", "up"
+	if res < 0 {
+		verb, trend = "lost", "down"
 	}
-	c := sharecard.Card{Promise: cardPromise, Kicker: joinWords(" · ", who, when, count), Link: link, Source: cardSource,
-		AllowAddress: showAddr && !wl.Demo}
+	c := sharecard.Card{Layout: sharecard.Result, Promise: cardPromise, Kicker: joinWords(" · ", who, when, count), Link: link, Source: cardSource,
+		Figure: strings.ToUpper(verb[:1]) + verb[1:] + " " + fig(res), Unit: "SOL", Trend: trend,
+		Headline: "This wallet " + verb + " " + fig(res) + " SOL on the buys it has since sold, " + dates + "."}
 	if wl.Demo {
 		c.Chip = cardChip
 	}
-	var title string
-	if t.CostSOL < cardPctLeadSOL && pct != "" {
-		c.Figure, c.Headline, c.Sub = pct, "of the SOL this wallet traded went on trading costs", joinWords(", ", sol+" SOL", usd)
-		title = pct + " of the SOL this wallet traded went on trading costs"
-	} else {
-		c.Figure, c.Unit, c.Headline = sol, "SOL", "in trading costs"
-		if pct != "" {
-			c.Sub = joinWords(", ", pct+" of the SOL this wallet traded", usd)
-		} else {
-			c.Sub = usd
+	fees := sharecard.Part{Name: "Fees, tips and price moves", Value: fig(cost), Unit: "SOL", Weight: math.Max(cost, 1e-12), Tone: 1}
+	switch {
+	case res >= 0:
+		c.Sub = fig(before) + " SOL because the tokens rose in price, less " + fig(cost) + " SOL on fees, tips and price moves."
+		c.Parts = []sharecard.Part{{Name: "This wallet kept", Value: fig(res), Unit: "SOL", Weight: math.Max(res, 1e-12), Ink: true}, fees}
+	case before > 0:
+		c.Sub = "The tokens rose " + fig(before) + " SOL in price, but fees, tips and price moves took " + fig(cost) + " SOL."
+		c.Parts = []sharecard.Part{{Name: "Tokens rose in price", Value: fig(before), Unit: "SOL", Weight: before, Ink: true}, fees}
+	default:
+		c.Sub = fig(before) + " SOL because the tokens fell in price, and " + fig(cost) + " SOL on fees, tips and price moves."
+		c.Parts = []sharecard.Part{{Name: "Tokens fell in price", Value: fig(before), Unit: "SOL", Weight: math.Max(-before, 1e-12), Ink: true}, fees}
+	}
+	f := &sharecard.Findings{Title: "Where it went", Empty: "Too few buys to find a pattern yet."}
+	for _, x := range review.WhereItWent(v.cuts, 3) {
+		tr := "up"
+		if x.ResultSOL < 0 {
+			tr = "down"
 		}
-		title = "Trading cost this wallet " + sol + " SOL"
+		// the short form: "Buys held under 2 minutes: 14 buys, lost 1.55 SOL"
+		f.Items = append(f.Items, sharecard.Finding{Trend: tr, Lead: x.Lead, Text: strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(x.Sentence, x.Lead), ": "), ".")})
 	}
-
-	// the parts, shaped as the cost card shapes them: a size part below zero
-	// folds size and waiting into "can't tell which"; a waiting part below
-	// zero is not a row; zero parts are left out
-	vals := map[string]float64{"impact": t.ImpactSOL, "timing": t.TimingSOL, "joined": t.ImpactTimingJoinedSOL, "fees": t.FeesSOL + t.FailedSOL}
-	if vals["impact"] < 0 {
-		vals["joined"] += vals["impact"] + vals["timing"]
-		vals["impact"], vals["timing"] = 0, 0
-	}
-	if vals["timing"] < 0 {
-		vals["timing"] = 0
-	}
-	var keep []float64
-	for _, p := range cardParts {
-		if v := vals[p.key]; v > 0 {
-			keep = append(keep, v)
-			c.Parts = append(c.Parts, sharecard.Part{Name: p.name, Unit: "SOL", Weight: v, Tone: p.tone})
-			if p.key == "fees" && t.AppFeesSOL > 0 {
-				c.Parts[len(c.Parts)-1].Note = partWords(t.AppFeesSOL, d) + " SOL of it trading app fees"
-			}
-		}
-	}
-	for i, w := range partsAt(keep, d) {
-		c.Parts[i].Value = w
-	}
-	alt := "Share card: this wallet lost " + sol + " SOL to costs"
-	if pct != "" {
-		alt += ", " + pct + " of what it traded"
-	}
-	if when != "" {
-		alt += ", " + when
-	}
-	c.Alt = alt + "."
-	desc := joinWords(". ", c.Kicker, c.Sub) + ". See where the cost went, part by part, on Tare."
+	c.Findings = f
+	c.Alt = "Share card: " + strings.TrimSuffix(c.Headline, ".") + ". " + c.Sub
+	title := "This wallet " + verb + " " + fig(res) + " SOL on the buys it has since sold"
+	desc := joinWords(". ", c.Kicker, strings.TrimSuffix(c.Sub, ".")) + ". See where it went on Tare."
 	return cardView{card: c, title: title, desc: desc}, nil, nil
 }
 
@@ -485,3 +450,6 @@ var goneTpl = template.Must(template.New("gone").Parse(`<!doctype html>
 
 // shareEnds is when a link made now stops opening its report.
 func shareEnds() time.Time { return time.Now().Add(ShareLinkDays * 24 * time.Hour).UTC() }
+
+// dayMonth is "3 Nov", in UTC, as the review prints its dates.
+func dayMonth(t time.Time) string { return t.UTC().Format("2 Jan") }
