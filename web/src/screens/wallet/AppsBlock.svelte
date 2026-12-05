@@ -35,7 +35,7 @@
         {/each}
         <li><b>{r.name}: {pct(r.pct)}, {pct(r.new_pct)} on new tokens</b>{#if r.assumed} <span class="tag">Assumed</span>{/if}. {r.note} <a class="lnk" href={r.source} target="_blank" rel="noopener noreferrer">{r.name} fee page</a>, read {longDay(r.read)}.</li>
       </ul>
-      <p class="muted">{apps.note} {you ? 'Your' : 'This wallet’s'} measured rate is the SOL paid to the app over the SOL traded.</p>
+      <p class="muted">{apps.note} The rate Tare gives for {you ? 'your' : 'this wallet’s'} trades is the SOL paid to the app over the SOL traded.</p>
     </Disclosure>
   </section>
 {/if}

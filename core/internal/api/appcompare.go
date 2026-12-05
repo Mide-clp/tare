@@ -39,7 +39,7 @@ type AppCompare struct {
 // trade; with no known age the higher rate is taken.
 func (s *Server) appCompare(ctx context.Context, id int64, rows []SwapRow, born map[string]time.Time) (AppCompare, error) {
 	out := AppCompare{Apps: []AppUse{}, Route: apps.Jupiter,
-		Note: "App fees are the SOL each trade paid to its app's fee account. The pool's own fee is in the price on any route, so it is not compared. Network fees and tips are left out: every route pays them."}
+		Note: "App fees are the SOL each trade paid to its app's fee account. The pool's own fee is in the price whichever way the trade is made, so it is not compared. Network fees and tips are left out: every way of trading pays them."}
 	pays, accts, err := s.walletPayments(ctx, id)
 	if err != nil {
 		return out, err
