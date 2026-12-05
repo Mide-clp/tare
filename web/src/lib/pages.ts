@@ -67,7 +67,7 @@ export const PAGES: PageDef[] = [
   { id: 'rule', name: 'You against a simple rule', icon: 'git-compare', place: 'none', under: 'review', screen: () => import('../screens/Rule.svelte') },
   { id: 'exits', name: 'Your exits', icon: 'list-ordered', place: 'none', screen: () => import('../screens/Exits.svelte') },
   { id: 'moves', name: 'Unexpected moves', icon: 'footprints', place: 'none', screen: () => import('../screens/Moves.svelte') },
-  { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'none', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
+  { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'none', screen: () => import('../screens/Limits.svelte') },
   { id: 'ready', name: 'Ready for bigger trades?', icon: 'weight', place: 'none', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
   // The old Check a wallet: #/review opens Review (App.svelte), keeping its ?report.
   { id: 'start', name: 'Review', icon: 'plus', place: 'none', under: 'review', moved: true, screen: () => import('../screens/Review.svelte') },
