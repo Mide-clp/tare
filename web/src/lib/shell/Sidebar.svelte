@@ -16,7 +16,7 @@
 
   const main = navPages().filter((p) => p.place === 'main');
   const more = navPages().filter((p) => p.place === 'more');
-  // How it works opens three parts under it in the rail: The Guide, Where the data comes from, Account (HANDOFF item 7)
+  // How it works opens two parts under it in the rail: The Guide and Account (Where the data comes from is in More, HANDOFF 5 Dec)
   const parts = navPages().filter((p) => p.under === 'guide' && p.place === 'none');
   const adminPage = navPages().find((p) => p.place === 'admin');
   const cur = $derived(router.route.id);

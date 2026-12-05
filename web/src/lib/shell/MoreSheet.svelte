@@ -1,7 +1,6 @@
 <!--
-  The phone's More sheet (HANDOFF section 3, review finding 3): only what the tab bar does not hold. The other pages,
-  then the wallet switch. Check another wallet, Account and Light or Dark moved to the top bar's menu (HANDOFF 5 Dec,
-  design review 3); the sheet itself goes when the five-place navigation lands (T7). A bottom sheet on Bits Dialog (radius 20 at the top, a grab
+  The phone's More sheet, opened by the fifth tab (HANDOFF 5 Dec, Shell): How it works, then the More pages, then the
+  wallet switch. Check another wallet, Account and Light or Dark are in the top bar's menu. A bottom sheet on Bits Dialog (radius 20 at the top, a grab
   handle), up in 240 ms, at once under reduced motion. It is sized to show everything; on a short screen the list
   scrolls and fades out at the cut, so the cut reads as more. Escape or a tap outside closes it; focus returns to More.
 -->
@@ -9,13 +8,13 @@
   import { Dialog } from 'bits-ui';
   import Icon from '../components/Icon.svelte';
   import WalletSwitch from './WalletSwitch.svelte';
-  import { navPages, tabPages, hrefOf } from '../pages';
+  import { navPages, sheetPages, hrefOf } from '../pages';
   import { shell } from './shell.svelte';
   import { session } from '../session.svelte';
   import { router } from '../router.svelte';
 
-  const tabbed = tabPages();
-  const listed = $derived(navPages().filter((p) => !tabbed.includes(p) && (p.place === 'main' || p.place === 'more' || (p.place === 'admin' && session.isAdmin))));
+  // How it works first (a place on the rail), then the More pages; the operator's Admin last (HANDOFF 5 Dec, Shell)
+  const listed = $derived([...sheetPages(), ...navPages().filter((p) => p.place === 'admin' && session.isAdmin)]);
   const close = () => (shell.more = false);
 
   // The fade at the cut: on while there is more below the fold of the list.
@@ -38,8 +37,9 @@
       <span class="grab" aria-hidden="true"></span>
       <Dialog.Title class="more-t">More</Dialog.Title>
       <div class="list" class:below bind:this={list} onscroll={measure}>
-        {#each listed as p (p.id)}
-          <a class="row" href={hrefOf(p)} aria-current={router.route.id === p.id ? 'page' : undefined} onclick={close}><Icon name={p.icon} size={16} /><span>{p.name}</span></a>
+        {#each listed as p, i (p.id)}
+          {#if i === 1}<div class="sep"></div>{/if}
+          <a class="row" href={hrefOf(p)} aria-current={router.route.id === p.id ? 'page' : undefined} onclick={close}><Icon name={p.icon} size={18} /><span>{p.name}</span><Icon name="chevron-right" size={14} class="go" /></a>
         {/each}
         <div class="sep"></div>
         <p class="lab" id="more-wallet">Wallet</p>
@@ -62,6 +62,7 @@
   .row:hover, .row[aria-current="page"] { background: var(--bg-hover); }
   .row[aria-current="page"] :global(.ic) { color: var(--tare); }
   .row :global(.ic) { color: var(--fg-muted); }
+  .row :global(.go) { margin-left: auto; }
   .sep { height: 1px; background: var(--border-subtle); margin: 6px 4px; }
   .lab { margin: 6px 10px 6px; font-size: var(--text-caption); line-height: var(--text-caption-lh); color: var(--fg-muted); }
   .wallet { padding: 0 2px 4px; }

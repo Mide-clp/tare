@@ -60,15 +60,16 @@ export const PAGES: PageDef[] = [
   // Your wallet became Review (PLAN-v3 3b): #/wallet opens Review (App.svelte), so one page says what the wallet made or lost.
   { id: 'wallet', name: 'Review', icon: 'lightbulb', place: 'none', under: 'review', wallet: true, moved: true, screen: () => import('../screens/Review.svelte') },
   { id: 'safety', name: 'Check a token', icon: 'shield-check', place: 'none', under: 'planner', sample: true, keys: 't', screen: () => import('../screens/Safety.svelte') },
-  { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'none', under: 'guide', sample: true, keys: 'o', screen: () => import('../screens/Sources.svelte') },
   { id: 'account', name: 'Account', icon: 'circle-user', place: 'none', under: 'guide', keys: 'a', screen: () => import('../screens/Account.svelte') },
-  // Cut from the navigation; kept so old links resolve.
-  { id: 'money', name: 'Profit and loss', icon: 'coins', place: 'none', under: 'review', screen: () => import('../screens/Money.svelte') },
-  { id: 'rule', name: 'You against a simple rule', icon: 'git-compare', place: 'none', under: 'review', screen: () => import('../screens/Rule.svelte') },
-  { id: 'exits', name: 'Your exits', icon: 'list-ordered', place: 'none', screen: () => import('../screens/Exits.svelte') },
-  { id: 'moves', name: 'Unexpected moves', icon: 'footprints', place: 'none', screen: () => import('../screens/Moves.svelte') },
-  { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'none', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
-  { id: 'ready', name: 'Ready for bigger trades?', icon: 'weight', place: 'none', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
+  // More (operator decision 5 Dec; HANDOFF section 4, More): a disclosure under the five on the rail, the fifth tab on the
+  // phone. In this order; a page in More lights its own row and opens the group.
+  { id: 'money', name: 'Profit and loss', icon: 'chart-line', place: 'more', wallet: true, keys: 'm', screen: () => import('../screens/Money.svelte') },
+  { id: 'rule', name: 'You against a simple rule', icon: 'git-compare', place: 'more', wallet: true, keys: 'u', screen: () => import('../screens/Rule.svelte') },
+  { id: 'exits', name: 'Your exits', icon: 'flag', place: 'more', wallet: true, keys: 'x', screen: () => import('../screens/Exits.svelte') },
+  { id: 'moves', name: 'Unexpected moves', icon: 'trending-down', place: 'more', wallet: true, keys: 'v', screen: () => import('../screens/Moves.svelte') },
+  { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'more', wallet: true, keys: 'l', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
+  { id: 'ready', name: 'Ready for bigger trades?', icon: 'circle-check', place: 'more', wallet: true, keys: 'b', soon: true, screen: () => import('../screens/ComingSoon.svelte') },
+  { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'more', sample: true, keys: 'd', screen: () => import('../screens/Sources.svelte') },
   // The old Check a wallet: #/review opens Review (App.svelte), keeping its ?report.
   { id: 'start', name: 'Review', icon: 'plus', place: 'none', under: 'review', moved: true, screen: () => import('../screens/Review.svelte') },
   { id: 'admin', name: 'Admin', icon: 'lock', place: 'admin', screen: () => import('../screens/Admin.svelte') },
@@ -79,8 +80,10 @@ export const pageById = (id: string) => PAGES.find((p) => p.id === id);
 export const navPages = () => PAGES.filter((p) => !p.soon && !p.moved);
 /** The phone's four tabs before More: the built pages with a tab word, a stand-in only while one is missing. */
 export function tabPages(): PageDef[] {
-  return navPages().filter((p) => p.place === 'main' && p.tab);
+  return navPages().filter((p) => p.place === 'main' && p.tab && p.id !== 'guide');
 }
+/** The phone's More sheet: How it works first (a place on the rail), then the More pages (HANDOFF 5 Dec, Shell). */
+export const sheetPages = (): PageDef[] => navPages().filter((p) => p.id === 'guide' || p.place === 'more');
 /** The place a page lights: itself for one of the five, else the place it belongs to. */
 export const placeOf = (id: string) => { const p = pageById(id); return p?.place === 'main' ? p.id : p?.under ?? id; };
 /** A page's link: its last address on this visit (its tab and pick come back), with the wallet and period in view. */

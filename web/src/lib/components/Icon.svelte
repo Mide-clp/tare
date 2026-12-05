@@ -59,6 +59,7 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Flag from '@lucide/svelte/icons/flag';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
   import Expand from '@lucide/svelte/icons/expand';
   import Shrink from '@lucide/svelte/icons/shrink';
   import Layers from '@lucide/svelte/icons/layers';
@@ -119,6 +120,7 @@
     'arrow-left': ArrowLeft,
     'refresh-cw': RefreshCw,
     'flag': Flag,
+    'circle-check': CircleCheck,
     'expand': Expand,
     'shrink': Shrink,
     'layers': Layers,
