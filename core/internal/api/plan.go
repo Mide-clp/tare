@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mide-clp/tare/internal/accounts"
 	"github.com/mide-clp/tare/internal/benchmark"
 	"github.com/mide-clp/tare/internal/cg"
@@ -69,6 +70,24 @@ func (s *Server) poolVenue(ctx context.Context, pool string) string {
 		return ""
 	}
 	return dexName(*dex)
+}
+
+// poolReserveSOL is a pool's money in SOL: its size as CoinGecko last gave
+// it, over the latest SOL price Tare holds; 0 when either is not stored. The
+// sample's market data is read when the app's own has neither.
+func (s *Server) poolReserveSOL(ctx context.Context, pool string) float64 {
+	for _, db := range []*pgxpool.Pool{s.DB, s.SampleDB} {
+		if db == nil {
+			continue
+		}
+		var res, sol *float64
+		_ = db.QueryRow(ctx, `select (select reserve_usd from pools where address = $1),
+			(select price from sol_usd order by minute desc limit 1)`, pool).Scan(&res, &sol)
+		if res != nil && sol != nil && *res > 0 && *sol > 0 {
+			return *res / *sol
+		}
+	}
+	return 0
 }
 
 // planCost is the planner's estimate for one trade from the pool's recent
@@ -181,6 +200,11 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	}
 	if v := s.poolVenue(ctx, d.Pool); v != "" {
 		out["venue"] = v
+	}
+	// H6: the pool's money in SOL, so Plan a trade can weigh a size's share
+	// of the pool against Your limits (stored figures only, no call)
+	if v := s.poolReserveSOL(ctx, d.Pool); v > 0 {
+		out["pool_reserve_sol"] = v
 	}
 	if d.Recorded {
 		out["data_label"] = s.Info.DataLabel
