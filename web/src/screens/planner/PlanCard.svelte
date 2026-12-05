@@ -11,10 +11,13 @@
   import type { Snippet } from 'svelte';
   import { num, THIN } from '../../lib/format';
   import HelpMark from '../../lib/components/HelpMark.svelte';
+  import StateChip from '../../lib/components/StateChip.svelte';
 
   type Way = { label: string; value: number | null; on: boolean };
-  let { value, none, d = 3, fmt, sub = [], ways = [], saves, action, notes, subject }: {
-    value: number | null; none?: string; d?: number; fmt?: (v: number) => string; sub?: string[]; ways?: Way[]; saves?: { label: string; value: number } | null;
+  let { value, none, d = 3, fmt, sub = [], ways = [], saves, action, notes, subject, warn = null }: {
+    value: number | null;
+    /** Over a limit, beside the figure: "Over your limit: largest trade" (Your limits). */
+    warn?: string | null; none?: string; d?: number; fmt?: (v: number) => string; sub?: string[]; ways?: Way[]; saves?: { label: string; value: number } | null;
     action?: Snippet; notes?: Snippet; subject?: string;
   } = $props();
   /** A figure without its unit: the screen's precision rule when given, else d decimals. */
@@ -37,6 +40,7 @@
       {:else if value == null}<span class="ring big" role="img" aria-label="Not known yet"></span>
       {:else}<span class="fig-v">{f(value)}</span><span class="fig-u">{THIN}SOL</span>{/if}
     </span>
+    {#if warn}<span class="warn"><StateChip tone="warning">{warn}</StateChip></span>{/if}
     {#if sub.length}<p class="sub">{#each sub as s, i (i)}<span>{s}</span>{/each}</p>{/if}
   </div>
   {#if action}<div class="act">{@render action()}</div>{/if}
@@ -66,6 +70,7 @@
   .hero { font: 600 var(--text-hero)/var(--text-hero-lh) var(--font-sans); letter-spacing: var(--tracking-hero); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .hero .fig-u { font-size: 18px; letter-spacing: 0; color: var(--fg-muted); font-weight: 500; margin-left: 2px; }
   .none { color: var(--fg-muted); }
+  .warn { display: inline-flex; align-items: center; }
   .ring.big { width: 24px; height: 24px; border-width: 3px; }
   .sub { display: flex; gap: 12px; margin: 6px 0 0; font-size: var(--text-small); color: var(--fg-muted); white-space: nowrap; flex-wrap: wrap; }
   .sub span + span::before { content: "·"; margin-right: 12px; color: var(--fg-faint); }

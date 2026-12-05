@@ -253,6 +253,12 @@ export const HELP = {
   'The order': ['What would go to your wallet: the side, the token, the size and the pools it goes through.', null],
   'Inside your limits': ['Whether this trade stays inside every limit you set.', 'limit'],
   'Trial run': ['A test of the order on Solana that changes nothing, run before your wallet opens.', 'trial run'],
+  'limits:Over': ['Trades went past this limit in the dates shown.', 'limit'], // draft: awaiting designer
+  'limits:The trade': ['How far the trade went: its size, its share of the pool or its price impact. For daily loss, what the day lost.', 'limit'], // draft: awaiting designer
+  'Set at': ['The limit the trade is weighed against.', 'limit'], // draft: awaiting designer
+  'limits:Trading cost': ['What slippage, fees and tips took on this trade.', 'trading cost'], // draft: awaiting designer
+  'Not saved': ['A change made here that is not saved yet. Nothing uses it until it is saved.', 'limit'], // draft: awaiting designer
+  'Over the limit': ['This size goes past a limit on Your limits. Tare still estimates it, and nothing is blocked.', 'limit'], // draft: awaiting designer
 
   /* ---- Ready for bigger trades? ---- */
   'All eight': ['The eight things Tare looks for before it calls you ready for a bigger size.', null],
@@ -378,6 +384,7 @@ const PATTERN_SRC: [string, HelpKey][] = [
   ['^Answering', 'Answering'],
   ['^Sell .* at [\\d.]+×$', 'Exit step'],
   ['^On the \\d+ buys compared, you made$', 'On the buys compared, you made'],
+  ['^Over (the|your) limits?: ', 'Over the limit'],
 ];
 export const PATTERNS: [RegExp, HelpKey][] = PATTERN_SRC.map(([p, k]) => [new RegExp(p), k]);
 /** Labels that are data, not labels: deliberately no mark. */

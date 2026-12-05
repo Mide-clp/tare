@@ -33,6 +33,8 @@
   import { anyKept, estimate, looksLikeMint, planError, read, sizeWords, STEPS, unescape, type Plan, type PlanError, type Side, type TokenOption } from './planner/model';
   import { api, seg } from '../lib/api';
   import { getPlanPick, type PlanPick } from './planner/pick';
+  import { checkSize, checkWords, laneLimits, overWords } from './planner/limits';
+  import { getLimits, type Limits } from './limits/data';
   import { session } from '../lib/session.svelte';
   import { router } from '../lib/router.svelte';
   import { addCommands } from '../lib/commands.svelte';
@@ -77,6 +79,20 @@
       .catch((e) => { if ((e as Error).name !== 'AbortError') picksDone = true; });
     return () => ctl.abort();
   });
+  // Your limits (HANDOFF 5 Dec): the wallet's saved limits, or the sample's example ones. Starting limits nobody
+  // saved weigh nothing here. Reading them spends no plan and asks CoinGecko for nothing.
+  let lim = $state<Limits | null>(null);
+  $effect(() => {
+    const id = session.wallet?.id;
+    lim = null;
+    if (!id) return;
+    const ctl = new AbortController();
+    getLimits(id, '', ctl.signal).then((x) => (lim = x)).catch(() => {});
+    return () => ctl.abort();
+  });
+  const limActive = $derived(!!lim && (lim.saved || lim.example));
+  const mine = $derived(!!session.wallet?.yours && !session.wallet?.demo && !session.shared);
+
   /** A token the planner can estimate, other than the one in view: offered when the one in view cannot be. */
   const otherToken = $derived.by(() => {
     if (!picks) return null;
@@ -211,6 +227,14 @@
     { key: 'split', label: useSplit ? 'Back to one trade' : splitHelps ? 'Split the trade in 3' : 'Splitting would not make this cheaper', icon: 'list-ordered', keys: 'X', pressed: useSplit, disabled: !splitHelps, onclick: toggleSplit },
   ]);
 
+  // ---- the size against Your limits: each trade as it would be placed (one, or each of the smaller ones) --------
+  const checks = $derived(limActive && lim && reading && !allBeyond
+    ? checkSize(lim.limits, useSplit ? reading.split.size_sol_each : shownSize, useSplit ? reading.split.cost_bps : reading.est.cost_bps, plan?.pool_reserve_sol)
+    : []);
+  const overLine = $derived(overWords(checks, mine));
+  const lane = $derived(limActive && lim && plan?.bands ? laneLimits(lim.limits, plan.bands, plan.max_sol ?? 0, plan.pool_reserve_sol) : []);
+  const laneWho = $derived(mine ? ['Your limits', 'Your limit'] : lim?.example ? ['Example limits', 'Example limit'] : ['Its limits', 'Its limit']);
+
   type SizeRow = { id: string; size: number; cost: number; bps: number; low: number; high: number; beyond: boolean; at: boolean };
   const rows = $derived<SizeRow[]>((reading?.sizes ?? []).map((e) => ({
     id: String(e.size_sol), size: e.size_sol, cost: (e.size_sol * e.cost_bps) / 1e4, bps: e.cost_bps, low: e.low_bps, high: e.high_bps,
@@ -317,7 +341,7 @@
       {@const one = reading?.cost_sol ?? null}
       {@const three = reading?.split.cost_sol ?? null}
       <PlanCard value={tooFew || allBeyond ? null : useSplit ? three : one} none={tooFew || allBeyond ? 'No estimate' : undefined} fmt={fig}
-        subject={`${mint}|${side}|${shownSize}|${useSplit}`}
+        subject={`${mint}|${side}|${shownSize}|${useSplit}`} warn={overLine}
         sub={tooFew && plan ? (plan.trades_read === 0 ? [plan.words ?? ''] : [plan.words ?? '', plural(plan.trades, 'trade')]) : allBeyond ? [] : reading
           ? [...((useSplit ? reading.split.cost_bps : reading.est.cost_bps) > 0 ? [`${pct(useSplit ? reading.split.cost_bps : reading.est.cost_bps)} of what you would trade`] : []),
             `likely ${range(reading.est.low_bps, reading.est.high_bps)}`,
@@ -352,6 +376,7 @@
     {#snippet children()}
       {#if reading && plan?.bands && !allBeyond}
         <CostCurve bands={plan.bands} max={plan.max_sol} size={shownSize} split={reading.split} showSplit={useSplit} hand={phone.current}
+          limits={lane} lanePrefix={laneWho[0]} laneOne={laneWho[1]}
           label="What each size of {sym} would cost, as a share of the trade. {sizeWords(shownSize)} SOL would cost {pct(reading.est.cost_bps)}."
           onsize={(v) => (live = v)} oncommit={commit} />
       {:else}
@@ -417,6 +442,15 @@
           {#if plan.partial_words}<p class="note">{plan.partial_words}</p>{/if}
         </Disclosure>
       {/if}
+      {#if checks.length}
+        <p class="lim-t">Inside {mine ? 'your' : 'the'} limits<HelpMark label="Inside your limits" kind="heading" /></p>
+        <dl class="rows blk">
+          {#each checks as c (c.key)}
+            <div class="rows-r"><dt>{c.label}</dt><dd><span class="muted">{checkWords(c, mine)}</span>{#if c.over}<StateChip tone="warning">Over</StateChip>{:else if c.value != null}<StateChip tone="ok">Ok</StateChip>{/if}</dd></div>
+          {/each}
+        </dl>
+        <p class="note blk">{useSplit ? 'Each of the smaller trades is weighed. ' : ''}Over a limit never stops an estimate. <a class="lnk" href="#/limits">{mine ? 'See your limits' : 'See these limits'}</a></p>
+      {/if}
       {#if mint && !err}
         <!-- Nothing that cannot be done yet is shown (copy deck section 5): one plain line instead of the place block. -->
         <p class="note blk">Tare cannot place trades yet. To make this trade, use your own wallet or trading app with the size above.</p>
@@ -433,6 +467,8 @@
   .pl-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: var(--fg-muted); font-size: var(--text-small); }
   .is-at { font-weight: 600; color: var(--tare-ink); }
   .attr { margin: 12px 0 0; }
+  .lim-t { display: flex; align-items: center; gap: 4px; margin: 16px 0 6px; font-weight: 600; font-size: var(--text-small); }
+  .muted { color: var(--fg-muted); }
   .err { max-width: none; }
   .err p:last-of-type { margin-bottom: 12px; }
 </style>
