@@ -26,7 +26,7 @@ func failedThenRetry(t *testing.T, signedIn bool) {
 	}
 	used := func() int {
 		var n int
-		if err := e.api.DB.QueryRow(ctx, `select coalesce(sum(n), 0) from allowances where kind like 'report_%' and owner not like 'ip:%'`).Scan(&n); err != nil {
+		if err := e.api.DB.QueryRow(ctx, `select coalesce(sum(n), 0) from allowances where kind like 'report_%'`).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n
@@ -73,6 +73,14 @@ func failedThenRetry(t *testing.T, signedIn bool) {
 	}
 	if err := e.api.DB.QueryRow(ctx, `select status from wallets where token = $1`, wl.Token).Scan(&status); err != nil || status != "ready" {
 		t.Fatalf("retry ended %s %v", status, err)
+	}
+
+	// opening a wallet already read never counts
+	if c := p.do("POST", "/api/wallets", map[string]string{"address": e.world.Wallet}, nil); c != 200 && c != 201 {
+		t.Fatalf("open again: %d", c)
+	}
+	if n := used(); n != 0 {
+		t.Fatalf("opening a wallet already read counted %d", n)
 	}
 
 	// 4. whoever added it may save limits, signed in or not

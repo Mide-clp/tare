@@ -30,6 +30,14 @@ export function allowanceEnds(a: Allowance, now = new Date()): Date {
   return d;
 }
 
+/** A refused new wallet, in one line: whose limit it is and when it lifts. "busy": Tare as a whole has read all the
+ *  new wallets it may today; else this person's own allowance. */
+export function newWalletRefused(why: string | null, retryS: number | null, signedIn: boolean): string {
+  const at = retryS ? atWords(afterSeconds(retryS)) : 'later';
+  if (why === 'busy') return `Tare has read all the new wallets it can for today. It can read more ${at}.`;
+  return `You have checked all the new wallets you can for today. You can check more ${at}.${signedIn ? '' : ' Signed in, you can check more each day.'}`;
+}
+
 /** "You can check another wallet at 15:00." or "You can check more after midnight, your time." */
 export function walletsAgain(a: Allowance | null, retryS: number | null = null): string {
   if (a?.kind === 'report_day') return `You can check more ${atWords(allowanceEnds(a))}.`;

@@ -237,12 +237,18 @@ func (s *Server) getWallet(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Fair use of the shared keys: new reports per
-// owner and per network address, and how far back each report reads.
+// Fair use of the shared keys: new wallets read per visitor or user and per
+// network address each UTC day, and how far back each report reads. Only a
+// new wallet that is read counts: a refused attempt, a bad address, opening a
+// wallet already read and a read that fails on Tare's side never do.
+// SetWalletLimits changes the daily numbers (TARE_VISITOR_WALLETS_DAY,
+// TARE_USER_WALLETS_DAY, TARE_IP_WALLETS_DAY).
 var (
-	VisitorLimits = []accounts.Limit{{Kind: "report_hour", N: 3, Window: time.Hour}, {Kind: "report_day", N: 10, Window: 24 * time.Hour}}
+	VisitorLimits = []accounts.Limit{{Kind: "report_day", N: 5, Window: 24 * time.Hour}}
 	UserLimits    = []accounts.Limit{{Kind: "report_hour", N: 10, Window: time.Hour}, {Kind: "report_day", N: 40, Window: 24 * time.Hour}}
-	IPLimits      = []accounts.Limit{{Kind: "report_day", N: 30, Window: 24 * time.Hour}}
+	// Per network address, above the per-visitor number: on one shared address
+	// (a home network, or everyone on localhost) several browsers fit.
+	IPLimits      = []accounts.Limit{{Kind: "report_day", N: 50, Window: 24 * time.Hour}}
 	VisitorMaxTxs = 1000
 	UserMaxTxs    = 3000
 	// CoinGecko calls one read of a report may spend. The same for visitors
@@ -254,6 +260,21 @@ var (
 )
 
 func retryWords(time.Duration) string { return LimitWords }
+
+// SetWalletLimits sets the new wallets a day for a visitor, a signed-in user
+// and one network address; a value of 0 or less keeps the default.
+func SetWalletLimits(visitor, user, ip int) {
+	set := func(ls []accounts.Limit, n int) {
+		for i := range ls {
+			if ls[i].Kind == "report_day" && n > 0 {
+				ls[i].N = n
+			}
+		}
+	}
+	set(VisitorLimits, visitor)
+	set(UserLimits, user)
+	set(IPLimits, ip)
+}
 
 func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -312,7 +333,7 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !good {
-			send(w, http.StatusTooManyRequests, map[string]any{"error": retryWords(after), "code": "rate_limited",
+			send(w, http.StatusTooManyRequests, map[string]any{"error": retryWords(after), "code": "rate_limited", "why": "yours",
 				"retry_after_s": int(after.Seconds()) + 1, "signed_in": who.SignedIn()})
 			return
 		}
@@ -324,7 +345,7 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if _, err := s.DB.Exec(ctx, `update wallets set token = coalesce(token, $2), max_txs = $3, requested_by = coalesce(requested_by, $4),
-			max_cg_calls = $5 where id = $1`, id, accounts.NewToken(12), max, who.Owner(), calls); err != nil {
+			max_cg_calls = $5, requested_ip = coalesce(requested_ip, nullif($6, '')) where id = $1`, id, accounts.NewToken(12), max, who.Owner(), calls, who.IPHash); err != nil {
 			s.dbFail(w, err)
 			return
 		}

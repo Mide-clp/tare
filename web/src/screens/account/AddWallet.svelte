@@ -10,7 +10,7 @@
   import { api, ApiError, type Wallet } from '../../lib/api';
   import { session } from '../../lib/session.svelte';
   import { checkAddress, cappedBy } from '../start/reports';
-  import { walletsAgain } from '../../lib/when';
+  import { newWalletRefused, walletsAgain } from '../../lib/when';
 
   let { large = false, onsaved, field = $bindable(null) }: { large?: boolean; onsaved?: (w: Wallet) => void; field?: HTMLInputElement | null } = $props();
 
@@ -37,7 +37,7 @@
       onsaved?.(w);
     } catch (err) {
       // one plain line; the field and button stay open for the next try
-      error = err instanceof ApiError && err.status === 429 ? `${walletsAgain(null, err.retryAfter)} Wallets already saved stay open.`
+      error = err instanceof ApiError && err.status === 429 ? newWalletRefused(err.why, err.retryAfter, true)
         : err instanceof ApiError ? err.message : 'Tare did not answer. Check your connection, then try again.';
     } finally { busy = false; }
   }

@@ -20,7 +20,7 @@ func TestNewWalletWaitsForTheDailyCeiling(t *testing.T) {
 	defer res.Body.Close()
 	var body map[string]any
 	_ = json.NewDecoder(res.Body).Decode(&body)
-	if res.StatusCode != 429 || body["error"] != LimitWords || body["code"] != "rate_limited" {
+	if res.StatusCode != 429 || body["error"] != LimitWords || body["code"] != "rate_limited" || body["why"] != "busy" {
 		t.Fatalf("got %d %v", res.StatusCode, body)
 	}
 	if s, _ := body["retry_after_s"].(float64); s <= 0 || s > 86401 {

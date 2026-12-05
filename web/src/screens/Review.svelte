@@ -21,7 +21,7 @@
   import ReportProgress from './start/ReportProgress.svelte';
   import YourWallets from './start/YourWallets.svelte';
   import { working } from './start/reports';
-  import { walletsAgain } from '../lib/when';
+  import { newWalletRefused } from '../lib/when';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import Icon from '../lib/components/Icon.svelte';
   import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
@@ -34,6 +34,8 @@
   const desk = new MediaQuery('(width >= 1024px)', true);
   let value = $state('');
   let error = $state<string | null>(null);
+  // a refused new wallet: the line under the field links to the wallets this browser or account already checked
+  let limited = $state(false);
   let busy = $state(false);
   let made = $state<Wallet | null>(null);
   let field = $state<HTMLInputElement | null>(null);
@@ -75,7 +77,7 @@
       void session.refresh();
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
-      if (err?.status === 429) error = `${walletsAgain(null, err.retryAfter)} Wallets already checked still open.`;
+      if (err?.status === 429) { error = newWalletRefused(err.why, err.retryAfter, session.signedIn); limited = true; }
       else error = err ? err.message : 'That did not work. Try again.';
     } finally { busy = false; }
   }
@@ -153,7 +155,7 @@
   let counts = $state(false);
 
   // A signed-in user is not limited by the visitor's count: forget a visitor's refusal after sign-in.
-  $effect(() => { void session.signedIn; error = null; });
+  $effect(() => { void session.signedIn; error = null; limited = false; });
   // The field takes the keys on a desk when there is something to type.
   $effect(() => { if (desk.current && mode === 'open' && !reportId && field) field.focus({ preventScroll: true }); });
 </script>
@@ -161,6 +163,10 @@
 <Page>
   <div class="start">
     <Hero bind:value bind:error bind:field {mode} reading={readingWallet} words={closedWords} {reassure} {busy} onsubmit={check} />
+    {#if limited && error}
+      <p class="note lim">{#if mine.length}Every wallet already checked still opens: <a class="lnk" href="#/account/wallets">Wallets you checked</a>{:else}<a class="lnk" href="#/account/wallets">Wallets you checked</a> lists every wallet checked here, none yet.{/if}</p>
+    {/if}
+    {#if mine.length && !reportId && !wallet}<YourWallets wallets={mine} />{/if}
     {#if reportId}
       <ReportProgress id={reportId} initial={made} onclose={another} onchange={(w) => (current = w)} />
     {:else if wallet && stillReading(wallet)}
@@ -228,7 +234,7 @@
         <p class="muted">Your first results show in about a minute.</p>
       </section>
     {/if}
-    {#if mine.length}<YourWallets wallets={mine} />{/if}
+    {#if mine.length && (reportId || wallet)}<YourWallets wallets={mine} />{/if}
   </div>
 </Page>
 
@@ -253,6 +259,7 @@
   .counts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   .counts p { margin: 0; font-size: var(--text-small); }
   .muted { color: var(--fg-muted); }
+  .lim { margin: -12px 0 0; }
   .start { max-width: 960px; width: 100%; margin: 0 auto; padding-top: 48px; display: flex; flex-direction: column; gap: 20px; }
   @media (width < 1024px) { .start { padding-top: 8px; gap: 16px; } }
 </style>

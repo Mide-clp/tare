@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mide-clp/tare/internal/callctx"
+	"github.com/mide-clp/tare/internal/testdb"
 )
 
 func TestCeilingStopsAtTheDailyCountAndResetsAtMidnightUTC(t *testing.T) {
@@ -50,5 +51,31 @@ func TestCeilingKeepsRoomForVisitorsAfterBackgroundWork(t *testing.T) {
 		if err := c.Allow(context.Background()); err != nil {
 			t.Fatalf("visitor call %d refused after background stopped: %v", i+1, err)
 		}
+	}
+}
+
+// An operator's reset: today's calls stay recorded, and the ceiling counts again from zero.
+func TestResetTodayStartsTheCountAgain(t *testing.T) {
+	db := testdb.Open(t)
+	ctx := context.Background()
+	day := time.Now().UTC().Format("2006-01-02")
+	if _, err := db.Exec(ctx, `insert into source_calls (day, source, endpoint, calls) values ($1::date, $2, 'test', 3)`, day, CoinGecko); err != nil {
+		t.Fatal(err)
+	}
+	c := &Ceiling{DB: db, Source: CoinGecko, Daily: 3}
+	if err := c.Allow(context.Background()); !errors.Is(err, ErrCeiling) {
+		t.Fatalf("before the reset: %v, want ErrCeiling", err)
+	}
+	if err := ResetToday(ctx, db, CoinGecko); err != nil {
+		t.Fatal(err)
+	}
+	c = &Ceiling{DB: db, Source: CoinGecko, Daily: 3}
+	if err := c.Allow(context.Background()); err != nil {
+		t.Fatalf("after the reset: %v", err)
+	}
+	var kept int
+	_ = db.QueryRow(ctx, `select sum(calls) from source_calls where source = $1`, CoinGecko).Scan(&kept)
+	if kept != 3 {
+		t.Fatalf("recorded calls %d, want 3 kept", kept)
 	}
 }

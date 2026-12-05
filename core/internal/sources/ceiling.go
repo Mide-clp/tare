@@ -28,9 +28,10 @@ type Ceiling struct {
 	BackgroundShare float64
 	Now             func() time.Time // tests
 
-	mu  sync.Mutex
-	day string
-	n   int
+	mu     sync.Mutex
+	day    string
+	n      int
+	synced time.Time
 }
 
 // Allow counts one call, or returns ErrCeiling when the day's ceiling is
@@ -46,8 +47,10 @@ func (c *Ceiling) Allow(ctx context.Context) error {
 	day := now().UTC().Format("2006-01-02")
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if day != c.day {
-		c.day, c.n = day, c.stored(day)
+	// The count follows the database once a minute, so an operator's reset
+	// (ResetToday, from another process) takes effect without a restart.
+	if day != c.day || now().Sub(c.synced) > time.Minute {
+		c.day, c.n, c.synced = day, c.stored(day), now()
 	}
 	limit := c.Daily
 	if callctx.Background(ctx) {
@@ -81,8 +84,21 @@ func (c *Ceiling) stored(day string) int {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var n int
-	_ = c.DB.QueryRow(ctx, `select coalesce(sum(calls), 0) from source_calls where day = $1::date and source = $2`, day, c.Source).Scan(&n)
+	_ = c.DB.QueryRow(ctx, `select greatest(coalesce((select sum(calls) from source_calls where day = $1::date and source = $2), 0)
+		- coalesce((select max(at_calls) from ceiling_resets where day = $1::date and source = $2), 0), 0)`, day, c.Source).Scan(&n)
 	return n
+}
+
+// ResetToday starts today's count for each source again from zero (the calls
+// already made stay in source_calls). For an operator who needs room today.
+func ResetToday(ctx context.Context, db *pgxpool.Pool, srcs ...string) error {
+	for _, src := range srcs {
+		if _, err := db.Exec(ctx, `insert into ceiling_resets (day, source, at_calls)
+			select (now() at time zone 'utc')::date, $1, coalesce(sum(calls), 0) from source_calls where day = (now() at time zone 'utc')::date and source = $1`, src); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UntilReset is the time left until 00:00 UTC, when every ceiling resets.

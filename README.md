@@ -26,7 +26,8 @@ By default Postgres runs in Docker beside Tare, with its files in `DATA_DIR/post
 - **Backups.** Everything is in `DATA_DIR`: stop the stack and copy the folder, or run `docker compose exec postgres pg_dump -U tare tare > tare.sql` while it runs. With an external database, back that database up as you already do.
 - **How long reports stay.** A report that no signed-in user saved is removed after 30 days without being opened. Saved reports stay until their owner removes them or deletes their data on Your data.
 - **The operator's pages.** Put a long random token in `tare_admin_token` in the keys folder to open `#/admin` and `/api/admin/*` (sent as a bearer token). Without the file those routes are off.
-- **Call ceilings.** Tare stops calling CoinGecko after `TARE_COINGECKO_DAILY` calls a day (default 700) and the Solana node after `TARE_RPC_DAILY` (default 200,000), across every visitor; both reset at 00:00 UTC. Every setting is listed with its default in `.env.example`.
+- **Call ceilings.** Tare stops calling CoinGecko after `TARE_COINGECKO_DAILY` calls a day (default 700) and the Solana node after `TARE_RPC_DAILY` (default 200,000), across every visitor; both reset at 00:00 UTC. Background work stops at half of each, so the rest stays for new wallets. `docker compose exec app tare reset-today` starts today's counts again from zero.
+- **New wallets a day.** A visitor may have 5 new wallets read a day, a signed-in user 40, one network address 50 (`TARE_VISITOR_WALLETS_DAY`, `TARE_USER_WALLETS_DAY`, `TARE_IP_WALLETS_DAY`). Only a wallet read in full counts: a refusal, a bad address, opening a wallet already read and a read that fails never do. Every setting is listed with its default in `.env.example`.
 
 ## What you can do
 

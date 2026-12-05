@@ -352,12 +352,22 @@ func TestFairUseLimitsNewReports(t *testing.T) {
 	e := setup(t)
 	p := e.person(t)
 	codes := []int{}
+	var refused struct {
+		Why string `json:"why"`
+	}
+	// a bad address never counts
+	if c := rawDo(p, "POST", "/api/wallets", map[string]string{"address": "not-an-address"}, nil); c != 400 {
+		t.Fatalf("bad address: %d", c)
+	}
+	if VisitorLimits[0].Kind != "report_day" || VisitorLimits[0].N != 5 {
+		t.Fatalf("visitor limits %+v, want 5 a day", VisitorLimits)
+	}
 	for i := 0; i < VisitorLimits[0].N+1; i++ {
 		pub, _, _ := ed25519.GenerateKey(nil)
-		codes = append(codes, p.do("POST", "/api/wallets", map[string]string{"address": decode.Base58(pub)}, nil))
+		codes = append(codes, rawDo(p, "POST", "/api/wallets", map[string]string{"address": decode.Base58(pub)}, &refused))
 	}
-	if codes[len(codes)-1] != 429 {
-		t.Fatalf("codes %v", codes)
+	if codes[len(codes)-1] != 429 || refused.Why != "yours" {
+		t.Fatalf("codes %v, why %q", codes, refused.Why)
 	}
 	for _, c := range codes[:len(codes)-1] {
 		if c != 201 {

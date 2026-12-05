@@ -130,12 +130,40 @@ func main() {
 		err = serve(ctx)
 	case "version":
 		fmt.Println(app.DisplayName, app.Version)
+	case "reset-today":
+		err = resetToday(ctx)
 	default:
-		err = fmt.Errorf("unknown command %q (serve, version)", cmd)
+		err = fmt.Errorf("unknown command %q (serve, version, reset-today)", cmd)
 	}
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// resetToday gives today back to everyone: the daily call ceilings count again
+// from zero (the calls made stay recorded) and every visitor's and user's new
+// wallets for today are uncounted. The running app picks it up within a
+// minute. For an operator who needs room today; it spends from the key's
+// monthly calls.
+func resetToday(ctx context.Context) error {
+	cfg, err := loadConfig()
+	if err != nil {
+		return err
+	}
+	db, err := store.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := sources.ResetToday(ctx, db, sources.CoinGecko, sources.Solana); err != nil {
+		return err
+	}
+	ct, err := db.Exec(ctx, `delete from allowances where kind in ('report_hour', 'report_day') and window_start >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("reset: today's call ceilings count from zero again; %d wallet allowance counts cleared\n", ct.RowsAffected())
+	return nil
 }
 
 func serve(ctx context.Context) error {
@@ -176,6 +204,7 @@ func serve(ctx context.Context) error {
 	cgCeil := &sources.Ceiling{DB: db, Source: sources.CoinGecko, Daily: envInt(app.EnvPrefix+"COINGECKO_DAILY", 700)}
 	rpcCeil := &sources.Ceiling{DB: db, Source: sources.Solana, Daily: envInt(app.EnvPrefix+"RPC_DAILY", 200000)}
 	c.Allow, r.Allow = cgCeil.Allow, rpcCeil.Allow
+	api.SetWalletLimits(envInt(app.EnvPrefix+"VISITOR_WALLETS_DAY", 0), envInt(app.EnvPrefix+"USER_WALLETS_DAY", 0), envInt(app.EnvPrefix+"IP_WALLETS_DAY", 0))
 	info.RPCHost = clients.HostOnly(rpcNow())
 	e := pipeline.New(db, c, r, store.Hasher{Salt: salt}, pipeline.Config{SOLUSDPool: cfg.SOLUSDPool, MaxTxs: cfg.MaxTxs})
 	log.Printf("live: CoinGecko and the node at %s", info.RPCHost)

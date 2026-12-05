@@ -228,17 +228,21 @@ func (e *Engine) failPricing(ctx context.Context, id int64, err error) {
 // never priced): a failed attempt never uses up a visitor's or user's limit.
 // It reports whether one was given back. Only a wallet's first read took one.
 func (e *Engine) giveBack(ctx context.Context, id int64) bool {
-	var by *string
+	var by, ip *string
 	var at time.Time
-	if err := e.DB.QueryRow(ctx, `select requested_by, created_at from wallets where id = $1 and status <> 'ready'
-		and not exists (select 1 from swaps where wallet_id = $1 and status = 'priced')`, id).Scan(&by, &at); err != nil || by == nil || *by == "" {
+	if err := e.DB.QueryRow(ctx, `select requested_by, requested_ip, created_at from wallets where id = $1 and status <> 'ready'
+		and not exists (select 1 from swaps where wallet_id = $1 and status = 'priced')`, id).Scan(&by, &ip, &at); err != nil || by == nil || *by == "" {
 		return false
 	}
+	day := at.UTC().Truncate(24 * time.Hour)
 	ct, err := e.DB.Exec(ctx, `update allowances set n = greatest(n - 1, 0) where owner = $1 and n > 0 and
 		((kind = 'report_hour' and window_start = date_trunc('hour', $2::timestamptz)) or (kind = 'report_day' and window_start = $3))`,
-		*by, at, at.UTC().Truncate(24*time.Hour))
+		*by, at, day)
 	if err == nil && ct.RowsAffected() > 0 {
-		_, _ = e.DB.Exec(ctx, `update wallets set requested_by = null where id = $1`, id)
+		if ip != nil && *ip != "" {
+			_, _ = e.DB.Exec(ctx, `update allowances set n = n - 1 where owner = $1 and kind = 'report_day' and window_start = $2 and n > 0`, "ip:"+*ip, day)
+		}
+		_, _ = e.DB.Exec(ctx, `update wallets set requested_by = null, requested_ip = null where id = $1`, id)
 		return true
 	}
 	return false

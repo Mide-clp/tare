@@ -72,7 +72,8 @@ func (s *Server) ceilingWait(w http.ResponseWriter, err error) bool {
 	if err == nil || !(errors.Is(err, sources.ErrCeiling) || (s.Ceiling != nil && s.Ceiling())) {
 		return false
 	}
-	send(w, http.StatusTooManyRequests, map[string]any{"error": LimitWords, "code": "rate_limited",
+	// why "busy": Tare as a whole has read all it may today, not this person's own allowance.
+	send(w, http.StatusTooManyRequests, map[string]any{"error": LimitWords, "code": "rate_limited", "why": "busy",
 		"retry_after_s": int(sources.UntilReset(time.Now()).Seconds()) + 1})
 	return true
 }

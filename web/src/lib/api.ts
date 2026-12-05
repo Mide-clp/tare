@@ -20,12 +20,15 @@ export class ApiError extends Error {
   readonly code: string | null;
   /** Seconds to wait before trying again (429). */
   readonly retryAfter: number | null;
-  constructor(message: string, status: number, code: string | null = null, retryAfter: number | null = null) {
+  /** For a 429 on new wallets: "busy" when Tare as a whole has read all it may today, "yours" for this person's own allowance. */
+  readonly why: string | null;
+  constructor(message: string, status: number, code: string | null = null, retryAfter: number | null = null, why: string | null = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.retryAfter = retryAfter;
+    this.why = why;
   }
 }
 
@@ -77,9 +80,9 @@ async function request<T>(method: Method, path: string, body?: unknown, opt: Req
   let data: unknown = null;
   if (text) { try { data = JSON.parse(text); } catch { data = null; } }
   if (!res.ok) {
-    const d = (data ?? {}) as { error?: string; code?: string; retry_after_s?: number };
+    const d = (data ?? {}) as { error?: string; code?: string; retry_after_s?: number; why?: string };
     const retry = d.retry_after_s ?? (Number(res.headers.get('Retry-After')) || null);
-    throw new ApiError(d.error || wordsFor(res.status), res.status, d.code ?? null, retry);
+    throw new ApiError(d.error || wordsFor(res.status), res.status, d.code ?? null, retry, d.why ?? null);
   }
   return data as T;
 }
