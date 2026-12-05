@@ -1,14 +1,14 @@
 <!--
   Top bar (HANDOFF section 3): the page name (not a heading: the page's one h1 is its verdict, the Lede), and the "Sample data" chip when the API's status says replay (desk
-  only, on pages that show the sample's data); the period switch on wallet pages (desk; on the phone it heads the page, App.svelte); light or dark; then Sign in (or, signed in,
-  the account menu on the phone; the sidebar holds it on desk). On the phone: the mark, the page name, and Sign in or the account menu.
+  only, on pages that show the sample's data); the period switch on wallet pages; light or dark; then Sign in (desk; the sidebar holds the account).
+  On the phone (HANDOFF 5 Dec, design review 3): the mark, the page name, the period switch on wallet pages, and one menu button (PhoneMenu).
   No status line: service figures live on Admin only.
 -->
 <script lang="ts">
   import { Button, Tip } from '@platform/ui/components';
   import Icon from '../components/Icon.svelte';
   import StateChip from '../components/StateChip.svelte';
-  import AccountButton from './AccountButton.svelte';
+  import PhoneMenu from './PhoneMenu.svelte';
   import { shell } from './shell.svelte';
   import { session } from '../session.svelte';
   import { theme } from '../theme.svelte';
@@ -35,7 +35,7 @@
   </div>
   <div class="tb-grow"></div>
   {#if page?.wallet && !gone}
-    <span class="no-hand"><Period /></span>
+    <span class="tb-period"><Period /></span>
   {/if}
   <span class="no-hand">
     <Tip text="Light or dark" keys="t">
@@ -46,12 +46,10 @@
       {/snippet}
     </Tip>
   </span>
-  {#if session.signedIn}
-    <span class="hand-only"><AccountButton compact /></span>
-  {:else if session.loaded}
+  {#if !session.signedIn && session.loaded}
     <span class="no-hand"><Button variant="primary" onclick={() => (shell.signIn = true)}>Sign in</Button></span>
-    <span class="hand-only"><Button variant="neutral" size="sm" onclick={() => (shell.signIn = true)}>Sign in</Button></span>
   {/if}
+  {#if session.loaded}<span class="hand-only"><PhoneMenu /></span>{/if}
 </header>
 
 <style>
@@ -63,5 +61,6 @@
   @media (width < 1024px) {
     .topbar { gap: 8px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-card); }
     .tb-title { font-size: 15px; }
+    .tb-period :global(.seg button) { padding: 0 8px; }
   }
 </style>

@@ -132,3 +132,6 @@ html.theme-fade, html.theme-fade * { transition: background-color var(--motion-t
 
 /* Night error ground at the same weight as the other soft grounds (HANDOFF 5 Dec, item 20). */
 :root[data-theme="night"] { --bg-danger: oklch(0.300 0.045 27); --bg-danger-subtle: oklch(0.300 0.045 27); }
+
+/* Segments are 44 px high on the phone (HANDOFF 5 Dec, design review 19). */
+@media (width < 1024px) { .seg { height: 44px; } }

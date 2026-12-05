@@ -19,7 +19,6 @@
   import Keys from './lib/shell/Keys.svelte';
   import Terms from './lib/shell/Terms.svelte';
   import Toast from './lib/shell/Toast.svelte';
-  import Period from './lib/shell/Period.svelte';
   import Page from './lib/components/Page.svelte';
   import Lede from './lib/components/Lede.svelte';
   import { shell } from './lib/shell/shell.svelte';
@@ -106,7 +105,7 @@
   <div class="app">
     <Sidebar />
     <TopBar />
-    <div class="band-slot">{#if page?.wallet && !session.unavailable}<div class="hand-only period-hand"><Period wide /></div>{/if}<Notice /></div>
+    <div class="band-slot"><Notice /></div>
     <main class="main" id="main" tabindex="-1" bind:this={main}>
       {#if missing}
         <Page>

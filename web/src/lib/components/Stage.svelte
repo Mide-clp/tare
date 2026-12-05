@@ -152,6 +152,7 @@
   .caption :global(b), .caption :global(.fig) { font-weight: 500; color: var(--fg); }
   @media (prefers-reduced-motion: reduce) { .hint { transition: none; } }
   @media (width < 1024px) {
+    .tab { height: 38px; } /* in a 3 px padded track: 44 px high (HANDOFF 5 Dec, item 19) */
     .stage { padding: 8px; }
     .well { height: 40dvh; min-height: 280px; }
     .tools { top: 8px; right: 8px; }

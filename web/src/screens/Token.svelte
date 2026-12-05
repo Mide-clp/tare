@@ -106,6 +106,13 @@
     return span < 0.9 * 864e5 ? 1 : span < 6.5 * 864e5 ? 7 : 30;
   });
   const sel = $derived(swaps.find((s) => s.signature === picked) ?? null);
+  // A link to one trade (#/token/X?swap=…) opens its sheet on the phone once the trades are in (HANDOFF 5 Dec, item 19).
+  let linked = false;
+  $effect(() => {
+    if (linked || !sel) return;
+    linked = true;
+    if (!matchMedia('(width >= 1024px)').matches) untrack(() => (sheet = true));
+  });
   let detail = $state<SwapDetail | null>(null);
   let detailBusy = $state(false);
   $effect(() => {
