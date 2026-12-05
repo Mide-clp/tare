@@ -9,6 +9,7 @@
   answering, no token yet. Keys: [ and ] (or the slider's arrows) step the size, B buy or sell, X split, 1 to 7 tokens.
 -->
 <script lang="ts">
+  import PlanTabs from '../lib/components/PlanTabs.svelte';
   import { pct, solD as solDec } from '../lib/format';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -291,6 +292,7 @@
 
 <Page>
   {#snippet lede()}
+    <PlanTabs here="plan" mint={mint} />
     <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', session.replay ? "Sample data, based on this pool's trades in the last 24 hours" : "Based on this pool's trades in the last 24 hours"]}
       meta={reading ? 'An estimate only. Nothing is sent.' : undefined}>
       {#if !mint && tokensDone}Pick a token to see what a trade of it would cost.

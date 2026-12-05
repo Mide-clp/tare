@@ -9,6 +9,7 @@
   and sample data (only the sample wallet's tokens can be checked).
 -->
 <script lang="ts">
+  import PlanTabs from '../lib/components/PlanTabs.svelte';
   import { untrack } from 'svelte';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
@@ -142,6 +143,7 @@
 
 <Page>
   {#snippet lede()}
+    <PlanTabs here="check" mint={mint || null} />
     <Lede {kicker}>
       {#if view === 'ready' && rep}{rep.sentence}
       {:else if view === 'loading'}Checking {sym} now: its record on Solana and its pools on CoinGecko.
