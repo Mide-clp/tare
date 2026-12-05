@@ -4,9 +4,12 @@
   Tare as a user meets it: seven parts named from the user's side, placed one at a time on an empty sheet, then one
   real trade from the report in view travels through them. The drawing is plain SVG (guide/render.ts) of the model in
   guide/model.ts, posed by t, the place in the journey. Play, scrub, step and reduced motion all move t.
-  Under the drawing, one line: the read-only promise, the CoinGecko attribution, and All terms (the glossary dialog).
+  The slim Guide (HANDOFF, 5 Dec): the trade ends signed in your own wallet, at the stamp beside it.
+  Under the drawing, one line: "Tare only reads. Every trade is signed by you, in your own wallet.", the CoinGecko
+  attribution, and All terms (the glossary dialog).
   Reads GET /api/guide/live?wallet= (swaps, swaps_priced, swaps_left_out, share_grade_a, txs_read, window, label),
-  GET /api/wallets/{id}/swaps?status=priced (the trade traced through), GET /api/wallets/{id}/costs (totals.cost_sol)
+  GET /api/wallets/{id}/swaps?status=priced (the trade traced through), GET /api/wallets/{id}/costs (totals: cost_sol
+  and its four parts), GET /api/wallets/{id}/trips (totals.result_sol, what the buys since sold made, as on Review)
   and, only once the next-trade plan shows, POST /api/plan/estimate for that trade in one piece and in three.
   Params: ?t=, ?part=<id or number>, ?explode=1, ?view=front|top|drawing, ?off=<layers>, ?motion=reduced.
   Keys: Space play; arrows step (Shift pans); Home, End; 1 2 3 views; D drawing; J K parts; E pull apart; L layers;
@@ -30,7 +33,8 @@
   import { reducedMotion } from '../lib/theme.svelte';
   import { num } from '../lib/format';
   import * as G from './guide/model';
-  import { pct, sureWord, type Facts, type Trade } from './guide/model';
+  import { pct, sureWord, type Facts, type Four, type Trade } from './guide/model';
+  import { getTrips } from './wallet/data';
   import {
     VIEWS, DRAWING_BOX, W, clamp, frac, isoTh, modelBounds, placeLabels, render, renderDetail, tween,
     type Label, type St, type VB, type ViewId,
@@ -50,13 +54,15 @@
     txs_read: number; window_from: string | null; window_to: string | null; data_label: string | null; stopped: boolean; practice_mode: boolean;
   };
   type SwapRow = Trade & { status: string; impact_timing_joined: boolean };
-  type Costs = { totals: { cost_sol: number; swaps: number } | null };
+  type Costs = { totals: { cost_sol: number; swaps: number; impact_sol: number; timing_sol: number; impact_timing_joined_sol: number } | null };
   type Estimate = { enough?: boolean; cost_sol?: number; split?: { cost_sol: number } };
 
   let live = $state<GuideLive | null>(null);
   let liveErr = $state<string | null>(null);
   let trade = $state<Trade | null>(null);
   let costSol = $state<number | null>(null);
+  let walletParts = $state<Four | null>(null);
+  let reviewSol = $state<number | null>(null);
   let est = $state<{ one: number; three: number } | null>(null);
   let estTried = '';
   let n = $state(0); // bumps on Try again
@@ -74,14 +80,21 @@
     if (!id) return;
     const ctl = new AbortController(), o = { signal: ctl.signal };
     liveErr = null;
-    untrack(() => { if (live && live.wallet !== id) { live = null; trade = null; costSol = null; est = null; } });
+    untrack(() => { if (live && live.wallet !== id) { live = null; trade = null; costSol = null; walletParts = null; reviewSol = null; est = null; } });
     api.get<GuideLive>(`/api/guide/live?wallet=${seg(id)}`, o)
       .then((l) => { live = l; })
       .catch((e) => { if ((e as Error).name !== 'AbortError') liveErr = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.'; });
     api.get<Rows<SwapRow>>(`/api/wallets/${seg(id)}/swaps?status=priced&limit=500`, o)
       .then((r) => { trade = pickTrade(r.rows); }).catch(() => {});
     api.get<Costs>(`/api/wallets/${seg(id)}/costs`, o)
-      .then((c) => { costSol = c.totals?.cost_sol ?? null; }).catch(() => {});
+      .then((c) => {
+        const x = c.totals;
+        costSol = x?.cost_sol ?? null;
+        // fees and tips: the rest of the trading cost once the slippage parts are taken out, as What it cost counts them
+        walletParts = x ? [x.impact_sol, x.timing_sol, x.impact_timing_joined_sol, Math.max(0, x.cost_sol - x.impact_sol - x.timing_sol - x.impact_timing_joined_sol)].map((v) => Math.max(0, v || 0)) as Four : null;
+      }).catch(() => {});
+    getTrips(id, '', ctl.signal)
+      .then((r) => { reviewSol = r.totals.closed > 0 ? r.totals.result_sol : null; }).catch(() => {});
     return () => ctl.abort();
   });
   /** The trade traced through: one whose three parts are all costs, very sure if any is, a sell if any is, the largest. */
@@ -97,10 +110,16 @@
     label: live?.label ?? null, swaps: live?.swaps, priced: live?.swaps_priced, leftOut: live?.swaps_left_out, shareA: live?.share_grade_a,
     txsRead: live?.txs_read,
     days: live?.window_from && live?.window_to ? Math.max(1, Math.round((+new Date(live.window_to) - +new Date(live.window_from)) / 864e5)) : null,
-    costSol, trade, one: est?.one ?? null, three: est?.three ?? null, saved: session.me?.signed_in ? session.me.reports : null,
+    costSol, reviewSol, trade, one: est?.one ?? null, three: est?.three ?? null,
   });
   const split = $derived<[number, number, number]>(trade ? [Math.max(0, trade.impact_bps), Math.max(0, trade.timing_bps), Math.max(0, trade.fees_bps)] : [1, 1, 1]);
-  const costLabel = $derived(trade ? `Cost ${pct(trade.cost_bps)}, ${sureWord(trade.grade)}` : null);
+  // the parts the model shows: the trade's own (no not-sure-which part: the trade traced through is one Tare could split)
+  // and the wallet's, for the review's face
+  const mix = $derived<{ trade: Four; wallet: Four }>({
+    trade: trade ? [split[0], split[1], 0, split[2]] : G.FOUR_EVEN,
+    wallet: walletParts && walletParts.some((v) => v > 0) ? walletParts : G.FOUR_EVEN,
+  });
+  const costLabel = $derived(trade ? `trading cost ${pct(trade.cost_bps)}` : null);
 
   // ---- the journey and the view --------------------------------------------------------------------------------------
   const VIEW_IDS: ViewId[] = ['iso', 'front', 'top', 'drawing'];
@@ -130,7 +149,7 @@
   // the estimate for the next-trade plan, only once it shows; kept for this tab so the Guide asks once
   $effect(() => {
     const tr = trade, id = walletId;
-    if (!tr || !id || !(step.id === 'next' || sel === 7)) return;
+    if (!tr || !id || !(step.id === 'next' || sel === G.PART_BY.plan.n)) return;
     const key = `tare.guide.est.${id}.${tr.signature}`;
     if (estTried === key) return;
     estTried = key;
@@ -153,7 +172,7 @@
   let fitCache: { key: string; b: { x0: number; y0: number; x1: number; y1: number } } | null = null;
   let cancelView: (() => void) | null = null, cancelEx: (() => void) | null = null, cancelVB: (() => void) | null = null;
 
-  const stNow = (): St => ({ t, view, th, ph, explode, off: new Set(off), sel, split, date, costLabel });
+  const stNow = (): St => ({ t, view, th, ph, explode, off: new Set(off), sel, mix, still: reduced, date, costLabel });
   function sheetBox() { const r = sheetEl?.getBoundingClientRect(); return { w: Math.max(10, r?.width ?? 10), h: Math.max(10, r?.height ?? 10) }; }
   function aspect(b: VB): VB {
     const box = sheetBox(), ar = box.w / box.h;
@@ -188,7 +207,7 @@
   // a part's close look, redrawn when the part or the step changes
   $effect(() => {
     const p = sel, s = step;
-    void s; void split;
+    void s; void mix;
     if (!p || !detailEl) return;
     untrack(() => renderDetail(detailEl!, stNow(), p, hand.current));
   });
@@ -454,7 +473,7 @@
 
     <div class="gd-mid">
       <div class="gd-sheet" bind:this={sheetEl} data-view={view} role="img" onpointerdown={ondown}
-        aria-label="A model of Tare as you use it. Your wallet, Solana, market trades from CoinGecko, Tare comparing, your cost report, your saved reports and your next-trade plan. Paths join them and carry your trade">
+        aria-label="A model of Tare as you use it. Your wallet, Solana, market trades from CoinGecko, Tare comparing, your review, your next-trade plan, and the stamp where you sign it in your own wallet. Paths join them and carry your trade">
         <svg class="gd-svg" bind:this={svgEl} preserveAspectRatio="xMidYMid meet"></svg>
         <div class="gd-over" bind:this={overEl} aria-hidden="true"></div>
         <div class="gd-cap"><b>Tare, as you use it</b><span>{VIEWS[view].name} view</span></div>
@@ -506,7 +525,7 @@
                 <div><dt><i class="gd-sw gd-split-impact"></i>Price impact</dt><dd class="gd-num">{pct(trade.impact_bps)}</dd></div>
                 <div><dt><i class="gd-sw gd-split-timing"></i>Delay</dt><dd class="gd-num">{pct(trade.timing_bps)}</dd></div>
                 <div><dt><i class="gd-sw gd-split-fees"></i>Fees and tips</dt><dd class="gd-num">{pct(trade.fees_bps)}</dd></div>
-                <div><dt>Cost, {sureWord(trade.grade)}</dt><dd><b class="gd-num gd-tare">{pct(trade.cost_bps)}</b></dd></div>
+                <div><dt>Trading cost, {sureWord(trade.grade)}</dt><dd><b class="gd-num gd-tare">{pct(trade.cost_bps)}</b></dd></div>
               </dl>
               {#if dataLine}<p class="gd-hint gd-label">{dataLine}</p>{/if}
             {:else}
@@ -547,9 +566,9 @@
         <div class="gd-tl-phases" aria-hidden="true"><span style:flex={G.BUILD_END}>The build</span><span style:flex={G.TOTAL - G.BUILD_END}>One trade</span></div>
         <div class="gd-tl-names">
           {#each G.STEPS as g (g.id)}
-            <button type="button" class="gd-tl-name" class:is-num={g.phase === 'build'} class:is-on={g === step} style:flex={g.len} style:margin-left={g.i === G.BUILD.length ? '6px' : null}
-              title="{g.name}: {g.words(facts)}" aria-label={g.phase === 'build' ? g.name : undefined} onclick={() => { pause(); seek(G.endOf(g), true); }}>
-              {g.phase === 'build' ? G.PART_BY[g.part].n : g.short}
+            <button type="button" class="gd-tl-name" class:is-on={g === step} style:flex={g.len} style:margin-left={g.i === G.BUILD.length ? '6px' : null}
+              title="{g.name}: {g.words(facts)}" aria-label={g.name} onclick={() => { pause(); seek(G.endOf(g), true); }}>
+              {g.short}
             </button>
           {/each}
         </div>

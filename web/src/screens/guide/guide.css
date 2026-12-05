@@ -32,6 +32,11 @@
   --m-berry3-2: var(--tare-3);
   --m-berry3-3: color-mix(in oklch, var(--tare-3) 60%, var(--tare-2));
   --m-berry3-e: color-mix(in oklch, var(--tare-2) 80%, var(--tare));
+  /* not sure which: the berry ramp greyed (--tare-4), so it reads as neither cause */
+  --m-berry4-1: color-mix(in oklch, var(--tare-4) 50%, var(--bg-card));
+  --m-berry4-2: var(--tare-4);
+  --m-berry4-3: color-mix(in oklch, var(--tare-4) 75%, var(--fg));
+  --m-berry4-e: color-mix(in oklch, var(--tare-4) 60%, var(--fg));
   --m-ok-1: color-mix(in oklch, var(--ok) 55%, var(--ok-soft));
   --m-ok-2: var(--ok);
   --m-ok-3: color-mix(in oklch, var(--ok) 78%, var(--fg));
@@ -68,6 +73,10 @@
   --m-berry3-2: var(--tare-3);
   --m-berry3-3: color-mix(in oklch, var(--tare-3) 65%, var(--tare-soft));
   --m-berry3-e: var(--tare-soft);
+  --m-berry4-1: color-mix(in oklch, var(--tare-4) 70%, var(--fg));
+  --m-berry4-2: var(--tare-4);
+  --m-berry4-3: color-mix(in oklch, var(--tare-4) 60%, var(--bg-card));
+  --m-berry4-e: var(--tare-soft);
   --m-ok-1: color-mix(in oklch, var(--ok) 70%, var(--fg));
   --m-ok-3: color-mix(in oklch, var(--ok) 60%, var(--ok-soft));
   --m-ok-e: var(--ok-soft);
@@ -152,6 +161,8 @@
 .gd-lab.is-readout { background: var(--tare-soft); color: var(--tare-ink); border-color: transparent; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gd-lab.is-zone { background: none; border: 0; box-shadow: none; padding: 0; font: 600 12px/16px var(--font-sans); color: var(--fg-muted); }
 .gd-lab.is-state { background: var(--primary); color: var(--on-primary); border-color: transparent; font-weight: 600; }
+/* the part the trade rests on: its own label is lit, in place of the trade's travelling note */
+.gd-lab.is-active { background: var(--primary); color: var(--on-primary); border-color: transparent; font-weight: 600; }
 /* a mark on the model where a promise applies */
 .gd-lab.is-note { background: var(--ok-soft); border-color: transparent; box-shadow: none; color: var(--fg); font-weight: 600; }
 .gd-lab.is-dim, .gd-lead.is-dim, .gd-pin.is-dim { opacity: .3; }
@@ -180,7 +191,7 @@
 .gd-rows dd { margin: 0; text-align: right; }
 .gd-actions { margin-top: 12px; }
 .gd-split { display: flex; height: 10px; border-radius: var(--radius-pill); overflow: hidden; gap: 2px; margin: 10px 0 6px; }
-.gd-split-impact { background: var(--tare); } .gd-split-timing { background: var(--tare-2); } .gd-split-fees { background: var(--tare-3); }
+.gd-split-impact { background: var(--tare); } .gd-split-timing { background: var(--tare-2); } .gd-split-fees { background: var(--tare-3); } .gd-split-both { background: var(--tare-4); }
 .gd-split > span { min-width: 3px; }
 .gd-sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
 .gd .gd-states li button { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: center; width: 100%; text-align: left; }

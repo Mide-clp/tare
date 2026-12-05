@@ -31,6 +31,8 @@ const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const LH = (() => { const l = Math.hypot(0.5, 0.6); return [-0.5 / l, -0.6 / l]; })(); // the light, seen from above: from the front left
+/* pulled apart: how far the parts move out, and how far a part's own pieces move off it */
+const SPREAD = 2.2, LIFT = 1.6;
 const f1 = (n: number) => (Math.round(n * 100) / 100).toString();
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -209,13 +211,13 @@ function titleBlock(g: Element, date: string) {
   txt(g, x1 - 1.6, y0 + 3.6, 'Data by CoinGecko API', 'g-tb-l', 'end');
 }
 function partsList(g: Element) {
-  const x0 = 272, x1 = FR.x1, rh = 6.2, yb = 250, cols = [x0, x0 + 11, x0 + 50], n = G.PARTS.length, ytop = yb - rh * (n + 1);
+  const x0 = 272, x1 = FR.x1, rh = 6.2, yb = 250, cols = [x0, x0 + 9, x0 + 62], n = G.PARTS.length, ytop = yb - rh * (n + 1);
   line(g, [[x0, yb], [x0, ytop], [x1, ytop], [x1, yb]], 1, 'g-wide');
   for (let i = 1; i <= n; i++) line(g, [[x0, yb - rh * i], [x1, yb - rh * i]], 1, i === 1 ? 'g-wide' : 'g-narrow');
   cols.slice(1).forEach((x) => line(g, [[x, ytop], [x, yb]], 1, 'g-narrow'));
   const hy = yb - 2;
   txt(g, x0 + 1.6, hy, 'Item', 'g-tb-l'); txt(g, cols[1] + 1.6, hy, 'Part', 'g-tb-l'); txt(g, cols[2] + 1.6, hy, 'Kind', 'g-tb-l');
-  G.PARTS.forEach((p, i) => { const y = yb - rh * (i + 1) - 2; txt(g, x0 + 5.5, y, String(p.n), 'g-tb-s', 'middle'); txt(g, cols[1] + 1.6, y, p.name, 'g-tb-s'); txt(g, cols[2] + 1.6, y, G.KIND[p.kind], 'g-tb-s'); });
+  G.PARTS.forEach((p, i) => { const y = yb - rh * (i + 1) - 2; txt(g, x0 + 4.5, y, String(p.n), 'g-tb-s', 'middle'); txt(g, cols[1] + 1.6, y, p.name, 'g-tb-s'); txt(g, cols[2] + 1.6, y, G.KIND[p.kind], 'g-tb-s'); });
 }
 const centreMark = (g: Element, c: V2, r: number) => { line(g, [[c[0] - r, c[1]], [c[0] + r, c[1]]], 1, 'g-centre'); line(g, [[c[0], c[1] - r], [c[0], c[1] + r]], 1, 'g-centre'); };
 function dimLine(g: Element, A: V2, B: V2, off: number, label: string) {
@@ -233,11 +235,11 @@ function scene(pose: Pose, ex: number, o: { flows?: boolean; zones?: boolean; li
   const put = (part: Part | PartRef, pr: Prim, off: V3, bp?: number) => {
     let g = SOLIDS.get(pr);
     if (!g) { g = solid(pr); SOLIDS.set(pr, g); }
-    const o2 = pr.exv ? add(off, mul(pr.exv, ex)) : off, X = (v: V3) => add(v, o2);
+    const o2 = pr.exv ? add(off, mul(pr.exv, ex * LIFT)) : off, X = (v: V3) => add(v, o2);
     items.push({ part, pr, bp: bp == null ? 1 : bp, V: g.V.map(X), N: g.F.map((f) => f.n), F: g.F, E: g.E, marks: pr.marks ? pr.marks.map((mk) => ({ n: mk.n, cls: mk.cls, pts: mk.pts.map((ln) => ln.map(X)) })) : null });
   };
   if (o.zones !== false) G.ZONES.forEach((z) => { const bp = bpOf(z.by); if (bp > 0) (z.prims || []).forEach((pr) => put(G.ZONE, pr, [0, 0, 0], bp)); });
-  G.PARTS.forEach((p) => { const bp = bpOf(p.id); if (bp <= 0) return; const off = mul(p.ex, ex); p.prims.forEach((pr) => put(p, pr, off, bp)); if (p.dyn) p.dyn(pose).forEach((pr) => put(p, pr, off, bp)); });
+  G.PARTS.forEach((p) => { const bp = bpOf(p.id); if (bp <= 0) return; const off = mul(p.ex, ex * SPREAD); p.prims.forEach((pr) => put(p, pr, off, bp)); if (p.dyn) p.dyn(pose).forEach((pr) => put(p, pr, off, bp)); });
   if (o.flows && ex < 0.05) G.FLOWS.forEach((f) => { const bp = bpOf(f.by); if (bp > 0) f.prims.forEach((pr) => put(G.FLOW, pr, [0, 0, 0], bp)); });
   if (o.life && ex < 0.05 && pose.phase === 'life') { if (pose.item) put(G.FLOW, G.itemPrim(pose.item), [0, 0, 0]); pose.others.forEach((c) => put(G.FLOW, G.otherPrim(c), [0, 0, 0])); }
   return items;
@@ -273,13 +275,13 @@ function drawItems(g: Element, ws: Placed[], M: (q: V2) => V2, sty: 'drawing' | 
 }
 
 /** What render() needs to know. */
-export type St = { t: number; view: ViewId; th: number; ph: number; explode: number; off: Set<string>; sel: number | null; split: [number, number, number]; date: string; costLabel: string | null };
-export type Label = { at: V2; dir: V2; len?: number; text: string; kind: 'readout' | 'state' | 'render' | 'note' | 'zone'; n: number };
+export type St = { t: number; view: ViewId; th: number; ph: number; explode: number; off: Set<string>; sel: number | null; mix: { trade: G.Four; wallet: G.Four }; still: boolean; date: string; costLabel: string | null };
+export type Label = { at: V2; dir: V2; len?: number; text: string; kind: 'readout' | 'state' | 'render' | 'note' | 'zone'; n: number; active?: boolean };
 export type Out = { labels: Label[]; bounds?: R };
 
 /* ---------- the drawing sheet: front view, plan, isometric, parts list, title block ---------- */
 function drawSheet(root: Element, st: St, on: (id: string) => boolean) {
-  const items = scene(G.pose(G.TOTAL, st.split), 0, { flows: on('flows'), zones: false }), gS = s('g', { class: 'g-sheet' });
+  const items = scene(G.pose(G.TOTAL, st.mix, st.still), 0, { flows: on('flows'), zones: false }), gS = s('g', { class: 'g-sheet' });
   root.appendChild(gS);
   if (on('sheet')) { sheetFrame(gS); titleBlock(gS, st.date); partsList(gS); }
   const cF = camera(0, 0), cP = camera(0, 90 * D), wF = order(items, cF), wP = order(items, cP), bF = bounds(wF), bP = bounds(wP);
@@ -297,7 +299,7 @@ function drawSheet(root: Element, st: St, on: (id: string) => boolean) {
     const r = (z.plate || z.dashed)!, pts = ([[r[0], r[1], 0], [r[2], r[1], 0], [r[2], r[3], 0], [r[0], r[3], 0]] as V3[]).map(SP);
     line(gN, pts, 1, z.plate ? 'g-narrow' : 'g-zone-l', true); txt(gN, pts[3][0] + 1, pts[3][1] + 3.6, z.name, 'g-lab');
   });
-  if (on('centre')) G.PARTS.filter((p) => p.kind === 'store').forEach((p) => { const c = p.prims[1].cyl!.a; line(gN, [SF([c[0], c[1], -2]), SF([c[0], c[1], 32])], 1, 'g-centre'); centreMark(gN, SP([c[0], c[1], 0]), 9); });
+  if (on('centre')) G.PARTS.filter((p) => p.prims[1]?.cyl).forEach((p) => { const c = p.prims[1].cyl!.a; line(gN, [SF([c[0], c[1], -2]), SF([c[0], c[1], 32])], 1, 'g-centre'); centreMark(gN, SP([c[0], c[1], 0]), 9); });
   if (on('dims')) G.DIMS.forEach((d) => dimLine(gN, SF([d[0], 0, 0]), SF([d[1], 0, 0]), 9, d[2]));
   /* a small isometric for reference */
   const cI = camera(VIEWS.iso.th, VIEWS.iso.ph), wI = order(items, cI), mI = fitInto(bounds(wI), R_ISO, 6);
@@ -330,7 +332,7 @@ export function render(svg: SVGElement, st: St, o: RenderOpts = {}): Out {
   const out: Out = { labels: [] };
   if (view === 'drawing' && !o.detail) { drawSheet(root, st, on); return out; }
 
-  const pose = G.pose(st.t, st.split), ex = st.explode;
+  const pose = G.pose(st.t, st.mix, st.still), ex = st.explode;
   const items = scene(pose, ex, { flows: on('flows'), life: on('life') });
   const cam = camera(o.th ?? st.th, o.ph ?? st.ph), ws = order(items, cam);
   const m = fitInto(o.fitB || bounds(ws), o.region || R_MAIN, o.pad ?? 30), S = (v: V3) => m.M(cam.P(v));
@@ -366,24 +368,30 @@ export function render(svg: SVGElement, st: St, o: RenderOpts = {}): Out {
   if (o.detail) return out;
 
   /* pulled apart: dashed trails from where each part sits */
-  if (ex > 0.02) { const g = s('g'); root.appendChild(g); G.PARTS.forEach((p) => line(g, [S(p.lab), S(add(p.lab, mul(p.ex, ex)))], 1, 'g-phantom')); }
+  if (ex > 0.02) { const g = s('g'); root.appendChild(g); G.PARTS.forEach((p) => line(g, [S(p.lab), S(add(p.lab, mul(p.ex, ex * SPREAD)))], 1, 'g-phantom')); }
 
-  /* labels, set in HTML by the overlay: one short name per part, the zones, the trade's state, the cost when it arrives */
+  /* labels, set in HTML by the overlay: one short name per part, the zones, the trade's state. When the trade has reached
+     the review, the review's own label carries its cost; when the trade rests on a part, that part's label is lit. */
   const isBuilt = (id: string) => pose.built[id] == null || pose.built[id] >= 0.5;
+  const life = on('life') && pose.phase === 'life', resting = life && ex < 0.05 ? pose.active : null;
   if (on('zones')) G.ZONES.forEach((z) => { if (z.quiet || (o.compact && z.id !== 'tare') || !isBuilt(z.by) || !z.lab) return; out.labels.push({ at: S(z.lab), dir: z.dir!, len: 8, text: z.name, kind: 'zone', n: 0 }); });
-  if (on('labels')) G.PARTS.forEach((p) => { if (isBuilt(p.id)) out.labels.push({ at: S(add(p.lab, mul(p.ex, ex))), dir: p.labDir, text: p.short, kind: 'render', n: p.n }); });
+  if (on('labels')) G.PARTS.forEach((p) => {
+    if (!isBuilt(p.id)) return;
+    const cost = p.id === 'report' && life && pose.shown && !!st.costLabel;
+    out.labels.push({ at: S(add(p.lab, mul(p.ex, ex * SPREAD))), dir: p.labDir, text: cost ? `${p.short}: ${st.costLabel}` : p.short, kind: cost ? 'readout' : 'render', n: p.n, active: resting === p.id });
+  });
   if (on('labels') && ex < 0.05) G.NOTES.forEach((nt) => { if (isBuilt(nt.by)) out.labels.push({ at: S(nt.at), dir: nt.dir, len: 30, text: nt.text, kind: 'note', n: 0 }); });
-  if (on('life') && ex < 0.05 && pose.phase === 'life') {
+  /* the trade's note travels with it; once it rests on a part, that part's label is lit instead */
+  if (life && ex < 0.05 && pose.item && (!resting || !on('labels'))) {
     const sp = G.stepAt(st.t), p = G.PART_BY[sp.part];
-    if (pose.item) out.labels.push({ at: S(pose.item), dir: [0.8, -1], len: 44, text: sp.short, kind: 'state', n: p.n });
-    if (pose.shown && st.costLabel) out.labels.push({ at: S(G.READOUT), dir: [-0.5, 1], len: 60, text: st.costLabel, kind: 'readout', n: G.PART_BY.report.n });
+    out.labels.push({ at: S(pose.item), dir: [0.8, -1], len: 44, text: sp.short, kind: 'state', n: p.n });
   }
   return out;
 }
 
 /** A part's close look: the model around one part, fitted into a 100 by 100 circle. */
 export function renderDetail(svg: SVGElement, st: St, n: number, hand: boolean) {
-  const th = isoTh(hand), ph = VIEWS.iso.ph, items = scene(G.pose(st.t, st.split), 0, { flows: true, life: true }), cam = camera(th, ph), ws = order(items, cam);
+  const th = isoTh(hand), ph = VIEWS.iso.ph, items = scene(G.pose(st.t, st.mix, st.still), 0, { flows: true, life: true }), cam = camera(th, ph), ws = order(items, cam);
   const mine = ws.filter((w) => w.it.part.n === n), b = bounds(mine), c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2], r = Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.62 + 2;
   render(svg, { ...st, sel: null, explode: 0 }, { detail: true, view: 'iso', th, ph, fitB: { x0: c[0] - r, y0: c[1] - r, x1: c[0] + r, y1: c[1] + r }, region: { x0: 0, y0: 0, x1: 100, y1: 100 }, pad: 0 });
   svg.setAttribute('viewBox', '0 0 100 100');
@@ -402,7 +410,7 @@ export function placeLabels(overlay: HTMLElement, labels: Label[], vb: VB, box: 
   const el = (cls: string, text?: string) => { const e = document.createElement('span'); e.className = cls; if (text) e.textContent = text; return e; };
   list.forEach((L) => {
     const ax = L.ax, ay = L.ay, dim = !!(sel && L.n && L.n !== sel), bare = L.kind === 'zone';
-    const lab = el('gd-lab is-' + L.kind + (dim ? ' is-dim' : ''), L.text);
+    const lab = el('gd-lab is-' + L.kind + (dim ? ' is-dim' : '') + (L.active ? ' is-active' : ''), L.text);
     overlay.appendChild(lab);
     const lw = lab.offsetWidth, lh = lab.offsetHeight, base = (L.len || 34) * (small ? 0.6 : 1), a0 = Math.atan2(L.dir[1], L.dir[0]);
     const rectAt = (ang: number, len: number) => {
