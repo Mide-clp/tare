@@ -23,29 +23,28 @@ import (
 
 	"github.com/mide-clp/tare/internal/app"
 	"github.com/mide-clp/tare/internal/benchmark"
-	"github.com/mide-clp/tare/internal/fixture"
 	"github.com/mide-clp/tare/internal/pipeline"
 )
 
+// LimitWords is the one line a visitor reads at any limit: never the
+// limit, the count or the source behind it.
+const LimitWords = "Try again later."
+
 // Info is what the server knows about how it was started.
 type Info struct {
-	Mode       string // "replay" or "live"
-	DataLabel  string // "Synthetic data", "Recorded on 28 November 2026"; "" in live
-	DemoLabel  string // the demo report's label, in either mode
-	RecordedOn string // YYYY-MM-DD for a dated recording
-	Synthetic  bool
+	Mode       string // "live"
 	PublicMode bool   // the hosted copy: read only
-	RPCHost    string // host of the Solana node, or "replay"
+	RPCHost    string // host of the Solana node
+	// Keys says which keys are present, yes or no, never their values
+	// (nil in tests).
+	Keys func() map[string]bool
 }
 
 // Server holds what the handlers need.
 type Server struct {
-	DB *pgxpool.Pool
-	// SampleDB is the sample engine's connection (its own market data first,
-	// migration 0017); nil in tests, where everything is one database.
-	SampleDB *pgxpool.Pool
-	Engine   *pipeline.Engine
-	Info     Info
+	DB     *pgxpool.Pool
+	Engine *pipeline.Engine
+	Info   Info
 	// Wake is called after a write that queued work (add, refresh).
 	Wake func()
 	// Static serves the web build for every path outside /api; nil: 404.
@@ -281,13 +280,18 @@ func (s *Server) statusObj(ctx context.Context, who accounts.Who) map[string]any
 	var lastRead *time.Time
 	_ = s.DB.QueryRow(ctx, `select max(finished_at) from reader_runs where error is null`).Scan(&lastRead)
 	return map[string]any{
-		"mode": s.Info.Mode, "data_label": nilIfEmpty(s.Info.DataLabel), "demo_label": nilIfEmpty(s.Info.DemoLabel),
-		"recorded_on": nilIfEmpty(s.Info.RecordedOn), "synthetic": s.Info.Synthetic,
-		"stopped": controls.Killed(ctx, s.DB), "signed_in": who.SignedIn(),
+		"keys": s.keys(), "stopped": controls.Killed(ctx, s.DB), "signed_in": who.SignedIn(),
 		"practice": !who.SignedIn() || who.Practice, "public_mode": s.Info.PublicMode,
-		"can_add_wallet": s.Info.Mode == "live" && !s.Info.PublicMode,
+		"can_add_wallet": !s.Info.PublicMode,
 		"last_read":      lastRead,
 	}
+}
+
+func (s *Server) keys() map[string]bool {
+	if s.Info.Keys == nil {
+		return map[string]bool{"coingecko": true, "solana_rpc": true}
+	}
+	return s.Info.Keys()
 }
 
 // adminService is the service's own figures, for the operator only:
@@ -418,19 +422,13 @@ func (s *Server) sources(w http.ResponseWriter, r *http.Request) {
 		},
 		"cross_check": map[string]any{"status": "per_report", "reason": "Each report compares its swaps with CoinGecko's own list of the wallet's trades."},
 		"pnl_check":   map[string]any{"status": "per_report", "reason": "Each live report compares what it made on what it sold with CoinGecko's, token by token."},
-		"data_label":  nilIfEmpty(s.Info.DataLabel),
 	})
 }
 
 // guideLive is GET /api/guide/live?wallet=<id>: the figures the Guide
-// shows, from one report the caller may read (the sample by default).
+// shows, from one report the caller may read.
 func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if r.URL.Query().Get("wallet") == "" {
-		q := r.URL.Query()
-		q.Set("wallet", fixture.DemoToken)
-		r.URL.RawQuery = q.Encode()
-	}
 	r.SetPathValue("id", r.URL.Query().Get("wallet"))
 	wl, good := s.walletFor(w, r)
 	if !good {
@@ -470,7 +468,7 @@ func (s *Server) guideLive(w http.ResponseWriter, r *http.Request) {
 		"trade": trade, "cost_sol": fullCost, "next": next,
 		"wallet": wl.Token, "label": wl.Label, "swaps": swaps, "swaps_priced": priced, "swaps_left_out": left, "share_grade_a": share,
 		"txs_read": wl.TxsRead, "window_from": wl.WindowFrom, "window_to": wl.WindowTo,
-		"data_label": wl.DataLabel, "practice_mode": st["practice"], "stopped": st["stopped"],
+		"practice_mode": st["practice"], "stopped": st["stopped"],
 	})
 }
 
@@ -514,14 +512,8 @@ func nilIfEmpty(v string) any {
 }
 
 // mkt is the connection for a wallet's market data (pool trades, candles,
-// pools, SOL prices): the sample's own copies for the sample wallet, so its
-// screens read what it was priced from.
-func (s *Server) mkt(wl Wallet) *pgxpool.Pool {
-	if wl.Demo && s.SampleDB != nil {
-		return s.SampleDB
-	}
-	return s.DB
-}
+// pools, SOL prices).
+func (s *Server) mkt(Wallet) *pgxpool.Pool { return s.DB }
 
 // readOnlyPost is a POST that changes nothing: Plan a trade's estimate.
 func readOnlyPost(r *http.Request) bool {

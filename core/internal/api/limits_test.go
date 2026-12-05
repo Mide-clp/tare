@@ -42,7 +42,7 @@ type limitsResp struct {
 // saving makes a new version and keeps the old one with its dates (check
 // 2); the trades over a limit are listed with the limit each broke, and a
 // largest trade over the limit reads over with both figures (checks 1 and
-// 3); only someone who added the wallet may save; the sample is read only.
+// 3); only someone who added the wallet may save.
 func TestLimitsVersionedReadAndGuarded(t *testing.T) {
 	e := setup(t)
 	a := e.person(t)
@@ -106,19 +106,6 @@ func TestLimitsVersionedReadAndGuarded(t *testing.T) {
 	b := e.person(t)
 	if c := b.do("PUT", path, map[string]any{"max_trade_sol": 5, "max_pool_pct": 2, "daily_loss_sol": 5, "max_impact_pct": 3}, nil); c != 404 && c != 403 {
 		t.Fatalf("stranger: %d", c)
-	}
-
-	// the sample wallet: the example limits, no versions, and no changes
-	if _, err := e.api.DB.Exec(context.Background(), `update wallets set demo = true, public = true where token = $1`, wl.Token); err != nil {
-		t.Fatal(err)
-	}
-	a.get(path, &lr)
-	if !lr.Example || lr.CanEdit || lr.Saved || lr.Limits.MaxTradeSOL != 10 || len(lr.History) != 0 {
-		t.Fatalf("sample %+v", lr)
-	}
-	var no struct{ Code string }
-	if c := rawDo(a, "PUT", path, map[string]any{"max_trade_sol": 5, "max_pool_pct": 2, "daily_loss_sol": 5, "max_impact_pct": 3}, &no); c != 403 || no.Code != "sample" {
-		t.Fatalf("sample write: %d %+v", c, no)
 	}
 }
 

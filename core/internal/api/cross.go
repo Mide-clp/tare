@@ -16,9 +16,8 @@ type crossRow struct {
 
 // crossWords are the plain words for a cross-check that did not run.
 var crossWords = map[string]string{
-	"not_in_recording": "Not available in sample data. Your own wallet's report shows it.",
-	"unavailable":      "CoinGecko's list of the wallet's trades could not be read for this report.",
-	"":                 "Compared once the report is finished.",
+	"unavailable": "CoinGecko's list of the wallet's trades could not be read for this report.",
+	"":            "Compared once the report is finished.",
 }
 
 // crossCheck is F13: GET /api/wallets/{id}/cross-check compares Tare's

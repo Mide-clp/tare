@@ -13,7 +13,7 @@ import (
 	"github.com/mide-clp/tare/internal/secret"
 	"github.com/mide-clp/tare/internal/sources"
 	"github.com/mide-clp/tare/internal/store"
-	"github.com/mide-clp/tare/internal/synth"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 	"github.com/mide-clp/tare/internal/testdb"
 )
 
@@ -35,7 +35,7 @@ func TestCallCapLeavesTheRestOut(t *testing.T) {
 	e.Logf = t.Logf
 	ctx := context.Background()
 	from, to := synth.Start, synth.End
-	id, err := e.AddWallet(ctx, w.Wallet, "Synthetic wallet", true, &from, &to)
+	id, err := e.AddWallet(ctx, w.Wallet, "Synthetic wallet", &from, &to)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestCallCapPricesNewestFirst(t *testing.T) {
 	e.Logf = t.Logf
 	ctx := context.Background()
 	from, to := synth.Start, synth.End
-	id, err := e.AddWallet(ctx, w.Wallet, "Synthetic wallet", true, &from, &to)
+	id, err := e.AddWallet(ctx, w.Wallet, "Synthetic wallet", &from, &to)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,11 +2,8 @@ package api
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
-
-	"github.com/mide-clp/tare/internal/fixture"
 )
 
 func f(v float64) *float64 { return &v }
@@ -84,21 +81,5 @@ func TestPnLCheckOnTheSyntheticWallet(t *testing.T) {
 	}
 	if found == 0 || out.Totals.Tokens == 0 {
 		t.Fatalf("nothing compared: %s", out.Words)
-	}
-}
-
-func TestLifetimePnLIsNeverRecorded(t *testing.T) {
-	if !fixture.NeverRecorded("pro-api.coingecko.com_api_v3_onchain_wallets_X_pnl_networks_solana.json") ||
-		fixture.NeverRecorded("pro-api.coingecko.com_api_v3_onchain_networks_solana_wallets_X_trades_from_1_to_2.json") {
-		t.Fatal("NeverRecorded wrong")
-	}
-	dir := t.TempDir()
-	w := &fixture.Writer{Dir: dir}
-	w.Save("pro-api.coingecko.com_api_v3_onchain_wallets_X_pnl_networks_solana.json", []byte(`{}`))
-	if w.Err() != nil {
-		t.Fatal(w.Err())
-	}
-	if ents, _ := os.ReadDir(dir); len(ents) != 0 {
-		t.Fatal("the lifetime P&L reply was written")
 	}
 }

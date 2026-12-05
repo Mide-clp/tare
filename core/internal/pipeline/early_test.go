@@ -20,7 +20,7 @@ func TestEarlyTradesReadForTheReviewOnly(t *testing.T) {
 		}
 	}
 	mid := start.Add(end.Sub(start) / 2)
-	id, err := e.AddWallet(ctx, w.Wallet, "", false, &mid, nil)
+	id, err := e.AddWallet(ctx, w.Wallet, "", &mid, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

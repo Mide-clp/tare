@@ -76,10 +76,9 @@ var moveTitles = map[moves.Kind]string{
 	moves.UnaskedTokens:  "Tokens sent without asking",
 }
 
-// Read-only words: the sample wallet, and a report the caller does not follow.
+// Read-only words: a report the caller does not follow.
 const (
-	sampleReadOnly = "The sample wallet is read only, so its moves cannot be marked as known. Check your own wallet to mark its moves."
-	notYoursMoves  = "Only someone who added this wallet’s report can mark its moves as known."
+	notYoursMoves = "Only someone who added this wallet’s report can mark its moves as known."
 )
 
 // movesCache keeps each wallet's classification until its stored
@@ -195,7 +194,7 @@ func (s *Server) movesOf(ctx context.Context, wl Wallet, rg Range, reach bool) (
 		}
 	}
 
-	you := wl.Yours && !wl.Demo
+	you := wl.Yours
 	out := movesResp{Range: rg, Moves: []moveRow{}, Days: []dayCount{}, Counts: map[string]int{}}
 	if !res.From.IsZero() {
 		f, t := res.From, res.To
@@ -238,9 +237,6 @@ func (s *Server) movesOf(ctx context.Context, wl Wallet, rg Range, reach bool) (
 	sort.Slice(out.Days, func(i, j int) bool { return out.Days[i].Day < out.Days[j].Day })
 
 	switch {
-	case wl.Demo:
-		w := sampleReadOnly
-		out.ReadOnly = &w
 	case !wl.Yours:
 		w := notYoursMoves
 		out.ReadOnly = &w
@@ -257,10 +253,6 @@ func (s *Server) movesOf(ctx context.Context, wl Wallet, rg Range, reach bool) (
 func (s *Server) markMove(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.walletFor(w, r)
 	if !good {
-		return
-	}
-	if wl.Demo {
-		fail(w, http.StatusForbidden, "read_only", sampleReadOnly)
 		return
 	}
 	if !wl.Yours {

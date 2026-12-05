@@ -19,7 +19,7 @@ import (
 )
 
 // Windows of pool trades are fetched in whole UTC hours, so the same window
-// is never fetched twice and a recording replays call for call.
+// is never fetched twice.
 const tradeBlock = time.Hour
 
 // Candles are fetched in blocks of 1,000 minutes aligned on the epoch.
@@ -63,8 +63,7 @@ type pendingSwap struct {
 // PriceWallet prices at most PriceBatch pending swaps of a wallet and
 // reports whether none is left (the wallet is ready). A report with a call
 // cap goes newest first, so what the cap leaves out is the oldest trading;
-// one without (the demo, recordings) goes oldest first, the order its replay
-// set was recorded in (the order decides which candles are fetched).
+// one without goes oldest first.
 func (e *Engine) PriceWallet(ctx context.Context, id int64) (bool, error) {
 	return e.priceWallet(ctx, id, e.Cfg.PriceBatch)
 }
@@ -122,7 +121,7 @@ func (e *Engine) priceWallet(ctx context.Context, id int64, batch int) (bool, er
 				if failed >= 3 {
 					return false, fmt.Errorf("price %s: %w", short(p.Sig), err)
 				}
-				if err := e.leaveOut(ctx, id, p, "no_prices", 0, 0, "Could not be checked: CoinGecko did not give prices for its pool just now."); err != nil {
+				if err := e.leaveOut(ctx, id, p, "no_prices", 0, 0, "Could not be checked: prices for its pool were not available."); err != nil {
 					return false, err
 				}
 			}
@@ -195,8 +194,7 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 	// of times an hour, and its whole hours cost CoinGecko 20 or more pages a
 	// trade (the preview, 3 Dec 2026: 8 s a trade). So the 3 minutes
 	// around the swap come first; when they hold enough trades to be very
-	// sure, the hours are not read. Replay takes the same path, so it asks
-	// for exactly what the recording read.
+	// sure, the hours are not read.
 	from, to := p.At.Add(-lookBack), p.At.Add(lookAhead)
 	var cgts []storedTrade
 	nf, nt := p.At.Add(-narrow), p.At.Add(narrow)
@@ -268,7 +266,7 @@ func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.Poo
 	minute := p.At.Truncate(time.Minute)
 	// Up to 3 pools are listed; at most 2 are read (pools with no trade
 	// that minute used to be read one after another, a call each, on
-	// tokens with dozens of pools). Replay reads the same 2.
+	// tokens with dozens of pools).
 	n, tried, maxTried := 0, 0, 2
 	for _, r := range refs {
 		if r.Address == used || n >= 3 || tried >= maxTried {
@@ -277,7 +275,7 @@ func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.Poo
 		tried++
 		// one minute is needed, so reads take that minute, not the hour
 		// (other pools cost most of a light wallet's CoinGecko calls on the
-		// preview, 4 Dec 2026); replay asks for the same minute
+		// preview, 4 Dec 2026)
 		if err := e.ensureTrades(ctx, r.Address, minute, minute.Add(time.Minute), time.Minute); err != nil {
 			continue
 		}
@@ -451,21 +449,13 @@ func poolTradesURL(pool string) string {
 	return "/onchain/networks/solana/pools/" + pool + "/trades/range"
 }
 
-func (e *Engine) source() string {
-	if e.CG.Replaying() {
-		return "replay"
-	}
-	return "live"
-}
+func (e *Engine) source() string { return "live" }
 
 // TokenPools is the token's CoinGecko pools, read again after 24 hours.
 func (e *Engine) TokenPools(ctx context.Context, mint string) ([]swaps.PoolRef, error) {
 	var at time.Time
 	err := e.DB.QueryRow(ctx, `select fetched_at from token_pools_read where mint = $1`, mint).Scan(&at)
 	fresh := err == nil && e.Cfg.Now().Sub(at) < TokenPoolsTTL
-	if err == nil && e.CG.Replaying() {
-		fresh = true
-	}
 	if !fresh {
 		ps, err := e.CG.TokenPools(ctx, mint)
 		if err != nil && !errors.Is(err, cg.ErrNotFound) {
@@ -794,7 +784,7 @@ func (e *Engine) overBudget(ctx context.Context, id int64) (bool, error) {
 }
 
 // CallBudgetWords is the plain reason shown for swaps left out at the cap.
-const CallBudgetWords = "not priced: this report reached its share of price lookups"
+const CallBudgetWords = "not checked yet"
 
 // leaveOutRest leaves out every swap still waiting, once the cap is spent.
 func (e *Engine) leaveOutRest(ctx context.Context, id int64) error {

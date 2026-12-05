@@ -41,7 +41,7 @@ func share(v float64) *float64 { return &v }
 
 // H7: a plan over 100% is refused with the sum; a saved plan replaces the
 // one in force, which is kept with its dates; only the person who added the
-// wallet may write; the sample wallet is read only.
+// wallet may write.
 func TestExitPlansVersionedAndGuarded(t *testing.T) {
 	e := setup(t)
 	a := e.person(t)
@@ -98,23 +98,6 @@ func TestExitPlansVersionedAndGuarded(t *testing.T) {
 	b := e.person(t)
 	if c := b.do("PUT", path, map[string]any{"steps": []exitStep{{2, "share", share(50)}}}, nil); c != 404 && c != 403 {
 		t.Fatalf("stranger: %d", c)
-	}
-
-	// the sample wallet: the example plan, and no changes
-	if _, err := e.api.DB.Exec(context.Background(), `update wallets set demo = true, public = true where token = $1`, wl.Token); err != nil {
-		t.Fatal(err)
-	}
-	var sample struct {
-		Example bool `json:"example"`
-		CanEdit bool `json:"can_edit"`
-	}
-	a.get("/api/wallets/"+wl.Token+"/exits", &sample)
-	if !sample.Example || sample.CanEdit {
-		t.Fatalf("sample %+v", sample)
-	}
-	var no struct{ Code string }
-	if c := rawDo(a, "PUT", path, map[string]any{"steps": []exitStep{{2, "share", share(50)}}}, &no); c != 403 || no.Code != "sample" {
-		t.Fatalf("sample write: %d %+v", c, no)
 	}
 }
 

@@ -23,8 +23,6 @@ type Wallet struct {
 	Token         string  `json:"id"`
 	Address       string  `json:"address"`
 	Label         *string `json:"label"`
-	Demo          bool    `json:"demo"`
-	DataLabel     *string `json:"data_label"` // "Recorded on …" / "Synthetic data" for a report served from recorded data; null when live
 	Public        bool    `json:"public"`
 	Private       bool    `json:"private"`
 	Yours         bool    `json:"yours"`            // the caller follows it
@@ -51,7 +49,6 @@ type Wallet struct {
 	Hidden bool `json:"address_hidden,omitempty"`
 
 	privateOwner *int64
-	source       string
 }
 
 // walletSQL selects reports with the caller's view: $1 user id (0 when
@@ -59,7 +56,7 @@ type Wallet struct {
 const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	coalesce((select f.label from follows f where f.wallet_id = w.id and ((f.user_id = $1 and $1 <> 0) or (f.visitor_hash = $2 and $2 <> '')) limit 1),
 	         case when w.public then w.label end),
-	w.demo, w.public, w.private_owner is not null, w.private_owner,
+	w.public, w.private_owner is not null, w.private_owner,
 	exists (select 1 from follows f where f.wallet_id = w.id and ((f.user_id = $1 and $1 <> 0) or (f.visitor_hash = $2 and $2 <> ''))),
 	exists (select 1 from user_addresses ua where ua.user_id = $1 and ua.address = w.address),
 	w.status, w.status_note,
@@ -69,16 +66,16 @@ const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'priced')::int,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'call_budget')::int,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'too_small')::int, w.max_txs,
-	w.window_from, w.window_to, w.created_at, w.updated_at, w.source
+	w.window_from, w.window_to, w.created_at, w.updated_at
 	from wallets w `
 
 type scanner interface{ Scan(...any) error }
 
 func scanWallet(r scanner) (Wallet, error) {
 	var w Wallet
-	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Demo, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.CanPrivate,
+	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.CanPrivate,
 		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.SwapsUnchecked, &w.SwapsTooSmall, &w.MaxTxs,
-		&w.WindowFrom, &w.WindowTo, &w.CreatedAt, &w.UpdatedAt, &w.source)
+		&w.WindowFrom, &w.WindowTo, &w.CreatedAt, &w.UpdatedAt)
 	return w, err
 }
 
@@ -86,23 +83,9 @@ func (s *Server) walletByID(ctx context.Context, who accounts.Who, id int64) (Wa
 	return s.labelled(scanWallet(s.DB.QueryRow(ctx, walletSQL+`where w.id = $3`, who.UserID, who.VisitorHash, id)))
 }
 
-// SampleWalletLabel is the sample wallet's name (PRODUCT-VOICE: "sample wallet").
-const SampleWalletLabel = "Sample wallet"
-
-// labelled names the sample wallet and says when a report is served from
-// recorded data.
-func (s *Server) labelled(w Wallet, err error) (Wallet, error) {
-	if err == nil && w.Demo {
-		// one name for it on every screen, whatever the recording called it
-		l := SampleWalletLabel
-		w.Label = &l
-	}
-	if err == nil && w.source == "replay" && s.Info.DemoLabel != "" {
-		l := s.Info.DemoLabel
-		w.DataLabel = &l
-	}
-	return w, err
-}
+// labelled passes a scanned report on (kept as the one place a report is
+// finished before it is served).
+func (s *Server) labelled(w Wallet, err error) (Wallet, error) { return w, err }
 
 // canRead: a public report, a report nobody made private, its private
 // owner, or someone holding a live share link.
@@ -172,7 +155,7 @@ func (s *Server) walletByShare(ctx context.Context, who accounts.Who, code strin
 	wl.Token, wl.Yours = code, false
 	// The owner chose whether the address shows (product review 5, D2): a
 	// link made without it hides the address and the owner's name for it.
-	if !sh.showAddr && !wl.Demo {
+	if !sh.showAddr {
 		wl.Address, wl.Label, wl.Hidden = "", nil, true
 	}
 	return wl, nil
@@ -270,21 +253,11 @@ var (
 	UserMaxCGCalls    = 3000
 )
 
-func retryWords(d time.Duration) string {
-	m := int(d.Minutes()) + 1
-	if m < 60 {
-		return fmt.Sprintf("You have added as many reports as the fair-use limit allows for now. Try again in %d minutes.", m)
-	}
-	return fmt.Sprintf("You have added as many reports as the fair-use limit allows today. Try again in %d hours.", m/60+1)
-}
+func retryWords(time.Duration) string { return LimitWords }
 
 func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	who := whoOf(r)
-	if s.Info.Mode != "live" {
-		fail(w, http.StatusConflict, "replay", "Tare is showing sample data here, so it cannot check your own wallet yet.")
-		return
-	}
 	var body struct {
 		Address string `json:"address"`
 		Label   string `json:"label"`
@@ -301,13 +274,13 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	// A report that exists: follow it, unless its owner made it private.
 	var id int64
 	var owner *int64
-	err = s.DB.QueryRow(ctx, `select id, private_owner from wallets where address = $1 and source = $2`, addr, s.Engine.Cfg.Source).Scan(&id, &owner)
+	err = s.DB.QueryRow(ctx, `select id, private_owner from wallets where address = $1`, addr).Scan(&id, &owner)
 	exists := err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		s.dbFail(w, err)
 		return
 	}
-	// A report made outside this handler (the demo wallet's 6-hourly read)
+	// A report made outside this handler (an older one)
 	// may have no token yet: give it one, so the person who pastes it can open it.
 	if exists {
 		if _, err := s.DB.Exec(ctx, `update wallets set token = coalesce(token, $2) where id = $1`, id, accounts.NewToken(12)); err != nil {
@@ -337,7 +310,7 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 				"retry_after_s": int(after.Seconds()) + 1, "signed_in": who.SignedIn()})
 			return
 		}
-		id, err = s.Engine.AddWallet(ctx, addr, "", false, nil, nil)
+		id, err = s.Engine.AddWallet(ctx, addr, "", nil, nil)
 		if err != nil {
 			s.dbFail(w, err)
 			return
@@ -391,7 +364,7 @@ func (s *Server) follow(ctx context.Context, who accounts.Who, id int64, label s
 }
 
 // removeWallet stops following a report; one nobody follows any more is
-// deleted with all its rows at once (not the public demo).
+// deleted with all its rows at once (not a public one).
 func (s *Server) removeWallet(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.ownedFor(w, r)
 	if !good {
@@ -477,18 +450,8 @@ var ShareLimits = []accounts.Limit{{Kind: "share_hour", N: 30, Window: time.Hour
 // link for a report the caller follows, signed in or not (product review 4,
 // C5). It opens the report read only for 30 days; a signed-in user can take
 // it back sooner on Account, a visitor cannot. show_address puts the
-// wallet's short address on the link's card (never on the sample's).
+// wallet's short address on the link's card.
 func (s *Server) share(w http.ResponseWriter, r *http.Request) {
-	if wl, good := s.walletFor(w, r); !good {
-		return
-	} else if wl.Demo {
-		// The sample wallet has one standing link anyone can copy (product
-		// review 5, D3); it never ends and is never anyone's to turn off.
-		link := s.baseURL(r) + "/r/" + SampleShareCode
-		send(w, http.StatusOK, map[string]any{"code": SampleShareCode, "token": SampleShareCode, "url": link, "card_url": link + "/card.png",
-			"expires_at": nil, "can_take_back": false, "show_address": false})
-		return
-	}
 	wl, good := s.ownedFor(w, r)
 	if !good {
 		return
@@ -524,13 +487,13 @@ func (s *Server) share(w http.ResponseWriter, r *http.Request) {
 		visitor = &who.VisitorHash
 	}
 	if _, err := s.DB.Exec(r.Context(), `insert into shares (token_hash, wallet_id, user_id, visitor_hash, expires_at, show_address)
-		values ($1, $2, $3, $4, $5, $6)`, accounts.ShareHash(code), wl.ID, userID, visitor, ends, body.ShowAddress && !wl.Demo); err != nil {
+		values ($1, $2, $3, $4, $5, $6)`, accounts.ShareHash(code), wl.ID, userID, visitor, ends, body.ShowAddress); err != nil {
 		s.dbFail(w, err)
 		return
 	}
 	link := s.baseURL(r) + "/r/" + code
 	send(w, http.StatusCreated, map[string]any{"code": code, "token": code, "url": link, "card_url": link + "/card.png",
-		"expires_at": ends, "can_take_back": who.SignedIn(), "show_address": body.ShowAddress && !wl.Demo})
+		"expires_at": ends, "can_take_back": who.SignedIn(), "show_address": body.ShowAddress})
 }
 
 func (s *Server) unshare(w http.ResponseWriter, r *http.Request) {
@@ -559,10 +522,6 @@ func (s *Server) unshare(w http.ResponseWriter, r *http.Request) {
 func (s *Server) refreshWallet(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.ownedFor(w, r)
 	if !good {
-		return
-	}
-	if s.Info.Mode != "live" {
-		fail(w, http.StatusConflict, "replay", "Reading new transactions needs live mode.")
 		return
 	}
 	who := whoOf(r)

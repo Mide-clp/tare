@@ -285,7 +285,7 @@ func (s *Service) Take(ctx context.Context, owner string, limits ...Limit) (bool
 
 // Cleanup removes expired sessions, nonces and old allowance windows, and
 // the reports nobody follows that nobody opened in retain (the retention
-// rule). The public demo is kept. It returns the reports removed.
+// rule). A public report is kept. It returns the reports removed.
 func (s *Service) Cleanup(ctx context.Context, retain time.Duration) (int64, error) {
 	if _, err := s.DB.Exec(ctx, `delete from sessions where expires_at < now()`); err != nil {
 		return 0, err

@@ -54,7 +54,7 @@ func (e *Engine) Rebuild(ctx context.Context, id int64) error {
 			held = append(held, m)
 		}
 	}
-	sort.Strings(held) // a fixed order: the call's URL is the replay file's name
+	sort.Strings(held) // a fixed order, so the same call has the same URL
 	marks := map[string]float64{}
 	var markedAt *time.Time
 	if len(held) > 0 {

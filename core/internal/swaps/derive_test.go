@@ -6,7 +6,7 @@ import (
 
 	"github.com/mide-clp/tare/internal/ledger"
 	"github.com/mide-clp/tare/internal/swaps"
-	"github.com/mide-clp/tare/internal/synth"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
 // Golden transactions built by hand with the synthetic wire builder, so every

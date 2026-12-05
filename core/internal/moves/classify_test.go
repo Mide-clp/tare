@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/mide-clp/tare/internal/moves"
-	"github.com/mide-clp/tare/internal/synth"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
 // Transactions built by hand with the synthetic wire builder (as the swaps

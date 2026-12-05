@@ -13,7 +13,7 @@ import (
 	"github.com/mide-clp/tare/internal/chain"
 	"github.com/mide-clp/tare/internal/secret"
 	"github.com/mide-clp/tare/internal/store"
-	"github.com/mide-clp/tare/internal/synth"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 	"github.com/mide-clp/tare/internal/testdb"
 )
 
@@ -38,7 +38,7 @@ func TestSyntheticWalletEndToEnd(t *testing.T) {
 	e, w := newSynthetic(t)
 	ctx := context.Background()
 	from, to := synth.Start, synth.End
-	id, err := e.AddWallet(ctx, w.Wallet, "Synthetic wallet", true, &from, &to)
+	id, err := e.AddWallet(ctx, w.Wallet, "Synthetic wallet", &from, &to)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -103,9 +103,8 @@ func comparePnL(rows []pnlRow) ([]pnlRow, pnlTotals) {
 }
 
 var pnlWords = map[string]string{
-	"not_in_recording": "Not available in sample data. Your own wallet's report shows it.",
-	"unavailable":      "CoinGecko's P&L for this wallet could not be read for this report.",
-	"":                 "Compared once the report is finished.",
+	"unavailable": "CoinGecko's P&L for this wallet could not be read for this report.",
+	"":            "Compared once the report is finished.",
 }
 
 // pnlCheck is F17: GET /api/wallets/{id}/pnl-check.

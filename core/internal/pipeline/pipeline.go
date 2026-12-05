@@ -32,22 +32,15 @@ type Config struct {
 	// ReviewWindow is how far back its transactions are read so buys can be
 	// paired with their sales (the review; never priced). Within MaxTxs.
 	ReviewWindow time.Duration
-	// EarlyBuys has replay match the review-only buys to pools and price
-	// their simple rule; live reads always do (a recording made before
-	// that step does not hold those replies).
-	EarlyBuys bool
 	// MaxTxs caps the transactions read for one wallet (0: no cap).
 	MaxTxs int
-	// Now is the clock; the replay set fixes it at the recording time.
+	// Now is the clock (tests fix it).
 	Now func() time.Time
 	// InFlight bounds concurrent transaction reads.
 	InFlight int
 	// ReadBatch and PriceBatch bound one step's work on one wallet, so the
 	// pipeline goes round the wallets and none waits on a long one.
 	ReadBatch, PriceBatch int
-	// Source is the kind of wallet this engine works: "live" (users'
-	// reports) or "replay" (the demo, answered from a replay set).
-	Source string
 }
 
 // Engine holds the clients and the database.
@@ -76,15 +69,7 @@ func New(db *pgxpool.Pool, c *cg.Client, r *chain.Reader, h store.Hasher, cfg Co
 	if cfg.Window == 0 {
 		cfg.Window = 30 * 24 * time.Hour
 	}
-	switch {
-	case cfg.Source == "replay":
-		// A recording holds only the pages it was made with: replay reads as
-		// far back as the recording did (its manifest's review_from, passed
-		// in as ReviewWindow), else the report's window and no further.
-		if cfg.ReviewWindow < cfg.Window {
-			cfg.ReviewWindow = cfg.Window
-		}
-	case cfg.ReviewWindow < cfg.Window:
+	if cfg.ReviewWindow < cfg.Window {
 		cfg.ReviewWindow = ReviewReach
 		if cfg.ReviewWindow < cfg.Window {
 			cfg.ReviewWindow = cfg.Window
@@ -95,9 +80,6 @@ func New(db *pgxpool.Pool, c *cg.Client, r *chain.Reader, h store.Hasher, cfg Co
 	}
 	if cfg.InFlight <= 0 {
 		cfg.InFlight = 8
-	}
-	if cfg.Source == "" {
-		cfg.Source = "live"
 	}
 	if cfg.ReadBatch <= 0 {
 		cfg.ReadBatch = 100
@@ -130,7 +112,7 @@ func (e *Engine) release(id int64) {
 // whether anything was done.
 func (e *Engine) Step(ctx context.Context) (bool, error) {
 	did := false
-	rows, err := e.DB.Query(ctx, `select id, status from wallets where status in ('queued','reading','pricing') and source = $1 order by updated_at, id`, e.Cfg.Source)
+	rows, err := e.DB.Query(ctx, `select id, status from wallets where status in ('queued','reading','pricing') order by updated_at, id`)
 	if err != nil {
 		return false, err
 	}
@@ -160,19 +142,13 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 			switch x.status {
 			case "queued", "reading":
 				if err := e.Read(ctx, x.id); err != nil {
-					e.fail(ctx, x.id, "The Solana node did not answer. Reading stopped; try again.", err)
+					e.fail(ctx, x.id, "Tare could not finish reading this wallet. Try again later.", err)
 					return
 				}
 				// price the trades found so far between reads, so the report
 				// opens at the first priced trade; a failure here is tried
-				// again once reading is done
-				// (not in replay: a recording was priced after its whole read,
-				// and the order decides which candles it holds)
-				if e.CG.Replaying() {
-					break
-				}
-				// a read that left nothing to price ends here: finish it the
-				// same way as the pricing branch
+				// again once reading is done. A read that left nothing to
+				// price ends here, the same way as the pricing branch.
 				if ready, err := e.priceWallet(ctx, x.id, readingBatch); err != nil && ctx.Err() == nil {
 					e.Logf("wallet %d: pricing while reading: %v", x.id, err)
 				} else if ready {
@@ -231,7 +207,7 @@ func (e *Engine) failPricing(ctx context.Context, id int64, err error) {
 		return
 	}
 	if priced > 0 {
-		e.fail(ctx, id, fmt.Sprintf("Tare read this wallet's %s and checked %s, then CoinGecko stopped giving prices. The report shows the ones it checked. Try again for the rest.",
+		e.fail(ctx, id, fmt.Sprintf("Tare read this wallet's %s and checked %s so far. The report shows the ones it checked. Try again later for the rest.",
 			countWords(found, "trade"), countWords(priced, "")), err)
 		return
 	}
@@ -266,7 +242,7 @@ func (e *Engine) fail(ctx context.Context, id int64, words string, err error) {
 	_, _ = e.DB.Exec(ctx, `update wallets set status = 'error', status_note = $2, updated_at = now() where id = $1`, id, words)
 }
 
-// RunUntilIdle steps until nothing is left to do (replay start, tests).
+// RunUntilIdle steps until nothing is left to do (tests).
 func (e *Engine) RunUntilIdle(ctx context.Context) error {
 	for i := 0; i < 100000; i++ {
 		did, err := e.Step(ctx)

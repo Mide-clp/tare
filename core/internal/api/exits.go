@@ -14,8 +14,7 @@ import (
 // H7 Plan your exits. A plan is the wallet's own steps for selling a token;
 // each sell of the token is matched to a step. Every price here is the
 // wallet's own (SOL over tokens of its trades), so this page makes no
-// CoinGecko call. The sample wallet is read only: it shows the example plan
-// on its tokens and refuses changes.
+// CoinGecko call.
 
 // exitsListMax is how many tokens the page lists: every token with a plan,
 // then the latest traded.
@@ -36,8 +35,6 @@ type exitToken struct {
 // why not in plain words.
 func (s *Server) exitAccess(wl Wallet) (bool, string) {
 	switch {
-	case wl.Demo:
-		return false, "This is the sample wallet, so its plan is an example and cannot be changed. Check your own wallet to write a plan."
 	case s.Info.PublicMode:
 		return false, "This copy of Tare is read only, so plans cannot be saved here."
 	case !wl.Yours:
@@ -75,8 +72,7 @@ func (s *Server) exitTrades(ctx context.Context, wl Wallet, mint string) (map[st
 	return by, sym, nil
 }
 
-// exitTokens matches each token's plan (the example on the sample) to its
-// trades.
+// exitTokens matches each token's plan to its trades.
 func (s *Server) exitTokens(ctx context.Context, wl Wallet, mint string) ([]exitToken, error) {
 	return s.exitTokensOf(ctx, wl, mint, mint == "")
 }
@@ -88,11 +84,9 @@ func (s *Server) exitTokensOf(ctx context.Context, wl Wallet, mint string, trim 
 	if err != nil {
 		return nil, err
 	}
-	plans := map[string]exits.Plan{}
-	if !wl.Demo {
-		if plans, err = exits.Current(ctx, s.DB, wl.ID); err != nil {
-			return nil, err
-		}
+	plans, err := exits.Current(ctx, s.DB, wl.ID)
+	if err != nil {
+		return nil, err
 	}
 	out := make([]exitToken, 0, len(by))
 	for m, ts := range by {
@@ -101,10 +95,6 @@ func (s *Server) exitTokensOf(ctx context.Context, wl Wallet, mint string, trim 
 		if p, found := plans[m]; found {
 			x.Plan = &p
 			steps = p.Steps
-		} else if wl.Demo {
-			ex := exits.Example()
-			x.Plan = &exits.Plan{Mint: m, Steps: ex, Sentence: exits.Describe(ex)}
-			steps = ex
 		}
 		x.Match = exits.Match(steps, ts)
 		if !x.Match.Bought {
@@ -114,7 +104,7 @@ func (s *Server) exitTokensOf(ctx context.Context, wl Wallet, mint string, trim 
 		out = append(out, x)
 	}
 	rank := func(x exitToken) int {
-		if x.Plan != nil && !wl.Demo {
+		if x.Plan != nil {
 			return 0
 		}
 		return 1
@@ -128,7 +118,7 @@ func (s *Server) exitTokensOf(ctx context.Context, wl Wallet, mint string, trim 
 	if trim {
 		keep := out[:0]
 		for _, x := range out {
-			if len(keep) < exitsListMax || (x.Plan != nil && !wl.Demo) {
+			if len(keep) < exitsListMax || (x.Plan != nil) {
 				keep = append(keep, x)
 			}
 		}
@@ -162,7 +152,7 @@ func (s *Server) exitsList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	can, why := s.exitAccess(wl)
-	ok(w, map[string]any{"tokens": toks, "planned": planned, "count": count, "example": wl.Demo, "can_edit": can, "edit_words": why,
+	ok(w, map[string]any{"tokens": toks, "planned": planned, "count": count, "can_edit": can, "edit_words": why,
 		"max_steps": exits.MaxSteps,
 		"note":      "Prices are the wallet's own: each trade's SOL over its tokens. A step's price is at_multiple times the average buy price since the token was last bought with none held. Each sell is matched to the lowest step not yet matched at or below its multiple. late_min counts from the first of the wallet's own trades at or above the step's price. cost_bps is the sell's trading cost, left empty when its price could not be checked."})
 }
@@ -187,35 +177,28 @@ func (s *Server) sendExit(w http.ResponseWriter, r *http.Request, wl Wallet, min
 		fail(w, http.StatusNotFound, "no_token", "This wallet has no buy of that token, so there is nothing to plan against.")
 		return
 	}
-	history := []exits.Plan{}
-	if !wl.Demo {
-		if history, err = exits.History(r.Context(), s.DB, wl.ID, mint); err != nil {
-			s.dbFail(w, err)
-			return
-		}
-		if history == nil {
-			history = []exits.Plan{}
-		}
+	history, err := exits.History(r.Context(), s.DB, wl.ID, mint)
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	if history == nil {
+		history = []exits.Plan{}
 	}
 	can, why := s.exitAccess(wl)
-	ok(w, map[string]any{"token": toks[0], "history": history, "example": wl.Demo, "can_edit": can, "edit_words": why, "max_steps": exits.MaxSteps})
+	ok(w, map[string]any{"token": toks[0], "history": history, "can_edit": can, "edit_words": why, "max_steps": exits.MaxSteps})
 }
 
 // exitsPut is PUT /api/wallets/{id}/exits/{mint}: put a new plan in force
 // for the token (no steps takes it off). The plan in force is kept as an
-// earlier version. Only someone who added the wallet may; the sample wallet
-// is read only.
+// earlier version. Only someone who added the wallet may.
 func (s *Server) exitsPut(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.walletFor(w, r)
 	if !good {
 		return
 	}
 	if can, why := s.exitAccess(wl); !can {
-		code := "not_yours"
-		if wl.Demo {
-			code = "sample"
-		}
-		fail(w, http.StatusForbidden, code, why)
+		fail(w, http.StatusForbidden, "not_yours", why)
 		return
 	}
 	var body struct {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/mide-clp/tare/internal/synth"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
 // H14 check 2: a position whose average cost is diluted (a buy not priced,
@@ -13,7 +13,7 @@ func TestNoProfitClaimOnAnIncompleteBasis(t *testing.T) {
 	e, w := newSynthetic(t)
 	ctx := context.Background()
 	from, to := synth.Start, synth.End
-	id, err := e.AddWallet(ctx, w.Wallet, "Synthetic wallet", true, &from, &to)
+	id, err := e.AddWallet(ctx, w.Wallet, "Synthetic wallet", &from, &to)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,6 @@ package api
 import (
 	"errors"
 	"fmt"
-	"math"
 	"net/http"
 	"time"
 
@@ -26,23 +25,7 @@ var tokenChecks tokencheck.Cache
 
 // checkRetryWords says when a token can be checked again, and what still
 // works meanwhile.
-func checkRetryWords(d time.Duration) string {
-	m := int(math.Ceil(d.Minutes()))
-	if m < 1 {
-		m = 1
-	}
-	unit := func(n int, one string) string {
-		if n == 1 {
-			return "1 " + one
-		}
-		return fmt.Sprintf("%d %ss", n, one)
-	}
-	still := " Tokens checked in the last 10 minutes still open."
-	if m <= 60 {
-		return "You have checked as many tokens as this hour allows. Try again in " + unit(m, "minute") + "." + still
-	}
-	return "You have checked as many tokens as today allows. Try again in " + unit(int(math.Ceil(float64(m)/60)), "hour") + "." + still
-}
+func checkRetryWords(time.Duration) string { return LimitWords }
 
 // tokenCheck is H5 Check a token: GET /api/token-check/{mint}. It runs the
 // checks Tare can answer today from Solana and CoinGecko and says what
@@ -58,14 +41,9 @@ func (s *Server) tokenCheck(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusServiceUnavailable, "no_source", "Tare cannot check tokens just now. Try again later.")
 		return
 	}
-	sample := s.Engine.Chain.Replaying()
 	key := fmt.Sprintf("%p:%s", s.Engine, mint)
 	out := func(rep tokencheck.Report, cached bool) {
-		res := map[string]any{"report": rep, "cached": cached, "sample": sample, "data_source": "Data by CoinGecko API"}
-		if sample {
-			res["data_label"] = nilIfEmpty(s.Info.DemoLabel)
-		}
-		ok(w, res)
+		ok(w, map[string]any{"report": rep, "cached": cached, "data_source": "Data by CoinGecko API"})
 	}
 	if rep, found := tokenChecks.Get(key); found {
 		out(rep, true)
@@ -96,9 +74,6 @@ func (s *Server) tokenCheck(w http.ResponseWriter, r *http.Request) {
 	src := tokencheck.Sources{CG: s.Engine.CG, Chain: s.Engine.Chain, Now: s.Engine.Cfg.Now, DexName: dexName}
 	rep, err := tokencheck.Run(ctx, src, mint)
 	switch {
-	case errors.Is(err, tokencheck.ErrSampleOnly):
-		fail(w, http.StatusNotFound, "sample_only", "Tare is showing sample data here, so it can check only the tokens the sample wallet traded.")
-		return
 	case errors.Is(err, tokencheck.ErrNoToken):
 		fail(w, http.StatusNotFound, "no_token", "Solana has no token at this address. Check it was copied whole.")
 		return
@@ -106,7 +81,7 @@ func (s *Server) tokenCheck(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "not_token", "This address is not a token. It may be a wallet or a pool: paste the token's own address.")
 		return
 	case errors.Is(err, tokencheck.ErrNoAnswer):
-		fail(w, http.StatusBadGateway, "source", "Tare could not check this token just now: Solana and CoinGecko did not answer. Try again in a minute.")
+		fail(w, http.StatusBadGateway, "source", "Tare could not check this token just now. Try again later.")
 		return
 	case err != nil:
 		if s.Engine.Logf != nil {

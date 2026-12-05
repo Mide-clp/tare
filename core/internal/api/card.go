@@ -40,7 +40,6 @@ const ShareLinkDays = 30
 const (
 	cardPromise = "Where Solana trading makes and loses money, and what it costs."
 	cardSource  = "Prices: Data by CoinGecko API"
-	cardChip    = "Sample data"
 )
 
 // The parts' names on a card, in "this wallet" words (C3), in the cost
@@ -119,9 +118,6 @@ func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link str
 		return cardView{}, &refusal{"nothing_sold", "This wallet has not sold any of its buys yet, so there is nothing made or lost to put on a card."}, nil
 	}
 	who := "This wallet"
-	if wl.Demo {
-		who = SampleWalletLabel
-	}
 	when := windowWords(v.rg.From, v.rg.To)
 	dates := "from " + dayMonth(v.rg.From) + " to " + dayMonth(v.rg.To)
 	count := fmt.Sprintf("%d of %s checked", t.CostKnown, plural(t.Closed, "buy"))
@@ -140,9 +136,6 @@ func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link str
 	c := sharecard.Card{Layout: sharecard.Result, Promise: cardPromise, Kicker: joinWords(" · ", who, when, count), Link: link, Source: cardSource,
 		Figure: strings.ToUpper(verb[:1]) + verb[1:] + " " + fig(res), Unit: "SOL", Trend: trend,
 		Headline: "This wallet " + verb + " " + fig(res) + " SOL on the buys it has since sold, " + dates + "."}
-	if wl.Demo {
-		c.Chip = cardChip
-	}
 	fees := sharecard.Part{Name: "Slippage, fees and tips", Value: fig(cost), Unit: "SOL", Weight: math.Max(cost, 1e-12), Tone: 1}
 	switch {
 	case res >= 0:
@@ -225,7 +218,7 @@ func (p privateCache) Write(b []byte) (int, error) {
 }
 
 // serveCard draws and sends the card; download=1 saves it as a file.
-func (s *Server) serveCard(w http.ResponseWriter, r *http.Request, c sharecard.Card, size sharecard.Size, demo bool) {
+func (s *Server) serveCard(w http.ResponseWriter, r *http.Request, c sharecard.Card, size sharecard.Size) {
 	cards, err := s.cards()
 	if err != nil {
 		s.logf("share card: %v", err)
@@ -234,9 +227,6 @@ func (s *Server) serveCard(w http.ResponseWriter, r *http.Request, c sharecard.C
 	}
 	if r.URL.Query().Get("download") == "1" {
 		name := "tare-report-" + string(size) + ".png"
-		if demo {
-			name = "tare-sample-" + string(size) + ".png"
-		}
 		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	}
 	cards.Serve(w, r, c, size)
@@ -280,7 +270,7 @@ func (s *Server) walletCard(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, ref.code, ref.words)
 		return
 	}
-	s.serveCard(privateCache{w}, r, v.card, size, wl.Demo)
+	s.serveCard(privateCache{w}, r, v.card, size)
 }
 
 // liveShare is a share link that still opens its report.
@@ -303,22 +293,12 @@ func shareCode(c string) bool {
 	return true
 }
 
-// SampleShareCode is the sample wallet's standing share link (/r/sample-wallet).
-const SampleShareCode = "sample-wallet"
-
 // shareByCode finds a link that was not taken back and has not ended.
 func (s *Server) shareByCode(ctx context.Context, code string) (liveShare, bool, error) {
 	if !shareCode(code) {
 		return liveShare{}, false, nil
 	}
 	var sh liveShare
-	if code == SampleShareCode {
-		err := s.DB.QueryRow(ctx, `select id from wallets where demo order by id desc limit 1`).Scan(&sh.walletID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return liveShare{}, false, nil
-		}
-		return sh, err == nil, err
-	}
 	err := s.DB.QueryRow(ctx, `select wallet_id, show_address from shares where token_hash = $1 and revoked_at is null
 		and (expires_at is null or expires_at > now())`, accounts.ShareHash(code)).Scan(&sh.walletID, &sh.showAddr)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -376,7 +356,7 @@ func (s *Server) shareCard(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, ref.code, ref.words)
 		return
 	}
-	s.serveCard(w, r, v.card, size, wl.Demo)
+	s.serveCard(w, r, v.card, size)
 }
 
 // sharePage is GET /r/{code}: a small page with the link preview's tags

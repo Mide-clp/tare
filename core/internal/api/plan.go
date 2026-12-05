@@ -4,14 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"html"
-	"math"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mide-clp/tare/internal/accounts"
 	"github.com/mide-clp/tare/internal/benchmark"
 	"github.com/mide-clp/tare/internal/cg"
@@ -27,22 +24,7 @@ var (
 )
 
 // planRetryWords says when the planner may be asked again.
-func planRetryWords(d time.Duration) string {
-	m := int(math.Ceil(d.Minutes()))
-	if m < 1 {
-		m = 1
-	}
-	unit := func(n int, one string) string {
-		if n == 1 {
-			return "1 " + one
-		}
-		return fmt.Sprintf("%d %ss", n, one)
-	}
-	if m <= 60 {
-		return "You have planned as many trades as this hour allows. Try again in " + unit(m, "minute") + "."
-	}
-	return "You have planned as many trades as today allows. Try again in " + unit(int(math.Ceil(float64(m)/60)), "hour") + "."
-}
+func planRetryWords(time.Duration) string { return LimitWords }
 
 // dexNames are CoinGecko's exchange ids as the screens name them.
 var dexNames = map[string]string{
@@ -73,19 +55,13 @@ func (s *Server) poolVenue(ctx context.Context, pool string) string {
 }
 
 // poolReserveSOL is a pool's money in SOL: its size as CoinGecko last gave
-// it, over the latest SOL price Tare holds; 0 when either is not stored. The
-// sample's market data is read when the app's own has neither.
+// it, over the latest SOL price Tare holds; 0 when either is not stored.
 func (s *Server) poolReserveSOL(ctx context.Context, pool string) float64 {
-	for _, db := range []*pgxpool.Pool{s.DB, s.SampleDB} {
-		if db == nil {
-			continue
-		}
-		var res, sol *float64
-		_ = db.QueryRow(ctx, `select (select reserve_usd from pools where address = $1),
-			(select price from sol_usd order by minute desc limit 1)`, pool).Scan(&res, &sol)
-		if res != nil && sol != nil && *res > 0 && *sol > 0 {
-			return *res / *sol
-		}
+	var res, sol *float64
+	_ = s.DB.QueryRow(ctx, `select (select reserve_usd from pools where address = $1),
+		(select price from sol_usd order by minute desc limit 1)`, pool).Scan(&res, &sol)
+	if res != nil && sol != nil && *res > 0 && *sol > 0 {
+		return *res / *sol
 	}
 	return 0
 }
@@ -174,14 +150,11 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, pipeline.ErrNoSOLPool):
 		fail(w, http.StatusNotFound, "no_pool", "Tare cannot estimate "+s.tokenName(ctx, mint)+": it has no pool that trades it against SOL.")
 		return
-	case errors.Is(err, pipeline.ErrPlanNeedsLive):
-		fail(w, http.StatusConflict, "replay", "Tare is showing sample data here, so it can plan only the tokens the sample wallet traded.")
-		return
 	case errors.Is(err, cg.ErrNoAnalyst):
-		fail(w, http.StatusServiceUnavailable, "no_analyst", "The size planner needs a CoinGecko plan with pool trade history.")
+		fail(w, http.StatusServiceUnavailable, "no_analyst", "Plan a trade is not available just now. Try again later.")
 		return
 	case err != nil:
-		fail(w, http.StatusBadGateway, "source", "CoinGecko did not answer. Try again in a minute.")
+		fail(w, http.StatusBadGateway, "source", "Tare could not get prices just now. Try again later.")
 		return
 	}
 	sideTrades := 0
@@ -205,10 +178,6 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	// of the pool against Your limits (stored figures only, no call)
 	if v := s.poolReserveSOL(ctx, d.Pool); v > 0 {
 		out["pool_reserve_sol"] = v
-	}
-	if d.Recorded {
-		out["data_label"] = s.Info.DataLabel
-		out["recorded_words"] = "Sample data: the pool's trades in the 24 hours up to its latest trade."
 	}
 	if d.Partial {
 		out["partial_words"] = "A busy pool: only its newest trades were read, not the full 24 hours."

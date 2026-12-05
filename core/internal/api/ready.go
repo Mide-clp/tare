@@ -57,9 +57,9 @@ type readyCheck struct {
 
 // readyFacts is what the checks are worked out from, all read from storage.
 type readyFacts struct {
-	You, Demo bool
-	Size      float64
-	To        time.Time // the report's last day
+	You  bool
+	Size float64
+	To   time.Time // the report's last day
 	// First is the wallet's first trade Tare stored, nil with none.
 	First *time.Time
 	// Trades and Checked: the report's trades, and how many had a market price.
@@ -70,7 +70,7 @@ type readyFacts struct {
 	// their typical cost.
 	Near    int
 	NearBps *float64
-	// Limits: whether any are set (the example on the sample), and the trades
+	// Limits: whether any are set, and the trades
 	// over one in the last readyLimitDays of the report.
 	LimitsSet  bool
 	LimitsOver int
@@ -203,9 +203,6 @@ func readyChecks(f readyFacts) []readyCheck {
 			c.Has = "none over"
 		}
 		whose := owner + " limits"
-		if f.Demo {
-			whose = "the example limits"
-		}
 		c.Reason = "Weighed against " + whose + ", from " + dayMon(f.To.AddDate(0, 0, -readyLimitDays+1)) + " to " + dayMon(f.To) + "."
 	}
 	out = append(out, c)
@@ -220,12 +217,7 @@ func readyChecks(f readyFacts) []readyCheck {
 		c.Reason = "Every token " + strings.ToLower(subj) + " bought is sold, so no plan is needed."
 	default:
 		c.Has = strconv.Itoa(f.Planned) + " of " + strconv.Itoa(f.Held)
-		if f.Demo {
-			c.Has += ", examples"
-		}
 		switch {
-		case f.Planned >= f.Held && f.Demo:
-			c.Reason = "Every token " + holds + " has the example plan. Check your own wallet to write yours."
 		case f.Planned >= f.Held:
 			c.Reason = "Every token " + holds + " has a plan for when to sell."
 		default:
@@ -290,7 +282,7 @@ func readySize(r *http.Request) (float64, bool) {
 
 // readyFactsOf reads the facts for a wallet over rg, from storage only.
 func (s *Server) readyFactsOf(ctx context.Context, wl Wallet, rg Range, size float64) (readyFacts, error) {
-	f := readyFacts{You: wl.Yours && !wl.Demo, Demo: wl.Demo, Size: size, To: rg.To.UTC()}
+	f := readyFacts{You: wl.Yours, Size: size, To: rg.To.UTC()}
 	var first *time.Time
 	if err := s.DB.QueryRow(ctx, `select min(block_time) from swaps where wallet_id = $1`, wl.ID).Scan(&first); err != nil {
 		return f, err
@@ -316,17 +308,15 @@ func (s *Server) readyFactsOf(ctx context.Context, wl Wallet, rg Range, size flo
 		f.NearBps = &m
 	}
 
-	// check 6: the limits in force (the example on the sample), weighed as
-	// Your limits weighs them, counting the trades over one in the last days
-	set, saved := limits.Example(), wl.Demo
-	if !wl.Demo {
-		cur, err := limits.Current(ctx, s.DB, wl.ID)
-		if err != nil {
-			return f, err
-		}
-		if cur != nil {
-			set, saved = cur.Set, true
-		}
+	// check 6: the limits in force, weighed as Your limits weighs them,
+	// counting the trades over one in the last days
+	set, saved := limits.Example(), false
+	cur, err := limits.Current(ctx, s.DB, wl.ID)
+	if err != nil {
+		return f, err
+	}
+	if cur != nil {
+		set, saved = cur.Set, true
 	}
 	f.LimitsSet = saved
 	if saved {
@@ -407,7 +397,7 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	}
 	ok(w, map[string]any{
 		"range": rg, "size_sol": size, "sizes": ReadySizes, "checks": checks, "met": met, "total": len(checks),
-		"ready": met == len(checks), "example": wl.Demo, "you": f.You,
+		"ready": met == len(checks), "you": f.You,
 		"note": "Every check is worked out from what Tare stored: the swaps and their checked costs, the limits, the exit plans and the transactions. " +
 			"A check that cannot be worked out reads met false and known false. Size trades are the wallet's own checked trades from half to twice the size. " +
 			"Limits count trades over one from the report's last " + strconv.Itoa(readyLimitDays) + " days, counting the last. Nothing is blocked.",

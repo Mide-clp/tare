@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mide-clp/tare/internal/synth"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
 func TestSizePlanner(t *testing.T) {
@@ -115,19 +115,14 @@ func TestPlanLimitHasItsOwnWords(t *testing.T) {
 	if res.StatusCode != http.StatusTooManyRequests || out.Code != "rate_limited" || out.RetryAfter <= 0 {
 		t.Fatalf("%d %+v", res.StatusCode, out)
 	}
-	if !strings.HasPrefix(out.Error, "You have planned as many trades as this hour allows. Try again in ") || strings.Contains(out.Error, "report") {
+	if out.Error != LimitWords {
 		t.Fatalf("words %q", out.Error)
 	}
 }
 
 func TestPlanRetryWords(t *testing.T) {
-	for d, want := range map[time.Duration]string{
-		30 * time.Second:                "You have planned as many trades as this hour allows. Try again in 1 minute.",
-		10 * time.Minute:                "You have planned as many trades as this hour allows. Try again in 10 minutes.",
-		59*time.Minute + 30*time.Second: "You have planned as many trades as this hour allows. Try again in 60 minutes.",
-		5 * time.Hour:                   "You have planned as many trades as today allows. Try again in 5 hours.",
-	} {
-		if got := planRetryWords(d); got != want {
+	for _, d := range []time.Duration{30 * time.Second, 5 * time.Hour} {
+		if got := planRetryWords(d); got != LimitWords {
 			t.Errorf("%v: %q", d, got)
 		}
 	}

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"strings"
 	"testing"
 	"time"
@@ -101,25 +100,19 @@ func TestReadyUnknownIsNeverMet(t *testing.T) {
 	}
 }
 
-// Voice: "you" on the reader's own wallet, "this wallet" or "its" on the
-// sample; no dashes; examples named on the sample.
+// Voice: "you" on the reader's own wallet, "this wallet" or "its" on
+// another's; no dashes.
 func TestReadyWords(t *testing.T) {
 	f := goodFacts()
-	f.You, f.Demo = false, true
+	f.You = false
 	for _, c := range readyChecks(f) {
 		all := c.Short + " " + c.Name + " " + c.Has + " " + c.Needs + " " + c.Reason
 		if strings.Contains(" "+strings.ToLower(all)+" ", " you ") || strings.Contains(strings.ToLower(all), "your ") && c.Key != "exits" {
-			t.Fatalf("sample says you: %q", all)
+			t.Fatalf("another's wallet says you: %q", all)
 		}
 		if strings.ContainsAny(all, "–—") {
 			t.Fatalf("dash: %q", all)
 		}
-	}
-	if c := checkBy(readyChecks(f), "exits"); c.Has != "2 of 2, examples" {
-		t.Fatalf("sample exits %+v", c)
-	}
-	if c := checkBy(readyChecks(f), "limits"); !strings.Contains(c.Reason, "example limits") {
-		t.Fatalf("sample limits %+v", c)
 	}
 }
 
@@ -134,8 +127,7 @@ type readyResp struct {
 
 // H11 through the route: eight checks at the size asked, a size not
 // offered refused, someone else reads it as this wallet; limits and plans saved
-// on the limits and exits pages move their checks; the sample reads the
-// example limits and plans.
+// on the limits and exits pages move their checks.
 func TestReadyRoute(t *testing.T) {
 	e := setup(t)
 	a := e.person(t)
@@ -236,21 +228,5 @@ func TestReadyRoute(t *testing.T) {
 			t.Fatalf("exits %+v before %+v", c, before)
 		}
 		break
-	}
-
-	// the sample wallet: example limits and plans, in "this wallet" words
-	if _, err := e.api.DB.Exec(context.Background(), `update wallets set demo = true, public = true where token = $1`, wl.Token); err != nil {
-		t.Fatal(err)
-	}
-	rr = readyResp{}
-	a.get(path, &rr)
-	if !rr.Example || rr.You {
-		t.Fatalf("sample %+v", rr)
-	}
-	if c := checkBy(rr.Checks, "limits"); !c.Known || !strings.Contains(c.Reason, "example limits") {
-		t.Fatalf("sample limits %+v", c)
-	}
-	if c := checkBy(rr.Checks, "exits"); !c.Met {
-		t.Fatalf("sample exits %+v", c)
 	}
 }

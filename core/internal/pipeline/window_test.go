@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mide-clp/tare/internal/synth"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
 // The hour still running is read up to now, not to its end: CoinGecko
@@ -46,7 +46,7 @@ func TestWindowFromFollowsTheCut(t *testing.T) {
 	e, w := newSynthetic(t)
 	e.Cfg.MaxTxs = 20
 	ctx := context.Background()
-	id, err := e.AddWallet(ctx, w.Wallet, "", false, nil, nil)
+	id, err := e.AddWallet(ctx, w.Wallet, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@ const RuleHold = 2 * time.Hour
 // minute candle in dollars over SOL's dollar price, or the latest candle in
 // the 30 minutes before when the pool had no trade that minute. A buy with
 // no candle in those 30 minutes is kept as no_price. It stops at the first
-// error (a recording without the reply, or the call budget) and tries the
+// error and tries the
 // rest next time; the review counts buys without a rule price apart.
 func (e *Engine) RulePrices(ctx context.Context, id int64) error {
 	ctx = callctx.WithWallet(ctx, id)
@@ -49,9 +49,7 @@ func (e *Engine) RulePrices(ctx context.Context, id int64) error {
 	rows.Close()
 	for _, b := range bs {
 		at := b.at.Add(RuleHold).Truncate(time.Minute)
-		// replay asks its recording for the same candle; one the recording
-		// does not hold leaves this buy without a rule price
-		if _, err := e.Candle(ctx, b.pool, b.mint, at, false); err != nil && e.Cfg.Source != "replay" {
+		if _, err := e.Candle(ctx, b.pool, b.mint, at, false); err != nil {
 			return err
 		}
 		var usd float64
@@ -67,12 +65,7 @@ func (e *Engine) RulePrices(ctx context.Context, id int64) error {
 		default:
 			sol, err := e.SOLUSD(ctx, at)
 			if err != nil {
-				if e.Cfg.Source == "replay" {
-					status = "no_price"
-					sol = 0
-				} else {
-					return err
-				}
+				return err
 			}
 			if sol > 0 {
 				v := usd / sol

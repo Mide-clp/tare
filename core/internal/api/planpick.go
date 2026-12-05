@@ -24,8 +24,7 @@ const PlanPickScan = 40
 // planPick answers GET /api/wallets/{id}/plan-pick (from, to, day as on
 // costs): the costliest priced trade in the period that Plan a trade can
 // estimate, and which of the wallet's tokens it can estimate at all. Nothing
-// here calls CoinGecko: recorded data and plans read in the last few minutes
-// are fitted; otherwise a SOL pool with enough 24-hour volume is taken as a
+// here calls CoinGecko: plans read in the last few minutes are fitted; otherwise a SOL pool with enough 24-hour volume is taken as a
 // yes. "pick" is null when no trade can be estimated, and the button that
 // opens a plan is then not shown.
 func (s *Server) planPick(w http.ResponseWriter, r *http.Request) {

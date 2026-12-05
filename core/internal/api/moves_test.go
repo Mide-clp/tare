@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mide-clp/tare/internal/synth"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
 // H10 checks (docs/FEATURES.md): an approval in the range is listed as
@@ -121,7 +121,7 @@ func TestUnexpectedMoves(t *testing.T) {
 		t.Fatalf("unknown move: %d", c)
 	}
 
-	// someone who does not follow the report cannot mark; the sample wallet is read only
+	// someone who does not follow the report cannot mark
 	b := e.person(t)
 	if c := b.do("POST", path+"/"+approve+"/known", nil, nil); c != 403 {
 		t.Fatalf("stranger marked: %d", c)
@@ -130,11 +130,5 @@ func TestUnexpectedMoves(t *testing.T) {
 	b.get(path, &theirs)
 	if theirs.CanMark {
 		t.Fatal("a stranger is offered the mark")
-	}
-	if _, err := e.api.DB.Exec(ctx, `update wallets set demo = true where id = $1`, id); err != nil {
-		t.Fatal(err)
-	}
-	if c := a.do("POST", path+"/"+approve+"/known", nil, nil); c != 403 {
-		t.Fatalf("sample marked: %d", c)
 	}
 }

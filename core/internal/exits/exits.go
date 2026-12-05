@@ -152,7 +152,7 @@ func pctWords(v float64) string {
 	return strconv.FormatFloat(math.Round(v*10)/10, 'f', -1, 64)
 }
 
-// Example is the plan the sample wallet shows (it is read only): take the
+// Example is a plan to start from: take the
 // stake back at 1.5× and let the rest run, with a quarter sold at 3×.
 func Example() []Step {
 	q := 25.0

@@ -9,7 +9,7 @@ import (
 
 // DeriveVersion changes when swaps.Derive reads a stored transaction
 // differently. On the first start after a change, Rederive reads the stored
-// trades of users' reports again (the sample is rebuilt from its replay set).
+// trades of users' reports again.
 const DeriveVersion = "2: outside payments (F18)"
 
 // Rederive applies today's Derive to the trades already stored: a trade
@@ -30,7 +30,7 @@ func (e *Engine) Rederive(ctx context.Context) error {
 		raw  []byte
 	}
 	rows, err := e.DB.Query(ctx, `select t.wallet_id, w.address, t.signature, t.raw from txs t join wallets w on w.id = t.wallet_id
-		where not t.failed and t.fee_payer and w.source <> 'replay'
+		where not t.failed and t.fee_payer
 		and exists (select 1 from swaps s where s.wallet_id = t.wallet_id and s.signature = t.signature)`)
 	if err != nil {
 		return err

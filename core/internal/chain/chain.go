@@ -2,26 +2,18 @@
 // signatures, newest first, 1,000 a page, and each transaction as the node
 // returned it. Reads only; it never holds or asks for a key.
 //
-// Live calls go through the platform's wallet.Client. In replay mode the
-// same calls are answered from fixture files named by FixtureName (the
-// method and a hash of its parameters), because the platform's replay names
-// ignore request bodies (platform request R3).
+// Calls go through the platform's wallet.Client.
 package chain
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
-	"errors"
-	"fmt"
-	"github.com/mide-clp/tare/internal/callctx"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/mide-clp/longtail-platform/go/wallet"
+
+	"github.com/mide-clp/tare/internal/callctx"
 )
 
 // Caller makes one JSON-RPC call.
@@ -40,15 +32,8 @@ type Call struct {
 // Reader reads a wallet's history.
 type Reader struct {
 	rpc    Caller
-	replay bool
 	OnCall func(Call)
-	// Recorder, when set, is given every live reply to save.
-	Recorder func(name string, body []byte)
-	scrub    recordScrub
 }
-
-// ErrNoFixture is returned in replay mode for a call with no fixture.
-var ErrNoFixture = errors.New("replay: no fixture for this Solana call")
 
 // NewLive reads from the node at rpcURL. The URL may carry a key; it is
 // never logged and errors carry the host only.
@@ -56,42 +41,8 @@ func NewLive(rpcURL string) *Reader {
 	return &Reader{rpc: wallet.NewClient(rpcURL, nil)}
 }
 
-// NewReplay answers from dir.
-func NewReplay(dir string) *Reader {
-	r := &Reader{replay: true}
-	r.rpc = wallet.NewCallerClient(func(ctx context.Context, method string, params any, out any) error {
-		name, err := FixtureName(method, params)
-		if err != nil {
-			return err
-		}
-		b, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			return fmt.Errorf("%w (%s)", ErrNoFixture, method)
-		}
-		if out == nil {
-			return nil
-		}
-		return json.Unmarshal(b, out)
-	})
-	return r
-}
-
 // NewWith wraps any caller (tests).
-func NewWith(c Caller, replay bool) *Reader { return &Reader{rpc: c, replay: replay} }
-
-// Replaying reports whether calls are answered from fixtures.
-func (r *Reader) Replaying() bool { return r.replay }
-
-// FixtureName is the replay file of one call: rpc_<method>_<16 hex of the
-// SHA-256 of the parameters' JSON>.json.
-func FixtureName(method string, params any) (string, error) {
-	b, err := json.Marshal(params)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(b)
-	return "rpc_" + method + "_" + hex.EncodeToString(sum[:])[:16] + ".json", nil
-}
+func NewWith(c Caller) *Reader { return &Reader{rpc: c} }
 
 func (r *Reader) call(ctx context.Context, method string, params any, out any) error {
 	var raw json.RawMessage
@@ -101,12 +52,6 @@ func (r *Reader) call(ctx context.Context, method string, params any, out any) e
 	}
 	if err != nil {
 		return err
-	}
-	if r.Recorder != nil && !r.replay {
-		named, body := r.scrub.recordForm(method, params, raw)
-		if name, nerr := FixtureName(method, named); nerr == nil {
-			r.Recorder(name, body)
-		}
 	}
 	if out == nil {
 		return nil

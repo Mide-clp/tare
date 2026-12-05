@@ -8,14 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mide-clp/tare/internal/synth"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 	"github.com/mide-clp/tare/internal/tokencheck"
 )
 
 type checkReply struct {
 	Report tokencheck.Report `json:"report"`
 	Cached bool              `json:"cached"`
-	Sample bool              `json:"sample"`
 }
 
 func (e env) mintOf(t *testing.T, sym string) string {
@@ -177,7 +176,7 @@ func TestTokenCheckLimit(t *testing.T) {
 	if res.StatusCode != http.StatusTooManyRequests || out.Code != "rate_limited" || out.RetryAfter <= 0 {
 		t.Fatalf("%d %+v", res.StatusCode, out)
 	}
-	if !strings.HasPrefix(out.Error, "You have checked as many tokens as this hour allows. Try again in ") {
+	if out.Error != LimitWords {
 		t.Fatalf("words %q", out.Error)
 	}
 	// another browser on the same address has its own hourly allowance
@@ -188,11 +187,8 @@ func TestTokenCheckLimit(t *testing.T) {
 }
 
 func TestCheckRetryWords(t *testing.T) {
-	for d, want := range map[time.Duration]string{
-		30 * time.Second: "You have checked as many tokens as this hour allows. Try again in 1 minute. Tokens checked in the last 10 minutes still open.",
-		5 * time.Hour:    "You have checked as many tokens as today allows. Try again in 5 hours. Tokens checked in the last 10 minutes still open.",
-	} {
-		if got := checkRetryWords(d); got != want {
+	for _, d := range []time.Duration{30 * time.Second, 5 * time.Hour} {
+		if got := checkRetryWords(d); got != LimitWords {
 			t.Errorf("%v: %q", d, got)
 		}
 	}

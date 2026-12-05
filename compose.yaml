@@ -2,7 +2,8 @@
 # 127.0.0.1:8801. Everything that matters lives in DATA_DIR (default
 # ./data): the database, the keys folder and the files Tare writes. No
 # Docker volume holds data, so down -v and rebuilds keep it, and two clones
-# never share it. Without keys Tare replays its demo set, labelled.
+# never share it. Without a CoinGecko key Tare shows one setup page naming
+# what it needs, and starts by itself once the key is in the keys folder.
 name: ${TARE_COMPOSE_PROJECT:-tare}
 
 services:
@@ -37,7 +38,6 @@ services:
       COINGECKO_API_KEY_FILE: /data/keys/coingecko_api_key
       SOLANA_RPC_URL_FILE: /data/keys/solana_rpc_url
       TARE_ADMIN_TOKEN_FILE: /data/keys/tare_admin_token
-      TARE_DEMO_WALLET_FILE: /data/keys/tare_demo_wallet
     volumes:
       - ${DATA_DIR:-./data}/app:/data
       - ${KEYS_DIR:-./data/keys}:/data/keys:ro

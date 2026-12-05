@@ -22,7 +22,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mide-clp/longtail-platform/go/clients"
 	"github.com/mide-clp/longtail-platform/go/wallet"
 
 	"github.com/mide-clp/tare/internal/cg"
@@ -149,9 +148,6 @@ type Sources struct {
 
 // Errors that end a check before any result.
 var (
-	// ErrSampleOnly: sample data, and the token is not one the sample
-	// wallet traded.
-	ErrSampleOnly = errors.New("tokencheck: not in the sample data")
 	// ErrNoToken: Solana has no account at the address.
 	ErrNoToken = errors.New("tokencheck: no account at this address")
 	// ErrNotToken: the account is not a token mint.
@@ -159,10 +155,6 @@ var (
 	// ErrNoAnswer: neither Solana nor CoinGecko answered.
 	ErrNoAnswer = errors.New("tokencheck: no source answered")
 )
-
-func noFixture(err error) bool {
-	return errors.Is(err, chain.ErrNoFixture) || errors.Is(err, clients.ErrNoFixture)
-}
 
 // Run checks one token.
 func Run(ctx context.Context, src Sources, mint string) (Report, error) {
@@ -214,10 +206,6 @@ func Run(ctx context.Context, src Sources, mint string) (Report, error) {
 			return Report{}, ErrNotToken
 		}
 	}
-	if src.Chain.Replaying() && noFixture(sErr) {
-		wg.Wait()
-		return Report{}, ErrSampleOnly
-	}
 	if m != nil {
 		holders, hErr = src.Chain.LargestHolders(ctx, mint)
 		if hErr == nil && len(holders) > 0 {
@@ -250,14 +238,11 @@ func Run(ctx context.Context, src Sources, mint string) (Report, error) {
 	}
 	sym := r.Symbol
 
-	solanaWhy := "Solana did not answer just now, so Tare could not read this."
+	solanaWhy := "Tare could not read this just now."
 	if sErr == nil && m == nil {
 		solanaWhy = "Tare could not read the token's record on Solana."
 	}
-	cgWhy := "CoinGecko did not answer just now, so Tare could not read this."
-	if noFixture(pErr) {
-		cgWhy = "CoinGecko's pool data for it is not in the sample data."
-	}
+	cgWhy := "Tare could not read this just now."
 
 	add := func(c Check) {
 		c.Word = Words[c.Result]
@@ -477,10 +462,7 @@ func top10Check(m *Mint, sym string, supply float64, hs []chain.Holder, hErr err
 	switch {
 	case hErr != nil:
 		c.Result = NotKnown
-		c.Says = "Solana did not list its largest accounts just now, so Tare could not read this."
-		if noFixture(hErr) {
-			c.Says = "Its largest accounts are not in the sample data."
-		}
+		c.Says = "Tare could not read its largest accounts just now."
 		c.Found = c.Says
 		return c
 	case supply <= 0 || len(hs) == 0:
@@ -760,22 +742,6 @@ func joinAnd(p []string) string {
 		return p[0]
 	}
 	return strings.Join(p[:len(p)-1], ", ") + " and " + p[len(p)-1]
-}
-
-// RecordAll runs the checks on each mint so a recording holds the replies
-// Check a token reads; it returns how many tokens answered.
-func RecordAll(ctx context.Context, src Sources, mints []string, logf func(string, ...any)) int {
-	n := 0
-	for _, m := range mints {
-		if _, err := Run(ctx, src, m); err != nil {
-			if logf != nil {
-				logf("token check %s: %v", short(m), err)
-			}
-			continue
-		}
-		n++
-	}
-	return n
 }
 
 // poolName is the pool's name as CoinGecko gives it ("BONK / SOL"), unless

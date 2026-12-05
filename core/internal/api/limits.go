@@ -17,15 +17,12 @@ import (
 // dates against them and lists the trades that went over; Plan a trade
 // weighs each size against them. Everything here is read from what is
 // stored (the swaps, their checked costs, the pools' sizes and the tokens
-// sold in full), so this page makes no CoinGecko or Solana call. The sample
-// wallet is read only: it shows example limits and refuses changes.
+// sold in full), so this page makes no CoinGecko or Solana call.
 
 // limitsAccess says whether the caller may change this wallet's limits, and
 // why not in plain words.
 func (s *Server) limitsAccess(wl Wallet) (bool, string) {
 	switch {
-	case wl.Demo:
-		return false, "This is the sample wallet, so these limits are an example and cannot be changed. Check your own wallet to set yours."
 	case s.Info.PublicMode:
 		return false, "This copy of Tare is read only, so limits cannot be saved here."
 	case !wl.Yours:
@@ -68,15 +65,6 @@ func (s *Server) limitTrades(ctx context.Context, wl Wallet, rg Range) ([]limits
 		usd float64
 		at  time.Time
 	}
-	// the sample's pools were read when it was recorded, not when it was
-	// loaded
-	var recorded *time.Time
-	if wl.Demo {
-		if d, err := time.Parse("2006-01-02", s.Info.RecordedOn); err == nil {
-			d = d.Add(24*time.Hour - time.Second)
-			recorded = &d
-		}
-	}
 	reserve := map[string]poolSize{}
 	if len(pools) > 0 {
 		pr, err := s.mkt(wl).Query(ctx, `select address, reserve_usd, fetched_at from pools where reserve_usd > 0 and address = any($1)`, pools)
@@ -89,9 +77,6 @@ func (s *Server) limitTrades(ctx context.Context, wl Wallet, rg Range) ([]limits
 			if err := pr.Scan(&a, &v.usd, &v.at); err != nil {
 				pr.Close()
 				return nil, err
-			}
-			if recorded != nil {
-				v.at = *recorded
 			}
 			reserve[a] = v
 		}
@@ -169,20 +154,18 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 	body := limitsBody{Set: limits.Example()}
 	history := []limits.Version{}
 	saved := false
-	if !wl.Demo {
-		cur, err := limits.Current(ctx, s.DB, wl.ID)
-		if err != nil {
-			s.dbFail(w, err)
-			return
-		}
-		if cur != nil {
-			at := cur.CreatedAt
-			body, saved = limitsBody{Version: cur.Version, CreatedAt: &at, Set: cur.Set}, true
-		}
-		if history, err = limits.History(ctx, s.DB, wl.ID); err != nil {
-			s.dbFail(w, err)
-			return
-		}
+	cur, err := limits.Current(ctx, s.DB, wl.ID)
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	if cur != nil {
+		at := cur.CreatedAt
+		body, saved = limitsBody{Version: cur.Version, CreatedAt: &at, Set: cur.Set}, true
+	}
+	if history, err = limits.History(ctx, s.DB, wl.ID); err != nil {
+		s.dbFail(w, err)
+		return
 	}
 	rg := rangeOf(r, wl)
 	q := r.URL.Query()
@@ -208,7 +191,7 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 	readings, breaks := limits.Read(body.Set, trades, closes)
 	can, why := s.limitsAccess(wl)
 	ok(w, map[string]any{
-		"range": rg, "limits": body, "saved": saved, "example": wl.Demo, "can_edit": can, "edit_words": why,
+		"range": rg, "limits": body, "saved": saved, "can_edit": can, "edit_words": why,
 		"history": history, "readings": readings, "breaks": breaks,
 		"trades": len(trades), "sold_in_full": len(closes),
 		"bounds": map[string]any{"max_sol": limits.MaxSOL, "max_pct": limits.MaxPct},
@@ -221,18 +204,14 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 
 // limitsPut is PUT /api/wallets/{id}/limits: put a new set in force. The
 // set in force is kept as an earlier version. Only someone who added the
-// wallet may; the sample wallet is read only.
+// wallet may.
 func (s *Server) limitsPut(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.walletFor(w, r)
 	if !good {
 		return
 	}
 	if can, why := s.limitsAccess(wl); !can {
-		code := "not_yours"
-		if wl.Demo {
-			code = "sample"
-		}
-		fail(w, http.StatusForbidden, code, why)
+		fail(w, http.StatusForbidden, "not_yours", why)
 		return
 	}
 	var set limits.Set

@@ -58,7 +58,7 @@ func (s Set) Cap(key string) float64 {
 	return 0
 }
 
-// Example is the set the sample wallet shows, and the one a wallet starts
+// Example is the set a wallet starts
 // from before its reader saves any.
 func Example() Set {
 	return Set{MaxTradeSOL: 10, MaxPoolPct: 2, DailyLossSOL: 5, MaxImpactPct: 3}

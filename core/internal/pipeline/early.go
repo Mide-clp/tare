@@ -14,8 +14,7 @@ import (
 // never priced) to the pool they traded in, so the simple rule and the
 // token age reach them too (coordinator, 5 Dec: the 180-day review). It
 // costs one CoinGecko call per token, cached, and reads no pool trades.
-// Live, it stops at the first error and tries the rest next time; replay
-// skips a token its recording does not hold.
+// It stops at the first error and tries the rest next time.
 func (e *Engine) EarlyPools(ctx context.Context, id int64) error {
 	ctx = callctx.WithWallet(ctx, id)
 	rows, err := e.DB.Query(ctx, `select s.id, s.mint, s.quote_mint, t.raw from swaps s
@@ -43,9 +42,6 @@ func (e *Engine) EarlyPools(ctx context.Context, id int64) error {
 	for _, b := range bs {
 		refs, err := e.TokenPools(ctx, b.mint)
 		if err != nil && !errors.Is(err, cg.ErrNotFound) {
-			if e.Cfg.Source == "replay" {
-				continue
-			}
 			return err
 		}
 		tx, err := decode.ParseNotification(b.raw)
@@ -64,5 +60,5 @@ func (e *Engine) EarlyPools(ctx context.Context, id int64) error {
 }
 
 // earlyBuys is whether the review-only buys get a pool and a rule price:
-// always live; in replay only when the recording holds them.
-func (e *Engine) earlyBuys() bool { return e.Cfg.Source != "replay" || e.Cfg.EarlyBuys }
+// always.
+func (e *Engine) earlyBuys() bool { return true }

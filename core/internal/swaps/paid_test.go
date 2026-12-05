@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/mide-clp/tare/internal/swaps"
-	"github.com/mide-clp/tare/internal/synth"
+	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
 // F18: a fee paid to an account Tare has no label for is still found, taken

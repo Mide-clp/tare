@@ -6,10 +6,6 @@ Paste a wallet address. Tare reads its trades from Solana and pairs each buy wit
 
 Tare never holds your key. Trades you choose to place are approved in your own wallet.
 
-![Review, the home page, on the sample wallet](assets/review.png)
-
-![What it cost, on the sample wallet](assets/what-it-cost.png)
-
 ## Run it
 
 ```sh
@@ -17,9 +13,9 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Then open http://127.0.0.1:8801 once the log says "Tare … on :8801" (the first start loads the sample first, about 15 seconds). With no keys it opens on a sample wallet: the first screen labels it "Sample wallet", and every other page that shows it carries the chip "Sample data".
+Then open http://127.0.0.1:8801 once the log says "Tare … on :8801". On first start Tare makes its database tables on its own; there is nothing to run by hand.
 
-To check any wallet, give Tare a CoinGecko API key (Analyst plan or higher) and, ideally, your own Solana mainnet RPC URL. Put each in a one-line file in a keys folder and point `KEYS_DIR` in `.env` at it (`coingecko_api_key`, `solana_rpc_url`). Tare reads them at each use and never writes them anywhere. Everything else it keeps is in `DATA_DIR`.
+Tare needs a CoinGecko API key with onchain pool trade history (the Analyst plan or higher), and works best with your own Solana mainnet RPC URL (without one it reads from Solana's public node, slowly). Put each in a one-line file in the keys folder (`KEYS_DIR` in `.env`, default `./data/keys`): `coingecko_api_key` and `solana_rpc_url`. Until the CoinGecko key is there, every address shows one setup page naming what is missing; Tare looks for the key every few seconds and starts by itself. Tare reads the keys at each use and never writes them anywhere. Everything else it keeps is in `DATA_DIR`.
 
 ## What you can do
 
@@ -85,7 +81,7 @@ npm run check:dashes
 npm run build    # writes build/, which the Go app serves from TARE_WEB_DIR
 ```
 
-Run the Go app in replay mode on 18801 (TARE_ADDR=127.0.0.1:18801) alongside the dev server, or use `docker compose up --build` from the repo
+Run the Go app with its keys on 18801 (TARE_ADDR=127.0.0.1:18801) alongside the dev server, or use `docker compose up --build` from the repo
 root. The Dockerfile builds this folder in a node stage and copies `web/build/` to `/app/web`.
 
 ### Tokens
@@ -119,7 +115,7 @@ before first paint.
 2. Add it to `PAGES` in `src/lib/pages.ts`, or point the existing placeholder entry's `screen` at it. The fields are
    `id` (the route, `#/<id>`), `name` (the page name in the top bar and the title), `icon`, `place` (`main`,
    `more`, `admin` or `none`), `tab` (the phone tab label, if any), `wallet` (the page reads a wallet and gets the
-   period switch), `sample` (show the "Sample data" chip in replay), `keys` (G then this letter), and
+   period switch), `period` (the page shows the period switch), `keys` (G then this letter), and
    `screen: () => import('../screens/YourScreen.svelte')`. The sidebar, the tab bar, the More sheet, search and the
    keys sheet all read this list (through `navPages()` and `tabPages()`), so nothing else needs editing. A page not
    built yet carries `soon: true`: its address opens Coming soon and it is left out of every list.
