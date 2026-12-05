@@ -69,7 +69,12 @@ func TestResetTodayStartsTheCountAgain(t *testing.T) {
 	if err := ResetToday(ctx, db, CoinGecko); err != nil {
 		t.Fatal(err)
 	}
-	c = &Ceiling{DB: db, Source: CoinGecko, Daily: 3}
+	// the same running ceiling sees the reset within a minute, through Reached as well as Allow
+	at := time.Now().Add(2 * time.Minute)
+	c.Now = func() time.Time { return at }
+	if c.Reached() {
+		t.Fatal("Reached after the reset")
+	}
 	if err := c.Allow(context.Background()); err != nil {
 		t.Fatalf("after the reset: %v", err)
 	}

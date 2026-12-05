@@ -44,14 +44,9 @@ func (c *Ceiling) Allow(ctx context.Context) error {
 	if c.Now != nil {
 		now = c.Now
 	}
-	day := now().UTC().Format("2006-01-02")
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	// The count follows the database once a minute, so an operator's reset
-	// (ResetToday, from another process) takes effect without a restart.
-	if day != c.day || now().Sub(c.synced) > time.Minute {
-		c.day, c.n, c.synced = day, c.stored(day), now()
-	}
+	c.sync(now())
 	limit := c.Daily
 	if callctx.Background(ctx) {
 		share := c.BackgroundShare
@@ -72,9 +67,24 @@ func (c *Ceiling) Reached() bool {
 	if c == nil || c.Daily <= 0 {
 		return false
 	}
+	now := time.Now
+	if c.Now != nil {
+		now = c.Now
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.day == time.Now().UTC().Format("2006-01-02") && c.n >= c.Daily
+	c.sync(now())
+	return c.n >= c.Daily
+}
+
+// sync starts a new day's count, and follows the database once a minute, so
+// an operator's reset (ResetToday, from another process) takes effect without
+// a restart. Call with mu held.
+func (c *Ceiling) sync(now time.Time) {
+	day := now.UTC().Format("2006-01-02")
+	if day != c.day || now.Sub(c.synced) > time.Minute {
+		c.day, c.n, c.synced = day, c.stored(day), now
+	}
 }
 
 func (c *Ceiling) stored(day string) int {
