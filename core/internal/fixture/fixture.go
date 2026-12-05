@@ -74,7 +74,9 @@ func Pick(root string, recorded ...string) (string, error) {
 			if _, err := os.Stat(filepath.Join(dir, e.Name(), ManifestName)); err != nil {
 				continue
 			}
-			if e.Name() > bestName {
+			// on the same date the committed recording (listed last) wins
+			// over a local one, so the preview shows what a clean clone shows
+			if e.Name() >= bestName {
 				best, bestName = filepath.Join(dir, e.Name()), e.Name()
 			}
 		}
