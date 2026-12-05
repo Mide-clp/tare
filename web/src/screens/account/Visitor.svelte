@@ -21,7 +21,7 @@
   const me = $derived(session.me);
   const reports = $derived(me?.reports ?? 0);
   const checked = $derived(session.wallets.filter((w) => w.yours));
-  const today = $derived(me?.allowances.find((a) => a.kind === 'report_day'));
+  const KEPT_NOTE = 'A wallet checked here and not opened for 30 days is removed. When you sign in, these move into your account, where you can take a copy or delete all of it.';
   const sentence = $derived(shared ? 'You are reading a report someone shared with you. Nothing of yours is saved.'
     : section === 'wallets' ? 'Wallets you check stay in this browser until you sign in.'
     : section === 'shares' ? 'Sign in to see your shared links and turn them off.'
@@ -30,6 +30,15 @@
     : 'You are using Tare as a visitor. Nothing of yours is saved yet.');
   function open(id: string) { session.useWallet(id); router.go('#/review'); }
 </script>
+
+{#snippet keptHere()}
+  <dl class="rows">
+    <div class="rows-r"><dt>Wallets you checked<HelpMark label="Wallets you checked" kind="figure" /></dt><dd class="fig">{num(reports)}</dd></div>
+    <div class="rows-r"><dt>Your limits and exit plans</dt><dd>Until you clear this browser</dd></div>
+    <div class="rows-r"><dt>Moves you marked as known</dt><dd>Until you clear this browser</dd></div>
+    <div class="rows-r"><dt>A cookie that marks this browser</dt><dd>Tare keeps only a scrambled copy</dd></div>
+  </dl>
+{/snippet}
 
 {#snippet signIn()}
   <div class="acct-foot">
@@ -75,12 +84,8 @@
     {:else if section === 'data'}
       <section class="card acct-card" aria-labelledby="vd-t">
         <h2 id="vd-t">What this browser keeps for now</h2>
-        <dl class="rows">
-          <div class="rows-r"><dt>Wallets you checked</dt><dd class="fig">{num(reports)}</dd></div>
-          <div class="rows-r"><dt>New wallets checked today</dt><dd class="fig">{num(today?.used ?? 0)} of {num(today?.limit ?? 0)}</dd></div>
-          <div class="rows-r"><dt>A visitor code in this browser</dt><dd>Kept only as a scrambled code</dd></div>
-        </dl>
-        <p>A wallet checked here and not opened for 30 days is removed. When you sign in, these move into your account, where you can take a copy or delete all of it.</p>
+        {@render keptHere()}
+        <p>{KEPT_NOTE}</p>
         {@render signIn()}
       </section>
     {:else}
@@ -95,10 +100,8 @@
       </section>
       {#if section === 'overview'}<section class="card kept" aria-label="What this browser keeps for now">
         <Disclosure summary="What this browser keeps for now">
-          <dl class="rows">
-            <div class="rows-r"><dt>Wallets you checked<HelpMark label="Wallets you checked" kind="figure" /></dt><dd class="fig">{num(reports)}</dd></div>
-          </dl>
-          <p class="note">When you sign in, the wallets you checked move into your account.</p>
+          {@render keptHere()}
+          <p class="note">{KEPT_NOTE}</p>
         </Disclosure>
       </section>{/if}
     {/if}
