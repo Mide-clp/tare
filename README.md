@@ -36,7 +36,15 @@ By default Postgres runs in Docker beside Tare, with its files in `DATA_DIR/post
 | What it cost | What every trade cost, in SOL, dollars and percent of what you traded: slippage (price impact, delay, and not sure which) plus fees and tips. Every trade, with its trading app, how sure the figure is and the other trades it was compared with. Download as CSV. |
 | Trades | Your buys and sells of one token at the price each got, and what each cost. |
 | Plan a trade | What a trade of a given size would cost now, from the pool's recent trades, and whether splitting it would cost less. Check the token beside it. Nothing is sent. |
-| How it works | Tare drawn part by part, then one of your trades followed through it; where the data comes from, checked against CoinGecko's lists for the same wallet; your account (saved wallets, share links, your data). |
+| How it works | Tare drawn part by part, then one of your trades followed through it, and every term it uses. |
+| More: Profit and loss | What each buy since sold made or lost after every cost, the running total, and the same split by hold time, size, hour, token age and trading app. |
+| More: You against a simple rule | Each buy against one fixed rule (sell it all 2 hours later), and which did better. |
+| More: Your exits | A plan for when to sell a token, and how each sale went against it. |
+| More: Unexpected moves | Anything in the wallet that was not a trade: an approval, a send to a new address, an unknown program, tokens nobody asked for. |
+| More: Your limits | Limits you set (largest trade, share of a pool, daily loss, price impact) and the trades that went over them. |
+| More: Ready for bigger trades? | Eight checks, worked out from your own trades, before trading one step above your largest size. |
+| More: Where the data comes from | Every source Tare reads, when it last read it, and the wallet's trades checked against CoinGecko's list for the same wallet. |
+| Account (top bar) | The wallet you signed in with, your saved wallets, share links, and your data to copy or delete. |
 
 ## How CoinGecko API is used
 
