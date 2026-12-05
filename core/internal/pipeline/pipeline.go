@@ -62,21 +62,29 @@ type Engine struct {
 	plans planCache
 }
 
+// ReviewReach is how far back a wallet's own transactions are read for the
+// review (coordinator, 5 Dec): pairing a buy with its sale needs no pool
+// comparison, so it works for any age.
+const ReviewReach = 180 * 24 * time.Hour
+
 // New makes an engine.
 func New(db *pgxpool.Pool, c *cg.Client, r *chain.Reader, h store.Hasher, cfg Config) *Engine {
 	if cfg.Window == 0 {
 		cfg.Window = 30 * 24 * time.Hour
 	}
-	if cfg.ReviewWindow < cfg.Window {
-		cfg.ReviewWindow = 180 * 24 * time.Hour
+	switch {
+	case cfg.Source == "replay":
+		// A recording holds only the pages it was made with: replay reads as
+		// far back as the recording did (its manifest's review_from, passed
+		// in as ReviewWindow), else the report's window and no further.
 		if cfg.ReviewWindow < cfg.Window {
 			cfg.ReviewWindow = cfg.Window
 		}
-	}
-	// A recording holds only the pages it was made with: replay reads the
-	// report's window and no further.
-	if cfg.Source == "replay" {
-		cfg.ReviewWindow = cfg.Window
+	case cfg.ReviewWindow < cfg.Window:
+		cfg.ReviewWindow = ReviewReach
+		if cfg.ReviewWindow < cfg.Window {
+			cfg.ReviewWindow = cfg.Window
+		}
 	}
 	if cfg.Now == nil {
 		cfg.Now = func() time.Time { return time.Now().UTC() }
@@ -193,6 +201,9 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 	}
 	if err := e.PnLCheck(ctx, id); err != nil {
 		e.Logf("P&L check: %v", err)
+	}
+	if err := e.EarlyPools(ctx, id); err != nil {
+		e.Logf("pools of the early buys: %v", err)
 	}
 	if err := e.RulePrices(ctx, id); err != nil {
 		e.Logf("simple rule prices: %v", err)

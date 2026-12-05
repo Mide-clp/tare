@@ -1,0 +1,15 @@
+{
+  "app": "tare",
+  "label": "Recorded on 5 December 2026",
+  "synthetic": false,
+  "recorded_on": "2026-12-05",
+  "now": "2026-12-05T01:48:00Z",
+  "wallet": "2QUfGV4R3bDmKEDenmfCquumP5bWtRhyC94DBVQyzRuR",
+  "wallet_label": "Sample wallet",
+  "window_from": "2026-11-05T01:48:00Z",
+  "window_to": "2026-12-05T01:48:00Z",
+  "review_from": "2026-06-08T01:48:00Z",
+  "sol_usd_pool": "58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2",
+  "files": 3268,
+  "engine": "fp-bench-5"
+}

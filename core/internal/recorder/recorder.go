@@ -154,6 +154,12 @@ func Run(ctx context.Context, db *pgxpool.Pool, c *cg.Client, r *chain.Reader, o
 	if err := w.Err(); err != nil {
 		return res, err
 	}
+	// how far back the review read, so replay reads the same pages
+	var rf *time.Time
+	if err := db.QueryRow(ctx, `select review_from from wallets where id = $1`, id).Scan(&rf); err == nil && rf != nil && rf.Before(m.WindowFrom) {
+		u := rf.UTC()
+		m.ReviewFrom = &u
+	}
 	m.Engine = benchmark.EngineVersion
 	if err := fixture.Finish(out, m); err != nil {
 		return res, err

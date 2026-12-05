@@ -43,6 +43,10 @@ type Manifest struct {
 	WalletLabel string    `json:"wallet_label"`
 	WindowFrom  time.Time `json:"window_from"`
 	WindowTo    time.Time `json:"window_to"`
+	// ReviewFrom is how far back the recording read the wallet's own
+	// transactions for the review (buys paired with their sales, never
+	// priced); nil in sets made before the review reached past the window.
+	ReviewFrom *time.Time `json:"review_from,omitempty"`
 	SOLUSDPool  string    `json:"sol_usd_pool"`
 	Files       int       `json:"files"`
 	Engine      string    `json:"engine"`
@@ -154,6 +158,15 @@ func Finish(dir string, m Manifest) error {
 		return err
 	}
 	return os.WriteFile(filepath.Join(dir, ManifestName), append(b, '\n'), 0o644)
+}
+
+// ReviewWindow is how far back replay reads the wallet's transactions: to
+// ReviewFrom when the set has it, else the report's own window.
+func (m Manifest) ReviewWindow() time.Duration {
+	if m.ReviewFrom != nil && m.ReviewFrom.Before(m.WindowFrom) {
+		return m.Now.Sub(*m.ReviewFrom)
+	}
+	return m.Now.Sub(m.WindowFrom)
 }
 
 // Hash is a short fingerprint of a manifest, kept in app_state so a changed

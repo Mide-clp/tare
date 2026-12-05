@@ -1,6 +1,7 @@
 package fixture
 
 import (
+	"strings"
 	"context"
 	"errors"
 	"path/filepath"
@@ -43,7 +44,7 @@ func TestNewestSetReplays(t *testing.T) {
 		}
 	}
 	now := m.Now
-	e := pipeline.New(db, c, r, store.Hasher{Salt: "t"}, pipeline.Config{SOLUSDPool: m.SOLUSDPool, Now: func() time.Time { return now }, Source: "replay"})
+	e := pipeline.New(db, c, r, store.Hasher{Salt: "t"}, pipeline.Config{SOLUSDPool: m.SOLUSDPool, Now: func() time.Time { return now }, Source: "replay", ReviewWindow: m.ReviewWindow()})
 	e.Logf = t.Logf
 	id, err := Prepare(ctx, db, e, m)
 	if err != nil {
@@ -59,6 +60,15 @@ func TestNewestSetReplays(t *testing.T) {
 		t.Fatalf("status %s, priced %d", status, priced)
 	}
 	if len(misses) > 0 {
+		by := map[string]int{}
+		for _, x := range misses {
+			k := x
+			if i := strings.Index(x, ": "); i > 0 {
+				k = x[:i]
+			}
+			by[k]++
+		}
+		t.Logf("misses by endpoint: %v", by)
 		t.Fatalf("%d calls had no fixture, first: %s", len(misses), misses[0])
 	}
 	t.Logf("%s: %d priced", m.Label, priced)

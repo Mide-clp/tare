@@ -48,12 +48,10 @@ func (e *Engine) RulePrices(ctx context.Context, id int64) error {
 	rows.Close()
 	for _, b := range bs {
 		at := b.at.Add(RuleHold).Truncate(time.Minute)
-		// a recording has only the calls it was made with: replay reads the
-		// candles already stored and asks for no more
-		if e.Cfg.Source != "replay" {
-			if _, err := e.Candle(ctx, b.pool, b.mint, at, false); err != nil {
-				return err
-			}
+		// replay asks its recording for the same candle; one the recording
+		// does not hold leaves this buy without a rule price
+		if _, err := e.Candle(ctx, b.pool, b.mint, at, false); err != nil && e.Cfg.Source != "replay" {
+			return err
 		}
 		var usd float64
 		status := "ok"

@@ -195,21 +195,18 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 	// of times an hour, and its whole hours cost CoinGecko 20 or more pages a
 	// trade (the preview, 3 Dec 2026: 8 s a trade). So the 3 minutes
 	// around the swap come first; when they hold enough trades to be very
-	// sure, the hours are not read. Recordings hold the hours only.
+	// sure, the hours are not read. Replay takes the same path, so it asks
+	// for exactly what the recording read.
 	from, to := p.At.Add(-lookBack), p.At.Add(lookAhead)
 	var cgts []storedTrade
-	if !e.CG.Replaying() {
-		nf, nt := p.At.Add(-narrow), p.At.Add(narrow)
-		if err := e.ensureTrades(ctx, pool, nf, nt, narrowBlock); err != nil && !errors.Is(err, cg.ErrNoAnalyst) {
-			return err
-		}
-		near, err := e.loadTrades(ctx, pool, nf, nt)
-		if err != nil {
-			return err
-		}
-		if len(near) >= busyTrades {
-			cgts = near
-		}
+	nf, nt := p.At.Add(-narrow), p.At.Add(narrow)
+	if err := e.ensureTrades(ctx, pool, nf, nt, narrowBlock); err != nil && !errors.Is(err, cg.ErrNoAnalyst) {
+		return err
+	}
+	if near, err := e.loadTrades(ctx, pool, nf, nt); err != nil {
+		return err
+	} else if len(near) >= busyTrades {
+		cgts = near
 	}
 	if cgts == nil {
 		if err := e.EnsureTrades(ctx, pool, from, to); err != nil && !errors.Is(err, cg.ErrNoAnalyst) {
@@ -269,26 +266,19 @@ type otherPool struct {
 func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.PoolRef, used string, res benchmark.Result, sw benchmark.Swap) []otherPool {
 	var out []otherPool
 	minute := p.At.Truncate(time.Minute)
-	// Up to 3 pools are listed; live, at most 2 are read (pools with no
-	// trade that minute used to be read one after another, a call each, on
-	// tokens with dozens of pools)
-	n, tried, maxTried := 0, 0, len(refs)
-	if !e.CG.Replaying() {
-		maxTried = 2
-	}
+	// Up to 3 pools are listed; at most 2 are read (pools with no trade
+	// that minute used to be read one after another, a call each, on
+	// tokens with dozens of pools). Replay reads the same 2.
+	n, tried, maxTried := 0, 0, 2
 	for _, r := range refs {
 		if r.Address == used || n >= 3 || tried >= maxTried {
 			continue
 		}
 		tried++
-		// one minute is needed, so live reads take that minute, not
-		// the hour (other pools cost most of a light wallet's CoinGecko
-		// calls on the preview, 4 Dec 2026); recordings hold the hours
-		block := time.Minute
-		if e.CG.Replaying() {
-			block = tradeBlock
-		}
-		if err := e.ensureTrades(ctx, r.Address, minute, minute.Add(time.Minute), block); err != nil {
+		// one minute is needed, so reads take that minute, not the hour
+		// (other pools cost most of a light wallet's CoinGecko calls on the
+		// preview, 4 Dec 2026); replay asks for the same minute
+		if err := e.ensureTrades(ctx, r.Address, minute, minute.Add(time.Minute), time.Minute); err != nil {
 			continue
 		}
 		cgts, err := e.loadTrades(ctx, r.Address, minute, minute.Add(time.Minute))
