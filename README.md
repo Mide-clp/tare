@@ -21,6 +21,13 @@ Tare needs a CoinGecko API key with onchain pool trade history (the Analyst plan
 
 By default Postgres runs in Docker beside Tare, with its files in `DATA_DIR/postgres` (`./data/postgres`); set only `POSTGRES_PASSWORD`. To use your own Postgres instead, uncomment two lines in `.env`: `COMPOSE_FILE=compose.yaml:compose.db-external.yaml` (no Postgres container starts) and `DATABASE_URL` (a database Tare can create tables in). In either mode Tare waits up to `DATABASE_WAIT` (default 2m) for the database, makes or updates its tables, and starts reading on its own.
 
+### Keeping data
+
+- **Backups.** Everything is in `DATA_DIR`: stop the stack and copy the folder, or run `docker compose exec postgres pg_dump -U tare tare > tare.sql` while it runs. With an external database, back that database up as you already do.
+- **How long reports stay.** A report that no signed-in user saved is removed after 30 days without being opened. Saved reports stay until their owner removes them or deletes their data on Account.
+- **The operator's pages.** Put a long random token in `tare_admin_token` in the keys folder to open `#/admin` and `/api/admin/*` (sent as a bearer token). Without the file those routes are off.
+- **Call ceilings.** Tare stops calling CoinGecko after `TARE_COINGECKO_DAILY` calls a day (default 700) and the Solana node after `TARE_RPC_DAILY` (default 200,000), across every visitor; both reset at 00:00 UTC. Every setting is listed with its default in `.env.example`.
+
 ## What you can do
 
 | Page | What it answers |
