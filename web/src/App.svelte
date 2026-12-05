@@ -57,11 +57,15 @@
     if (!router.route.id) router.replace('#/review');
   });
 
-  // The old Check a wallet address opens Review, keeping what it carried (?report=…)
+  // The old Check a wallet and Your wallet addresses open Review (PLAN-v3 3b, review 5 E6), keeping what they carried
+  // (?report=…, the wallet and period); Your wallet's own tab and day mean nothing on Review.
   $effect(() => {
-    if (router.route.id !== 'start') return;
-    const q = router.route.query.toString();
-    router.replace('#/review' + (q ? '?' + q : ''));
+    const id = router.route.id;
+    if (id !== 'start' && id !== 'wallet') return;
+    const q = new URLSearchParams(router.route.query);
+    if (id === 'wallet') { q.delete('tab'); q.delete('day'); }
+    const s = q.toString();
+    router.replace('#/review' + (s ? '?' + s : ''));
   });
 
   const page = $derived(pageById(router.route.id));
