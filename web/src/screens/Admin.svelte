@@ -4,8 +4,8 @@
   Is the service healthy, how much of the CoinGecko plan is used, who used it today, and one switch that pauses new
   reads for everyone. Credits, the node and the version live here and nowhere else. Users are never shown by address.
   Reads GET /api/admin/service and GET /api/admin/usage; writes POST /api/admin/stop, /api/admin/resume and
-  /api/admin/block, all with the operator's token (kept for this tab only). Anyone else sees "This page is for the
-  service operator." and a field for the operator's token. There is no jobs list yet.
+  /api/admin/block, open only to a person signed in with an admin wallet. Anyone else sees the
+  not-found sentence. There is no jobs list yet.
   States: checking, not the operator, loading, running, paused for everyone, a source not answering,
   error. Keys: 1 and 2 the views, J and K the rows (in the table), Esc clears the pick.
 -->
@@ -35,7 +35,7 @@
   const phone = new MediaQuery('(width < 1024px)', false);
 
   // ---- who is asking ------------------------------------------------------------------------------------------------
-  let who = $state<'checking' | 'operator' | 'other'>(admin.hasToken() ? 'checking' : 'other');
+  let who = $state<'checking' | 'operator' | 'other'>(session.isAdmin ? 'checking' : 'other');
   let svc = $state<Service | null>(null);
   let use = $state<Usage | null>(null);
   let loadErr = $state<string | null>(null);
@@ -43,7 +43,7 @@
 
   $effect(() => {
     void n;
-    if (!admin.hasToken()) { untrack(() => { who = 'other'; }); return; }
+    if (!session.isAdmin) { untrack(() => { who = 'other'; svc = null; use = null; }); return; }
     const ctl = new AbortController();
     Promise.all([getService(ctl.signal), getUsage(ctl.signal)])
       .then(([s, u]) => { svc = s; use = u; who = 'operator'; loadErr = null; })
@@ -55,20 +55,6 @@
       });
     return () => ctl.abort();
   });
-
-  // The operator's token: checked against GET /api/admin/service, kept for this tab only.
-  let token = $state('');
-  let signing = $state(false);
-  let signErr = $state<string | null>(null);
-  async function signIn(e: SubmitEvent) {
-    e.preventDefault();
-    if (!token.trim()) return;
-    signing = true; signErr = null;
-    try { await admin.signIn(token.trim()); token = ''; await session.checkAdmin(); n++; }
-    catch (err) { signErr = err instanceof ApiError && err.status === 404 ? 'That token does not open Admin.' : err instanceof ApiError ? err.message : 'Tare did not answer. Try again.'; }
-    finally { signing = false; }
-  }
-  function signOut() { admin.signOut(); void session.checkAdmin(); who = 'other'; svc = null; use = null; toast('Signed out of Admin on this tab.'); }
 
   // ---- figures --------------------------------------------------------------------------------------------------------
   const cg = $derived(svc?.cg ?? null);
@@ -145,22 +131,9 @@
 {#if who !== 'operator'}
   <Page>
     {#snippet lede()}
-      <Lede kicker={['Admin']}>{who === 'checking' ? 'Checking your operator access.' : 'This page is for the service operator.'}</Lede>
+      <Lede sentence={who === 'checking' ? 'Checking.' : 'There is no page at this address.'} />
     {/snippet}
-    {#if who === 'other'}
-      <section class="card card-pad lone">
-        <p class="note">Your own controls are on <a class="lnk" href="#/account">Account</a>.</p>
-        <Disclosure summary="Operator sign-in">
-          <form class="tok" onsubmit={signIn}>
-            <label class="sr" for="ad-token">Operator token</label>
-            <div class="field"><input id="ad-token" type="password" autocomplete="off" placeholder="Operator token" bind:value={token} aria-describedby={signErr ? 'ad-token-msg' : undefined} /></div>
-            <Button variant="neutral" type="submit" pending={signing} pendingLabel="Checking">Open Admin</Button>
-          </form>
-          {#if signErr}<p class="field-msg is-danger" id="ad-token-msg" role="alert">{signErr}</p>{/if}
-          <p class="note">The token is kept for this browser tab only, never in the address or on this device.</p>
-        </Disclosure>
-      </section>
-    {/if}
+    {#if who === 'other'}<p><a class="lnk" href="#/review">Check a wallet</a></p>{/if}
   </Page>
 {:else}
   <Page>
@@ -310,7 +283,6 @@
             </div>
             <p class="note">Their reads stop at once and their sessions end. Their reports stay open to them.</p>
           </Disclosure>
-          <p class="note out"><button type="button" class="lnk" onclick={signOut}>Sign out of Admin on this tab</button></p>
         {/if}
       </DetailPanel>
     {/snippet}
@@ -333,10 +305,6 @@
 {/if}
 
 <style>
-  .lone { max-width: 560px; display: flex; flex-direction: column; gap: 8px; }
-  .lone .note { margin: 0; }
-  .tok { display: flex; gap: 8px; }
-  .tok .field { flex: 1; min-width: 0; }
   .ad-card { padding: 20px var(--space-card) 16px; display: grid; grid-template-columns: 1fr auto; grid-template-areas: "fig act" "meter meter" "facts facts"; gap: 12px 16px; align-items: end; }
   .ad-fig { grid-area: fig; display: flex; flex-direction: column; gap: 4px; }
   .ad-k { font-size: var(--text-small); color: var(--fg-muted); }
@@ -358,8 +326,6 @@
   .snaps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   .snaps li { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-small); }
   .btns { display: flex; gap: 8px; margin-top: 4px; }
-  .out { margin: 12px 0 0; }
-  .out .lnk { background: none; border: 0; padding: 0; font: inherit; color: var(--fg-muted); }
   @media (width < 1024px) {
     .ad-card { padding: 16px; grid-template-columns: 1fr; grid-template-areas: "fig" "meter" "facts" "act"; }
     .hero .fig-u { display: block; margin: 0; }

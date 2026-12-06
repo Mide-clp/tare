@@ -33,15 +33,15 @@ export class ApiError extends Error {
 }
 
 const WORDS: Record<number, string> = {
-  400: 'Tare did not understand that. Reload the page, then try again.',
+  400: 'That did not work. Reload the page, then try again.',
   401: 'Sign in to do this.',
   403: "Only the owner of this wallet's report can do this. Sign in with that wallet.",
   404: 'There is nothing at this address.',
   409: 'That cannot be done right now.',
-  415: 'Tare did not understand that. Reload the page, then try again.',
-  429: 'Too many requests. Wait a minute, then try again.',
+  415: 'That did not work. Reload the page, then try again.',
+  429: 'You can try again in a minute.',
 };
-const wordsFor = (status: number) => WORDS[status] ?? (status >= 500 ? 'Tare had a problem answering. Try again.' : 'That did not work. Try again.');
+const wordsFor = (status: number) => WORDS[status] ?? (status >= 500 ? 'Tare is not answering right now. Try again in a minute.' : 'That did not work. Try again.');
 
 // ---- share links -----------------------------------------------------------------------------------------------
 
@@ -125,6 +125,8 @@ export type Me = {
   addresses: string[];
   /** Practice mode (see Status.practice). */
   practice: boolean;
+  /** Signed in with an admin wallet; absent for everyone else. */
+  admin?: boolean;
   reports: number;
   calls_today: number;
   allowances: Allowance[];
@@ -155,7 +157,7 @@ export type Wallet = {
   swaps_unchecked: number;
   /** under 0.01 SOL, too small to measure */
   swaps_too_small: number;
-  /** read but not checked yet */
+  /** read, waiting to be checked */
   swaps_waiting?: number;
   /** set on a report that stopped at a day's limit: its waiting trades are checked from then on, by itself */
   resume_at?: string | null;
@@ -189,21 +191,9 @@ export const signOut = () => api.del<{ signed_in: false }>('/api/auth');
 export const setPractice = (on: boolean, confirm = false) => api.put<Me>('/api/me/practice', { on, confirm });
 
 // ---- operator --------------------------------------------------------------------------------------------------
-// Admin routes answer only with the operator's token (Authorization: Bearer); anyone else gets 404. The token is kept
-// for this browser tab only (sessionStorage), never in the address, local storage or a cookie.
-
-const ADMIN_KEY = 'tare.admin';
-const adminToken = () => { try { return sessionStorage.getItem(ADMIN_KEY); } catch { return null; } };
-const bearer = (): Record<string, string> => { const t = adminToken(); return t ? { Authorization: `Bearer ${t}` } : {}; };
+// Admin routes answer only to a person signed in with an admin wallet; anyone else gets 404.
 
 export const admin = {
-  get: <T>(path: string, o: RequestOptions = {}) => api.get<T>(path, { ...o, headers: { ...o.headers, ...bearer() } }),
-  post: <T>(path: string, body?: unknown, o: RequestOptions = {}) => api.post<T>(path, body, { ...o, headers: { ...o.headers, ...bearer() } }),
-  hasToken: () => !!adminToken(),
-  /** Checks a token against GET /api/admin/service and keeps it for this tab when it works. */
-  async signIn(token: string): Promise<void> {
-    await api.get('/api/admin/service', { headers: { Authorization: `Bearer ${token}` } });
-    try { sessionStorage.setItem(ADMIN_KEY, token); } catch { /* private mode: works for this page only */ }
-  },
-  signOut() { try { sessionStorage.removeItem(ADMIN_KEY); } catch { /* nothing kept */ } },
+  get: <T>(path: string, o: RequestOptions = {}) => api.get<T>(path, o),
+  post: <T>(path: string, body?: unknown, o: RequestOptions = {}) => api.post<T>(path, body, o),
 };

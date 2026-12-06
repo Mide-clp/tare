@@ -53,9 +53,11 @@ type Server struct {
 
 	// Accounts knows who is asking and keeps the allowances.
 	Accounts *accounts.Service
-	// AdminToken is the service operator's token, read before each use
-	// ("" turns the admin routes off).
+	// AdminToken is a bearer token for the admin routes from scripts, read
+	// before each use ("" means no token opens them).
 	AdminToken func() string
+	// AdminWallets are the addresses whose signed-in owner is an admin.
+	AdminWallets map[string]bool
 
 	// Cards draws share cards (nil: a renderer that keeps them in memory).
 	Cards *sharecard.Renderer
@@ -212,7 +214,7 @@ func (s *Server) dbFail(w http.ResponseWriter, err error) {
 	if s.Engine != nil && s.Engine.Logf != nil {
 		s.Engine.Logf("api: %v", err)
 	}
-	fail(w, http.StatusInternalServerError, "database", "The database did not answer. Try again.")
+	fail(w, http.StatusInternalServerError, "database", "Tare is not answering right now. Try again in a minute.")
 }
 
 func walletID(r *http.Request) (int64, bool) {
@@ -303,7 +305,7 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	if err := s.DB.Ping(ctx); err != nil {
-		fail(w, http.StatusServiceUnavailable, "database", "The database did not answer.")
+		fail(w, http.StatusServiceUnavailable, "database", "Tare is not answering right now.")
 		return
 	}
 	ok(w, map[string]any{"ok": true, "app": app.DisplayName, "version": app.Version})

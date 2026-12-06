@@ -3,7 +3,7 @@
  * the operator's token works. Read it anywhere (`session.status`, `session.me`, `session.wallet`); call
  * `session.refresh()` after anything that changes who is signed in or which reports they hold.
  */
-import { admin, ApiError, getMe, getStatus, getWallet, getWallets, type Me, type Status, type Wallet } from './api';
+import { ApiError, getMe, getStatus, getWallet, getWallets, type Me, type Status, type Wallet } from './api';
 import { router } from './router.svelte';
 
 const WALLET_KEY = 'tare.wallet';
@@ -18,8 +18,8 @@ class Session {
   loaded = $state(false);
   /** A plain sentence when the shell could not load; null when fine. */
   error = $state<string | null>(null);
-  /** The operator's token works (GET /api/admin/service answered). */
-  isAdmin = $state(false);
+  /** Signed in with an admin wallet. */
+  isAdmin = $derived(!!this.me?.admin);
   /** Kept on this browser: the report last picked, used when the address names none. */
   private stored = $state<string | null>(read(WALLET_KEY));
   /** The report in view: the address's wallet=, else a share link's report, else the one last picked. */
@@ -94,7 +94,6 @@ class Session {
     const bad = this.setup ? undefined : [st, me, ws].find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
     this.error = bad ? (bad.reason instanceof ApiError ? bad.reason.message : 'Tare did not answer. Try again.') : null;
     this.loaded = true;
-    void this.checkAdmin();
   }
 
   /** Only the status and the user (after sign-in, sign-out, stop and resume). */
@@ -102,12 +101,6 @@ class Session {
     const [st, me] = await Promise.allSettled([getStatus(), getMe()]);
     if (st.status === 'fulfilled') this.status = st.value;
     if (me.status === 'fulfilled') this.me = me.value;
-  }
-
-  async checkAdmin(): Promise<void> {
-    if (!admin.hasToken()) { this.isAdmin = false; return; }
-    try { await admin.get('/api/admin/service'); this.isAdmin = true; }
-    catch { this.isAdmin = false; }
   }
 
   /** Writes a fresh /api/me the API answered with (verify, stop, resume all return it). */
