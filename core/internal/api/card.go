@@ -102,11 +102,11 @@ func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link str
 		return cardView{}, &refusal{"not_ready", "This report did not finish reading, so it has no card. Read the wallet again first."}, nil
 	}
 	if wl.SwapsUnchecked > 0 {
-		return cardView{}, &refusal{"not_checked", fmt.Sprintf("%s in this report are not checked yet, so a card would show only part of the picture. The card can be made once every trade is checked.",
-			plural(wl.SwapsUnchecked, "trade"))}, nil
+		return cardView{}, &refusal{"not_checked", fmt.Sprintf("%s in this report %s still to check, so a card would show only part of the picture. The card can be made once every trade is checked.",
+			plural(wl.SwapsUnchecked, "trade"), isAre(wl.SwapsUnchecked))}, nil
 	}
 	if wl.SwapsWaiting > 0 {
-		return cardView{}, &refusal{"not_checked", fmt.Sprintf("%s in this report are still to be checked, so a card would show only part of the picture. The card can be made once every trade is checked.",
+		return cardView{}, &refusal{"not_checked", fmt.Sprintf("Tare is still checking %s in this report, so a card would show only part of the picture. The card can be made once every trade is checked.",
 			plural(wl.SwapsWaiting, "trade"))}, nil
 	}
 	// The card carries the review: what this

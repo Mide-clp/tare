@@ -30,7 +30,7 @@ export function statusLook(w: Pick<Wallet, 'status' | 'queue_position'> & Partia
   switch (w.status) {
     // a wallet with no trades is done, not "ready": there is no report to promise
     case 'ready': return { tone: 'ok', icon: 'check', word: w.swaps_found === 0 ? 'Done' : 'Ready' };
-    case 'queued': return { tone: 'muted', icon: 'pause', word: w.queue_position ? `In line, ${w.queue_position} ahead` : 'Up next' };
+    case 'queued': return { tone: 'muted', icon: 'pause', word: 'Starts soon' };
     case 'reading': return { tone: 'muted', icon: 'loader-circle', word: 'Reading' };
     case 'pricing': return { tone: 'muted', icon: 'loader-circle', word: 'Checking prices' };
     case 'error': return { tone: 'danger', icon: 'octagon-x', word: 'Could not read' };

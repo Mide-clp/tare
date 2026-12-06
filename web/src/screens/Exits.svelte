@@ -203,7 +203,7 @@
         <p class="sub">Plan versions<HelpMark label="Plan version" kind="figure" /></p>
         <ol class="vers">
           {#each history as p (p.version)}
-            <li><span class="v">Version {p.version}</span><span>{p.sentence}</span><span class="note">{p.replaced_at ? `From ${dateLong(p.created_at)} to ${dateLong(p.replaced_at)}` : `In force since ${dateLong(p.created_at)}`}</span></li>
+            <li><span class="v">{p.sentence}</span><span class="note">{p.replaced_at ? `From ${dateLong(p.created_at)} to ${dateLong(p.replaced_at)}` : `In force since ${dateLong(p.created_at)}`}</span></li>
           {/each}
         </ol>
       {/if}

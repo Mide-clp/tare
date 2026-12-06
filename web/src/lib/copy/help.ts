@@ -96,7 +96,6 @@ export const HELP = {
   'Network fee': ['Solana’s own fee for the transaction.', 'fees and tips'],
   'Priority fee': ['An extra fee paid to Solana to be included sooner.', 'priority fee'],
   'Tip': ['SOL paid so this trade landed sooner.', 'tip'],
-  'Price record': ['A code for the prices Tare used. Quote it if you ask anyone to check this number.', null],
   'costs:figure:Trade': ['The trade’s own id on Solana, so you can look it up anywhere.', 'trade'],
   'column:Trade': ['Whether you bought or sold, and which token.', 'trade'],
 
@@ -221,12 +220,12 @@ export const HELP = {
   'planner:Cost': ['What a trade of this size would likely cost, in SOL.', 'trading cost'],
 
   /* ---- Check a token ---- */
-  'Every check': ['Each safety check run on this token, with what was found.', null],
+  'Every check': ['Each safety check on this token, with what was found.', null],
   'Result': ['Whether it passed, needs care, failed, or could not be checked.', null],
   'Failed': ['A problem that could cost you money. Read it before you trade.', null],
   'Warning': ['Something to be careful about. It may be fine.', null],
   'Passed': ['Nothing wrong found.', null],
-  'Not checked': ['Tare could not run this check, so it says nothing either way.', null],
+  'Not checked': ['Tare could not check this, so it says nothing either way.', null],
   'Avoid': ['At least one check failed in a way that could cost you money.', null],
   'Solana': ['Checks read straight from the token’s record on Solana.', null],
   'CoinGecko': ['Checks read from CoinGecko’s market data.', null],
@@ -242,10 +241,8 @@ export const HELP = {
   'The trade': ['What the trade came to.', null],
   'Limit was': ['What your limit was at the time.', 'limit'],
   'Over': ['This trade went over a limit.', 'limit'],
-  'Place this trade': ['Tare checks the order, then opens it in your own wallet, where you approve it. One trade at a time.', 'place a trade'],
   'The order': ['What would go to your wallet: the side, the token, the size and the pools it goes through.', null],
   'Inside your limits': ['Whether this trade stays inside every limit you set.', 'limit'],
-  'Trial run': ['A test of the order on Solana that changes nothing, run before your wallet opens.', 'trial run'],
   'limits:Over': ['How many trades went past this limit in the dates shown.', 'limit'],
   'limits:The trade': ['How far the trade went: its size, its share of the pool or its price impact. For daily loss, what the day lost.', 'limit'],
   'Set at': ['The limit as it was when the trade was made.', 'limit'],
@@ -258,11 +255,10 @@ export const HELP = {
   'ready:State': ['In place, or not yet.', null],
   'In place': ['This one is met.', null],
   'Not yet': ['This one is not met yet.', null],
-  'Record': ['The id of this check, so it can be looked up again.', null],
   'A month of trading history': ['Tare needs a month of your trades to judge your costs.', null],
   'Your usual trades cost under 1.5%': ['Your trades at your usual size cost little.', 'trading cost'],
   '10 SOL trades cost under 2%': ['A trade of the bigger size would cost little in the pools you use.', 'trading cost'],
-  'Placed one planned trade and it landed near its estimate': ['A trade you planned here and placed from your wallet cost close to the estimate.', 'place a trade'],
+  'Placed one planned trade and it landed near its estimate': ['A trade you planned here and placed from your wallet cost close to the estimate.', null],
   'No trades over your limits for 14 days': ['You kept to your own limits for two weeks.', 'limit'],
   'No unexpected moves left open': ['Nothing in Unexpected moves still needs you.', null],
   'What it takes': ['What each thing needs.', null],
@@ -355,7 +351,7 @@ export const HELP = {
   'sources:Tare\'s figure': ['What was made or lost on this token’s sales, by Tare’s count.', null],
   'sources:CoinGecko\'s figure': ['What was made or lost on this token’s sales, by CoinGecko’s count.', null],
   'sources:Tokens worth a look': ['Tokens where the two numbers differ enough to check by hand.', null],
-  'account:Report': ['Whether this wallet’s report is ready, still being read, or stuck.', null],
+  'account:Report': ['Whether this wallet’s report is ready, still being read, or stopped. Check the wallet again if it stopped.', null],
   'account:Wallets you checked': ['Wallets checked from this browser.', null],
   'admin:Calls today': ['Requests sent to this source since the start of today.', null],
   'admin:Share of all calls today': ['This caller’s part of every call made today.', null],
@@ -364,9 +360,9 @@ export const HELP = {
   'admin:Node': ['The Solana node Tare reads the chain from.', null],
 
   /* ---- Check a token: the result and verdict words the built page uses ---- */
-  'safety:Not known': ['Tare could not run this check, so it says nothing either way.', null], // HELP.md "Not checked", the word the page shows
+  'safety:Not known': ['Tare could not check this, so it says nothing either way.', null], // HELP.md "Not checked", the word the page shows
   'safety:Be careful': ['At least one check found something to be careful about. It may still be fine.', null],
-  'safety:No problems found': ['None of the checks Tare could run found a problem. That does not make the token safe.', null],
+  'safety:No problems found': ['Nothing Tare could check showed a problem. That does not make the token safe.', null],
 } as const satisfies Record<string, readonly [string, string | null]>;
 
 export type HelpKey = keyof typeof HELP;

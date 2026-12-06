@@ -36,7 +36,7 @@
       const bad = r.items.filter((c) => c && (c.result === 'failed' || c.result === 'warning')).length;
       const ran = r.items.filter((c) => c && c.result !== 'not_known').length;
       const n = r.items.length;
-      const sub = !checks ? `${n} checks` : bad ? `${bad} of ${n} found a problem` : ran < n ? `No problem in the ${ran} that could run` : `No problem in ${n}`;
+      const sub = !checks ? `${n} checks` : bad ? `${bad} of ${n} found a problem` : ran < n ? `No problem in the ${ran} Tare could check` : `No problem in ${n}`;
       const cy0 = top + headH;
       const cells = r.items.map((c, i) => ({ c, x: x0 + (i % per) * (z + gap), y: cy0 + Math.floor(i / per) * lineH }));
       y += Math.max(r.lines * lineH, hand ? 0 : 36) + headH + 18;

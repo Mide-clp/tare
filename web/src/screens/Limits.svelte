@@ -6,7 +6,7 @@
   shows every limit, or the picked one with its trades over it and its earlier versions; the table lists every trade
   that went over a limit, with the limit, the trade's figure, the limit and the trading cost.
   Plan a trade weighs each size against the same limits. Limits never stop anything.
-  A wallet the reader did not add shows its limits without the controls. Everything is read from what Tare stored: the page asks CoinGecko for nothing.
+  A wallet the reader did not add shows its limits without the controls. The page asks CoinGecko for nothing.
   Reads GET /api/wallets/{id}/limits (from, to as the period switch); writes PUT /api/wallets/{id}/limits.
 -->
 <script lang="ts">
@@ -212,7 +212,7 @@
       {/if}
     {:else}
       <h3 class="pt">{changed ? `${you ? 'Your limits' : 'These limits'}, not saved` : you ? 'Your limits' : 'Its limits'}</h3>
-      <p class="note">{data.saved && data.limits.created_at ? `Version ${data.limits.version}, saved ${dateLong(data.limits.created_at)}.` : 'Starting values to edit. Nothing is weighed against them until you save.'} Pick a limit to see the trades that went over it.</p>
+      <p class="note">{data.saved && data.limits.created_at ? `Saved ${dateLong(data.limits.created_at)}.` : 'Starting values to edit. Nothing is weighed against them until you save.'} Pick a limit to see the trades that went over it.</p>
       <dl class="rows">
         {#each KEYS as k (k)}
           {@const r = readingOf(k)}
@@ -223,7 +223,7 @@
         <Disclosure summary="Earlier versions">
           <ol class="vers">
             {#each data.history as v (v.version)}
-              <li><span class="v">Version {v.version}</span><span>{@render versionLine(v)}</span><span class="note">{v.replaced_at ? `From ${dateLong(v.created_at)} to ${dateLong(v.replaced_at)}` : `In force since ${dateLong(v.created_at)}`}</span></li>
+              <li><span class="v">{@render versionLine(v)}</span><span class="note">{v.replaced_at ? `From ${dateLong(v.created_at)} to ${dateLong(v.replaced_at)}` : `In force since ${dateLong(v.created_at)}`}</span></li>
             {/each}
           </ol>
         </Disclosure>

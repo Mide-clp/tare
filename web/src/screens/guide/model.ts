@@ -423,9 +423,7 @@ export const LAYERS: Layer[] = [
   { id: 'labels', name: 'Part names', sample: 'text', stages: 'model' },
   { id: 'flows', name: 'Paths', sample: 'wide', stages: 'model, drawing' }, { id: 'life', name: 'Your trade', sample: 'mark', stages: 'model' },
   { id: 'zones', name: 'Tare and outside', sample: 'dash', stages: 'model' }, { id: 'shadow', name: 'Shadows', sample: 'shadow', stages: 'model' },
-  { id: 'sheet', name: 'Sheet and title block', sample: 'wide', stages: 'drawing' }, { id: 'hidden', name: 'Hidden lines', sample: 'dash', stages: 'drawing' },
-  { id: 'centre', name: 'Centre lines', sample: 'chain', stages: 'drawing' }, { id: 'dims', name: 'Dimensions', sample: 'dim', stages: 'drawing' },
-  { id: 'balloons', name: 'Part numbers', sample: 'balloon', stages: 'drawing' },
+  { id: 'dims', name: 'Dimensions', sample: 'dim', stages: 'drawing' },
 ];
 
 /* ---------- the rest, short ---------- */

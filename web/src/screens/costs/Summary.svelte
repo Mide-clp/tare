@@ -83,11 +83,11 @@
       {/each}
       {#if notPriced}<div class="rows-r"><dt>Could not be checked<HelpMark label="Could not be checked" kind="figure" /></dt><dd>{num(notPriced)}</dd></div>{/if}
       {#if tooSmall}<div class="rows-r"><dt>Too small to check<HelpMark label="Too small to check" kind="figure" /></dt><dd>{num(tooSmall)}</dd></div>{/if}
-      {#if unchecked}<div class="rows-r"><dt>Not checked yet</dt><dd>{num(unchecked)}</dd></div>{/if}
+      {#if unchecked}<div class="rows-r"><dt>Still to check</dt><dd>{num(unchecked)}</dd></div>{/if}
       {#if t.pending}<div class="rows-r"><dt>Still being checked<HelpMark label="Still being checked" kind="figure" /></dt><dd>{num(t.pending)}</dd></div>{/if}
     </dl>
     {#each costs.left_out_by_reason as r (r.reason)}
-      <p class="note">{r.reason === 'too_small' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} under 0.01 SOL, too small to check.` : r.reason === 'call_budget' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} not checked yet.` : leftOutWords(r)}</p>
+      <p class="note">{r.reason === 'too_small' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} under 0.01 SOL, too small to check.` : r.reason === 'call_budget' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} still to check. Check this wallet again and Tare checks ${r.count === 1 ? 'it' : 'them'}.` : leftOutWords(r)}</p>
     {/each}
     <p><a class="lnk" href="#/guide">How Tare checks a price</a></p>
     <CoinGeckoAttribution variant="compact" />

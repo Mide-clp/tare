@@ -53,7 +53,7 @@
     </dl>
     <p class="note pick">Pick a square or a row to see one check.</p>
     <Disclosure summary="How the verdict is reached">
-      <p class="note">One failed check and Tare says avoid. One warning and it says be careful. A check that could not run is never counted as passed.</p>
+      <p class="note">One failed check and Tare says avoid. One warning and it says be careful. What Tare could not check is never counted as passed.</p>
       <p class="note">{rep.ran_words}</p>
     </Disclosure>
     {#if rep.pools.length}
@@ -66,8 +66,8 @@
         <p class="note"><CoinGeckoAttribution variant="compact" /></p>
       </Disclosure>
     {/if}
-    <Disclosure summary="Checks not run yet">
-      <p class="note">These need facts about the token's launch that Tare does not have yet. Tare never counts them as passed.</p>
+    <Disclosure summary="What Tare cannot check">
+      <p class="note">Tare cannot check a token's launch history. These are never counted as passed.</p>
       <ul class="later">{#each rep.not_yet_list as n (n)}<li>{n}</li>{/each}</ul>
     </Disclosure>
     <dl class="rows">

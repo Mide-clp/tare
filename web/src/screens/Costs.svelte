@@ -177,8 +177,8 @@
     const out = [x.priced < x.swaps ? `${num(x.priced)} of ${plural(x.swaps, 'trade')} checked` : `${plural(x.swaps, 'trade')} checked`];
     if (small) out.push(`${num(small)} too small to check`);
     if (other) out.push(`${num(other)} could not be checked`);
-    if (later) out.push(`${num(later)} not checked yet`);
-    if (x.pending) out.push(paused(wallet) && wallet ? `${num(x.pending)} follow ${restWhen(wallet)}` : `${num(x.pending)} not checked yet`);
+    if (later) out.push(`${num(later)} still to check`);
+    if (x.pending) out.push(paused(wallet) && wallet ? `${num(x.pending)} follow ${restWhen(wallet)}` : `${num(x.pending)} still being checked`);
     if (x.failed_n) out.push(plural(x.failed_n, 'failed transaction'));
     if (x.priced < x.swaps) out.push('fees counted on all of them');
     return out;
@@ -605,9 +605,9 @@
           {:else if c.key === 'size'}{r.size_sol == null ? '' : r.size_sol < 0.01 ? 'under 0.01 SOL' : `${num(r.size_sol, 2)} SOL`}
           {:else if c.key === 'bar'}
             {#if wait}<span class="muted">Being checked</span>
-            {:else if out}<span class="muted">{r.left_out_reason === 'call_budget' ? 'Not checked yet' : r.left_out_reason === 'too_small' ? 'Too small to check' : 'Could not be checked'}</span>
+            {:else if out}<span class="muted">{r.left_out_reason === 'call_budget' ? 'Still to check' : r.left_out_reason === 'too_small' ? 'Too small to check' : 'Could not be checked'}</span>
             {:else}<CostBar impact={r.impact_bps} timing={r.timing_bps} fees={r.fees_bps} joined={r.impact_timing_joined} max={maxBps} width="100%" />{/if}
-          {:else if c.key === 'cost'}{#if wait}<span class="ring" role="img" aria-label="Being checked"></span>{:else if !out}<span class="is-tare">{sol(r.cost_sol)}</span>{:else}<span class="muted ph">{r.left_out_reason === 'call_budget' ? 'Not checked' : r.left_out_reason === 'too_small' ? 'Too small' : 'Not checked'}</span>{/if}
+          {:else if c.key === 'cost'}{#if wait}<span class="ring" role="img" aria-label="Being checked"></span>{:else if !out}<span class="is-tare">{sol(r.cost_sol)}</span>{:else}<span class="muted ph">{r.left_out_reason === 'call_budget' ? 'To check' : r.left_out_reason === 'too_small' ? 'Too small' : 'Not checked'}</span>{/if}
           {:else if c.key === 'pct'}{#if !out && !wait}{pct(r.cost_bps)}{/if}{/if}
         {/snippet}
         {#snippet foot()}{rows.length && !first ? 'Click a row to see that trade.' : ''}{/snippet}

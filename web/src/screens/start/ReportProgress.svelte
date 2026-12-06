@@ -109,7 +109,7 @@
     {#if !w}
       <p class="note">{#if error}{error}{:else}<span class="ring" role="img" aria-label="Loading"></span> Loading{/if}</p>
     {:else if w.status === 'queued'}
-      <p class="note">{w.queue_position ? `Tare is checking ${plural(w.queue_position, 'wallet')} before yours.` : 'Yours is next.'} {etaWords(w)} You can leave this page.</p>
+      <p class="note">Your report starts soon. {etaWords(w)} You can leave this page.</p>
     {:else}
       {#if w.status !== 'ready'}<p class="note">{etaWords(w)} You can leave this page.</p>{/if}
       {#if w.status === 'reading' && !w.txs_total}<p class="note"><span class="ring" role="img" aria-label="Loading"></span> Finding this wallet's transactions.</p>{/if}

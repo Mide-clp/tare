@@ -139,10 +139,10 @@
         <div class="rows-r"><dt>Got from it<HelpMark label="Got from it" kind="figure" /></dt><dd><Fig value={who.sol_in} d={dOf(who.sol_in)} unit="SOL" /></dd></div>
         <div class="rows-r"><dt>Sent to it<HelpMark label="Sent to it" kind="figure" /></dt><dd><Fig value={who.sol_out} d={dOf(who.sol_out)} unit="SOL" /></dd></div>
       </dl>
-      <p class="note">The address itself is never kept or shown, only this code.</p>
+      <p class="note">Tare shows a short name for this wallet, never its address.</p>
     {:else}
       {@render title(plural(sum.by_counterparty.length, 'wallet'), 'Outside of trades on an exchange.')}
-      <p class="note">Each is shown as a short scrambled code, so the address itself is never kept or shown.</p>
+      <p class="note">Tare shows a short name for each wallet, never its address.</p>
       <p class="note">Pick a row to see one.</p>
     {/if}
   {:else if token}

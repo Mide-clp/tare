@@ -787,7 +787,7 @@ func (e *Engine) overBudget(ctx context.Context, id int64) (bool, error) {
 }
 
 // CallBudgetWords is the plain reason shown for swaps left out at the cap.
-const CallBudgetWords = "not checked yet"
+const CallBudgetWords = "still to check"
 
 // leaveOutRest leaves out every swap still waiting, once the cap is spent.
 func (e *Engine) leaveOutRest(ctx context.Context, id int64) error {

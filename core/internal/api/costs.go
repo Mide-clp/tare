@@ -22,7 +22,7 @@ var LeftOutWords = map[string]string{
 	"pool_not_found": "CoinGecko does not list the pool it traded in",
 	"no_benchmark":   "no other trade in its pool was close enough in time to compare with",
 	"failed_tx":      "the trade failed on Solana, so nothing was swapped",
-	"call_budget":    "it has not been checked yet",
+	"call_budget":    "it is still to check",
 	"no_prices":      "prices for its pool were not available",
 	"too_small":      "it was under 0.01 SOL, too small to measure",
 }

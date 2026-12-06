@@ -46,7 +46,7 @@
   const planHref = $derived(`#/planner?token=${encodeURIComponent(tokenParam)}&size=${x.size_sol == null ? '' : +x.size_sol.toPrecision(3)}&side=${x.side}`);
   const feeSum = $derived((detail?.fees ?? []).reduce((a, f) => a + f.sol, 0));
   // One reason per panel, the plainer one when the API has it.
-  const reasonWords = $derived(x.left_out_reason === 'call_budget' ? 'Tare has not checked this trade yet. Sign in and it checks the rest of the trades.'
+  const reasonWords = $derived(x.left_out_reason === 'call_budget' ? 'This trade is still to check. Sign in, or check this wallet again, and Tare checks it.'
     : x.left_out_reason === 'too_small' ? 'This trade is under 0.01 SOL, too small to compare prices fairly. Its fees and tips are still counted.'
     : detail?.grade_reason ? detail.grade_reason : `${(x.left_out_words ?? 'no market price to compare it with').replace(/^./, (c) => c.toUpperCase())}.`);
 </script>
@@ -69,7 +69,7 @@
     <h2 class="slip-t">
       <span>{sideWord(x)} {symbolOf(x)}</span>
       {#if priced && isGrade(x.grade)}<span title={SURE[x.grade].why}><StateChip tone={SURE[x.grade].tone} icon={SURE[x.grade].icon}>{SURE[x.grade].word}</StateChip></span>{/if}
-      {#if x.status === 'left_out'}<StateChip tone="muted">{x.left_out_reason === 'call_budget' ? 'Not checked yet' : x.left_out_reason === 'too_small' ? 'Too small to check' : 'Could not be checked'}</StateChip>{/if}
+      {#if x.status === 'left_out'}<StateChip tone="muted">{x.left_out_reason === 'call_budget' ? 'Still to check' : x.left_out_reason === 'too_small' ? 'Too small to check' : 'Could not be checked'}</StateChip>{/if}
     </h2>
     {#if x.size_sol != null}<p class="slip-sub">{x.size_sol < 0.01 ? 'under 0.01 SOL' : `${num(x.size_sol, 2)} SOL`}</p>{/if}
     <!-- the trading app in its own place, never in the exchange's line -->

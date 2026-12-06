@@ -23,7 +23,7 @@ func TestVerdictIsNotCompleteWhenTooFewChecksRan(t *testing.T) {
 	if half.VerdictWord != "Not complete" || !half.Incomplete || half.Verdict == "clear" {
 		t.Fatalf("6 of 12 ran: verdict %q (%s), incomplete %v", half.VerdictWord, half.Verdict, half.Incomplete)
 	}
-	if !strings.Contains(half.Sentence, "Only 6 of 12 checks") || !strings.Contains(half.Sentence, "not complete") || strings.Contains(half.Sentence, "No problems found") {
+	if !strings.Contains(half.Sentence, "only 6 of 12 things") || !strings.Contains(half.Sentence, "not complete") || strings.Contains(half.Sentence, "No problems found") {
 		t.Errorf("sentence: %s", half.Sentence)
 	}
 	most := report(11, 1)

@@ -36,7 +36,7 @@
     <div class="rows-r"><dt>Wallets you checked<HelpMark label="Wallets you checked" kind="figure" /></dt><dd class="fig">{num(reports)}</dd></div>
     <div class="rows-r"><dt>Your limits and exit plans</dt><dd>Until you clear this browser</dd></div>
     <div class="rows-r"><dt>Moves you marked as known</dt><dd>Until you clear this browser</dd></div>
-    <div class="rows-r"><dt>A cookie that marks this browser</dt><dd>Tare keeps only a scrambled copy</dd></div>
+    <div class="rows-r"><dt>This browser</dt><dd>Remembered, so your wallets come back</dd></div>
   </dl>
 {/snippet}
 

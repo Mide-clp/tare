@@ -18,7 +18,7 @@
 </script>
 
 {#if session.loaded && !session.status}
-  <Banner kind="unavailable" inset heading="Tare cannot reach its server." text="The pages fill in once it answers."
+  <Banner kind="unavailable" inset heading="Tare is not answering right now." text="The pages fill in as soon as it does."
     action={{ label: 'Try again', onclick: () => void session.refresh() }} />
 {:else if session.shareError}
   <Banner kind="info" inset heading="This share link does not open a report." text="{session.shareError} Its owner may have turned the link off."

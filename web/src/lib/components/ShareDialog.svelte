@@ -4,7 +4,7 @@
   rule, then Copy link and Download image (primary).
   - The image: GET /api/wallets/{id}/card.png?size=wide|square (address=show for the short address, code=<share
     code> once a link is made, so the foot prints it). The server refuses a card (409, its own plain words) while
-    the report is being read, when trades are not checked yet, or under 0.001 SOL; the dialog shows those words.
+    the report is being read, when trades are still to check, or under 0.001 SOL; the dialog shows those words.
   - The link: POST /api/wallets/{id}/share {show_address} answers {code, url, card_url, expires_at, can_take_back}.
     A visitor can make one too; it stops working after 30 days, and only a signed-in user can take it back on
     Account. /r/<code> opens the report read only and is the link preview (its og:image is the wide card).

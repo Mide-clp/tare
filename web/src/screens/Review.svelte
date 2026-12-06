@@ -159,10 +159,10 @@
     const u = trips?.totals.unchecked;
     if (!u || !wallet) return '';
     const n = (k: string) => u[k] ?? 0;
-    const were = (c: number) => (c === 1 ? 'was' : 'were'), had = (c: number) => (c === 1 ? 'has' : 'have');
+    const were = (c: number) => (c === 1 ? 'was' : 'were');
     const parts = [
-      n('waiting') ? `${num(n('waiting'))} ${paused(wallet) ? `follow ${restWhen(wallet)}` : `${had(n('waiting'))} not been checked yet`}` : '',
-      n('later') ? `${num(n('later'))} ${had(n('later'))} not been checked yet` : '',
+      n('waiting') ? `${num(n('waiting'))} ${paused(wallet) ? `follow ${restWhen(wallet)}` : `${n('waiting') === 1 ? 'is' : 'are'} still being checked`}` : '',
+      n('later') ? `${num(n('later'))} ${n('later') === 1 ? 'is' : 'are'} still to check` : '',
       n('early') ? `${num(n('early'))} ${were(n('early'))} bought ${wallet.window_from ? `before ${dayMonth(wallet.window_from)}` : 'early'}, too early to compare with other trades` : '',
       n('too_small') ? `${num(n('too_small'))} ${were(n('too_small'))} under 0.01 SOL, too small to check` : '',
       n('no_compare') ? `${num(n('no_compare'))} had no other trade close enough in time to compare with` : '',

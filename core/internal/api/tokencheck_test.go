@@ -78,7 +78,7 @@ func TestTokenCheckEveryResultWord(t *testing.T) {
 		}
 		t.Fatalf("MOSS: %s %q", moss.Verdict, moss.Sentence)
 	}
-	if moss.NotYetWords != "Checks that need the token's launch history are not run yet, and are never counted as passed." || moss.RanWords != "Tare ran 12 checks." {
+	if moss.NotYetWords != "Tare cannot check a token's launch history, and never counts it as passed." || moss.RanWords != "Tare checked 12 things about this token." {
 		t.Errorf("%q %q", moss.NotYetWords, moss.RanWords)
 	}
 	if c := resultOf(t, moss, "top10"); !strings.Contains(c.Found, "belongs to a program such as a pool") {
@@ -129,7 +129,7 @@ func TestTokenCheckEveryResultWord(t *testing.T) {
 			t.Errorf("GRIP %s: %s, want %s (%s)", id, c.Result, want, c.Says)
 		}
 	}
-	if gr.Symbol != "GRIP" || gr.Counts[tokencheck.NotKnown] != 6 || gr.RanWords != "Tare ran 6 of the 12 checks. A check that could not run is never counted as passed." {
+	if gr.Symbol != "GRIP" || gr.Counts[tokencheck.NotKnown] != 6 || gr.RanWords != "Tare checked 6 of 12 things about this token. What it could not check is never counted as passed." {
 		t.Errorf("GRIP: %s %v %q", gr.Symbol, gr.Counts, gr.RanWords)
 	}
 	if !strings.HasSuffix(gr.Tally, ", from the 12 checks.") || !strings.Contains(gr.Tally, "6 not known") {

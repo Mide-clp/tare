@@ -722,11 +722,11 @@ func (r *Report) verdict() {
 		// with more than a quarter of the checks missing, "no problems" would
 		// say more than Tare knows
 		r.Verdict, r.VerdictWord, r.Incomplete = "unknown", "Not complete", true
-		r.Sentence = "Only " + count(r.Ran) + " of " + count(r.Total) + " checks could run on " + sym + " just now, so this result is not complete. Those " +
+		r.Sentence = "Tare could check only " + count(r.Ran) + " of " + count(r.Total) + " things about " + sym + " just now, so this result is not complete. Those " +
 			count(r.Ran) + " found no problem. Check again later for the rest."
 	case r.Counts[NotKnown] > 0:
 		r.Verdict, r.VerdictWord = "clear", "No problems found"
-		r.Sentence = "No problems found in the " + count(r.Ran) + " of " + count(r.Total) + " checks that could run today on " + sym + "."
+		r.Sentence = "No problems found in the " + count(r.Ran) + " of " + count(r.Total) + " things Tare could check today about " + sym + "."
 	default:
 		r.Verdict, r.VerdictWord = "clear", "No problems found"
 		r.Sentence = "No problems found in the " + count(r.Total) + " checks" + tare + " on " + sym + "."
@@ -746,11 +746,11 @@ func (r *Report) verdict() {
 	}
 	r.Tally = joinAnd(parts) + ", from the " + count(r.Total) + " checks" + tare + "."
 	if r.Ran == r.Total {
-		r.RanWords = "Tare ran " + count(r.Total) + " checks."
+		r.RanWords = "Tare checked " + count(r.Total) + " things about this token."
 	} else {
-		r.RanWords = "Tare ran " + count(r.Ran) + " of the " + count(r.Total) + " checks. A check that could not run is never counted as passed."
+		r.RanWords = "Tare checked " + count(r.Ran) + " of " + count(r.Total) + " things about this token. What it could not check is never counted as passed."
 	}
-	r.NotYetWords = "Checks that need the token's launch history are not run yet, and are never counted as passed."
+	r.NotYetWords = "Tare cannot check a token's launch history, and never counts it as passed."
 }
 
 func joinAnd(p []string) string {
