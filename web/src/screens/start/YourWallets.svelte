@@ -13,7 +13,7 @@
   import type { Wallet } from '../../lib/api';
   import { costsOf, nameOf, standing, statusLook, type Costs } from './reports';
 
-  let { wallets }: { wallets: Wallet[] } = $props();
+  let { wallets, note = '' }: { wallets: Wallet[]; note?: string } = $props();
   let costs = $state<Record<string, Costs | null>>({});
 
   $effect(() => {
@@ -36,6 +36,7 @@
     <h2 class="card-t" id="yw-t">{session.signedIn ? 'Your wallets' : 'Wallets you checked'}</h2>
     {#if session.signedIn}<a class="lnk" href="#/account/wallets">Manage <Icon name="arrow-right" size={14} /></a>{/if}
   </div>
+  {#if note}<p class="note yw-says">{note}</p>{/if}
   <ul class="yw-list">
     {#each wallets as w (w.id)}
       {@const st = standing(w)}
@@ -69,6 +70,7 @@
   .yw-c { font-weight: 500; }
   .yw-o { justify-self: end; background: none; padding: 0; font: inherit; font-weight: 500; }
   .yw-o:disabled { color: var(--fg-faint); text-decoration: none; cursor: default; }
+  .yw-says { margin: 4px 0 0; }
   .yw-note { margin: 10px 0 0; }
   .yw-note .lnk { background: none; padding: 0; font: inherit; font-weight: 500; }
   @media (width < 1024px) { .yw-list li { min-height: 52px; } }

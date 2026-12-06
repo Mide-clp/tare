@@ -6,6 +6,14 @@ Paste a wallet address. Tare reads its trades from Solana and pairs each buy wit
 
 Tare never holds your key. Trades you choose to place are approved in your own wallet.
 
+![Review: what the buys since sold made or lost, and how much of it was slippage, fees and tips](screenshots/review.png)
+
+![What it cost: slippage split into price impact and delay, next to fees and tips](screenshots/what-it-cost.png)
+
+<img src="screenshots/review-phone.png" alt="Review on a phone" width="320">
+
+The wallet's address is blurred in these pictures.
+
 ## Run it
 
 ```sh

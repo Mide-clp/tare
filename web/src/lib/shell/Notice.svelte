@@ -27,7 +27,7 @@
   <Banner kind="paused" inset heading="Not reading new wallets right now." text="Try again in a little while. Every report already made stays open." />
 {:else if capped}
   <Banner kind="info" inset
-    heading={capped.kind === 'report_day' ? 'You have checked a lot of wallets today.' : 'You have checked a lot of wallets just now.'}
-    text="{walletsAgain(capped)} Everything already read stays open."
+    heading={capped.kind === 'report_day' ? 'You have checked all the new wallets you can for today.' : 'You have checked all the new wallets you can for now.'}
+    text="{walletsAgain(capped)} Every wallet already checked still opens."
     action={{ label: 'Wallets you checked', onclick: () => router.go('#/account/wallets') }} />
 {/if}

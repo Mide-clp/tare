@@ -162,11 +162,8 @@
 
 <Page>
   <div class="start">
-    <Hero bind:value bind:error bind:field {mode} reading={readingWallet} words={closedWords} {reassure} {busy} onsubmit={check} />
-    {#if limited && error}
-      <p class="note lim">{#if mine.length}Every wallet already checked still opens: <a class="lnk" href="#/account/wallets">Wallets you checked</a>{:else}<a class="lnk" href="#/account/wallets">Wallets you checked</a> lists every wallet checked here, none yet.{/if}</p>
-    {/if}
-    {#if mine.length && !reportId && !wallet}<YourWallets wallets={mine} />{/if}
+    <Hero bind:value bind:error bind:field limit={limited} {mode} reading={readingWallet} words={closedWords} {reassure} {busy} onsubmit={check} />
+    {#if mine.length && !reportId && !wallet}<YourWallets wallets={mine} note={limited && error ? 'Every wallet already checked still opens.' : ''} />{/if}
     {#if reportId}
       <ReportProgress id={reportId} initial={made} onclose={another} onchange={(w) => (current = w)} />
     {:else if wallet && stillReading(wallet)}
@@ -259,7 +256,6 @@
   .counts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   .counts p { margin: 0; font-size: var(--text-small); }
   .muted { color: var(--fg-muted); }
-  .lim { margin: -12px 0 0; }
   .start { max-width: 960px; width: 100%; margin: 0 auto; padding-top: 48px; display: flex; flex-direction: column; gap: 20px; }
   @media (width < 1024px) { .start { padding-top: 8px; gap: 16px; } }
 </style>

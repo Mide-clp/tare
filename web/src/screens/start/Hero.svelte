@@ -12,6 +12,7 @@
     words              the line for closed and capped
     reassure           the line while the field is empty
     error              the API's words after a refused POST /api/wallets
+    limit              the refusal is the day's limit, not a fault: amber with a clock, and the field stays as it is
     busy               the POST is on its way
     action             { label, run } for closed and capped
     onsubmit(address)  Check this wallet, with a valid address
@@ -21,8 +22,8 @@
   import Icon from '../../lib/components/Icon.svelte';
   import { checkAddress } from './reports';
 
-  let { value = $bindable(''), mode = 'open', reading = null, words = '', reassure = '', error = $bindable(null), busy = false, action, onsubmit, field = $bindable(null) }: {
-    value?: string; mode?: 'open' | 'closed' | 'capped'; reading?: string | null; words?: string; reassure?: string; error?: string | null; busy?: boolean;
+  let { value = $bindable(''), mode = 'open', reading = null, words = '', reassure = '', error = $bindable(null), limit = false, busy = false, action, onsubmit, field = $bindable(null) }: {
+    value?: string; mode?: 'open' | 'closed' | 'capped'; reading?: string | null; words?: string; reassure?: string; error?: string | null; limit?: boolean; busy?: boolean;
     action?: { label: string; run: () => void }; onsubmit: (address: string) => void; field?: HTMLInputElement | null;
   } = $props();
 
@@ -30,7 +31,7 @@
   /** The check message shows once the user has typed something; a bad paste shows at once. */
   let shown = $state(false);
   const locked = $derived(!!reading && mode === 'open');
-  const bad = $derived(mode === 'open' && !locked && ((shown && check.ok === false) || !!error));
+  const bad = $derived(mode === 'open' && !locked && ((shown && check.ok === false) || (!!error && !limit)));
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -70,9 +71,10 @@
       <Button variant="primary" size="lg" type="submit">{action.label}</Button>
     {/if}
   </form>
-  <p class="field-msg" id="start-msg" role="status" class:is-danger={bad} class:is-ok={mode === 'open' && !error && shown && check.ok === true}>
+  <p class="field-msg" id="start-msg" role="status" class:is-danger={bad} class:is-limit={!bad && limit && !!error && mode === 'open' && !locked} class:is-ok={mode === 'open' && !error && shown && check.ok === true}>
     {#if locked}<!-- the card below says what is being read -->
     {:else if mode !== 'open'}{words}
+    {:else if error && limit && !(shown && check.ok === false)}<Icon name="clock" size={12} />{error}
     {:else if error}<Icon name="triangle-alert" size={12} />{error}
     {:else if shown && check.ok === false}<Icon name="triangle-alert" size={12} />{check.words}
     {:else if shown && check.ok}<Icon name="check" size={12} />{check.words}
@@ -93,6 +95,7 @@
   .field.is-off input { cursor: not-allowed; }
   .field.is-reading input { cursor: default; color: var(--fg); text-overflow: ellipsis; font-family: var(--font-mono); font-size: var(--text-small); }
   .hero-form :global(.btn-wrap), .hero-form :global(.btn) { flex: none; }
+  .hero .field-msg.is-limit { color: var(--warning); }
   .hero .field-msg { display: flex; gap: 6px; align-items: center; margin: 10px 0 0; min-height: 18px; }
   @media (width < 1024px) {
     .hero { padding: 0; }

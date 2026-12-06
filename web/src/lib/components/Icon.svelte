@@ -33,6 +33,7 @@
   import Check from '@lucide/svelte/icons/check';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import Clock from '@lucide/svelte/icons/clock';
   import Minus from '@lucide/svelte/icons/minus';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
@@ -96,6 +97,7 @@
     'check': Check,
     'arrow-right': ArrowRight,
     'triangle-alert': TriangleAlert,
+    'clock': Clock,
     'minus': Minus,
     'rotate-ccw': RotateCcw,
     'zoom-in': ZoomIn,
