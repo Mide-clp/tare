@@ -22,8 +22,8 @@
   import Icon from '../../lib/components/Icon.svelte';
   import { checkAddress } from './reports';
 
-  let { value = $bindable(''), mode = 'open', reading = null, words = '', reassure = '', error = $bindable(null), limit = false, busy = false, action, onsubmit, field = $bindable(null) }: {
-    value?: string; mode?: 'open' | 'closed' | 'capped'; reading?: string | null; words?: string; reassure?: string; error?: string | null; limit?: boolean; busy?: boolean;
+  let { value = $bindable(''), mode = 'open', reading = null, words = '', reassure = '', error = $bindable(null), errorLink = null, limit = false, busy = false, action, onsubmit, field = $bindable(null) }: {
+    value?: string; mode?: 'open' | 'closed' | 'capped'; reading?: string | null; words?: string; reassure?: string; error?: string | null; errorLink?: { href: string; label: string } | null; limit?: boolean; busy?: boolean;
     action?: { label: string; run: () => void }; onsubmit: (address: string) => void; field?: HTMLInputElement | null;
   } = $props();
 
@@ -76,7 +76,7 @@
     {#if locked}<!-- the card below says what is being read -->
     {:else if mode !== 'open'}{words}
     {:else if error && limit && !(shown && check.ok === false)}<Icon name="clock" size={12} />{error}
-    {:else if error}<Icon name="triangle-alert" size={12} />{error}
+    {:else if error}<Icon name="triangle-alert" size={12} />{error}{#if errorLink}{' '}<a class="lnk" href={errorLink.href}>{errorLink.label}</a>{/if}
     {:else if shown && check.ok === false}<Icon name="triangle-alert" size={12} />{check.words}
     {:else if shown && check.ok}<Icon name="check" size={12} />{check.words}
     {:else}{reassure}{/if}

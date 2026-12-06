@@ -4,7 +4,9 @@
   opened a share link sees that the report is read only. Signing in moves the reports this browser made into the account (the API does it).
 -->
 <script lang="ts">
-  import { Button } from '@platform/ui/components';
+  import { Button, ConfirmDialog } from '@platform/ui/components';
+  import { api, seg, type Wallet } from '../../lib/api';
+  import { toast } from '../../lib/toast.svelte';
   import Page from '../../lib/components/Page.svelte';
   import Lede from '../../lib/components/Lede.svelte';
   import Icon from '../../lib/components/Icon.svelte';
@@ -29,6 +31,9 @@
     : reports ? `You have checked ${plural(reports, 'wallet')} as a visitor. ${reports === 1 ? 'It is' : 'They are'} kept with this browser only.`
     : 'You are using Tare as a visitor. Nothing of yours is saved yet.');
   function open(id: string) { session.useWallet(id); router.go('#/review'); }
+  // Remove: this browser forgets the wallet (DELETE /api/wallets/{id}); asked first
+  let removing = $state(false);
+  let target = $state<Wallet | null>(null);
 </script>
 
 {#snippet keptHere()}
@@ -66,7 +71,8 @@
           <ul class="here">
             {#each checked as w (w.id)}
               <li><span class:mono={!w.label} class="nm">{nameOf(w)}</span><span class="muted">{plural(w.swaps_found, 'trade')}</span>
-                {#if w.status === 'ready'}<a class="lnk" href="#/review" onclick={(e) => { e.preventDefault(); open(w.id); }}>Open</a>{:else}<span class="muted">{statusLook(w).word}</span>{/if}</li>
+                {#if w.status === 'ready'}<a class="lnk" href="#/review" onclick={(e) => { e.preventDefault(); open(w.id); }}>Open</a>{:else}<span class="muted">{statusLook(w).word}</span>{/if}
+                <button type="button" class="lnk rm" aria-label={`Remove ${nameOf(w)}`} onclick={() => { target = w; removing = true; }}>Remove</button></li>
             {/each}
           </ul>
         {:else}
@@ -108,7 +114,13 @@
   </div>
 </Page>
 
+<ConfirmDialog bind:open={removing} key="remove-wallet" kind="This browser only" title={target ? `Remove ${nameOf(target)}?` : 'Remove this wallet?'}
+  body={`Tare forgets this wallet${target?.swaps_found ? ` and its ${num(target.swaps_found)} trades` : ''}, unless someone else keeps it too. The wallet itself is not touched.`}
+  backOut="Keep it" confirm="Remove" pendingLabel="Removing"
+  onconfirm={async () => { const w = target; if (!w) return; await api.del(`/api/wallets/${seg(w.id)}`); toast(`${nameOf(w)} is removed.`); await session.refresh(); }} />
+
 <style>
+  .rm { background: none; border: 0; padding: 0; font: inherit; color: var(--fg-muted); cursor: pointer; }
   .solo { max-width: 860px; display: flex; flex-direction: column; gap: var(--space-section); }
   .acct-card { padding: var(--space-card); display: flex; flex-direction: column; gap: 16px; }
   .acct-card h2 { margin: 0; font: 600 var(--text-h1)/var(--text-h1-lh) var(--font-sans); letter-spacing: -0.01em; }
@@ -119,7 +131,7 @@
   .gains b { display: block; font-weight: 600; font-size: var(--text-body); margin-bottom: 2px; }
   .gains span { color: var(--fg-muted); }
   .here { margin: 0; padding: 0; list-style: none; }
-  .here li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--border-subtle); }
+  .here li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 16px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--border-subtle); }
   .here .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .acct-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .calm { display: flex; gap: 8px; align-items: center; margin: 0; font-size: var(--text-small); color: var(--fg-muted); }

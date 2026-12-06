@@ -31,14 +31,17 @@
   import Fig from '../lib/components/Fig.svelte';
   import ShareDialog from '../lib/components/ShareDialog.svelte';
   import ReviewBlocks from './wallet/ReviewBlocks.svelte';
+  import { noSaleWords } from './wallet/nosale';
   import { getTrips, resultSplit, stillReading, type Trips } from './wallet/data';
   import { dayMonth, num, plural, sol, solD, walletName } from '../lib/format';
 
   const desk = new MediaQuery('(width >= 1024px)', true);
-  let value = $state('');
+  // #/review?paste=<address> (from Find a page): the address sits in the field, ready to check
+  let value = $state(router.route.query.get('paste') ?? '');
   let error = $state<string | null>(null);
   // a refused new wallet: the line under the field links to the wallets this browser or account already checked
   let limited = $state(false);
+  let errorLink = $state<{ href: string; label: string } | null>(null);
   /** A new wallet was refused at the day's limit: the wallets already checked move up under the field. */
   const refused = $derived(limited && !!error);
   let busy = $state(false);
@@ -73,7 +76,7 @@
 
 
   async function check(address: string) {
-    busy = true; error = null;
+    busy = true; error = null; errorLink = null;
     try {
       const w = await api.post<Wallet>('/api/wallets', { address, label: '' });
       made = w;
@@ -84,6 +87,7 @@
       const err = e instanceof ApiError ? e : null;
       if (err?.status === 429) { error = newWalletRefused(err.why, err.retryAfter, session.signedIn); limited = true; }
       else error = err ? err.message : 'That did not work. Try again.';
+      if (err?.code === 'is_token') errorLink = { href: `#/safety/${encodeURIComponent(address.trim())}`, label: 'Check this token' };
     } finally { busy = false; }
   }
 
@@ -194,7 +198,7 @@
 
 <Page>
   <div class="start">
-    <Hero bind:value bind:error bind:field limit={limited} {mode} reading={readingWallet} words={closedWords} {reassure} {busy} onsubmit={check} />
+    <Hero bind:value bind:error bind:field {errorLink} limit={limited} {mode} reading={readingWallet} words={closedWords} {reassure} {busy} onsubmit={check} />
     {#if mine.length && (refused || (!reportId && !wallet))}<YourWallets wallets={mine} note={refused ? 'Every wallet already checked still opens.' : ''} />{/if}
     {#if reportId}
       <ReportProgress id={reportId} initial={made} onclose={another} onchange={(w) => (current = w)} />
@@ -213,10 +217,10 @@
         <p class="ans-k"><span>{walletName(wallet)}</span>{#if dates}<span class="muted">{dates}</span>{/if}</p>
         {#if paused(wallet)}<p class="ans-part" role="status"><Icon name="clock" size={14} /><span>{partlyWords(wallet, you)} <span class="muted">{countParts(wallet).slice(1).join(' · ')}</span></span></p>{/if}
         {#if !tt.closed}
-          {@const nb = (trips?.open ?? []).reduce((a, o) => a + o.buys, 0)}
+          {@const ns = noSaleWords(trips, you, dates)}
           <div class="card ans">
-            <p class="ans-s">Nothing sold yet, {dates}.</p>
-            <p>{you ? 'You' : 'This wallet'} bought {nb === 1 ? 'once' : `${num(nb)} times`} and {you ? 'have' : 'has'} not sold any of it yet, so there is nothing made or lost to show. What those buys cost is ready now.</p>
+            <p class="ans-s">{ns.head}</p>
+            <p>{ns.body}</p>
             <Button variant="primary" glyph="arrow-right" href="#/costs">See what it cost</Button>
           </div>
         {:else}

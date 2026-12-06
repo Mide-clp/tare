@@ -1,7 +1,7 @@
 <!--
   Notice: the platform Banner as one card line above the page, never a bar. At most one of:
   Tare's server not answering (GET /api/status failed, with Try again), a share link whose report did not open
-  (turned off by its owner, with Check a wallet), the operator's pause for everyone, or a limit on new wallets
+  (turned off by its owner, with Check a wallet), a wallet in the address that this visitor has no report for, the operator's pause for everyone, or a limit on new wallets
   reached (one neutral line: never the limit or the count). Reads GET /api/status and GET /api/me.
 -->
 <script lang="ts">
@@ -23,6 +23,9 @@
 {:else if session.shareError}
   <Banner kind="info" inset heading="This share link does not open a report." text="{session.shareError} Its owner may have turned the link off."
     action={{ label: 'Check a wallet', onclick: () => router.go('#/review') }} />
+{:else if session.unknownWallet}
+  <Banner kind="info" inset heading="Tare does not know this wallet." text={session.wallet ? 'The address names a wallet that is not on your list, so this page shows the wallet you last opened.' : 'The address names a wallet that is not on your list.'}
+    action={{ label: 'Check a wallet', onclick: () => { session.unknownWallet = null; router.go('#/review'); } }} />
 {:else if session.status?.stopped}
   <Banner kind="paused" inset heading="Not reading new wallets right now." text="Try again in a little while. Every report already made stays open." />
 {:else if capped}

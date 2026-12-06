@@ -12,6 +12,7 @@
   import Sidebar from './lib/shell/Sidebar.svelte';
   import TopBar from './lib/shell/TopBar.svelte';
   import Notice from './lib/shell/Notice.svelte';
+  import Period from './lib/shell/Period.svelte';
   import TabBar from './lib/shell/TabBar.svelte';
   import MoreSheet from './lib/shell/MoreSheet.svelte';
   import SignIn from './lib/shell/SignIn.svelte';
@@ -141,6 +142,7 @@
       {:else if page?.wallet && page.id !== 'review' && session.none}
         <NoWallet page={page.id} />
       {:else if Screen}
+        {#if page?.period}<div class="ph-period"><Period wide /></div>{/if}
         {#key shown}<Screen />{/key}
       {/if}
     </main>

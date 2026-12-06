@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mide-clp/tare/internal/accounts"
+	"github.com/mide-clp/tare/internal/ledger"
 	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/sources"
 )
@@ -289,6 +290,30 @@ func SetWalletLimits(visitor, user, ip int) {
 	set(IPLimits, ip)
 }
 
+// isTokenAddress reports whether the address is a token (its record is
+// held by one of Solana's token programs and is not a holder's token
+// account). When Solana does not answer, it says no and the read goes on.
+func (s *Server) isTokenAddress(ctx context.Context, addr string) bool {
+	if s.Engine == nil || s.Engine.Chain == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	acc, err := s.Engine.Chain.Accounts(ctx, []string{addr})
+	if err != nil || len(acc) != 1 || acc[0] == nil {
+		return false
+	}
+	a := acc[0]
+	if a.Owner != ledger.TokenProgram && a.Owner != ledger.Token2022Program {
+		return false
+	}
+	// a holder's token account is 165 bytes, or longer with its kind byte set to 2
+	if len(a.Data) == 165 || (len(a.Data) > 165 && a.Data[165] == 2) {
+		return false
+	}
+	return true
+}
+
 func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	who := whoOf(r)
@@ -330,6 +355,11 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !exists {
+		// A token's own address is not a wallet: say so before anything is read.
+		if s.isTokenAddress(ctx, addr) {
+			fail(w, http.StatusBadRequest, "is_token", "This is a token's address, not a wallet.")
+			return
+		}
 		// A source's daily ceiling is used up: say when to come back rather than start a read that cannot finish.
 		if s.readsFull() && s.ceilingWait(w, sources.ErrCeiling) {
 			return

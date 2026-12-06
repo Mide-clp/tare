@@ -42,6 +42,18 @@
     ];
   });
   const pageOf = () => PAGES.find((p) => p.id === router.route.id);
+  /** A pasted Solana address is no page: offer what can be done with it (a token to check or plan, a wallet to check). */
+  async function byAddress(q: string): Promise<CommandItem[]> {
+    const a = q.trim();
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)) return [];
+    if (session.wallets.some((w) => w.address === a)) return [];
+    const name = short(a);
+    return [
+      { value: `addr:token:${a}`, trail: ['Check this token', name], keywords: [a], run: () => router.go(`#/safety/${encodeURIComponent(a)}`) },
+      { value: `addr:plan:${a}`, trail: ['Plan a trade of this token', name], keywords: [a], run: () => router.go(`#/planner?token=${encodeURIComponent(a)}`) },
+      { value: `addr:wallet:${a}`, trail: ['Check this wallet', name], keywords: [a], run: () => router.go(`#/review?paste=${encodeURIComponent(a)}`) },
+    ];
+  }
 </script>
 
-<CommandBar bind:open={shell.search} label="Find a page or a wallet" placeholder="A page, a wallet or an action" {groups} />
+<CommandBar bind:open={shell.search} label="Find a page or a wallet" placeholder="A page, a wallet, a token address or an action" {groups} search={byAddress} searchingLabel="Looking" />

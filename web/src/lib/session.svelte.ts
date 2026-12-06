@@ -28,6 +28,8 @@ class Session {
   readonly shared = !!router.share;
   /** The API's words when the share link's report did not open (turned off, or never made); null when it did. */
   shareError = $state<string | null>(null);
+  /** The address named a wallet this visitor has no report for (a mistyped or old wallet=); the shell says so once. */
+  unknownWallet = $state<string | null>(null);
 
   /** Tare is waiting for its keys: only the setup page shows. */
   readonly setup = $derived(!!this.status?.setup);
@@ -59,12 +61,13 @@ class Session {
     if (router.share) return;
     const find = (x: string) => this.wallets.find((w) => w.id === x || w.address === x);
     const c = router.carry.wallet;
-    if (c) { const w = find(c); if (!w) router.setCarry('wallet', null); else if (w.id !== c) router.setCarry('wallet', w.id); }
+    if (c) { const w = find(c); if (!w) { this.unknownWallet = c; router.setCarry('wallet', null); } else if (w.id !== c) router.setCarry('wallet', w.id); }
     if (this.stored && !find(this.stored)) { this.stored = null; try { localStorage.removeItem(WALLET_KEY); } catch { /* not kept */ } }
   }
 
   /** Switches the report wallet pages show; kept on this browser (not when looking through a share link). */
   useWallet(id: string, known?: Wallet) {
+    this.unknownWallet = null;
     if (known && !this.wallets.some((w) => w.id === known.id)) this.wallets = [known, ...this.wallets];
     if (!this.shared) { this.stored = id; write(WALLET_KEY, id); }
     router.setCarry('wallet', id);

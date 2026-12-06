@@ -20,6 +20,7 @@
   import VerdictCard from './safety/VerdictCard.svelte';
   import CheckStrip from './safety/CheckStrip.svelte';
   import CheckPanel from './safety/CheckPanel.svelte';
+  import TokenPicker from './safety/TokenPicker.svelte';
   import { api, seg } from '../lib/api';
   import { session } from '../lib/session.svelte';
   import { router } from '../lib/router.svelte';
@@ -155,9 +156,11 @@
     <VerdictCard rep={view === 'ready' ? rep : null} busy={view === 'loading'} hint={trouble?.kind === 'limit' ? 'Tokens already checked still open.' : !mint ? 'Pick or paste a token to check it.' : null}>
       {#snippet action()}
         {#if view === 'trouble' && trouble?.kind === 'error'}<Button variant="primary" glyph="rotate-cw" onclick={() => (reload += 1)}>Check {sym} again</Button>
-        {:else if view !== 'loading'}<Button variant="primary" glyph="search" onclick={another}>Check another token</Button>{/if}
+        {:else if view !== 'loading' && mint}<Button variant="primary" glyph="search" onclick={another}>Check another token</Button>{/if}
       {/snippet}
     </VerdictCard>
+    <!-- on a phone the side panel is a sheet: with no token yet, the field sits on the page itself -->
+    {#if !mint}<div class="card card-pad first-pick"><TokenPicker {tokens} mint={null} idp="sfp" onpick={pickToken} /></div>{/if}
   {/snippet}
 
   <Stage label="The checks" {tabs} bind:tab {tools}
@@ -201,6 +204,8 @@
 </Page>
 
 <style>
+  .first-pick { display: none; margin-top: var(--space-gap, 16px); }
+  @media (max-width: 1023px) { .first-pick { display: block; } }
   .wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 24px; text-align: center; font-size: var(--text-small); color: var(--fg-muted); }
   .lg { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; white-space: nowrap; }
   .sq { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }

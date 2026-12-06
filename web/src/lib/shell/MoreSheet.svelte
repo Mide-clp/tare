@@ -41,6 +41,8 @@
       <span class="grab" aria-hidden="true"></span>
       <Dialog.Title class="more-t">More</Dialog.Title>
       <div class="list" class:below bind:this={list} onscroll={measure}>
+        <button class="row" type="button" onclick={() => { close(); shell.search = true; }}><Icon name="search" size={18} /><span>Find a page or a wallet</span></button>
+        <div class="sep"></div>
         {#each listed as p, i (p.id)}
           {#if i === 1}<div class="sep"></div>{/if}
           <a class="row" href={hrefOf(p)} aria-current={router.route.id === p.id ? 'page' : undefined} onclick={close}><Icon name={p.icon} size={18} /><span>{p.name}</span><Icon name="chevron-right" size={14} class="go" /></a>

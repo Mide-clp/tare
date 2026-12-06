@@ -1,7 +1,7 @@
 <!--
   Top bar: the page name (not a heading: the page's one h1 is its verdict, the Lede); the period switch on wallet pages; light or dark; then the account button (AccountButton: the You menu, signed in or not).
   On the phone: only the page name and the same account button (44 px; the glyph only when signed in); the period
-  switch is desk only. Light or dark is at the foot of the More sheet.
+  switch sits at the head of the page (App). Light or dark and Find a page are in the More sheet.
   No status line: service figures live on Admin only.
 -->
 <script lang="ts">

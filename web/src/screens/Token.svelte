@@ -52,7 +52,7 @@
   const looksLikeMint = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
   const mint = $derived.by(() => {
     // with no token asked for: the most traded one that has a checked trade, so the page never opens on a wait
-    if (!arg) return (traded.find((t) => (t.priced ?? 0) > 0) ?? traded[0])?.mint ?? null;
+    if (!arg) return sum ? ((traded.find((t) => (t.priced ?? 0) > 0) ?? traded[0])?.mint ?? '') : null;
     const bySym = (sum?.pnl_by_token ?? []).filter((t) => t.mint && (t.symbol === arg || symOf(t) === arg));
     if (bySym.length) return bySym[0].mint;
     if (looksLikeMint(arg)) return arg;
@@ -87,7 +87,10 @@
 
   const view = $derived<'ready' | 'loading' | 'empty' | 'error'>(
     err || (sumErr && !sum) ? 'error' : none ? 'empty' : busy || !tok ? 'loading' : 'ready');
+  const named = $derived(!!tok || !!row || (!!arg && !looksLikeMint(arg)));
   const sym = $derived(tok ? symOf(tok) : row ? symOf(row) : arg && !looksLikeMint(arg) ? arg : 'this token');
+  /** "JUP trades", or "trades of this token" before its name is known; "trades" when no token is asked for */
+  const symTrades = $derived(named ? `${sym} trades` : arg ? 'trades of this token' : 'trades');
   const when = $derived(whenWords(sum?.range ?? null));
   const wallet = $derived(session.wallet);
   // "you" for a wallet the person pasted or saved; "this wallet" on a share link
@@ -161,7 +164,7 @@
     return [part('impact', t.impact_sol), part('timing', t.timing_sol), part('fees', t.fees_sol)];
   });
   const cardSub = $derived(view === 'ready' && t ? [t.cost_bps == null ? 'Could not be checked' : `${pct(t.cost_bps)} of the SOL ${you ? 'you' : 'it'} traded`, plural(t.swaps, 'trade')]
-    : view === 'empty' ? [`No ${sym} trades ${when}`] : view === 'loading' ? ['Still checking'] : ['Tare could not work this out']);
+    : view === 'empty' ? [`No ${symTrades} ${when}`] : view === 'loading' ? ['Still checking'] : ['Tare could not work this out']);
 
   // ---- tabs: the most traded tokens (1 to 8), and this one ------------------------------------------------------
   const tabs = $derived.by(() => {
@@ -211,7 +214,7 @@
 
 
 {#snippet panel()}
-  <DetailPanel kind={sel ? clock(sel.at) : yw(`Your ${sym} trades`)} bind:open={sheet} onclose={() => (sheet = false)}>
+  <DetailPanel kind={sel ? clock(sel.at) : yw(`Your ${symTrades}`)} bind:open={sheet} onclose={() => (sheet = false)}>
     <TokenPanel {view} {tok} {sym} {sel} {detail} {detailBusy} {when} error={err ?? sumErr} onretry={() => (reload += 1)} onmoment={moment} {you} />
   </DetailPanel>
 {/snippet}
@@ -219,8 +222,8 @@
 <Page aside={view === 'empty' ? undefined : panel}>
   {#snippet lede()}
     <Lede {kicker}>
-      {#if view === 'loading'}{yw(`Checking your ${sym} trades.`)}{#if swaps.length}{' '}<span class="plain"><Fig value={swaps.length} d={0} /></span> are found; their costs are still being worked out.{/if}
-      {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no {sym} trades {shell.period === 'month' ? when : periodWords(shell.period)}.
+      {#if view === 'loading'}{yw(`Checking your ${symTrades}.`)}{#if swaps.length}{' '}<span class="plain"><Fig value={swaps.length} d={0} /></span> are found; their costs are still being worked out.{/if}
+      {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no {arg || named ? symTrades : 'trades of a token for SOL'} {shell.period === 'month' ? when : periodWords(shell.period)}.
       {:else if view === 'error'}{err ?? sumErr}
       {:else if t}Trading {sym} cost {you ? 'you' : 'this wallet'} <Fig>{num(t.cost_sol, solD(t.cost_sol))} SOL</Fig> on {plural(t.swaps, 'trade')}{#if t.cost_bps != null}, {pct(t.cost_bps, true)} of the SOL {you ? 'you' : 'it'} traded{/if}.{#if tok?.price_move}{' '}{sym}’s price {tok.price_move.pct >= 0 ? 'rose' : 'fell'} {num(Math.abs(tok.price_move.pct), Math.abs(tok.price_move.pct) < 10 ? 1 : 0)}% {dayMonth(tok.price_move.from) === dayMonth(tok.price_move.to) ? `on ${dayMonth(tok.price_move.from)}` : `from ${dayMonth(tok.price_move.from)} to ${dayMonth(tok.price_move.to)}`}.{/if}
       {/if}
@@ -231,7 +234,7 @@
     {#if view === 'empty'}
       <!-- nothing traded in the period: no figure and no chart, one action -->
       <section class="card card-pad none-card" aria-label="What to do next">
-        {#if shell.period !== 'month'}<p>The last month may have {sym} trades to show.</p><Button variant="primary" onclick={() => (shell.period = 'month')}>See the last month</Button>
+        {#if shell.period !== 'month'}<p>The last month may have {symTrades} to show.</p><Button variant="primary" onclick={() => (shell.period = 'month')}>See the last month</Button>
         {:else}<p>Pick another token, or see what this wallet made on the buys it has since sold.</p><Button variant="primary" glyph="arrow-right" href="#/review">See the review</Button>{/if}
       </section>
     {:else}
@@ -266,9 +269,9 @@
     {/snippet}
   </Stage>
 
-  <Table title={yw(`Your ${sym} trades`)} help="Your token trades" meta={`Newest first, times in your time zone (${zoneName()})`} label={yw('Your trades of this token')} columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
+  <Table title={yw(`Your ${symTrades}`)} help="Your token trades" meta={`Newest first, times in your time zone (${zoneName()})`} label={yw('Your trades of this token')} columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
     hideOnPhone={['size', 'cost', 'gap', 'sure']} attribution={view === 'ready'}
-    empty={view === 'loading' ? 'Checking the trades.' : view === 'error' ? 'Tare could not load these trades.' : `No ${sym} trades ${when}.`}
+    empty={view === 'loading' ? 'Checking the trades.' : view === 'error' ? 'Tare could not load these trades.' : `No ${symTrades} ${when}.`}
     onselect={(r, via) => pick(r.signature, via)} onopen={(r) => { pick(r.signature); moment(); }}>
     {#snippet cell(c, r)}
       {#if c.key === 'when'}{clock(r.at)}

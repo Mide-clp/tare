@@ -246,7 +246,7 @@
       {#if view === 'none'}No wallet is picked yet. Check a wallet on Review to see what it made.
       {:else if view === 'loading'}Matching each sale to its buy.
       {:else if view === 'error'}Tare could not add up this wallet just now. Try again in a minute.
-      {:else if view === 'empty'}Nothing sold yet, {dates}, so nothing was made or lost.
+      {:else if view === 'empty'}No buy has been matched with a sale, {dates}, so there is nothing made or lost to show.
       {:else if tt}{W.S} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)}{THIN}SOL</Fig> on the {plural(tt.closed, 'buy')} {W.has} since sold, {dates}.{/if}
     </Lede>
   {/snippet}
@@ -291,7 +291,7 @@
   <Table title="{W.poss === 'Your' ? 'Your' : 'This wallet’s'} buys since sold" meta={view === 'ready' && tt ? `${num(tt.wins)} of ${plural(tt.closed, 'buy')} made money, newest sale first` : undefined}
     label="Buys since sold" columns={COLS} rows={view === 'ready' ? tableRows : []} rowKey={(r) => r.key} selected={tab === 'run' ? pick : null}
     hideOnPhone={['sold', 'held', 'size', 'cost', 'run']} attribution={view === 'ready'}
-    empty={view === 'loading' ? 'Buys show here as each sale is matched.' : 'Nothing sold yet.'}
+    empty={view === 'loading' ? 'Buys show here as each sale is matched.' : 'No buy has been matched with a sale yet.'}
     onselect={(r, via) => { if (tab !== 'run') setTab('run'); pickBuy(r.n - 1, via === 'key' ? 'key' : 'pointer'); }}
     onopen={(r) => router.go(`#/costs?swap=${encodeURIComponent(r.key)}`)}>
     {#snippet cell(c, r)}

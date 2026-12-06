@@ -14,6 +14,7 @@
   import AppsBlock from './AppsBlock.svelte';
   import { router } from '../../lib/router.svelte';
   import { partWords } from '../../lib/format';
+  import { noSaleWords } from './nosale';
   import { dayMonth, num, plural, short, signed, THIN } from '../../lib/format';
   import { heldWords, localClock, type Trips } from './data';
 
@@ -60,8 +61,7 @@
     {#if trips.where?.length}
       <ul class="where-l">{#each trips.where as f (f.cut + f.cell)}<li><b>{f.lead}</b>{f.sentence.slice(f.lead.length)} <span class="muted">{f.compare}</span></li>{/each}</ul>
     {:else if !trips.totals.closed}
-      {@const nb = (trips.open ?? []).reduce((a, o) => a + o.buys, 0)}
-      <p>{W.S} bought {nb === 1 ? 'once' : `${num(nb)} times`} and {you ? 'have' : 'has'} not sold any of it yet, so there is nothing made or lost to show. What those buys cost is ready now.</p>
+      <p>{noSaleWords(trips, you).body}</p>
       <Button variant="neutral" glyph="arrow-right" href="#/costs">See what it cost</Button>
     {:else}
       <p>Too few buys to find a pattern: {num(trips.totals.closed)}. Tare needs {trips.min_trades} in a group before it says anything about it.</p>

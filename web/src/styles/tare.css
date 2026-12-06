@@ -43,7 +43,9 @@ html.theme-fade, html.theme-fade * { transition: background-color var(--motion-t
 .band-slot { grid-area: band; padding: 0 var(--space-gutter-desk) 0 calc(var(--space-gutter-desk) - 12px); display: grid; gap: 4px; }
 .band-slot:empty { display: none; }
 .hand-only { display: none !important; }
+.ph-period { display: none; }
 @media (width < 1024px) {
+  .ph-period { display: block; padding: 12px var(--space-gutter) 0; }
   .app { grid-template: "top" var(--layout-topbar) "band" auto "main" 1fr "tabbar" calc(var(--layout-tabbar) + env(safe-area-inset-bottom)) / minmax(0, 1fr); }
   .no-hand { display: none !important; }
   .hand-only { display: inline-flex !important; }

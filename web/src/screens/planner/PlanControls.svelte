@@ -18,9 +18,13 @@
   $effect(() => { sizeText = sizeWords(size).replace(/,/g, ''); });
   let sizeMsg = $state<string | null>(null);
 
+  const SIZE_HELP = 'Type a size as a number, above 0 and up to 100,000 SOL.';
+  const sizeOf = (t: string) => { const v = Number(t.replace(/,/g, '').trim()); return t.trim() && v > 0 && v <= MAX_SIZE ? v : null; };
+  /** While typing: say at once when the text is not a usable size, so the field and the plan never disagree in silence. */
+  function liveSize() { sizeMsg = sizeText.trim() && sizeOf(sizeText) == null ? `${SIZE_HELP} The plan below still shows ${sizeWords(size)} SOL.` : null; }
   function commitSize() {
-    const v = Number(sizeText.replace(/,/g, '').trim());
-    if (!(v > 0) || v > MAX_SIZE) { sizeMsg = 'Choose a size above 0 and up to 100,000 SOL.'; return; }
+    const v = sizeOf(sizeText);
+    if (v == null) { sizeMsg = `${SIZE_HELP} The plan below still shows ${sizeWords(size)} SOL.`; return; }
     sizeMsg = null;
     if (Math.abs(v - size) > 1e-12) onsize(v);
   }
@@ -36,6 +40,7 @@
 </script>
 
 <div class="ctl">
+  {#if tokens.length || mint}
   <label class="lab" for="{idp}-token">Token</label>
   <div class="field sel">
     <select id="{idp}-token" value={inList ? mint : ''} onchange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v) ontoken(v); }}>
@@ -43,9 +48,10 @@
       {#each tokens as t (t.mint)}<option value={t.mint}>{t.label}</option>{/each}
     </select>
   </div>
+  {:else}<label class="lab" for="{idp}-paste">Token</label>{/if}
   <form class="paste" onsubmit={paste}>
-    <label class="sr" for="{idp}-paste">Or paste a token address</label>
-    <div class="field"><input id="{idp}-paste" placeholder="Or paste a token address" autocomplete="off" spellcheck="false" bind:value={typed} aria-describedby={pasteMsg ? `${idp}-paste-msg` : undefined} /></div>
+    {#if tokens.length || mint}<label class="sr" for="{idp}-paste">Or paste a token address</label>{/if}
+    <div class="field"><input id="{idp}-paste" placeholder={tokens.length || mint ? 'Or paste a token address' : 'Paste a token address'} autocomplete="off" spellcheck="false" bind:value={typed} aria-describedby={pasteMsg ? `${idp}-paste-msg` : undefined} /></div>
     <button class="go" type="submit">Plan</button>
   </form>
   {#if pasteMsg}<p class="field-msg is-danger" id="{idp}-paste-msg" role="alert">{pasteMsg}</p>{/if}
@@ -53,7 +59,7 @@
   <div class="row">
     <label class="field size" for="{idp}-size">
       <span class="u">Size</span>
-      <input id="{idp}-size" inputmode="decimal" bind:value={sizeText} onchange={commitSize} onkeydown={(e) => { if (e.key === 'Enter') commitSize(); }} aria-describedby={sizeMsg ? `${idp}-size-msg` : undefined} />
+      <input id="{idp}-size" inputmode="decimal" bind:value={sizeText} oninput={liveSize} onchange={commitSize} aria-invalid={sizeMsg ? true : undefined} onkeydown={(e) => { if (e.key === 'Enter') commitSize(); }} aria-describedby={sizeMsg ? `${idp}-size-msg` : undefined} />
       <span class="u">SOL</span>
     </label>
     <div class="seg" role="group" aria-label="Buy or sell">
