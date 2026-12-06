@@ -296,7 +296,7 @@ func readySize(r *http.Request) (float64, bool) {
 }
 
 // readyFactsOf reads the facts for a wallet over rg, from storage only.
-func (s *Server) readyFactsOf(ctx context.Context, wl Wallet, rg Range, size float64) (readyFacts, error) {
+func (s *Server) readyFactsOf(ctx context.Context, wl Wallet, rg Range, size float64, owner string) (readyFacts, error) {
 	f := readyFacts{You: wl.Yours, Size: size, To: rg.To.UTC()}
 	var first *time.Time
 	if err := s.DB.QueryRow(ctx, `select min(block_time) from swaps where wallet_id = $1`, wl.ID).Scan(&first); err != nil {
@@ -326,7 +326,7 @@ func (s *Server) readyFactsOf(ctx context.Context, wl Wallet, rg Range, size flo
 	// check 6: the limits in force, weighed as Your limits weighs them,
 	// counting the trades over one in the last days
 	set, saved := limits.Example(), false
-	cur, err := limits.Current(ctx, s.DB, wl.ID)
+	cur, err := limits.Current(ctx, s.DB, wl.ID, owner)
 	if err != nil {
 		return f, err
 	}
@@ -412,7 +412,7 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 		}
 		size = stepAbove(largest)
 	}
-	f, err := s.readyFactsOf(r.Context(), wl, rg, size)
+	f, err := s.readyFactsOf(r.Context(), wl, rg, size, limitsOwner(r))
 	if err != nil {
 		s.dbFail(w, err)
 		return

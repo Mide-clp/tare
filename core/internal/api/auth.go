@@ -147,6 +147,7 @@ func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) {
 			s.dbFail(w, err)
 			return
 		}
+		_, _ = s.DB.Exec(ctx, `delete from wallet_limits where owner = $1`, who.Owner())
 		if _, err := s.DB.Exec(ctx, `delete from users where id = $1`, who.UserID); err != nil {
 			s.dbFail(w, err)
 			return
@@ -155,6 +156,7 @@ func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) {
 	}
 	if who.VisitorHash != "" {
 		_, _ = s.DB.Exec(ctx, `delete from follows where visitor_hash = $1`, who.VisitorHash)
+		_, _ = s.DB.Exec(ctx, `delete from wallet_limits where owner = $1`, "visitor:"+who.VisitorHash)
 	}
 	if err := s.dropOrphans(ctx); err != nil {
 		s.dbFail(w, err)

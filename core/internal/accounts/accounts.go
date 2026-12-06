@@ -211,6 +211,15 @@ func (s *Service) Verify(ctx context.Context, w http.ResponseWriter, current Who
 		if _, err := tx.Exec(ctx, `delete from follows where visitor_hash = $1`, current.VisitorHash); err != nil {
 			return current, err
 		}
+		// and the limits set in this browser go with them, where the user has none on that wallet yet
+		user, visitor := fmt.Sprintf("user:%d", uid), "visitor:"+current.VisitorHash
+		if _, err := tx.Exec(ctx, `update wallet_limits l set owner = $1 where l.owner = $2
+			and not exists (select 1 from wallet_limits u where u.wallet_id = l.wallet_id and u.owner = $1)`, user, visitor); err != nil {
+			return current, err
+		}
+		if _, err := tx.Exec(ctx, `delete from wallet_limits where owner = $1`, visitor); err != nil {
+			return current, err
+		}
 	}
 	if current.UserID == 0 {
 		v := randomToken()

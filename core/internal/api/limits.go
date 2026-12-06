@@ -31,6 +31,17 @@ func (s *Server) limitsAccess(wl Wallet) (bool, string) {
 	return true, ""
 }
 
+// limitsOwner is whose limits a request reads and writes: the signed-in user's,
+// else this browser's. Nobody sees or changes another person's limits; "" when
+// the caller is neither (no cookie yet), who then sees the starting values.
+func limitsOwner(r *http.Request) string {
+	who := whoOf(r)
+	if who.UserID == 0 && who.VisitorHash == "" {
+		return ""
+	}
+	return who.Owner()
+}
+
 // limitsBody is the limits in force (or the example), as the API sends them.
 type limitsBody struct {
 	Version   int        `json:"version"` // 0: none saved yet
@@ -154,7 +165,7 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 	body := limitsBody{Set: limits.Example()}
 	history := []limits.Version{}
 	saved := false
-	cur, err := limits.Current(ctx, s.DB, wl.ID)
+	cur, err := limits.Current(ctx, s.DB, wl.ID, limitsOwner(r))
 	if err != nil {
 		s.dbFail(w, err)
 		return
@@ -163,7 +174,7 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 		at := cur.CreatedAt
 		body, saved = limitsBody{Version: cur.Version, CreatedAt: &at, Set: cur.Set}, true
 	}
-	if history, err = limits.History(ctx, s.DB, wl.ID); err != nil {
+	if history, err = limits.History(ctx, s.DB, wl.ID, limitsOwner(r)); err != nil {
 		s.dbFail(w, err)
 		return
 	}
@@ -223,7 +234,7 @@ func (s *Server) limitsPut(w http.ResponseWriter, r *http.Request) {
 		send(w, http.StatusUnprocessableEntity, map[string]any{"error": probs[0], "code": "limit_rules", "problems": probs})
 		return
 	}
-	if _, err := limits.Save(r.Context(), s.DB, wl.ID, set); err != nil {
+	if _, err := limits.Save(r.Context(), s.DB, wl.ID, limitsOwner(r), set); err != nil {
 		if errors.Is(err, limits.ErrSet) {
 			fail(w, http.StatusUnprocessableEntity, "limit_rules", "These limits break the rules.")
 			return
