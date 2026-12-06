@@ -23,6 +23,8 @@ export type TokenResult = {
   /** false for a token that arrived by transfer: its sales are not a result */
   in_money?: boolean;
   why_not_counted?: string | null;
+  /** how many of its trades are checked */
+  priced?: number;
   /** costs of every priced trade of the token, sold or not */
   cost_sol?: number;
   qty?: string;

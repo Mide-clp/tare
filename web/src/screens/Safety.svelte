@@ -152,7 +152,7 @@
   {/snippet}
 
   {#snippet top()}
-    <VerdictCard rep={view === 'ready' ? rep : null} busy={view === 'loading'} hint={trouble?.kind === 'limit' ? 'Tokens already checked still open.' : null}>
+    <VerdictCard rep={view === 'ready' ? rep : null} busy={view === 'loading'} hint={trouble?.kind === 'limit' ? 'Tokens already checked still open.' : !mint ? 'Pick or paste a token to check it.' : null}>
       {#snippet action()}
         {#if view === 'trouble' && trouble?.kind === 'error'}<Button variant="primary" glyph="rotate-cw" onclick={() => (reload += 1)}>Check {sym} again</Button>
         {:else if view !== 'loading'}<Button variant="primary" glyph="search" onclick={another}>Check another token</Button>{/if}

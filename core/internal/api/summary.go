@@ -266,9 +266,12 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 	}
 	var costClosed, closedNet float64
 	var closedTrades, closedTokens int
-	tradesByMint := map[string]int{}
+	tradesByMint, pricedByMint := map[string]int{}, map[string]int{}
 	for _, x := range swapRows {
 		tradesByMint[x.Mint]++
+		if x.priced() {
+			pricedByMint[x.Mint]++
+		}
 	}
 	counted := map[string]bool{}
 	pnl := []map[string]any{}
@@ -330,7 +333,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			}
 			pnl = append(pnl, map[string]any{"mint": mint, "symbol": sym, "name": name, "state": state, "bought_sol": bought, "sold_sol": sold,
 				"qty": qty, "decimals": dec, "avg_cost_usd": avg, "realised_usd": real, "unrealised_usd": unreal, "mark_usd": mark,
-				"marked_at": markedAt, "cost_sol": tc, "trades": tradesByMint[mint], "fees_sol": fees, "result_sol": rowResult, "in_money": inMoney,
+				"marked_at": markedAt, "cost_sol": tc, "trades": tradesByMint[mint], "priced": pricedByMint[mint], "fees_sol": fees, "result_sol": rowResult, "in_money": inMoney,
 				"why_not_counted": map[bool]any{true: nil, false: "This token was sent to you, not bought here. Tare does not know what it cost you."}[inMoney]})
 		}
 		rows.Close()

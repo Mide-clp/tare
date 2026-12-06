@@ -8,7 +8,7 @@
  *
  * Share links: the API hands out /r/<report>?share=<token> (core/internal/api/wallets.go); the Go app serves
  * index.html for that path like any other. Opened that way the page keeps the path and its query (so a reload still
- * works), shows that report's What it cost (#/costs) unless the hash names another page, and api.ts adds the token
+ * works), shows that report's Review (#/review), the page the shared card is drawn from, unless the hash names another page, and api.ts adds the token
  * to every call about that report. router.share holds it; session.shared says the person is looking through one.
  * #/r/<report>?share=<token> (a link pasted without its path) is moved to the path form.
  *
@@ -38,7 +38,7 @@ function readShare(): ShareLink | null {
   const h = parse(location.hash);
   const t = h.query.get('share');
   if (h.id === 'r' && h.params[0] && t) {
-    history.replaceState(null, '', `/r/${encodeURIComponent(h.params[0])}?share=${encodeURIComponent(t)}#/costs`);
+    history.replaceState(null, '', `/r/${encodeURIComponent(h.params[0])}?share=${encodeURIComponent(t)}#/review`);
     return { wallet: h.params[0], token: t };
   }
   return null;
@@ -54,7 +54,7 @@ class Router {
   last = $state<Record<string, string>>({});
   constructor() {
     setShare(this.share);
-    if (this.share && !this.route.id) this.replace('#/costs');
+    if (this.share && !this.route.id) this.replace('#/review');
     this.settle();
     if (typeof window !== 'undefined') window.addEventListener('hashchange', () => { this.route = parse(location.hash); this.settle(); });
   }

@@ -51,7 +51,8 @@
     .sort((a, b) => (b.bought_sol + b.sold_sol) - (a.bought_sol + a.sold_sol)));
   const looksLikeMint = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
   const mint = $derived.by(() => {
-    if (!arg) return traded[0]?.mint ?? null;
+    // with no token asked for: the most traded one that has a checked trade, so the page never opens on a wait
+    if (!arg) return (traded.find((t) => (t.priced ?? 0) > 0) ?? traded[0])?.mint ?? null;
     const bySym = (sum?.pnl_by_token ?? []).filter((t) => t.mint && (t.symbol === arg || symOf(t) === arg));
     if (bySym.length) return bySym[0].mint;
     if (looksLikeMint(arg)) return arg;

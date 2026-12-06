@@ -105,6 +105,10 @@ func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link str
 		return cardView{}, &refusal{"not_checked", fmt.Sprintf("%s in this report are not checked yet, so a card would show only part of the picture. The card can be made once every trade is checked.",
 			plural(wl.SwapsUnchecked, "trade"))}, nil
 	}
+	if wl.SwapsWaiting > 0 {
+		return cardView{}, &refusal{"not_checked", fmt.Sprintf("%s in this report are still to be checked, so a card would show only part of the picture. The card can be made once every trade is checked.",
+			plural(wl.SwapsWaiting, "trade"))}, nil
+	}
 	// The card carries the review: what this
 	// wallet made or lost on the buys it has since sold, the split whose two
 	// numbers make it, and where it went. Its subject is always this wallet,
@@ -362,7 +366,7 @@ func (s *Server) shareCard(w http.ResponseWriter, r *http.Request) {
 // sharePage is GET /r/{code}: a small page with the link preview's tags
 // (Open Graph and Twitter, the wide card as the image) that sends the
 // browser on to the report, read only, through the share link
-// (/r/<report>?share=<code>#/costs, which the web app opens as a shared
+// (/r/<report>?share=<code>#/review, which the web app opens as a shared
 // report). An address that already carries ?share= is the web app's own.
 func (s *Server) sharePage(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Has("share") {
@@ -391,7 +395,7 @@ func (s *Server) sharePage(w http.ResponseWriter, r *http.Request) {
 		meta.Title, meta.Description = v.title, v.desc
 		meta.ImageURL, meta.ImageAlt = page+"/card.png", v.card.Alt
 	}
-	open := "/r/" + url.PathEscape(code) + "?share=" + url.QueryEscape(code) + "#/costs"
+	open := "/r/" + url.PathEscape(code) + "?share=" + url.QueryEscape(code) + "#/review"
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	_ = pageTpl.Execute(w, map[string]any{"Title": meta.Title, "Tags": template.HTML(meta.Tags()), "Open": open,

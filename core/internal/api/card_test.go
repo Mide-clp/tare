@@ -101,7 +101,7 @@ func TestShareCardAndLink(t *testing.T) {
 		t.Fatalf("page: %d %s", code, page)
 	}
 	for _, want := range []string{`property="og:image" content="` + e.srv.URL + `/r/` + link.Code + `/card.png"`, `name="twitter:card" content="summary_large_image"`,
-		`property="og:title"`, `property="og:description"`, "/r/" + link.Code + "?share=" + link.Code + "#/costs"} {
+		`property="og:title"`, `property="og:description"`, "/r/" + link.Code + "?share=" + link.Code + "#/review"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("page has no %s:\n%s", want, page)
 		}
