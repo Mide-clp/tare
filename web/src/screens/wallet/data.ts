@@ -39,7 +39,7 @@ export type Cut = { key: string; label: string; cells: CutCell[] };
 export type Finding = { cut: string; cell: string; trades: number; wins: number; result_sol: number; others: number; others_wins: number; lead: string; sentence: string; compare: string };
 export type RuleCompare = { trades: number; left_out: number; actual_sol: number; rule_sol: number; diff_sol: number; lo_sol: number; hi_sol: number };
 export type Trips = { trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; rule: RuleCompare; rule_hold_h: number; money: Money; apps?: AppCompare; min_trades: number; tz_min: number;
-  totals: { closed: number; wins: number; result_sol: number; cost_known: number; cost_sol: number; result_known: number; before_costs_sol: number; open: number; unknown: number; unknown_trades: number };
+  totals: { closed: number; wins: number; result_sol: number; cost_known: number; cost_sol: number; result_known: number; before_costs_sol: number; open: number; unknown: number; unknown_trades: number; unchecked?: Record<string, number> };
   closed: Trip[]; open: OpenTrip[]; unknown: { mint: string; symbol: string; reason: string; trades: number }[] };
 /** Each trading app's fee on the review's trades, against Jupiter's published rates (GET .../trips, apps). */
 export type AppRate = { app: string; pct: number; source: string; read: string; assumed: boolean; note: string };

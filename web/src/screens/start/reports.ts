@@ -24,11 +24,13 @@ export const working = (w: Pick<Wallet, 'status'>) => w.status === 'queued' || w
 
 export type StatusLook = { tone: 'ok' | 'warning' | 'danger' | 'muted'; icon: IconName; word: string };
 /** A report's status as a chip: colour, glyph and word. */
-export function statusLook(w: Pick<Wallet, 'status' | 'queue_position'> & Partial<Pick<Wallet, 'swaps_found'>>): StatusLook {
+export function statusLook(w: Pick<Wallet, 'status' | 'queue_position'> & Partial<Pick<Wallet, 'swaps_found' | 'swaps_waiting' | 'resume_at'>>): StatusLook {
+  // stopped at a day's limit with trades waiting: a report, part of it still to come
+  if (w.status === 'ready' && w.resume_at && (w.swaps_waiting ?? 0) > 0) return { tone: 'warning', icon: 'clock', word: 'Partly checked' };
   switch (w.status) {
     // a wallet with no trades is done, not "ready": there is no report to promise
     case 'ready': return { tone: 'ok', icon: 'check', word: w.swaps_found === 0 ? 'Done' : 'Ready' };
-    case 'queued': return { tone: 'muted', icon: 'pause', word: w.queue_position ? `In line, ${w.queue_position} ahead` : 'In line' };
+    case 'queued': return { tone: 'muted', icon: 'pause', word: w.queue_position ? `In line, ${w.queue_position} ahead` : 'Up next' };
     case 'reading': return { tone: 'muted', icon: 'loader-circle', word: 'Reading' };
     case 'pricing': return { tone: 'muted', icon: 'loader-circle', word: 'Checking prices' };
     case 'error': return { tone: 'danger', icon: 'octagon-x', word: 'Could not read' };

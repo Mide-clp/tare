@@ -11,7 +11,7 @@
   import { router } from '../../lib/router.svelte';
   import { pct } from '../../lib/format';
   import type { Wallet } from '../../lib/api';
-  import { costsOf, nameOf, standing, statusLook, type Costs } from './reports';
+  import { costsOf, nameOf, standing, statusLook, working, type Costs } from './reports';
 
   let { wallets, note = '' }: { wallets: Wallet[]; note?: string } = $props();
   let costs = $state<Record<string, Costs | null>>({});
@@ -23,6 +23,13 @@
       costsOf(w).then((c) => { if (live) costs[w.id] = c; }).catch(() => { if (live) costs[w.id] = null; });
     }
     return () => { live = false; };
+  });
+
+  // A wallet being read changes by itself: ask again while one is, so the list never shows an old status.
+  $effect(() => {
+    if (!wallets.some(working)) return;
+    const t = setInterval(() => void session.refresh(), 5000);
+    return () => clearInterval(t);
   });
 
   function open(w: Wallet) {
@@ -47,7 +54,8 @@
         <span class="yw-n" class:mono={!w.label}>{nameOf(w)}</span>
         {#if w.status === 'ready' && c?.totals.cost_bps != null}
           <span class="fig is-tare yw-c">{pct(c.totals.cost_bps)} <span class="muted">cost</span></span>
-        {:else if w.status !== 'ready'}
+        {/if}
+        {#if w.status !== 'ready' || look.word === 'Partly checked'}
           <StateChip tone={look.tone} icon={look.icon}>{look.word}</StateChip>
         {/if}
         <button type="button" class="lnk yw-o" onclick={() => open(w)} disabled={w.status !== 'ready'} aria-label={`Open ${nameOf(w)}`}>Open</button>

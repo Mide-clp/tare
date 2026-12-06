@@ -12,6 +12,7 @@
 -->
 <script lang="ts">
   import { pct, solD, walletName } from '../lib/format';
+  import { paused, restWhen } from '../lib/partial';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import { untrack } from 'svelte';
@@ -177,6 +178,7 @@
     if (small) out.push(`${num(small)} too small to check`);
     if (other) out.push(`${num(other)} could not be checked`);
     if (later) out.push(`${num(later)} not checked yet`);
+    if (x.pending) out.push(paused(wallet) && wallet ? `${num(x.pending)} follow ${restWhen(wallet)}` : `${num(x.pending)} not checked yet`);
     if (x.failed_n) out.push(plural(x.failed_n, 'failed transaction'));
     if (x.priced < x.swaps) out.push('fees counted on all of them');
     return out;
@@ -484,6 +486,7 @@
       {:else if isReading && live && t}Tare is still reading {you ? 'your' : 'this'} wallet. It has checked <Fig>{num(t.priced)}</Fig> of {you ? 'your' : 'its'} <Fig>{num(t.swaps)}</Fig> trades so far.
       {:else if empty}No trades {periodWords(shell.period)}.
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
+      {:else if noPrices && t && paused(wallet) && wallet}Tare checked <Fig>{num(t.priced)}</Fig> of {you ? 'your' : "this wallet's"} <Fig>{num(t.swaps)}</Fig> trades so far; the rest follow {restWhen(wallet)}. On those {num(t.priced)}, trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig>.
       {:else if noPrices && t}Tare could not get prices for <Fig>{num(t.pending)}</Fig> trades just now. The <Fig>{num(t.priced)}</Fig> it checked are below. Try again in a few minutes.
       {:else if t && !t.priced && tooSmall && tooSmall === t.left_out}{you ? 'Your' : 'This wallet\'s'} {plural(tooSmall, 'trade')} {tooSmall === 1 ? 'is' : 'are all'} under 0.01 SOL, too small to check prices on.{#if t.cost_sol > 0}{' '}{you ? 'You' : 'It'} paid <Fig>{sol(t.cost_sol)}</Fig> in fees and tips.{/if}
       {:else if t && ledeSums?.slippage && ledeSums.fees && ledeSums.totalLine}Trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig> on {plural(t.swaps, 'trade')}{#if t.failed_n}{` and ${plural(t.failed_n, 'failed transaction')}`}{/if}{#if costs}, {ledeDates(costs.range.from, costs.range.to)}{/if}: <Fig>{ledeSums.slippage}{THIN}SOL</Fig> slippage plus <Fig>{ledeSums.fees}{THIN}SOL</Fig> fees and tips.{#if leadWords && pctSane(t.cost_bps)}{' '}{leadWords}{/if}
@@ -538,7 +541,11 @@
     step={first || failed ? undefined : { label: stepLabel, prev: () => step(-1), next: () => step(1) }}>
     {#snippet children({ tab: view })}
       {#if view === 'all'}
-        {#if noPrices && !close && t}
+        {#if noPrices && !close && t && paused(wallet) && wallet}
+          <div class="well-msg">
+            <p class="note" role="status"><Icon name="clock" size={14} /> {plural(t.pending, 'trade')} {t.pending === 1 ? 'follows' : 'follow'} {restWhen(wallet)}. Tare goes on by itself and nothing is guessed in their place. The {num(t.priced)} already checked are in the total.</p>
+          </div>
+        {:else if noPrices && !close && t}
           <div class="well-msg">
             <div class="err" role="alert">
               <p class="err-t"><Icon name="triangle-alert" size={16} />Tare could not get prices just now</p>

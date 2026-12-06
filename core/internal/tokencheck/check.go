@@ -86,13 +86,15 @@ type Pool struct {
 
 // Report is the whole answer for one token.
 type Report struct {
-	Mint      string    `json:"mint"`
-	Symbol    string    `json:"symbol"`
-	Name      string    `json:"name,omitempty"`
-	Kind      string    `json:"kind"` // "Standard Solana token" or "Token-2022 token"
-	Decimals  int       `json:"decimals"`
-	Supply    float64   `json:"supply"`
-	CheckedAt time.Time `json:"checked_at"`
+	Mint   string `json:"mint"`
+	Symbol string `json:"symbol"`
+	// Incomplete: too few checks could run to give a verdict.
+	Incomplete bool      `json:"incomplete,omitempty"`
+	Name       string    `json:"name,omitempty"`
+	Kind       string    `json:"kind"` // "Standard Solana token" or "Token-2022 token"
+	Decimals   int       `json:"decimals"`
+	Supply     float64   `json:"supply"`
+	CheckedAt  time.Time `json:"checked_at"`
 
 	Verdict     string `json:"verdict"` // avoid, careful, clear, unknown
 	VerdictWord string `json:"verdict_word"`
@@ -144,6 +146,10 @@ type Sources struct {
 	Now   func() time.Time
 	// DexName names a CoinGecko exchange id ("pumpswap" is "PumpSwap").
 	DexName func(string) string
+	// Symbol is the symbol Tare already holds for a token ("" when none): used
+	// when neither the token's own record nor a pool names it, so a token
+	// keeps its name when a source does not answer.
+	Symbol func(mint string) string
 }
 
 // Errors that end a check before any result.
@@ -226,7 +232,11 @@ func Run(ctx context.Context, src Sources, mint string) (Report, error) {
 
 	r := Report{Mint: mint, CheckedAt: now, Groups: Groups, Pools: []Pool{}, NotYet: len(NotYet), NotYetList: NotYet,
 		Counts: map[string]int{Passed: 0, Warning: 0, Failed: 0, NotKnown: 0}}
-	r.Symbol = symbolOf(mint, m, pools)
+	known := ""
+	if src.Symbol != nil {
+		known = src.Symbol(mint)
+	}
+	r.Symbol = symbolOf(mint, m, pools, known)
 	if m != nil {
 		r.Name = m.Name
 		r.Decimals = m.Decimals
@@ -309,8 +319,8 @@ func Run(ctx context.Context, src Sources, mint string) (Report, error) {
 }
 
 // symbolOf is the token's symbol: its own metadata, else the pool names,
-// else its short address.
-func symbolOf(mint string, m *Mint, pools []cg.Pool) string {
+// else the one Tare already holds, else its short address.
+func symbolOf(mint string, m *Mint, pools []cg.Pool, known string) string {
 	clean := func(s string) string {
 		// invisible fillers some symbols are made of read as nothing
 		s = strings.Map(func(r rune) rune {
@@ -346,6 +356,9 @@ func symbolOf(mint string, m *Mint, pools []cg.Pool) string {
 				return s
 			}
 		}
+	}
+	if s := clean(known); s != "" {
+		return s
 	}
 	return short(mint)
 }
@@ -705,6 +718,12 @@ func (r *Report) verdict() {
 	case r.Ran == 0:
 		r.Verdict, r.VerdictWord = "unknown", "Not known"
 		r.Sentence = "Tare could not check " + sym + " just now. Nothing is shown as passed."
+	case r.Ran*4 < r.Total*3:
+		// with more than a quarter of the checks missing, "no problems" would
+		// say more than Tare knows
+		r.Verdict, r.VerdictWord, r.Incomplete = "unknown", "Not complete", true
+		r.Sentence = "Only " + count(r.Ran) + " of " + count(r.Total) + " checks could run on " + sym + " just now, so this result is not complete. Those " +
+			count(r.Ran) + " found no problem. Check again later for the rest."
 	case r.Counts[NotKnown] > 0:
 		r.Verdict, r.VerdictWord = "clear", "No problems found"
 		r.Sentence = "No problems found in the " + count(r.Ran) + " of " + count(r.Total) + " checks that could run today on " + sym + "."

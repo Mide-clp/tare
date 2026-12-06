@@ -34,6 +34,11 @@ type Fill struct {
 	// CostSOL is the trade's full cost (worse price plus fees and tips),
 	// nil when its price could not be checked.
 	CostSOL *float64
+	// Why says why CostSOL is nil: "waiting" (not checked yet, it follows by
+	// itself), "later" (left for the next read), "early" (before the dates
+	// Tare compares prices over), "too_small" (under 0.01 SOL), else
+	// "no_compare" (nothing to compare its price with).
+	Why string
 	// RulePrice is a buy's token price in SOL 2 hours after it, nil
 	// when not known.
 	RulePrice *float64
@@ -62,6 +67,8 @@ type Trip struct {
 	// ("cost not known") when one was not; the trade still counts in the
 	// result.
 	CostSOL *float64 `json:"cost_sol"`
+	// Why says why CostSOL is nil (see Fill.Why), "" when it is known.
+	Why string `json:"why,omitempty"`
 	// RuleSOL is what the simple rule would have ended at on this trade's
 	// buys (sell each 2 hours after it, same fees), nil when a buy has no
 	// price 2 hours later.
@@ -170,6 +177,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 		tokens, left         float64
 		ruleOut              float64
 		costKnown, ruleKnown bool
+		why                  string
 		cost                 float64
 		sellCost, sellSOL    float64
 	}
@@ -185,6 +193,8 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 				Signatures: []string{f.Signature}, App: f.App, AgeSec: ageAt(f)}, tokens: f.Tokens, left: f.Tokens, costKnown: f.CostSOL != nil, ruleKnown: f.RulePrice != nil}
 			if f.CostSOL != nil {
 				l.cost = *f.CostSOL
+			} else {
+				l.why = firstWhy(l.why, f.Why)
 			}
 			if f.RulePrice != nil {
 				l.ruleOut = f.Tokens * *f.RulePrice
@@ -217,6 +227,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 				l.t.Signatures = append(l.t.Signatures, f.Signature)
 				if f.CostSOL == nil {
 					l.costKnown = false
+					l.why = firstWhy(l.why, f.Why)
 				} else {
 					l.cost += *f.CostSOL * share
 					if f.SOL > 0 {
@@ -232,6 +243,8 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 					if l.costKnown {
 						c := round9(l.cost)
 						l.t.CostSOL = &c
+					} else {
+						l.t.Why = firstWhy(l.why, "no_compare")
 					}
 					if l.ruleKnown {
 						// the rule sells with the same price cost as this
@@ -267,6 +280,23 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 	return out, o, ""
 }
 
+// whyOrder ranks the reasons a cost is not known: the one that will change
+// by itself comes first.
+var whyOrder = []string{"waiting", "later", "early", "too_small", "no_compare"}
+
+// firstWhy is the reason that ranks first of the two ("" ranks last).
+func firstWhy(a, b string) string {
+	for _, w := range whyOrder {
+		if a == w || b == w {
+			return w
+		}
+	}
+	if a != "" {
+		return a
+	}
+	return b
+}
+
 func round9(f float64) float64 { return math.Round(f*1e9) / 1e9 }
 
 // Totals sums the closed trades: their count, wins, result after costs,
@@ -282,6 +312,9 @@ type Totals struct {
 	Open         int     `json:"open"`
 	Unknown      int     `json:"unknown"`        // tokens left out
 	UnknownTrade int     `json:"unknown_trades"` // their trades
+	// Unchecked counts the closed trades whose cost is not known, by reason
+	// (Fill.Why); its sum is Closed - CostKnown.
+	Unchecked map[string]int `json:"unchecked"`
 }
 
 // Sum adds up a book.
@@ -296,6 +329,11 @@ func (b Book) Sum() Totals {
 			t.CostKnown++
 			t.CostSOL += *x.CostSOL
 			t.ResultKnown += x.ResultSOL
+		} else {
+			if t.Unchecked == nil {
+				t.Unchecked = map[string]int{}
+			}
+			t.Unchecked[firstWhy(x.Why, "no_compare")]++
 		}
 	}
 	for _, u := range b.Unknown {

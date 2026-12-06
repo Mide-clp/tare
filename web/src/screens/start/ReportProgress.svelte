@@ -16,6 +16,8 @@
   import { num, plural, short } from '../../lib/format';
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import { statusLook, working } from './reports';
+  import { etaWords } from '../../lib/eta';
+  import { countParts, partlyWords, paused } from '../../lib/partial';
 
   let { id, initial = null, onclose, onchange }: { id: string; initial?: Wallet | null; onclose?: () => void; onchange?: (w: Wallet) => void } = $props();
 
@@ -67,25 +69,11 @@
     : noTrades ? ((w.txs_total || w.txs_read) ? `Tare read this wallet's last ${plural(w.txs_total || w.txs_read, 'transaction')} and found no trades in them.` : 'This wallet has no transactions on Solana, so there is nothing to check.')
     : w.status === 'ready' && w.swaps_priced === 0 && w.swaps_too_small > 0 && w.swaps_too_small >= w.swaps_found - (w.swaps_unchecked ?? 0)
       ? `Tare found ${plural(w.swaps_found, 'trade')}, all under 0.01 SOL. That is too small to check prices on, so only their fees are counted.`
+    : paused(w) ? partlyWords(w, you)
     : partial ? `${num(w.swaps_priced)} of ${plural(w.swaps_found, 'trade')} checked`
     : w.status === 'ready' ? (you ? 'Your report is ready' : 'The report is ready')
     : w.status === 'error' ? 'This wallet could not be read just now'
     : 'Checking this wallet');
-
-  // Measured on a live wallet: 39 transactions were ready in 50 seconds, 1,000 in
-  // 6 minutes 42; the first priced trade came in 11 to 38 seconds. So: about 30 seconds plus 0.37 s a transaction for
-  // the whole report, promised only once the count is known; before that, only the first trades.
-  const mins = (secs: number) => { const m = Math.max(1, Math.round(secs / 60)); return m === 1 ? 'a minute' : `${m} minutes`; };
-  function etaWords(x: Wallet): string {
-    const total = x.txs_total;
-    if (x.status === 'queued' || (x.status === 'reading' && x.swaps_priced === 0)) {
-      return total ? `Your first trades show in under a minute. The full report takes about ${mins(30 + 0.37 * total)}.` : 'Your first trades show in under a minute.';
-    }
-    if (x.status === 'reading' && !total) return 'Your first trades are showing.';
-    if (x.status === 'reading') return `About ${mins(30 + 0.37 * Math.max(0, (total ?? 0) - x.txs_read))} left.`;
-    const priceLeft = Math.max(0, (x.swaps_found || 0) - (x.swaps_priced || 0));
-    return `About ${mins(30 + 2 * priceLeft)} left.`;
-  }
 
   function open() {
     if (!w) return;
@@ -140,6 +128,9 @@
         <div class="pc-act">
           <Button variant="neutral" glyph="arrow-right" onclick={open}>Open the {plural(w.swaps_priced, 'trade')} checked so far</Button>
         </div>
+      {/if}
+      {#if paused(w)}
+        <p class="note">{countParts(w).join(' · ')}. Nothing needs doing: Tare goes on by itself, and the report fills in.</p>
       {/if}
       {#if partial}
         <p class="note">{session.me?.signed_in ? `The other ${plural(w.swaps_unchecked, 'trade')} are checked when this report is next read.` : `Tare checked the first ${plural(w.swaps_priced, 'trade')}. Sign in and it checks the other ${num(w.swaps_unchecked ?? 0)}.`}</p>

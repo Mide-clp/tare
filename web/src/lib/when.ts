@@ -15,10 +15,13 @@ export function atWords(d: Date, now = new Date()): string {
   return d.toDateString() === t.toDateString() ? `at ${hm(d)} tomorrow` : `on ${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} at ${hm(d)}`;
 }
 
-/** The moment seconds from now, rounded up to the minute (so "at 15:00" is never a minute early). */
+/** The moment seconds from now, rounded up to the minute (so "at 15:00" is never a minute early); a few seconds
+ *  past the minute is that minute, so a limit that lifts on the hour reads "at 01:00". */
 export function afterSeconds(s: number, now = new Date()): Date {
   const d = new Date(now.getTime() + s * 1000);
-  if (d.getSeconds() || d.getMilliseconds()) { d.setSeconds(0, 0); d.setMinutes(d.getMinutes() + 1); }
+  const past = d.getSeconds() * 1000 + d.getMilliseconds();
+  d.setSeconds(0, 0);
+  if (past > 5000) d.setMinutes(d.getMinutes() + 1);
   return d;
 }
 

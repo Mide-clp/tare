@@ -27,6 +27,21 @@ func fillOf(x SwapRow) review.Fill {
 	if x.priced() {
 		c := x.fullSOL()
 		f.CostSOL = &c
+	} else {
+		reason := ""
+		if x.LeftOutReason != nil {
+			reason = *x.LeftOutReason
+		}
+		switch {
+		case x.Status == "pending":
+			f.Why = "waiting"
+		case reason == "call_budget":
+			f.Why = "later"
+		case reason == "early", reason == "too_small":
+			f.Why = reason
+		default:
+			f.Why = "no_compare"
+		}
 	}
 	return f
 }

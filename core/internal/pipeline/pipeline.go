@@ -212,18 +212,26 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 // wallet's share of them) with what it has: the trades checked so far open as
 // a report, the rest wait, and Step takes it up again after 00:00 UTC.
 func (e *Engine) pause(ctx context.Context, id int64) {
+	now := e.Cfg.Now()
+	e.pauseUntil(ctx, id, now.Add(sources.UntilReset(now)).Add(time.Minute))
+}
+
+// pauseUntil leaves a report open with what it has and takes it up again at at.
+func (e *Engine) pauseUntil(ctx context.Context, id int64, at time.Time) {
 	if err := e.Rebuild(callctx.WithWallet(ctx, id), id); err != nil {
 		e.Logf("rebuild positions: %v", err)
 	}
-	now := e.Cfg.Now()
-	at := now.Add(sources.UntilReset(now)).Add(time.Minute)
 	if _, err := e.DB.Exec(ctx, `update wallets set status = 'ready', status_note = null, resume_at = $2,
 		swaps_found = (select count(*) from swaps where wallet_id = $1 and `+NotEarly+`), updated_at = now() where id = $1`, id, at); err != nil {
 		e.Logf("wallet %d: pause: %v", id, err)
 		return
 	}
-	e.Logf("wallet %d: today's calls are used; it goes on at %s", id, at.Format(time.RFC3339))
+	e.Logf("wallet %d: stopped with what it has; it goes on at %s", id, at.Format(time.RFC3339))
 }
+
+// RetryAfter is how long a report with some trades checked waits before the
+// rest are tried again, when prices did not come.
+const RetryAfter = 15 * time.Minute
 
 // failPricing stops a wallet whose prices did not come. With nothing
 // priced the report check is given back to whoever asked for it, so the
@@ -240,8 +248,9 @@ func (e *Engine) failPricing(ctx context.Context, id int64, err error) {
 		return
 	}
 	if priced > 0 {
-		e.fail(ctx, id, fmt.Sprintf("Tare read this wallet's %s and checked %s so far. The report shows the ones it checked. Try again later for the rest.",
-			countWords(found, "trade"), countWords(priced, "")), err)
+		// a report with trades checked is never a failure: it stays open and the rest are tried again soon
+		e.Logf("wallet %d: %v", id, err)
+		e.pauseUntil(ctx, id, e.Cfg.Now().Add(RetryAfter))
 		return
 	}
 	words := fmt.Sprintf("Tare read this wallet's %s but could not get prices for them just now.", countWords(found, "trade"))

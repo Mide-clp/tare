@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { etaWords } from '../../lib/eta';
   import Disclosure from '../../lib/components/Disclosure.svelte';
   import Tip from '../../lib/components/Tip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
@@ -69,7 +70,7 @@
   <p class="note">Check that the address was copied whole. Sends and other moves are not trades.</p>
   <div class="acts"><Button variant="primary" href="#/review">Check another wallet</Button></div>
 {:else if view === 'loading'}
-  {@render title(wallet?.label ?? 'This wallet', wallet && wallet.status !== 'ready' ? 'This takes about a minute.' : null)}
+  {@render title(wallet?.label ?? 'This wallet', wallet && wallet.status !== 'ready' ? etaWords(wallet) : null)}
   <dl class="rows blk">
     <div class="rows-r"><dt>Transactions read<HelpMark label="Transactions read" kind="figure" /></dt><dd>{#if wallet && wallet.txs_total}<Fig value={wallet.txs_read} d={0} /><span class="muted">of {num(wallet.txs_total)}</span>{:else}<Fig value={null} />{/if}</dd></div>
     <div class="rows-r"><dt>Trades found<HelpMark label="Trades found" kind="figure" /></dt><dd><Fig value={wallet && wallet.status !== 'ready' ? wallet.swaps_found : null} d={0} /></dd></div>

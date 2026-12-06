@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/mide-clp/tare/internal/accounts"
@@ -71,7 +72,12 @@ func (s *Server) tokenCheck(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	src := tokencheck.Sources{CG: s.Engine.CG, Chain: s.Engine.Chain, Now: s.Engine.Cfg.Now, DexName: dexName}
+	src := tokencheck.Sources{CG: s.Engine.CG, Chain: s.Engine.Chain, Now: s.Engine.Cfg.Now, DexName: dexName,
+		Symbol: func(mint string) string {
+			var sym string
+			_ = s.DB.QueryRow(ctx, `select coalesce((select symbol from tokens where mint = $1), '')`, mint).Scan(&sym)
+			return sym
+		}}
 	rep, err := tokencheck.Run(ctx, src, mint)
 	switch {
 	case errors.Is(err, tokencheck.ErrNoToken):
@@ -92,6 +98,14 @@ func (s *Server) tokenCheck(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadGateway, "source", "Tare could not check this token just now. Try again in a minute.")
 		return
 	}
-	tokenChecks.Put(key, s.Engine, rep)
+	// an incomplete result is not kept, so the next ask runs the missing checks
+	if !rep.Incomplete {
+		tokenChecks.Put(key, s.Engine, rep)
+		// keep the name, so the token still has it when a source does not answer
+		if rep.Symbol != "" && !strings.Contains(rep.Symbol, "…") {
+			_, _ = s.DB.Exec(ctx, `insert into tokens (mint, symbol, name, fetched_at) values ($1, $2, nullif($3, ''), now()) on conflict (mint) do update set symbol = coalesce(tokens.symbol, excluded.symbol)`,
+				mint, rep.Symbol, rep.Name)
+		}
+	}
 	out(rep, false)
 }

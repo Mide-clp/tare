@@ -152,6 +152,10 @@ export type Wallet = {
   swaps_unchecked: number;
   /** under 0.01 SOL, too small to measure */
   swaps_too_small: number;
+  /** read but not checked yet */
+  swaps_waiting?: number;
+  /** set on a report that stopped at a day's limit: its waiting trades are checked from then on, by itself */
+  resume_at?: string | null;
   max_txs: number;
   window_from: string | null;
   window_to: string | null;

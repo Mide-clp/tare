@@ -28,7 +28,7 @@
   {#snippet lede()}<Lede sentence="No wallet is picked yet." />{/snippet}
   <section class="card nw">
     <span class="nw-g" aria-hidden="true"><Icon name="wallet" size={20} /></span>
-    <p class="nw-t">Check a wallet on Review to see {what}. Your first results show in about a minute.</p>
+    <p class="nw-t">Check a wallet on Review to see {what}. Your first trades show in under a minute.</p>
     <div><Button variant="primary" onclick={() => router.go('#/review')}>Check a wallet</Button></div>
   </section>
 </Page>

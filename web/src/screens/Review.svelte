@@ -22,6 +22,8 @@
   import YourWallets from './start/YourWallets.svelte';
   import { working } from './start/reports';
   import { newWalletRefused } from '../lib/when';
+  import { countParts, partlyWords, paused, restWhen } from '../lib/partial';
+  import { etaWords } from '../lib/eta';
   import { Button, CoinGeckoAttribution } from '@platform/ui/components';
   import Icon from '../lib/components/Icon.svelte';
   import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
@@ -150,6 +152,24 @@
     const un = (trips?.closed ?? []).filter((x) => x.cost_sol == null);
     return from != null && un.length > 0 && un.filter((x) => +new Date(x.opened_at) < from).length * 2 > un.length;
   });
+  /** Why the other buys since sold are not checked, said where their number is: "Of the other 226: 180 follow
+   *  tomorrow, 30 were bought before 6 Nov, too early to compare, 16 were under 0.01 SOL." */
+  const restWhy = $derived.by(() => {
+    const u = trips?.totals.unchecked;
+    if (!u || !wallet) return '';
+    const n = (k: string) => u[k] ?? 0;
+    const were = (c: number) => (c === 1 ? 'was' : 'were'), had = (c: number) => (c === 1 ? 'has' : 'have');
+    const parts = [
+      n('waiting') ? `${num(n('waiting'))} ${paused(wallet) ? `follow ${restWhen(wallet)}` : `${had(n('waiting'))} not been checked yet`}` : '',
+      n('later') ? `${num(n('later'))} ${had(n('later'))} not been checked yet` : '',
+      n('early') ? `${num(n('early'))} ${were(n('early'))} bought ${wallet.window_from ? `before ${dayMonth(wallet.window_from)}` : 'early'}, too early to compare with other trades` : '',
+      n('too_small') ? `${num(n('too_small'))} ${were(n('too_small'))} under 0.01 SOL, too small to check` : '',
+      n('no_compare') ? `${num(n('no_compare'))} had no other trade close enough in time to compare with` : '',
+    ].filter(Boolean);
+    const all = Object.values(u).reduce((a, b) => a + b, 0);
+    if (!parts.length) return '';
+    return `${all === 1 ? 'The other one' : `Of the other ${num(all)}`}: ${parts.join('; ')}.`;
+  });
   const noBuy = $derived((trips?.unknown ?? []).filter((u) => u.reason === 'no_buy'));
   const held = $derived((trips?.open ?? []).map((o) => o.symbol || o.mint.slice(0, 4)));
   const listWords = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -171,7 +191,7 @@
     {:else if wallet && stillReading(wallet)}
       <section class="card ans" aria-label="The review">
         <p class="ans-s">Tare is reading this wallet</p>
-        <p class="muted">Reading {num(wallet.txs_read)}{wallet.txs_total ? ` of ${num(wallet.txs_total)}` : ''} transactions. This takes about a minute. You can leave this page.</p>
+        <p class="muted">Reading {num(wallet.txs_read)}{wallet.txs_total ? ` of ${num(wallet.txs_total)}` : ''} transactions. {etaWords(wallet)} You can leave this page.</p>
         <dl class="rows">
           <dt>Transactions read</dt><dd>{num(wallet.txs_read)}{wallet.txs_total ? ` of ${num(wallet.txs_total)}` : ''}</dd>
           <dt>Trades found so far</dt><dd>{num(wallet.swaps_found)}</dd>
@@ -181,6 +201,7 @@
     {:else if wallet && tt}
       <section class="ans-wrap" aria-label="The review">
         <p class="ans-k"><span>{walletName(wallet)}</span>{#if dates}<span class="muted">{dates}</span>{/if}</p>
+        {#if paused(wallet)}<p class="ans-part" role="status"><Icon name="clock" size={14} /><span>{partlyWords(wallet, you)} <span class="muted">{countParts(wallet).slice(1).join(' · ')}</span></span></p>{/if}
         {#if !tt.closed}
           {@const nb = (trips?.open ?? []).reduce((a, o) => a + o.buys, 0)}
           <div class="card ans">
@@ -194,7 +215,7 @@
             {:else if !tt.cost_known}Tare could not check the slippage on {rest === 1 ? 'this buy' : `these ${num(rest)} buys`}{#if earlyMost && wallet.window_from}: {rest === 1 ? 'it was' : 'most were'} before {dayMonth(wallet.window_from)}, too early to compare with other trades{:else}: no other trade in their pools was close enough in time to compare with{/if}, so the result is not split into price and costs.
             {:else}On the {plural(tt.cost_known, 'buy')} Tare checked, the tokens {before > 0 ? 'rose' : 'fell'} <Fig>{num(Math.abs(before), d)} SOL</Fig> in price and slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>. The other {plural(rest, 'buy')} {restSol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(restSol), d)} SOL</Fig>, and Tare could not check their slippage{#if earlyMost && wallet.window_from}: most were before {dayMonth(wallet.window_from)}, too early to compare with other trades{/if}.{/if}</p>
           <CostCard label="Made or lost on the buys since sold" value={Math.abs(tt.result_sol)} {d} {parts} subject={wallet.id} help="wallet:Made"
-            sub={[tt.cost_known ? `Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.` : `${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`]}>
+            sub={[tt.cost_known ? `Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.` : `${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`, ...(restWhy ? [restWhy] : [])]}>
             {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">{costButton}</Button>{/snippet}
           </CostCard>
           {#if readCapped && trips}<p class="muted cap">This review starts on {longDay(trips.range.from)}. Trades before that are not in it.</p>{/if}
@@ -230,7 +251,7 @@
           <li><span class="will-i"><Icon name="layers" size={18} /></span><span>Where it went: by hold time, size, hour, token age and trading app</span></li>
           <li><span class="will-i"><Icon name="git-compare" size={18} /></span><span>How your selling did against a simple rule</span></li>
         </ul>
-        <p class="muted">Your first results show in about a minute.</p>
+        <p class="muted">Your first trades show in under a minute.</p>
       </section>
     {/if}
     {#if mine.length && (reportId || wallet) && !refused}<YourWallets wallets={mine} />{/if}
@@ -245,6 +266,8 @@
   .will-i { width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--bg-sunk); display: inline-flex; align-items: center; justify-content: center; flex: none; }
   .ans { padding: 20px 24px; }
   .ans p { margin: 0 0 12px; }
+  .ans-part { display: flex; gap: 8px; align-items: baseline; margin: 6px 0 0; color: var(--warning); }
+  .ans-part .muted { display: block; }
   .ans-k { display: flex; gap: 12px; align-items: center; margin: 0; font-size: var(--text-small); }
   .ans-s { margin: 0; font: 600 22px/1.35 var(--font-sans); }
   .ans-split { margin: 0; }
