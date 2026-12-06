@@ -38,6 +38,7 @@
     if (locked) return;
     if (mode !== 'open') { action?.run(); return; }
     shown = true;
+    if (!value.trim()) { error = 'Paste a Solana wallet address first.'; field?.focus(); return; }
     if (check.ok) onsubmit(value.trim());
     else field?.focus();
   }
