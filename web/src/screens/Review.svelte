@@ -36,6 +36,8 @@
   let error = $state<string | null>(null);
   // a refused new wallet: the line under the field links to the wallets this browser or account already checked
   let limited = $state(false);
+  /** A new wallet was refused at the day's limit: the wallets already checked move up under the field. */
+  const refused = $derived(limited && !!error);
   let busy = $state(false);
   let made = $state<Wallet | null>(null);
   let field = $state<HTMLInputElement | null>(null);
@@ -163,7 +165,7 @@
 <Page>
   <div class="start">
     <Hero bind:value bind:error bind:field limit={limited} {mode} reading={readingWallet} words={closedWords} {reassure} {busy} onsubmit={check} />
-    {#if mine.length && !reportId && !wallet}<YourWallets wallets={mine} note={limited && error ? 'Every wallet already checked still opens.' : ''} />{/if}
+    {#if mine.length && (refused || (!reportId && !wallet))}<YourWallets wallets={mine} note={refused ? 'Every wallet already checked still opens.' : ''} />{/if}
     {#if reportId}
       <ReportProgress id={reportId} initial={made} onclose={another} onchange={(w) => (current = w)} />
     {:else if wallet && stillReading(wallet)}
@@ -231,7 +233,7 @@
         <p class="muted">Your first results show in about a minute.</p>
       </section>
     {/if}
-    {#if mine.length && (reportId || wallet)}<YourWallets wallets={mine} />{/if}
+    {#if mine.length && (reportId || wallet) && !refused}<YourWallets wallets={mine} />{/if}
   </div>
 </Page>
 
