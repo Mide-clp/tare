@@ -49,11 +49,12 @@ export const HELP = {
   'Trade': ['One swap of one token for another.', 'trade'],
 
   /* ---- how sure ---- */
-  'Very sure': ['Other trades landed within seconds of yours, so the market price is close.', 'how sure'],
-  'Fairly sure': ['Other trades landed within a minute of yours, so the market price is near.', 'how sure'],
-  'Rough': ['Few trades near yours, so the market price is the minute’s average. Treat the slippage as a guide.', 'how sure'],
+  'To the second': ['The market price is another trade in the same pool, seconds before yours.', 'how sure'],
+  'To the minute': ['The market price is the pool’s price in the minute of your trade.', 'how sure'],
+  'To the hour': ['An older trade: it is compared with the prices paid in that hour. Treat the slippage as a guide.', 'how sure'],
+  'To the day': ['An older trade: it is compared with the prices paid on that day. Treat the slippage as a guide.', 'how sure'],
   'Could not be checked': ['Nobody else traded in the pool near these trades, so there was no price to compare. Their fees are counted; nothing else is.', 'could not be checked'],
-  'How sure': ['How close the market price behind this number is, from very sure to rough.', 'how sure'],
+  'How sure': ['How exact in time the market price behind this number is, from to the second to to the day.', 'how sure'],
 
   /* ---- Check a wallet ---- */
 
@@ -385,7 +386,7 @@ const PATTERN_SRC: [string, HelpKey][] = [
 ];
 export const PATTERNS: [RegExp, HelpKey][] = PATTERN_SRC.map(([p, k]) => [new RegExp(p), k]);
 /** Labels that are data, not labels: deliberately no mark. */
-export const VALUES: RegExp[] = ['^[A-Z]{2,6}$', '^[A-Z]{2,6}, ', '^[A-Z]{2,6}(Very sure|Fairly sure|Rough|Avoid)', '^\\d{1,2} [A-Z][a-z]+ \\d{4}$', '^[uv]·', '^Tare( \\d|$)', ' / ', '^(Buy|Sell) [A-Z]{2,6}', '^In \\d+ trades of', '^Limits'].map((p) => new RegExp(p));
+export const VALUES: RegExp[] = ['^[A-Z]{2,6}$', '^[A-Z]{2,6}, ', '^[A-Z]{2,6}(To the second|To the minute|To the hour|To the day|Avoid)', '^\\d{1,2} [A-Z][a-z]+ \\d{4}$', '^[uv]·', '^Tare( \\d|$)', ' / ', '^(Buy|Sell) [A-Z]{2,6}', '^In \\d+ trades of', '^Limits'].map((p) => new RegExp(p));
 
 const clean = (t: string | null | undefined) => String(t ?? '').replace(/\s+/g, ' ').trim();
 export const isHelpKey = (k: string | null | undefined): k is HelpKey => !!k && Object.hasOwn(HELP, k);

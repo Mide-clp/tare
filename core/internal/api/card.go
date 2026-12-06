@@ -97,7 +97,7 @@ func shortAddress(a string) string {
 // cardFor works out a report's card, or why it has none. showAddr puts the
 // wallet's short address on it (the owner's choice); link is what the foot
 // prints (the share link without its scheme, or the host).
-func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link string) (cardView, *refusal, error) {
+func (s *Server) cardFor(ctx context.Context, r *http.Request, wl Wallet, showAddr bool, link string) (cardView, *refusal, error) {
 	switch wl.Status {
 	case "ready":
 	case "queued", "reading", "pricing":
@@ -117,7 +117,8 @@ func (s *Server) cardFor(ctx context.Context, wl Wallet, showAddr bool, link str
 	// wallet made or lost on the buys it has since sold, the split whose two
 	// numbers make it, and where it went. Its subject is always this wallet,
 	// and it never carries an address.
-	v, err := s.reviewOf(ctx, wl, rangeOf(&http.Request{URL: &url.URL{}}, wl), false, time.UTC)
+	// The dates are the period asked for (from, to), else the whole report.
+	v, err := s.reviewOf(ctx, wl, rangeOf(r, wl), r.URL.Query().Get("from") != "", time.UTC)
 	if err != nil {
 		return cardView{}, nil, err
 	}
@@ -269,7 +270,7 @@ func (s *Server) walletCard(w http.ResponseWriter, r *http.Request) {
 			link = printed(base + "/r/" + code)
 		}
 	}
-	v, ref, err := s.cardFor(r.Context(), wl, show, link)
+	v, ref, err := s.cardFor(r.Context(), r, wl, show, link)
 	if err != nil {
 		s.dbFail(w, err)
 		return
@@ -355,7 +356,7 @@ func (s *Server) shareCard(w http.ResponseWriter, r *http.Request) {
 	if !good {
 		return
 	}
-	v, ref, err := s.cardFor(r.Context(), wl, sh.showAddr, printed(s.baseURL(r)+"/r/"+r.PathValue("code")))
+	v, ref, err := s.cardFor(r.Context(), r, wl, sh.showAddr, printed(s.baseURL(r)+"/r/"+r.PathValue("code")))
 	if err != nil {
 		s.dbFail(w, err)
 		return
@@ -387,7 +388,7 @@ func (s *Server) sharePage(w http.ResponseWriter, r *http.Request) {
 	}
 	code := r.PathValue("code")
 	page := s.baseURL(r) + "/r/" + code
-	v, ref, err := s.cardFor(r.Context(), wl, sh.showAddr, printed(page))
+	v, ref, err := s.cardFor(r.Context(), r, wl, sh.showAddr, printed(page))
 	if err != nil {
 		s.dbFail(w, err)
 		return

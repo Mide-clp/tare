@@ -23,7 +23,9 @@
   type Size = 'wide' | 'square';
   type Made = { code: string; url: string; card_url: string; expires_at: string | null; can_take_back: boolean; show_address: boolean };
 
-  let { walletId, open = $bindable(false), canShowAddress = false }: {
+  let { walletId, open = $bindable(false), canShowAddress = false, range = '' }: {
+    /** The period's dates as a query (from=&to=): the card shows the same dates as the page */
+    range?: string;
     walletId: string; open?: boolean; canShowAddress?: boolean;
   } = $props();
 
@@ -54,6 +56,7 @@
     const q = new URLSearchParams({ size });
     if (addressOn) q.set('address', 'show');
     if (link && linkFits) q.set('code', link.code);
+    for (const [k, v] of new URLSearchParams(range)) if (k === 'from' || k === 'to') q.set(k, v);
     const path = withShare(`/api/wallets/${seg(walletId)}/card.png?${q}`);
     const ctl = new AbortController();
     let url: string | null = null;

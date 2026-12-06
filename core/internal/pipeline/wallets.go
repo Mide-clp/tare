@@ -69,7 +69,7 @@ func (e *Engine) AddWallet(ctx context.Context, address, label string, from, to 
 // maxTxs, and the trades gained are priced. It reports whether anything was
 // asked: a start the report already covers, or one already asked for, is not.
 func (e *Engine) Reach(ctx context.Context, id int64, want time.Time, maxTxs int) (bool, error) {
-	tag, err := e.DB.Exec(ctx, `update wallets set want_from = $2, max_txs = greatest(max_txs, $3),
+	tag, err := e.DB.Exec(ctx, `update wallets set want_from = $2, max_txs = greatest(max_txs, $3), extending = true,
 		status = case when status in ('ready', 'error', 'reading', 'pricing') then 'queued' else status end,
 		status_note = null, resume_at = null, updated_at = now()
 		where id = $1 and (window_from is null or $2 < window_from - interval '1 day')

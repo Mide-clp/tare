@@ -140,6 +140,17 @@ func (s *Server) exitsList(w http.ResponseWriter, r *http.Request) {
 		s.dbFail(w, err)
 		return
 	}
+	// The period asked for: a token still held or with a plan always shows;
+	// one sold out shows when it was last traded in the period.
+	if rg := rangeOf(r, wl); r.URL.Query().Get("from") != "" {
+		keep := toks[:0]
+		for _, x := range toks {
+			if x.Plan != nil || x.Held || !x.last.Before(rg.From) {
+				keep = append(keep, x)
+			}
+		}
+		toks = keep
+	}
 	count := map[string]int{exits.Filled: 0, exits.Waiting: 0, exits.SoldEarly: 0, exits.Missed: 0}
 	planned := 0
 	for _, x := range toks {

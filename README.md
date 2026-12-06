@@ -36,14 +36,14 @@ By default Postgres runs in Docker beside Tare, with its files in `DATA_DIR/post
 - **Becoming admin.** Put your wallet address in `TARE_ADMIN_WALLETS` in `.env` (comma-separated for more than one) and restart. Sign in with that wallet and Admin appears in the account menu; nobody else sees it, and its routes answer 404 to everyone else.
 - **Admin from scripts.** For scripts and curl, put a long random token in `tare_admin_token` in the keys folder and send it to `/api/admin/*` as a bearer token.
 - **Call ceilings.** Tare stops calling CoinGecko after `TARE_COINGECKO_DAILY` calls a day (default 4,000) and the Solana node after `TARE_RPC_DAILY` (default 200,000), across every visitor; both reset at 00:00 UTC. The day is shared: background work stops at half, reading wallets at 85%, and the rest is kept for plans and token checks, so those never stop because of wallet reads. One wallet's report uses at most `TARE_COINGECKO_WALLET_DAILY` CoinGecko calls a day (default 1,000): at the cap it opens with the trades checked so far and goes on the next day by itself. At a ceiling a new wallet is told when to come back, and wallets already read still open. `docker compose exec app tare reset-today` gives today back after a test.
-- **New wallets a day.** A visitor may have 5 new wallets read a day, a signed-in user 40, one network address 50 (`TARE_VISITOR_WALLETS_DAY`, `TARE_USER_WALLETS_DAY`, `TARE_IP_WALLETS_DAY`). Only a wallet read in full counts: a refusal, a bad address, opening a wallet already read and a read that fails never do. Every setting is listed with its default in `.env.example`.
+- **How many wallets.** A visitor who is not signed in may check one wallet: the first address that browser checks. That wallet opens again as often as they like; a second address shows "Sign in with your wallet to check more wallets." with the sign-in button. A signed-in user may have 40 new wallets read a day, one network address 50 (`TARE_USER_WALLETS_DAY`, `TARE_IP_WALLETS_DAY`). Only a wallet read in full counts towards a day: a refusal, a bad address, opening a wallet already read and a read that fails never do. Every setting is listed with its default in `.env.example`.
 
 ## What you can do
 
 | Page | What it answers |
 | --- | --- |
 | Review | The home page. Paste an address and the first trades show in under a minute (a busy wallet takes longer, and the page says how long): what the buys since sold made or lost, and how much of that was slippage, fees and tips. Where it went: the groups of buys that made or lost the most. Against a simple rule: what selling every buy 2 hours later would have done. Visitors can check a few new wallets a day; signing in with a Solana wallet gives more. Looking at a wallet does not keep it: signed in, Save this wallet keeps it in your account. A busy wallet that uses its share of the day opens with the trades checked so far, says how many follow, and goes on by itself the next day. |
-| What it cost | What every trade cost, in SOL, dollars and percent of what you traded: slippage (price impact, delay, and not sure which) plus fees and tips. Every trade, with its trading app, how sure the figure is and the other trades it was compared with. Download as CSV. |
+| What it cost | What every trade cost, in SOL, dollars and percent of what you traded: slippage (price impact, delay, and not sure which) plus fees and tips. Every trade, with its trading app, how exact its market price is and the other trades it was compared with. Download as CSV. |
 | Trades | Your buys and sells of one token at the price each got, and what each cost. |
 | Plan a trade | What a trade of a given size would cost now, from the pool's recent trades, and whether splitting it would cost less. Check the token beside it. Nothing is sent. |
 | How it works | Tare drawn part by part, then one of your trades followed through it, and every term it uses. |
@@ -73,9 +73,13 @@ Calls are cached and capped per report, and a report that reaches its share says
 
 Tare reads the wallet's own record from a Solana mainnet node: `getSignaturesForAddress` and `getTransaction` for each trade (what was swapped, on which exchange, through which trading app, and every fee and tip; the app is named from its fee account, and a trade with no fee to an app Tare knows reads "Direct or unknown"), `getMultipleAccounts`, `getTokenSupply` and `getTokenLargestAccounts` for tokens. Sign in is a signed message (never a transaction), checked on the server. Tare only reads from Solana; it never sends anything.
 
+## Periods
+
+Every wallet page follows one period: 7 days, 1 month (the default), 3 months, 6 months or 1 year. The choice is carried in the address (`period=7d|1m|3m|6m|1y`) and, signed in, kept with the account (Account, "Period when a page opens"). Tare reads the wallet's Solana history back to the start of the period once and stores it. Picking a longer period reads only the missing older part, and the page shows what is read so far with a line saying when the rest follows. Profit and loss come from the wallet's own SOL in and out, so they work at any age. A long read of a busy wallet that reaches the day's call limit for one wallet goes on by itself on the following days.
+
 ## How sure the figures are
 
-Each trade says how sure its market price is: very sure (other trades in the same pool within seconds), fairly sure (within a minute) or rough (the average price for that minute). When too few trades were nearby to tell price impact from delay, that part is shown as "not sure which". A trade with nothing to compare against is listed as "could not be checked", with the reason, and is in no total. Every page says what it counts: What it cost counts every trade; Review counts the buys since sold.
+Each trade says how exact its market price is in time. **To the second**: another trade in the same pool seconds before it. **To the minute**: the pool's minute candle (CoinGecko keeps these for about 180 days). **To the hour** or **to the day**: an older trade, compared with the range of prices paid in that hour or day; its slippage is a guide and reads "about", and it is never split into price impact and delay. The summary counts the trades at each level, and the CSV has the same value for every trade. A trade is listed as "could not be checked" only when no candle of any length exists for it. When too few trades were nearby to tell price impact from delay, that part is shown as "not sure which". A trade with nothing to compare against is listed as "could not be checked", with the reason, and is in no total. Every page says what it counts: What it cost counts every trade; Review counts the buys since sold.
 
 ## Tests
 
@@ -116,7 +120,7 @@ layers, then Tare's own CSS (`styles/tare.css`, `styles/platform.css` for restyl
 
 ### Navigation and shared state
 
-Navigation is client side on hash routes. The wallet in view and the period (Day, Week, Month) are carried in the
+Navigation is client side on hash routes. The wallet in view and the period (7 days to 1 year) are carried in the
 address as `?wallet=` and `?period=` (`router.carry` in `src/lib/router.svelte.ts`), so Back, Forward and a copied
 link keep them. Each page remembers its last address, so a page link returns to the tab and item you left. The
 period switch is the shell's (`shell.period`); on the phone it sits in `lib/shell/Period.svelte`. Practice mode is

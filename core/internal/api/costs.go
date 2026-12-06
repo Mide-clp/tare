@@ -37,28 +37,31 @@ type SwapRow struct {
 	Symbol    *string   `json:"symbol"`
 	// App is the trading app this trade paid a fee to, nil for direct
 	// or unknown: no fee to an app Tare knows.
-	App           *string    `json:"app"`
-	Side          string     `json:"side"`
-	SizeSOL       *float64   `json:"size_sol"`
-	SizeUSD       *float64   `json:"size_usd"`
-	TokenAmount   float64    `json:"token_amount"`
-	Quote         string     `json:"quote"`
-	PriceUnit     string     `json:"price_unit"`
-	Venue         *string    `json:"venue"`
-	Router        *string    `json:"router"`
-	RouteLabel    *string    `json:"route_label"`
-	SwapPrice     *float64   `json:"swap_price"`
-	FairPrice     *float64   `json:"fair_price"`
-	CostBps       *float64   `json:"cost_bps"`
-	CostBpsLo     *float64   `json:"cost_bps_lo"`
-	CostBpsHi     *float64   `json:"cost_bps_hi"`
-	CostSOL       *float64   `json:"cost_sol"`
-	CostUSD       *float64   `json:"cost_usd"`
-	ImpactBps     *float64   `json:"impact_bps"`
-	TimingBps     *float64   `json:"timing_bps"`
-	FeesBps       *float64   `json:"fees_bps"`
-	Joined        bool       `json:"impact_timing_joined"`
-	Grade         *string    `json:"grade"`
+	App         *string  `json:"app"`
+	Side        string   `json:"side"`
+	SizeSOL     *float64 `json:"size_sol"`
+	SizeUSD     *float64 `json:"size_usd"`
+	TokenAmount float64  `json:"token_amount"`
+	Quote       string   `json:"quote"`
+	PriceUnit   string   `json:"price_unit"`
+	Venue       *string  `json:"venue"`
+	Router      *string  `json:"router"`
+	RouteLabel  *string  `json:"route_label"`
+	SwapPrice   *float64 `json:"swap_price"`
+	FairPrice   *float64 `json:"fair_price"`
+	CostBps     *float64 `json:"cost_bps"`
+	CostBpsLo   *float64 `json:"cost_bps_lo"`
+	CostBpsHi   *float64 `json:"cost_bps_hi"`
+	CostSOL     *float64 `json:"cost_sol"`
+	CostUSD     *float64 `json:"cost_usd"`
+	ImpactBps   *float64 `json:"impact_bps"`
+	TimingBps   *float64 `json:"timing_bps"`
+	FeesBps     *float64 `json:"fees_bps"`
+	Joined      bool     `json:"impact_timing_joined"`
+	Grade       *string  `json:"grade"`
+	// Exact is how exact the trade's market price is in time: "second",
+	// "minute", "hour" or "day"; nil when it has none.
+	Exact         *string    `json:"price_exact"`
 	Status        string     `json:"status"`
 	LeftOutReason *string    `json:"left_out_reason"`
 	LeftOutWords  *string    `json:"left_out_words"`
@@ -114,7 +117,8 @@ const swapCols = `s.id, s.signature, s.block_time, s.slot, s.mint, t.symbol, s.s
 	coalesce(b.sol_usd, (select u.price from sol_usd u where u.minute <= date_trunc('minute', s.block_time) order by u.minute desc limit 1)),
 	coalesce(b.in_usd, false), b.impact_usd, b.timing_usd, b.explicit_usd, b.notional_usd, b.computed_at,
 	s.fee_base, s.fee_priority, s.tip, s.front_end_fee,
-	(select min(p.app) from payments p where p.wallet_id = s.wallet_id and p.signature = s.signature)`
+	(select min(p.app) from payments p where p.wallet_id = s.wallet_id and p.signature = s.signature),
+	case when b.grade in ('A', 'B', 'C') then b.price_exact end`
 
 const swapFrom = ` from swaps s left join benchmarks b on b.swap_id = s.id left join tokens t on t.mint = s.mint `
 
@@ -125,7 +129,7 @@ func scanSwap(r scanner) (SwapRow, error) {
 		&x.CostBps, &x.CostBpsLo, &x.CostBpsHi, &x.CostUSD, &x.ImpactBps, &x.TimingBps, &x.FeesBps, &x.Joined,
 		&x.Grade, &x.Status, &x.LeftOutReason, &x.EstimatedBps, &x.PoolAddress, &x.PoolSource, &x.MultiPool,
 		&x.SolUSD, &x.InUSD, &x.impactUSD, &x.timingUSD, &x.feesUSD, &x.notionalUSD, &x.computedAt,
-		&x.baseLam, &x.prioLam, &x.tipLam, &x.paidLam, &x.App)
+		&x.baseLam, &x.prioLam, &x.tipLam, &x.paidLam, &x.App, &x.Exact)
 	if err != nil {
 		return x, err
 	}
@@ -501,11 +505,15 @@ func (s *Server) costs(w http.ResponseWriter, r *http.Request) {
 	}
 	reasons := map[string]int{}
 	grades := map[string]int{"A": 0, "B": 0, "C": 0, "none": 0}
+	exact := map[string]int{"second": 0, "minute": 0, "hour": 0, "day": 0}
 	var scatter []map[string]any
 	var oldest *time.Time
 	for _, x := range rows {
 		if x.LeftOutReason != nil {
 			reasons[*x.LeftOutReason]++
+		}
+		if x.Exact != nil {
+			exact[*x.Exact]++
 		}
 		if x.Grade != nil {
 			grades[*x.Grade]++
@@ -582,7 +590,7 @@ func (s *Server) costs(w http.ResponseWriter, r *http.Request) {
 	}
 	ok(w, map[string]any{
 		"wallet": wl, "range": s.shownRange(r.Context(), r, wl, rg), "priced_back_to": back, "totals": t, "left_out_by_reason": left,
-		"grades": grades, "by_size": bands, "scatter": scatter, "groups": groups,
+		"grades": grades, "exact": exact, "by_size": bands, "scatter": scatter, "groups": groups,
 	})
 }
 
@@ -676,9 +684,12 @@ func exchangeWords(l string) string {
 // reasonWords rewrites how-sure reasons stored with the older grade letters.
 func reasonWords(r string) string {
 	for _, p := range [][2]string{
-		{"Grade A: ", "Very sure: "}, {"Grade B: ", "Fairly sure: "}, {"Grade C: ", "Rough: "},
+		{"Grade A: ", "Exact to the second: "}, {"Grade B: ", "Exact to the second: "}, {"Grade C: ", "Exact to the minute: "},
+		{"Very sure: ", "Exact to the second: "}, {"Fairly sure: ", "Exact to the second: "}, {"Rough: the market price is known to the hour", "Exact to the hour: the market price is known to the hour"},
+		{"Rough: the market price is known to the day", "Exact to the day: the market price is known to the day"}, {"Rough: ", "Exact to the minute: "},
+		{" Fairly sure at most: the trade went through more than one pool.", " The trade went through more than one pool, so price impact and delay can't be split."},
 		// copy-lint-ignore: the left side of each pair is an old stored word, rewritten here
-		{"Left out: ", "Could not be checked: "}, {"Could not be priced: ", "Could not be checked: "}, {" Capped at B: the route crossed more than one pool.", " Fairly sure at most: the trade went through more than one pool."},
+		{"Left out: ", "Could not be checked: "}, {"Could not be priced: ", "Could not be checked: "}, {" Capped at B: the route crossed more than one pool.", " The trade went through more than one pool, so price impact and delay can't be split."},
 		{"so impact and timing are one figure", "so size and waiting can't be told apart"},
 		{"The fair price is the open of the 1-minute candle your swap fell in.", "so the market price is the price at the start of that minute."},
 		{"so size and waiting can't be told apart", "so price impact and delay can't be split"}, {"so the fair price is", "so the market price is"},

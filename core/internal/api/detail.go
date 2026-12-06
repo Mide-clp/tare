@@ -301,12 +301,12 @@ func (s *Server) costsCSV(w http.ResponseWriter, r *http.Request) {
 	cw := csvStart(w, fmt.Sprintf("tare-costs-wallet-%d.csv", wl.ID))
 	_ = cw.Write([]string{"time_utc", "signature", "token", "mint", "side", "size_sol", "size_usd", "quote", "route", "swap_price", "fair_price",
 		"price_unit", "cost_bps", "cost_bps_low", "cost_bps_high", "cost_sol", "cost_usd", "impact_bps", "timing_bps", "fees_bps",
-		"impact_and_timing_joined", "grade", "status", "left_out_reason"})
+		"impact_and_timing_joined", "grade", "market_price_exact_to", "status", "left_out_reason"})
 	for _, x := range rows {
 		_ = cw.Write([]string{x.At.UTC().Format(time.RFC3339), x.Signature, symbolOf(x), x.Mint, x.Side, fmtF(x.SizeSOL, 9), fmtF(x.SizeUSD, 2),
 			x.Quote, fmtS(x.RouteLabel), fmtF(x.SwapPrice, 12), fmtF(x.FairPrice, 12), x.PriceUnit,
 			fmtF(x.CostBps, 2), fmtF(x.CostBpsLo, 2), fmtF(x.CostBpsHi, 2), fmtF(x.CostSOL, 9), fmtF(x.CostUSD, 4),
-			fmtF(x.ImpactBps, 2), fmtF(x.TimingBps, 2), fmtF(x.FeesBps, 2), strconv.FormatBool(x.Joined), fmtS(x.Grade), x.Status, fmtS(x.LeftOutReason)})
+			fmtF(x.ImpactBps, 2), fmtF(x.TimingBps, 2), fmtF(x.FeesBps, 2), strconv.FormatBool(x.Joined), fmtS(x.Grade), fmtS(x.Exact), x.Status, fmtS(x.LeftOutReason)})
 	}
 	cw.Flush()
 }

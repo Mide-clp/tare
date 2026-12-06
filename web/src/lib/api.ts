@@ -127,6 +127,8 @@ export type Me = {
   practice: boolean;
   /** Signed in with an admin wallet; absent for everyone else. */
   admin?: boolean;
+  /** The period this person last chose (7d, 1m, 3m, 6m, 1y), kept with the account. */
+  period?: string;
   reports: number;
   calls_today: number;
   allowances: Allowance[];
@@ -164,6 +166,11 @@ export type Wallet = {
   max_txs: number;
   window_from: string | null;
   window_to: string | null;
+  /** the start of the longest period asked for; window_from is later when the stored history is shorter */
+  want_from?: string | null;
+  /** older history is being read for a longer period; read_back_to is how far back it has got */
+  extending?: boolean;
+  read_back_to?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -187,6 +194,11 @@ export const authVerify = (address: string, message: string, signature: string) 
   api.post<Me>('/api/auth/verify', { address, message, signature });
 export const signOut = () => api.del<{ signed_in: false }>('/api/auth');
 /** The user's own stop switch: Tare builds and signs nothing for them while it is on. */
+/** Keeps the chosen period with the signed-in person's account. */
+export const setMyPeriod = (period: string) => api.put<Me>('/api/me/period', { period });
+/** Asks for a report that covers a longer period; only the missing older history is read. */
+export const reachWallet = (id: string, period: string) => api.post<{ asked: boolean }>(`/api/wallets/${seg(id)}/reach`, { period });
+
 /** Turns practice mode on or off; off needs confirm (the person said yes in a dialog). */
 export const setPractice = (on: boolean, confirm = false) => api.put<Me>('/api/me/practice', { on, confirm });
 

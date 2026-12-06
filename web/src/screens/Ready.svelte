@@ -9,6 +9,8 @@
   Reads GET /api/wallets/{id}/ready?size=; the server works every check out from what Tare stored and writes its words.
 -->
 <script lang="ts">
+  import { shell } from '../lib/shell/shell.svelte';
+  import { periodQuery } from '../lib/period';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { Button } from '@platform/ui/components';
@@ -46,7 +48,7 @@
     err = null;
     if (!w) { data = null; return; }
     const ac = new AbortController();
-    getReady(w.id, s, '', ac.signal).then((x) => { data = x; })
+    getReady(w.id, s, periodQuery(w, shell.period), ac.signal).then((x) => { data = x; })
       .catch((e) => { if ((e as Error).name !== 'AbortError') { data = null; err = 'Tare could not check the record just now.'; } });
     return () => ac.abort();
   });

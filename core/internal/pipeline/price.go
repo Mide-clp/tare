@@ -141,7 +141,8 @@ func (e *Engine) priceWallet(ctx context.Context, id int64, batch int) (bool, er
 	// while the wallet is still being read it stays 'reading': the trades
 	// priced so far open as a report marked still reading
 	err = e.DB.QueryRow(ctx, `update wallets set status = case when status in ('queued', 'reading') then status
-		when exists (select 1 from swaps where wallet_id = $1 and status = 'pending') then 'pricing' else 'ready' end, swaps_found = (select count(*) from swaps where wallet_id = $1 and `+NotEarly+`), updated_at = now() where id = $1
+		when exists (select 1 from swaps where wallet_id = $1 and status = 'pending') then 'pricing' else 'ready' end,
+		extending = extending and (status in ('queued', 'reading') or exists (select 1 from swaps where wallet_id = $1 and status = 'pending')), swaps_found = (select count(*) from swaps where wallet_id = $1 and `+NotEarly+`), updated_at = now() where id = $1
 		returning status`, id).Scan(&status)
 	return status == "ready", err
 }
@@ -538,11 +539,29 @@ func nullTime(t time.Time) *time.Time {
 	return &t
 }
 
-func blockEnd(t time.Time) time.Time {
-	b := int64(candleBlock / time.Second)
+func blockEnd(t time.Time) time.Time { return frameBlockEnd(t, "minute") }
+
+// frameUnit is one candle's length.
+func frameUnit(frame string) time.Duration {
+	switch frame {
+	case "hour":
+		return time.Hour
+	case "day":
+		return 24 * time.Hour
+	}
+	return time.Minute
+}
+
+// frameBlockEnd is the end of the block of 1,000 candles t falls in.
+func frameBlockEnd(t time.Time, frame string) time.Time {
+	b := int64(1000 * frameUnit(frame) / time.Second)
 	u := t.Unix()
 	return time.Unix((u/b+1)*b, 0).UTC()
 }
+
+// MinuteReach is how far back a pool's minute candles are asked for; an
+// older trade goes straight to its hour.
+const MinuteReach = 175 * 24 * time.Hour
 
 // SOLUSD is SOL's dollar price at the minute of t, from the SOL/USDC pool's
 // candles (the close of the minute before, or the nearest within 30 min).
@@ -565,6 +584,18 @@ func (e *Engine) SOLUSD(ctx context.Context, t time.Time) (float64, error) {
 	if v, ok := e.nearestSOL(ctx, m); ok {
 		return v, nil
 	}
+	// older than the minute candles reach: that hour's price, else that day's
+	for _, f := range []string{"hour", "day"} {
+		at := t.UTC().Truncate(frameUnit(f))
+		if err := e.ensureFrame(ctx, e.Cfg.SOLUSDPool, f, "usd", "", frameBlockEnd(at, f)); err != nil {
+			return 0, err
+		}
+		var v float64
+		if err := e.DB.QueryRow(ctx, `select close from cg_candles where pool_address = $1 and timeframe = $2 and currency = 'usd' and ts = $3 and close > 0`,
+			e.Cfg.SOLUSDPool, f, at).Scan(&v); err == nil {
+			return v, nil
+		}
+	}
 	return 0, fmt.Errorf("no SOL price near %s", m.Format(time.RFC3339))
 }
 
@@ -576,13 +607,18 @@ func (e *Engine) nearestSOL(ctx context.Context, m time.Time) (float64, bool) {
 }
 
 func (e *Engine) ensureCandles(ctx context.Context, pool, currency, token string, before time.Time) error {
+	return e.ensureFrame(ctx, pool, "minute", currency, token, before)
+}
+
+// ensureFrame fetches one block of a pool's candles of that length, once.
+func (e *Engine) ensureFrame(ctx context.Context, pool, frame, currency, token string, before time.Time) error {
 	var n int
-	err := e.DB.QueryRow(ctx, `select bars from candle_windows where pool_address = $1 and timeframe = 'minute' and currency = $2 and before_ts = $3`,
-		pool, currency, before).Scan(&n)
+	err := e.DB.QueryRow(ctx, `select bars from candle_windows where pool_address = $1 and timeframe = $4 and currency = $2 and before_ts = $3`,
+		pool, currency, before, frame).Scan(&n)
 	if err == nil {
 		return nil
 	}
-	o, err := e.CG.Candles(ctx, pool, "minute", before, 1000, currency, token)
+	o, err := e.CG.Candles(ctx, pool, frame, before, 1000, currency, token)
 	if err != nil {
 		return err
 	}
@@ -594,38 +630,67 @@ func (e *Engine) ensureCandles(ctx context.Context, pool, currency, token string
 	b := &pgx.Batch{}
 	for _, c := range o.Candles {
 		b.Queue(`insert into cg_candles (pool_address, timeframe, currency, ts, open, high, low, close, volume, snapshot_hash)
-			values ($1, 'minute', $2, $3, $4, $5, $6, $7, $8, $9) on conflict do nothing`, pool, currency, c.At, c.Open, c.High, c.Low, c.Close, c.Volume, o.Hash)
+			values ($1, $10, $2, $3, $4, $5, $6, $7, $8, $9) on conflict do nothing`, pool, currency, c.At, c.Open, c.High, c.Low, c.Close, c.Volume, o.Hash, frame)
 	}
 	if err := tx.SendBatch(ctx, b).Close(); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `insert into candle_windows (pool_address, timeframe, currency, before_ts, bars) values ($1, 'minute', $2, $3, $4)
-		on conflict do nothing`, pool, currency, before, len(o.Candles)); err != nil {
+	if _, err := tx.Exec(ctx, `insert into candle_windows (pool_address, timeframe, currency, before_ts, bars) values ($1, $5, $2, $3, $4)
+		on conflict do nothing`, pool, currency, before, len(o.Candles), frame); err != nil {
 		return err
 	}
 	if o.Hash != "" {
 		if _, err := tx.Exec(ctx, `insert into snapshots (hash, url, endpoint, fetched_at, source) values ($1, $2, $3, now(), $4) on conflict do nothing`,
-			o.Hash, "/onchain/networks/solana/pools/"+pool+"/ohlcv/minute", cg.EpOHLCV, e.source()); err != nil {
+			o.Hash, "/onchain/networks/solana/pools/"+pool+"/ohlcv/"+frame, cg.EpOHLCV, e.source()); err != nil {
 			return err
 		}
 	}
 	return tx.Commit(ctx)
 }
 
-// Candle is the 1-minute candle the moment t fell in, in the swap's quote
-// (native) or in dollars; nil when the pool had no trade that minute.
+// Candle is the candle the moment t fell in, in the swap's quote (native) or
+// in dollars: the minute's when the pool has one, else the hour's, else the
+// day's, so an older trade (minute candles are kept about 180 days) still
+// has a market price, known less exactly. Nil when the pool had no trade
+// that day.
 func (e *Engine) Candle(ctx context.Context, pool, mint string, t time.Time, native bool) (*benchmark.Candle, error) {
+	frames := []string{"minute", "hour", "day"}
+	if e.Cfg.Now().Sub(t) > MinuteReach {
+		frames = frames[1:]
+	}
+	var firstErr error
+	for _, f := range frames {
+		c, err := e.frameCandle(ctx, pool, mint, t, native, f)
+		if err != nil {
+			// a ceiling or a missing plan stops the read; any other failure
+			// of one length leaves the next to try
+			if sources.Stopped(err) || errors.Is(err, cg.ErrNoAnalyst) {
+				return nil, err
+			}
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		if c != nil {
+			return c, nil
+		}
+	}
+	return nil, firstErr
+}
+
+func (e *Engine) frameCandle(ctx context.Context, pool, mint string, t time.Time, native bool, frame string) (*benchmark.Candle, error) {
 	cur := "usd"
 	if native {
 		cur = "token"
 	}
-	m := t.Truncate(time.Minute)
-	if err := e.ensureCandles(ctx, pool, cur, mint, blockEnd(m)); err != nil {
+	m := t.UTC().Truncate(frameUnit(frame))
+	if err := e.ensureFrame(ctx, pool, frame, cur, mint, frameBlockEnd(m, frame)); err != nil {
 		return nil, err
 	}
 	var c benchmark.Candle
-	err := e.DB.QueryRow(ctx, `select ts, open, high, low, close from cg_candles where pool_address = $1 and timeframe = 'minute'
-		and currency = $2 and ts = $3`, pool, cur, m).Scan(&c.At, &c.Open, &c.High, &c.Low, &c.Close)
+	err := e.DB.QueryRow(ctx, `select ts, open, high, low, close from cg_candles where pool_address = $1 and timeframe = $4
+		and currency = $2 and ts = $3`, pool, cur, m, frame).Scan(&c.At, &c.Open, &c.High, &c.Low, &c.Close)
 	if err == pgx.ErrNoRows {
 		return nil, nil
 	}
@@ -633,6 +698,7 @@ func (e *Engine) Candle(ctx context.Context, pool, mint string, t time.Time, nat
 		return nil, err
 	}
 	c.InUSD = !native
+	c.Frame = frame
 	return &c, nil
 }
 
@@ -717,8 +783,8 @@ func (e *Engine) saveBenchmark(ctx context.Context, walletID int64, p pendingSwa
 	if _, err := tx.Exec(ctx, `insert into benchmarks (swap_id, engine_version, method, grade, grade_reason, in_usd, arrival_trade_id, arrival_price,
 		arrival_gap_s, shortfall_bps, shortfall_bps_lo, shortfall_bps_hi, comparable_n, comparable_median_bps, comparable_mad_bps,
 		impact_bps, timing_bps, fees_bps, total_bps, total_bps_lo, total_bps_hi, joined, impact_usd, timing_usd, explicit_usd, total_usd,
-		notional_usd, sol_usd, same_slot_flag, snapshot_hashes, computed_at)
-		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30, now())
+		notional_usd, sol_usd, same_slot_flag, snapshot_hashes, price_exact, computed_at)
+		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31, now())
 		on conflict (swap_id) do update set engine_version = excluded.engine_version, method = excluded.method, grade = excluded.grade,
 		grade_reason = excluded.grade_reason, in_usd = excluded.in_usd, arrival_trade_id = excluded.arrival_trade_id,
 		arrival_price = excluded.arrival_price, arrival_gap_s = excluded.arrival_gap_s, shortfall_bps = excluded.shortfall_bps,
@@ -728,11 +794,11 @@ func (e *Engine) saveBenchmark(ctx context.Context, walletID int64, p pendingSwa
 		total_bps_lo = excluded.total_bps_lo, total_bps_hi = excluded.total_bps_hi, joined = excluded.joined,
 		impact_usd = excluded.impact_usd, timing_usd = excluded.timing_usd, explicit_usd = excluded.explicit_usd, total_usd = excluded.total_usd,
 		notional_usd = excluded.notional_usd, sol_usd = excluded.sol_usd, same_slot_flag = excluded.same_slot_flag,
-		snapshot_hashes = excluded.snapshot_hashes, computed_at = now()`,
+		snapshot_hashes = excluded.snapshot_hashes, price_exact = excluded.price_exact, computed_at = now()`,
 		p.ID, benchmark.EngineVersion, nullStr(r.Method), string(r.Grade), r.GradeReason, r.InUSD, arrID, nz(r.ArrivalPx), gap,
 		nz(r.ShortfallBps), nz(r.ShortfallLo), nz(r.ShortfallHi), len(r.Comparables), med, mad,
 		nz(r.ImpactBps), nz(r.TimingBps), nz(r.FeesBps), nz(r.TotalBps), nz(r.TotalLo), nz(r.TotalHi), r.Joined,
-		nz(r.ImpactUSD), nz(r.TimingUSD), nz(r.FeesUSD), nz(r.TotalUSD), nz(r.NotionalUSD), nullF(solUSD), len(r.Ties) > 0, hs); err != nil {
+		nz(r.ImpactUSD), nz(r.TimingUSD), nz(r.FeesUSD), nz(r.TotalUSD), nz(r.NotionalUSD), nullF(solUSD), len(r.Ties) > 0, hs, nullStr(r.Exact)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `delete from benchmark_trades where swap_id = $1`, p.ID); err != nil {

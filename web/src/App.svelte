@@ -13,6 +13,9 @@
   import TopBar from './lib/shell/TopBar.svelte';
   import Notice from './lib/shell/Notice.svelte';
   import Period from './lib/shell/Period.svelte';
+  import HistoryBand from './lib/shell/HistoryBand.svelte';
+  import { firstRead, periodOf, shortOf, periodSpan } from './lib/period';
+  import { reachWallet, setMyPeriod } from './lib/api';
   import TabBar from './lib/shell/TabBar.svelte';
   import MoreSheet from './lib/shell/MoreSheet.svelte';
   import SignIn from './lib/shell/SignIn.svelte';
@@ -58,6 +61,30 @@
   void session.refresh().then(() => {
     // Review is the home
     if (!router.route.id) router.replace('#/review');
+  });
+
+  // ---- the period ---------------------------------------------------------------------------------------------
+  // A signed-in person's period is kept with their account and opens with them anywhere.
+  $effect(() => { shell.kept = periodOf(session.me?.period); });
+  shell.onperiod = (p) => { if (session.signedIn) void setMyPeriod(p).then((me) => session.setMe(me)).catch(() => { /* kept in the address all the same */ }); };
+  // A period longer than the report covers: ask once for the older history (only the missing part is read).
+  const asked = new Set<string>();
+  $effect(() => {
+    const w = session.wallet, p = shell.period;
+    if (!w || !w.yours || session.shared || !page?.period || !w.window_from || !shortOf(w, p)) return;
+    const from = periodSpan(w, p).from.getTime();
+    if (w.want_from && new Date(w.want_from).getTime() - from < 864e5) return; // asked before: the history stops where it stops
+    const key = `${w.id}:${p}`;
+    if (asked.has(key)) return;
+    asked.add(key);
+    untrack(() => void reachWallet(w.id, p).then((r) => { if (r.asked) void session.refresh(); }).catch(() => asked.delete(key)));
+  });
+  // While older history is read, the report is asked again every few seconds so the pages fill in.
+  $effect(() => {
+    const w = session.wallet;
+    if (!w?.extending || w.status === 'ready') return;
+    const t = setInterval(() => void session.refresh(), 8000);
+    return () => clearInterval(t);
   });
 
   // A wallet= typed or followed in an open tab is checked against the visitor's reports too, once they are in.
@@ -142,7 +169,7 @@
       {:else if page?.wallet && page.id !== 'review' && session.none}
         <NoWallet page={page.id} />
       {:else if Screen}
-        {#if page?.period}<div class="ph-period"><Period wide /></div>{/if}
+        {#if page?.period && session.wallet && !firstRead(session.wallet)}<div class="ph-period"><Period form="page" /></div><HistoryBand />{/if}
         {#key shown}<Screen />{/key}
       {/if}
     </main>

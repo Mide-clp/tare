@@ -2,26 +2,17 @@
  * What it cost (#/costs): the API shapes this screen reads and the small helpers it shares between its parts.
  * Shapes follow core/internal/api/costs.go and detail.go. Every figure on the screen comes from these responses.
  */
-import { api, seg, withShare, type CostGroup, type CostTotals, type Costs, type Grade, type Swap, type SwapDetail, type Wallet } from '../../lib/api';
+import { api, seg, withShare, type CostGroup, type CostTotals, type Costs, type Exact, type Grade, type Swap, type SwapDetail, type Wallet } from '../../lib/api';
 import { num, short } from '../../lib/format';
 import type { HelpKey } from '../../lib/copy/help';
 
-export type { Grade, SizeBand, Costs, Swap, SwapDetail, TradePoint } from '../../lib/api';
+export type { Exact, Grade, SizeBand, Costs, Swap, SwapDetail, TradePoint } from '../../lib/api';
 export type Totals = CostTotals;
 export type Group = CostGroup;
 
 export type Tab = 'all' | 'token' | 'venue' | 'hour';
-export type Period = 'day' | 'week' | 'month';
-
-/** The query for the period switch: the month is the wallet's whole read window; a week or a day ends where it ends. */
-export function rangeQuery(w: Wallet | null, period: Period): string {
-  if (!w || period === 'month' || !w.window_to) return '';
-  const to = new Date(w.window_to);
-  const from = new Date(to.getTime() - (period === 'week' ? 7 : 1) * 86400e3);
-  return `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
-}
-/** One phrase per period choice, the same on every screen. */
-export const periodWords = (p: Period) => (p === 'day' ? 'in the last day' : p === 'week' ? 'in the last week' : 'in the last month');
+export type { Period } from '../../lib/period';
+export { periodQuery as rangeQuery, periodWords } from '../../lib/period';
 
 const q = (...parts: string[]) => { const s = parts.filter(Boolean).join('&'); return s ? `?${s}` : ''; };
 
@@ -53,6 +44,23 @@ export const SURE: Record<Grade, { word: string; tone: 'ok' | 'muted' | 'warning
   B: { word: 'Fairly sure', tone: 'muted', icon: 'minus', why: 'A trade in the same pool within a minute' },
   C: { word: 'Rough', tone: 'warning', icon: 'triangle-alert', why: 'Few people traded then, so Tare used the average price for that minute' },
 };
+/** How exact a trade's market price is in time. Hour and day prices make the slippage a guide, said as "about". */
+export const EXACT: Record<Exact, { word: string; tone: 'ok' | 'muted' | 'warning'; icon: 'check' | 'minus' | 'triangle-alert'; why: string }> = {
+  second: { word: 'To the second', tone: 'ok', icon: 'check', why: 'Exact to the second: the market price is another trade in the same pool, seconds before yours.' },
+  minute: { word: 'To the minute', tone: 'muted', icon: 'minus', why: "Exact to the minute: the market price is the pool's average price in the minute of your trade." },
+  hour: { word: 'To the hour', tone: 'warning', icon: 'triangle-alert', why: "Exact to the hour: this trade is older than minute prices go, so the market price is the pool's range in that hour. The slippage is a guide." },
+  day: { word: 'To the day', tone: 'warning', icon: 'triangle-alert', why: "Exact to the day: this trade is older than hourly prices go, so the market price is the pool's range on that day. The slippage is a guide." },
+};
+export const EXACTS = ['second', 'minute', 'hour', 'day'] as const;
+/** A checked trade's exactness; a trade stored before exactness was kept reads from how it was compared. */
+export const exactOf = (x: { price_exact?: Exact | null; grade?: string | null; status?: string }): Exact | null =>
+  x.status !== undefined && x.status !== 'priced' ? null : x.price_exact ?? (x.grade === 'A' || x.grade === 'B' ? 'second' : x.grade === 'C' ? 'minute' : null);
+/** True when the slippage is a guide: the market price is an hourly or daily range. */
+export const isAbout = (x: { price_exact?: Exact | null }) => x.price_exact === 'hour' || x.price_exact === 'day';
+/** "61 to the second, 771 to the minute, 118 to the hour": the counts that are not zero. */
+export function exactWords(e: Partial<Record<Exact, number>> | undefined): string {
+  return EXACTS.filter((k) => (e?.[k] ?? 0) > 0).map((k) => `${(e![k] as number).toLocaleString('en-GB')} ${EXACT[k].word.toLowerCase()}`).join(', ');
+}
 export const isGrade = (g: unknown): g is Grade => g === 'A' || g === 'B' || g === 'C';
 
 /** The cost parts in the term list's words, in the order they are listed and drawn. */

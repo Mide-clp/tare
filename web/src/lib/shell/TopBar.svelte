@@ -8,6 +8,7 @@
   import { Tip } from '@platform/ui/components';
   import Icon from '../components/Icon.svelte';
   import AccountButton from './AccountButton.svelte';
+  import { firstRead } from '../period';
   import { session } from '../session.svelte';
   import { theme } from '../theme.svelte';
   import { router } from '../router.svelte';
@@ -28,8 +29,8 @@
     <span class="tb-name">{name}</span>
   </div>
   <div class="tb-grow"></div>
-  {#if page?.period && !gone}
-    <span class="tb-period no-hand"><Period /></span>
+  {#if page?.period && !gone && !firstRead(session.wallet)}
+    <span class="tb-period"><Period form="bar" /></span>
   {/if}
   <span class="no-hand">
     <Tip text="Light or dark" keys="t">
@@ -48,9 +49,9 @@
   .tb-title { font: 600 var(--text-h2)/var(--text-h2-lh) var(--font-sans); letter-spacing: 0; display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; }
   .tb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .tb-grow { flex: 1; min-width: 0; }
+  @media (width < 1100px) { .tb-period { display: none; } }
   @media (width < 1024px) {
     .topbar { gap: 8px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-card); }
     .tb-title { font-size: 15px; }
-    .tb-period :global(.seg button) { padding: 0 8px; }
   }
 </style>

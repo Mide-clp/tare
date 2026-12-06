@@ -5,6 +5,7 @@
   and its deepest fall); and every buy since sold, newest sale first.
 -->
 <script lang="ts">
+  import { shell } from '../lib/shell/shell.svelte';
   import Credit from '../lib/components/Credit.svelte';
   import { untrack } from 'svelte';
   import { Button } from '@platform/ui/components';
@@ -25,7 +26,7 @@
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { MINUS, dayMonth, num, plural, signed, solD, THIN, walletName } from '../lib/format';
-  import { getTrips, heldWords, localClock, resultSplit, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
+  import { getTrips, periodQuery, heldWords, localClock, resultSplit, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
 
   // ---- data: the review's own source ----------------------------------------------------------------------------
   let live = $state<Wallet | null>(null);
@@ -43,8 +44,8 @@
   let failed = $state(false);
   let reload = $state(0);
   $effect(() => {
-    // every buy Tare read (up to 180 days), named in the kicker and sentence; no period switch here
-    const w = wallet, q = '';
+    // the buys of the period picked, with their sales
+    const w = wallet, q = periodQuery(w, shell.period);
     void reload;
     trips = null; failed = false;
     if (!w || stillReading(w)) return;

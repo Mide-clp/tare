@@ -12,14 +12,14 @@
   let { dates = '' }: { dates?: string } = $props();
   /** "from 1 Nov to 30 Nov", "in November 2026" or "on 3 Dec" */
   const when = $derived(!dates ? '' : dates.includes(' to ') ? ` from ${dates}` : /^\d/.test(dates) ? ` on ${dates}` : ` in ${dates}`);
-  const action = $derived(shell.period !== 'month' ? 'month' : session.status?.can_add_wallet ? 'another' : null);
+  const action = $derived(shell.period === '7d' ? 'month' : session.status?.can_add_wallet ? 'another' : null);
 </script>
 
 <div class="nt">
   {#if dates || action}
     <section class="card card-pad nt-card" aria-label="What to do next">
       <p class="nt-t">Tare read this wallet and found no trades{when}. Sends and other moves are not trades.{action === 'month' ? ' The last month may have some.' : ''}</p>
-      {#if action === 'month'}<Button variant="primary" onclick={() => (shell.period = 'month')}>See the last month</Button>
+      {#if action === 'month'}<Button variant="primary" onclick={() => (shell.period = '1m')}>See the last month</Button>
       {:else if action === 'another'}<Button variant="primary" glyph="arrow-right" href="#/review">Check another wallet</Button>{/if}
     </section>
   {/if}

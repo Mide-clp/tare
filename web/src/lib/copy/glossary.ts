@@ -16,7 +16,7 @@ export const WORDS = {
     ['too small to check', 'Trades under 0.01 SOL are too small to compare prices fairly. Their fees and tips are still counted.'],
     ['failed transaction', 'A transaction that did not go through, so no trade happened. It still paid its network fee and any priority fee or tip.'],
     ['share card', 'An image of one wallet’s report, to post or send. It shows the dates and the costs, nothing else.'],
-    ['how sure', 'How close the market price behind a number is. Very sure: other trades landed within seconds of yours. Fairly sure: within a minute. Rough: from the price at the start of that minute.'],
+    ['how sure', 'How exact in time the market price behind a number is. To the second: another trade in the same pool seconds before yours. To the minute: the pool’s price in that minute. To the hour or to the day: an older trade, compared with the prices paid in that hour or day. Its slippage is a guide.'],
     ['could not be checked', 'Nobody else traded in the pool near these trades, so there was no price to compare. Their fees are counted; nothing else is.']
   ],
   'Market words': [

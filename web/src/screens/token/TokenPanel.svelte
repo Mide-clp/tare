@@ -11,7 +11,8 @@
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
-  import { num, plural, short, sure, usd } from '../../lib/format';
+  import { num, plural, short, usd } from '../../lib/format';
+  import { EXACT, exactOf } from '../costs/data';
   import { PART_WORDS } from '../costs/data';
   import type { Swap, SwapDetail, TokenView } from '../../lib/api';
   import { dOf, stateWord } from '../wallet/data';
@@ -34,7 +35,6 @@
     ? 'Most of it was price impact. Smaller trades, or one trade split in steps, would have cost less.'
     : t && t.cost_sol > 0 && t.timing_sol / t.cost_sol > 0.5
       ? 'Most of it was delay. Trading at a quieter hour, or with a lower max slippage, would have cost less.' : null);
-  const tone = (g: string | null) => (g === 'A' ? 'ok' : g === 'B' ? 'muted' : 'warning') as 'ok' | 'muted' | 'warning';
   const name = $derived(tok?.name && tok.name !== sym ? `${sym}, ${tok.name}` : sym);
 </script>
 
@@ -118,7 +118,7 @@
   </div>
   {#if sel.grade}
     <Disclosure summary="How sure is this?">
-      <div><StateChip tone={tone(sel.grade)}>{sure(sel.grade)}</StateChip></div>
+      {@const e = exactOf(sel)}{#if e}<div><StateChip tone={EXACT[e].tone} icon={EXACT[e].icon}>{EXACT[e].word}</StateChip></div>{/if}
       {#if detail?.grade_line}<p class="note">{detail.grade_line}</p>{:else if detailBusy}<p class="note"><span class="ring" role="img" aria-label="Loading"></span></p>{/if}
     </Disclosure>
   {/if}

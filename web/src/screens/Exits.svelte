@@ -29,7 +29,8 @@
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { dateLong, num, pct, plural, walletName } from '../lib/format';
-  import { clock, screenKey, symOf } from './wallet/data';
+  import { shell } from '../lib/shell/shell.svelte';
+  import { clock, periodQuery, screenKey, symOf } from './wallet/data';
   import {
     getExit, getExits, ICON, lateWords, priceSol, sellWords, share, times, TONE, WORD,
     type ExitList, type ExitOne, type ExitToken, type Plan, type Status, type StepResult,
@@ -46,7 +47,7 @@
     list = null; err = null;
     if (!w) return;
     const ac = new AbortController();
-    getExits(w.id, ac.signal).then((x) => (list = x))
+    getExits(w.id, periodQuery(w, shell.period), ac.signal).then((x) => (list = x))
       .catch((e) => { if ((e as Error).name !== 'AbortError') err = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.'; });
     return () => ac.abort();
   });

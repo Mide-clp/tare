@@ -116,8 +116,9 @@ type Comparable struct {
 // Result is a priced swap.
 type Result struct {
 	Method string // "trades", "candles" or ""
-	// Exact is how exact the market price is in time: "minute" (another trade
-	// or the minute's candle), "hour" or "day" (that candle's price range).
+	// Exact is how exact the market price is in time: "second" (another trade
+	// in the pool just before), "minute" (the minute's candle), "hour" or
+	// "day" (that candle's price range).
 	Exact       string
 	Grade       Grade
 	GradeReason string
@@ -257,29 +258,29 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	case arrival != nil && gap <= p.AGapS && len(compA) >= p.AMinComp:
 		r.Grade = GradeA
 		r.Comparables = compA
-		r.GradeReason = fmt.Sprintf("Very sure: %d other trades in the same pool within 5 minutes.", len(compA))
+		r.GradeReason = fmt.Sprintf("Exact to the second: a trade in the same pool seconds before yours, and %d others within 5 minutes.", len(compA))
 	case arrival != nil && gap <= p.BGapS && len(compB) >= p.BMinComp:
 		r.Grade = GradeB
 		r.Comparables = compB
-		r.GradeReason = fmt.Sprintf("Fairly sure: another trade %s before yours, and %d of about your size within 30 minutes.", secs(gap), len(compB))
+		r.GradeReason = fmt.Sprintf("Exact to the second: another trade %s before yours, and %d of about your size within 30 minutes.", secs(gap), len(compB))
 	case arrival != nil && gap <= p.BGapS:
 		// A close trade but too few of your size: the price stands, the split joins.
 		r.Grade = GradeB
 		r.Comparables = compB
-		r.GradeReason = fmt.Sprintf("Fairly sure: another trade %s before yours, but only %d of about your size, so price impact and delay can't be split.", secs(gap), len(compB))
+		r.GradeReason = fmt.Sprintf("Exact to the second: another trade %s before yours, but only %d of about your size, so price impact and delay can't be split.", secs(gap), len(compB))
 	case candle != nil && candle.Open > 0:
 		r.Grade = GradeC
 		r.Method = "candles"
 		switch candle.Frame {
 		case "hour":
 			r.Exact = "hour"
-			r.GradeReason = "Rough: the market price is known to the hour only, so the trade is compared with the prices paid in that hour."
+			r.GradeReason = "Exact to the hour: this trade is older than minute prices go, so it is compared with the prices paid in that hour. The slippage is a guide."
 		case "day":
 			r.Exact = "day"
-			r.GradeReason = "Rough: the market price is known to the day only, so the trade is compared with the prices paid on that day."
+			r.GradeReason = "Exact to the day: this trade is older than hourly prices go, so it is compared with the prices paid on that day. The slippage is a guide."
 		default:
 			r.Exact = "minute"
-			r.GradeReason = "Rough: no other trade close enough, so the market price is the price at the start of that minute."
+			r.GradeReason = "Exact to the minute: no other trade close enough, so the market price is the price at the start of that minute."
 		}
 	default:
 		r.Grade, r.LeftOut = GradeNone, LeftNoBenchmark
@@ -316,7 +317,7 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 		r.Comparables = nil
 	} else {
 		r.Method = "trades"
-		r.Exact = "minute"
+		r.Exact = "second"
 		r.Arrival = arrival
 		r.GapS = gap
 		fair = px(*arrival)
@@ -335,7 +336,7 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	if r.Grade == GradeA && (sw.MultiPool || r.InUSD) {
 		r.Grade = GradeB
 		if sw.MultiPool {
-			r.GradeReason += " Fairly sure at most: the trade went through more than one pool."
+			r.GradeReason += " The trade went through more than one pool, so price impact and delay can't be split."
 		} else {
 			r.GradeReason += " Capped at B: compared in dollars, the pool's other side is not your quote."
 		}

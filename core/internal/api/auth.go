@@ -108,6 +108,11 @@ func (s *Server) meFor(w http.ResponseWriter, r *http.Request) {
 	if who.SignedIn() {
 		limits, max, lookups = UserLimits, UserMaxTxs, UserMaxCGCalls
 		out["address"] = who.Address
+		var period *string
+		_ = s.DB.QueryRow(ctx, `select period from users where id = $1`, who.UserID).Scan(&period)
+		if period != nil {
+			out["period"] = *period
+		}
 		var addrs []string
 		if rows, err := s.DB.Query(ctx, `select address from user_addresses where user_id = $1 order by proved_at`, who.UserID); err == nil {
 			for rows.Next() {
@@ -200,6 +205,32 @@ func (s *Server) practiceSet(w http.ResponseWriter, r *http.Request) {
 	}
 	who.Practice = *body.On
 	s.meFor(w, r.WithContext(context.WithValue(r.Context(), whoKey{}, who)))
+}
+
+// periodSet keeps the signed-in person's chosen period with their account
+// (PUT /api/me/period {"period": "3m"}), so pages open on it anywhere.
+func (s *Server) periodSet(w http.ResponseWriter, r *http.Request) {
+	who := whoOf(r)
+	if !who.SignedIn() {
+		fail(w, http.StatusForbidden, "sign_in", "Sign in to keep a period with your account.")
+		return
+	}
+	var body struct {
+		Period string `json:"period"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
+		fail(w, http.StatusBadRequest, "bad_body", "Send the period as JSON.")
+		return
+	}
+	if _, known := PeriodDays[body.Period]; !known {
+		fail(w, http.StatusBadRequest, "bad_period", "Choose 7 days, 1 month, 3 months, 6 months or 1 year.")
+		return
+	}
+	if _, err := s.DB.Exec(r.Context(), `update users set period = $2 where id = $1`, who.UserID, body.Period); err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	s.meFor(w, r)
 }
 
 // --- admin: a person signed in with an admin wallet, or a script with the

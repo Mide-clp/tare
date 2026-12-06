@@ -110,11 +110,6 @@ export function partsAt(values: (number | null | undefined)[], total?: number | 
   };
 }
 
-/** The how-sure grade as words: A Very sure, B Fairly sure, C Rough. */
-export function sure(grade: string | null | undefined): string {
-  return grade === 'A' ? 'Very sure' : grade === 'B' ? 'Fairly sure' : grade === 'C' ? 'Rough' : 'Could not be checked';
-}
-
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 
 /** A short address for a label: first 4 and last 4. Render it in .mono. */
@@ -130,6 +125,14 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const MON = MONTHS.map((m) => m.slice(0, 3));
 export const monthName = (iso: string) => MONTHS[new Date(iso).getUTCMonth()];
 export const dayMonth = (iso: string) => { const d = new Date(iso); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
+/** "14 October": a day with its month in full. */
+/** "6 Nov to 6 Dec"; a span that crosses a new year carries the years: "6 Dec 2025 to 6 Dec 2026". One day reads once. */
+export function spanDates(from: string, to: string): string {
+  const a = new Date(from), b = new Date(to);
+  if (a.getUTCFullYear() !== b.getUTCFullYear()) return `${dayMonth(from)} ${a.getUTCFullYear()} to ${dayMonth(to)} ${b.getUTCFullYear()}`;
+  return dayMonth(from) === dayMonth(to) ? dayMonth(from) : `${dayMonth(from)} to ${dayMonth(to)}`;
+}
+export const dayMonthLong = (iso: string) => { const d = new Date(iso); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
 export const dateLong = (iso: string) => { const d = new Date(iso); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 
 /** A report's window in its own dates (UTC, like every date and time in Tare): "3 Nov to 3 Dec"; "3 Dec" when it
@@ -140,7 +143,7 @@ export function windowWords(from: string | null, to: string | null): string {
   const a = new Date(from), b = new Date(to);
   if (dayMonth(from) === dayMonth(to) && b.getTime() - a.getTime() < 2 * 864e5) return dayMonth(from);
   if (a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth() && b.getTime() - a.getTime() >= 27 * 864e5) return `${MONTHS[a.getUTCMonth()]} ${a.getUTCFullYear()}`;
-  return `${dayMonth(from)} to ${dayMonth(to)}`;
+  return spanDates(from, to);
 }
 
 /** "151 trades in November" or "40 trades since 3 Nov". */

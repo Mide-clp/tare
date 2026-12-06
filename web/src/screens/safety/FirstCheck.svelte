@@ -38,7 +38,7 @@
   <h2 class="sr" id="fc-t">Check a token</h2>
   <form class="fc-f" onsubmit={check}>
     <label class="sr" for="fc-in">Token address</label>
-    <div class="field"><input id="fc-in" placeholder="Paste a token address" autocomplete="off" spellcheck="false" bind:value={typed} aria-describedby="fc-msg" /></div>
+    <div class="field field-lg"><Icon name="shield-check" size={18} /><input id="fc-in" placeholder="Paste a token address" autocomplete="off" spellcheck="false" bind:value={typed} aria-describedby="fc-msg" /></div>
     <Button variant="primary" size="lg" type="submit" pending={busy} pendingLabel="Checking">Check this token</Button>
   </form>
   <p class="field-msg" id="fc-msg" role="status" class:is-danger={!!msg} class:is-limit={!!wallet}>
@@ -62,7 +62,8 @@
 <style>
   .fc { display: flex; flex-direction: column; gap: 8px; max-width: 720px; }
   .fc-f { display: flex; gap: 8px; }
-  .fc-f .field { flex: 1; min-width: 0; }
+  .fc-f .field { flex: 1; min-width: 0; height: 52px; }
+  .fc-f :global(button[type='submit']) { height: 52px; }
   .field-msg { margin: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: var(--text-small); color: var(--fg-muted); }
   .field-msg.is-danger { color: var(--danger); }
   .field-msg.is-limit { color: var(--warning); }
@@ -73,5 +74,5 @@
   .fc-tiles { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-gap, 16px); }
   .fc-tiles li { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-small); color: var(--fg-muted); }
   .fc-tiles b { color: var(--fg); font-size: var(--text-body); }
-  @media (max-width: 720px) { .fc-f { flex-direction: column; } .fc-tiles { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) { .fc-f { flex-direction: column; } .fc-f .field { flex: none; width: 100%; } .fc-f :global(button[type='submit']) { width: 100%; height: 48px; justify-content: center; } .fc-tiles { grid-template-columns: 1fr; } }
 </style>

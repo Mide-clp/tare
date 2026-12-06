@@ -359,10 +359,12 @@ func TestFairUseLimitsNewReports(t *testing.T) {
 	if c := rawDo(p, "POST", "/api/wallets", map[string]string{"address": "not-an-address"}, nil); c != 400 {
 		t.Fatalf("bad address: %d", c)
 	}
-	if VisitorLimits[0].Kind != "report_day" || VisitorLimits[0].N != 5 {
-		t.Fatalf("visitor limits %+v, want 5 a day", VisitorLimits)
+	// signed in, new wallets are counted by the hour and the day; a visitor has one wallet in all
+	p.signIn()
+	if UserLimits[0].Kind != "report_hour" || UserLimits[0].N != 10 {
+		t.Fatalf("user limits %+v, want 10 an hour first", UserLimits)
 	}
-	for i := 0; i < VisitorLimits[0].N+1; i++ {
+	for i := 0; i < UserLimits[0].N+1; i++ {
 		pub, _, _ := ed25519.GenerateKey(nil)
 		codes = append(codes, rawDo(p, "POST", "/api/wallets", map[string]string{"address": decode.Base58(pub)}, &refused))
 	}
@@ -406,6 +408,7 @@ func TestWritesAreGuardedAndAdminIsSeparate(t *testing.T) {
 func TestWalletListShowsCost(t *testing.T) {
 	e := setup(t)
 	a := e.person(t)
+	a.signIn() // two wallets: more than a visitor's one
 	wl := a.add(e.world.Wallet)
 	pub, _, _ := ed25519.GenerateKey(nil)
 	empty := a.add(decode.Base58(pub)) // ready with no swaps

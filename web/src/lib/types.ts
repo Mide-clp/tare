@@ -81,6 +81,8 @@ export type SizeBand = { band: string; lo: number; hi: number | null; n: number;
 export type CostGroup = { key: string; n: number; priced: number; volume_sol: number; cost_sol: number; cost_bps: number | null; median_bps: number | null };
 
 /** GET /api/wallets/{id}/costs (?group=token|venue|hour fills groups). */
+export type Exact = 'second' | 'minute' | 'hour' | 'day';
+
 export type Costs = {
   wallet: Wallet;
   range: Range;
@@ -88,6 +90,8 @@ export type Costs = {
   totals: CostTotals;
   left_out_by_reason: { reason: string; words: string; count: number }[];
   grades: { A: number; B: number; C: number; none: number };
+  /** How many checked trades have a market price exact to the second, minute, hour or day */
+  exact?: Partial<Record<Exact, number>>;
   by_size: SizeBand[];
   scatter: { signature: string; size_sol: number; cost_bps: number; grade: Grade | null }[];
   groups: CostGroup[] | null;
@@ -103,7 +107,10 @@ export type Swap = {
   swap_price: number | null; fair_price: number | null;
   cost_bps: number | null; cost_bps_lo: number | null; cost_bps_hi: number | null; cost_sol: number | null; cost_usd: number | null;
   impact_bps: number | null; timing_bps: number | null; fees_bps: number | null; impact_timing_joined: boolean;
-  grade: Grade | 'none' | null; status: 'priced' | 'left_out' | 'pending' | string;
+  grade: Grade | 'none' | null;
+  /** How exact the market price is in time; null when the trade has none */
+  price_exact?: Exact | null;
+  status: 'priced' | 'left_out' | 'pending' | string;
   left_out_reason: string | null; left_out_words: string | null; estimated_bps: number | null;
 };
 

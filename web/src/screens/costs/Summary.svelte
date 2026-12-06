@@ -18,7 +18,7 @@
   import type { FailedTx } from '../../lib/types';
   import { session } from '../../lib/session.svelte';
   import { shell } from '../../lib/shell/shell.svelte';
-  import { PART_HELP, PART_ORDER, PART_WORDS, SURE, dFor, dayMon, leftOutWords, when, type Costs } from './data';
+  import { PART_HELP, PART_ORDER, PART_WORDS, EXACT, EXACTS, dFor, dayMon, leftOutWords, when, type Costs } from './data';
 
   let { costs, csv, range = '', onshare, you = true }: { costs: Costs; csv: string; range?: string; onshare?: () => void; you?: boolean } = $props();
   const W = (x: string) => (you ? x : whose(x));
@@ -56,6 +56,8 @@
     : biggest === 'fees' && (t.bot_sol ?? 0) >= vals.fees / 2 ? `${lead} was fees and tips, most of those to a trading app. A cheaper app, or none, would have cost less.`
     : biggest === 'fees' ? `${lead} was fees and tips. A lower priority fee or tip would have cost less.`
     : null);
+  /** Checked trades by how exact their market price is; a report stored before exactness was kept reads from how each was compared. */
+  const exact = $derived((costs.exact && Object.keys(costs.exact).length ? costs.exact : { second: costs.grades.A + costs.grades.B, minute: costs.grades.C }) as Partial<Record<(typeof EXACTS)[number], number>>);
 </script>
 
 <div class="rise">
@@ -79,8 +81,8 @@
   <Disclosure summary="How sure are these numbers?">
     <p class="note">Tare compared {num(t.priced)} of these {plural(t.swaps, 'trade')} with other people's trades in the same pool at the same moment.{#if costs.priced_back_to}{" "}It has prices back to {dayMon(costs.priced_back_to)}.{/if}</p>
     <dl class="rows">
-      {#each ['A', 'B', 'C'] as const as g (g)}
-        <div class="rows-r"><dt><span title={SURE[g].why}><StateChip tone={SURE[g].tone} icon={SURE[g].icon}>{SURE[g].word}</StateChip></span></dt><dd>{num(costs.grades[g])}</dd></div>
+      {#each EXACTS as g (g)}
+        {#if exact[g]}<div class="rows-r"><dt><span title={EXACT[g].why}><StateChip tone={EXACT[g].tone} icon={EXACT[g].icon}>{EXACT[g].word}</StateChip></span></dt><dd>{num(exact[g])}</dd></div>{/if}
       {/each}
       {#if notPriced}<div class="rows-r"><dt>Could not be checked<HelpMark label="Could not be checked" kind="figure" /></dt><dd>{num(notPriced)}</dd></div>{/if}
       {#if tooSmall}<div class="rows-r"><dt>Too small to check<HelpMark label="Too small to check" kind="figure" /></dt><dd>{num(tooSmall)}</dd></div>{/if}

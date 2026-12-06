@@ -15,7 +15,7 @@
  * The journey is one number, t: first the build (the parts placed one at a time), then the life of one trade.
  * x runs with the trade (left to right), y is depth (0 at the front), z is up. Units are arbitrary.
  */
-import { num, pct as pctBps, sol, sure } from '../../lib/format';
+import { num, pct as pctBps, sol } from '../../lib/format';
 import { GROUPS, termsIn } from '../../lib/copy/glossary';
 
 export type V3 = [number, number, number];
@@ -217,7 +217,7 @@ export const NOTES: { id: string; by: string; at: V3; dir: V2; text: string }[] 
 /* ---------- words for figures ---------- */
 /** Percent of the trade, 2 decimals; a part under 0.01% says so rather than print 0.00%. */
 export const pct = (bps: number) => (bps > 0 && bps < 1 ? 'under 0.01%' : pctBps(bps));
-export const sureWord = (g: string | null | undefined) => (g ? sure(g).toLowerCase() : '');
+export const sureWord = (g: string | null | undefined) => (g === 'A' || g === 'B' ? 'exact to the second' : g === 'C' ? 'exact to the minute' : '');
 const sideWord = (s: string) => (s === 'sell' ? 'sell' : 'buy');
 const tradeName = (t: Trade) => `${num(t.size_sol, t.size_sol < 10 ? 2 : 1)} SOL of ${t.symbol ?? 'a token'}`;
 
@@ -290,7 +290,7 @@ export const PARTS: Part[] = [
     does: 'What everyone else got in the same pool, second by second.',
     words: 'For each of your trades, Tare needs the trades other people made in the same pool at the same moment. On-chain data provided by GeckoTerminal.',
     use: { action: 'See where the data comes from', href: '#/sources', where: 'Where the data comes from' },
-    live: (f) => (f.shareA != null ? [['Trades checked, very sure', `${num(f.shareA * 100)}%`]] : []),
+    live: (f) => (f.shareA != null ? [['Trades checked against five or more trades nearby', `${num(f.shareA * 100)}%`]] : []),
     ex: [0, 6, 4], lab: [-7, 84, CGF.top], labDir: [-0.3, -1], rest: [-7, 84, CGF.top + 2.4],
     prims: CGF.prims },
   { n: 4, id: 'compare', kind: 'working', name: 'Tare comparing', short: 'Tare comparing', at: 'Tare',

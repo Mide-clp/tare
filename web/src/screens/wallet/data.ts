@@ -4,7 +4,7 @@
  * The shapes themselves are shared (lib/types.ts, re-exported by lib/api.ts).
  */
 import { api, seg, type Range, type Summary, type Costs, type TokenView, type Swap, type SwapDetail, type TokenResult, type Wallet } from '../../lib/api';
-import { MINUS, THIN, dayMonth, num, partWords, partsAt, short, sol, solD } from '../../lib/format';
+import { MINUS, THIN, dayMonth, spanDates, num, partWords, partsAt, short, sol, solD } from '../../lib/format';
 import type { CostPart } from '../../lib/components/CostCard.svelte';
 
 /** The network fees and tips together, at the decimals of What it cost's card for the same period (its parts follow
@@ -14,13 +14,7 @@ export function feesTogether(sum: Summary | null, costs: Costs | null): string {
   return all === 0 || !card ? sol(all) : `${partWords(all, solD(card))}${THIN}SOL`;
 }
 
-/** The period switch (Day, Week, Month) as from= and to= on the report's window; Month is the whole window. */
-export function periodQuery(w: Wallet | null, period: 'day' | 'week' | 'month'): string {
-  if (!w || period === 'month' || !w.window_to) return '';
-  const to = new Date(w.window_to);
-  const from = new Date(to.getTime() - (period === 'day' ? 1 : 7) * 864e5);
-  return `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
-}
+export { periodQuery } from '../../lib/period';
 const withQ = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
 
 export const getSummary = (id: string, q: string, signal?: AbortSignal) => api.get<Summary>(withQ(`/api/wallets/${seg(id)}/summary`, q), { signal });
@@ -122,7 +116,7 @@ export function whenWords(r: Range | null | undefined): string {
   if (!r) return '';
   const a = new Date(r.from), b = new Date(r.to);
   if (a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth()) return `in ${a.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })}`;
-  return `from ${dayMonth(r.from)} to ${dayMonth(r.to)}`;
+  return `from ${spanDates(r.from, r.to)}`;
 }
 
 /** "13 Nov 15:39" in the reader's own time zone (one clock, named once per page with zoneName). */

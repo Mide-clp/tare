@@ -1,5 +1,5 @@
 <!--
-  One token (#/token/{symbol or mint}; swap=<signature>, range=1|7|30): one verdict (what your trades of the token cost, and how its market price moved over them),
+  One token (#/token/{symbol or mint}; swap=<signature>): one verdict (what your trades of the token cost, and how its market price moved over them),
   the cost card with its split and "Plan your next X trade", the stage (your trades at the price each got, one tab
   per token), the table of the token's trades and the detail panel.
   Reads GET /api/wallets/{id}/summary (pnl_by_token: the symbol to mint, and the tabs), GET /api/wallets/{id}/tokens/
@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import Credit from '../lib/components/Credit.svelte';
+  import ExactLine from '../lib/components/ExactLine.svelte';
   import { pct, solD, walletName } from '../lib/format';
   import { untrack } from 'svelte';
   import { Button } from '@platform/ui/components';
@@ -28,9 +29,9 @@
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
-  import { dayMonth, num, plural, short, sure, windowWords } from '../lib/format';
+  import { dayMonth, num, plural, short, windowWords } from '../lib/format';
   import { periodRange } from './figures';
-  import { periodWords, appOf, DIRECT_HOVER } from './costs/data';
+  import { periodWords, appOf, DIRECT_HOVER, EXACT, exactOf } from './costs/data';
   import {
     clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, tokenHref, whenWords, zoneName,
   } from './wallet/data';
@@ -104,11 +105,9 @@
   // ---- the picked trade, its range and its detail ---------------------------------------------------------------
   const q0 = router.route.query;
   let picked = $state<string | null>(q0.get('swap'));
-  let rangeSet = $state<number | null>([1, 7, 30].includes(Number(q0.get('range'))) ? Number(q0.get('range')) : null);
   let sheet = $state(false);
-  /** the shortest view that holds every trade of the token, unless one was chosen */
+  /** the chart's span in days: the shortest that holds every trade of the token, up to the whole period */
   const range = $derived.by(() => {
-    if (rangeSet) return rangeSet;
     if (!tok) return 30;
     const span = +new Date(tok.last_at) - +new Date(tok.first_at);
     return span < 0.9 * 864e5 ? 1 : span < 6.5 * 864e5 ? 7 : 30;
@@ -132,10 +131,10 @@
     getSwapDetail(w.id, s.signature, ac.signal).then((d) => { detail = d; detailBusy = false; }).catch(() => { detailBusy = false; });
     return () => ac.abort();
   });
-  $effect(() => { const q = { swap: picked, range: rangeSet }; untrack(() => router.setQuery(q)); });
+  $effect(() => { const q = { swap: picked, range: null }; untrack(() => router.setQuery(q)); });
   // a new token clears the picked trade
   let lastMint: string | null | undefined = undefined;
-  $effect(() => { const m = mint; untrack(() => { if (lastMint && m && m !== lastMint) { picked = null; rangeSet = null; } if (m) lastMint = m; }); });
+  $effect(() => { const m = mint; untrack(() => { if (lastMint && m && m !== lastMint) { picked = null; } if (m) lastMint = m; }); });
 
   function pick(sig: string | null, via: 'pointer' | 'key' = 'pointer') { picked = sig; if (sig && via === 'pointer') sheet = true; }
   function moment() { if (sel && sel.status === 'priced') router.go(`#/costs?swap=${encodeURIComponent(sel.signature)}&close=1`); }
@@ -146,11 +145,8 @@
     pick(swaps[Math.max(0, Math.min(swaps.length - 1, i + d))].signature, 'key');
   }
 
-  // the range (1 d, 7 d, 30 d; [ and ]) and the moment of the picked trade, at the well's top right
-  const RANGES = [[1, 'day', '['], [7, 'week', undefined], [30, 'month', ']']] as const;
+  // the moment of the picked trade, at the well's top right
   const tools = $derived<StageTool[]>(view !== 'ready' || !sum ? [] : [
-    ...RANGES.map(([d, word, keys]): StageTool => ({ key: `r${d}`, text: `${d} d`, label: `Show the last ${word}`, keys, pressed: range === d, onclick: () => (rangeSet = d) })),
-    { sep: true, key: 's1' },
     { key: 'moment', icon: 'zoom-in', label: 'See the moment of this trade', keys: 'C', disabled: !sel || sel.status !== 'priced', onclick: moment },
   ]);
 
@@ -189,7 +185,6 @@
     { key: 'gap', label: '' },
     { key: 'sure', label: 'How sure', width: '128px' },
   ];
-  const tone = (g: string | null) => (g === 'A' ? 'ok' : g === 'B' ? 'muted' : 'warning') as 'ok' | 'muted' | 'warning';
 
   // ---- keys (in the tooltips, and in the keys sheet while this page is open) ----------------------------------
   $effect(() => addKeys('Your trades in one token', [
@@ -203,12 +198,16 @@
     const k = e.key;
     if (k === 'ArrowRight') { step(-1); e.preventDefault(); }
     else if (k === 'ArrowLeft') { step(1); e.preventDefault(); }
-    else if (k === '[') rangeSet = range === 30 ? 7 : 1;
-    else if (k === ']') rangeSet = range === 1 ? 7 : 30;
     else if (k === 'c' || k === 'C' || (k === 'Enter' && !(e.target as HTMLElement)?.closest('a, button, [role="button"], summary'))) moment();
     else if (k >= '1' && k <= '9' && tabs[+k - 1]) setTab(tabs[+k - 1].key);
     else if (k === 'Escape') { picked = null; sheet = false; }
   }
+  /** The trades shown, counted by how exact their market price is. */
+  const exactCount = $derived.by(() => {
+    const n: Partial<Record<'second' | 'minute' | 'hour' | 'day', number>> = {};
+    for (const r of swaps) { const e = exactOf(r); if (e) n[e] = (n[e] ?? 0) + 1; }
+    return n;
+  });
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -224,7 +223,7 @@
   {#snippet lede()}
     <Lede {kicker}>
       {#if view === 'loading'}{yw(`Checking your ${symTrades}.`)}{#if swaps.length}{' '}<span class="plain"><Fig value={swaps.length} d={0} /></span> are found; their costs are still being worked out.{/if}
-      {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no {arg || named ? symTrades : 'trades of a token for SOL'} {shell.period === 'month' ? when : periodWords(shell.period)}.
+      {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no {arg || named ? symTrades : 'trades of a token for SOL'} {periodWords(shell.period)}.
       {:else if view === 'error'}{err ?? sumErr}
       {:else if t}Trading {sym} cost {you ? 'you' : 'this wallet'} <Fig>{num(t.cost_sol, solD(t.cost_sol))} SOL</Fig> on {plural(t.swaps, 'trade')}{#if t.cost_bps != null}, {pct(t.cost_bps, true)} of the SOL {you ? 'you' : 'it'} traded{/if}.{#if tok?.price_move}{' '}{sym}’s price {tok.price_move.pct >= 0 ? 'rose' : 'fell'} {num(Math.abs(tok.price_move.pct), Math.abs(tok.price_move.pct) < 10 ? 1 : 0)}% {dayMonth(tok.price_move.from) === dayMonth(tok.price_move.to) ? `on ${dayMonth(tok.price_move.from)}` : `from ${dayMonth(tok.price_move.from)} to ${dayMonth(tok.price_move.to)}`}.{/if}
       {/if}
@@ -235,7 +234,7 @@
     {#if view === 'empty'}
       <!-- nothing traded in the period: no figure and no chart, one action -->
       <section class="card card-pad none-card" aria-label="What to do next">
-        {#if shell.period !== 'month'}<p>The last month may have {symTrades} to show.</p><Button variant="primary" onclick={() => (shell.period = 'month')}>See the last month</Button>
+        {#if shell.period === '7d'}<p>The last month may have {symTrades} to show.</p><Button variant="primary" onclick={() => (shell.period = '1m')}>See the last month</Button>
         {:else}<p>Pick another token, or see what this wallet made on the buys it has since sold.</p><Button variant="primary" glyph="arrow-right" href="#/review">See the review</Button>{/if}
       </section>
     {:else}
@@ -270,6 +269,7 @@
     {/snippet}
   </Stage>
 
+  <ExactLine exact={exactCount} />
   <Table title={yw(`Your ${symTrades}`)} help="Your token trades" meta={`Newest first, times in your time zone (${zoneName()})`} label={yw('Your trades of this token')} columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
     hideOnPhone={['size', 'cost', 'gap', 'sure']} solana="Trades from Solana" attribution={view === 'ready'}
     empty={view === 'loading' ? 'Checking the trades.' : view === 'error' ? 'Tare could not load these trades.' : `No ${symTrades} ${when}.`}
@@ -281,7 +281,7 @@
       {:else if c.key === 'app'}<span class:muted={!r.app} title={r.app ? undefined : DIRECT_HOVER}>{appOf(r)}</span>
       {:else if c.key === 'cost'}{#if r.status !== 'priced'}<span class="muted">Could not be checked</span>{:else}<span class="is-tare">{num(r.cost_sol, solD(r.cost_sol))} SOL</span>{/if}
       {:else if c.key === 'pct'}{r.status === 'priced' && r.cost_bps != null ? pct(r.cost_bps) : ''}
-      {:else if c.key === 'sure'}{#if r.status === 'priced' && r.grade}<StateChip tone={tone(r.grade)}>{sure(r.grade)}</StateChip>{/if}{/if}
+      {:else if c.key === 'sure'}{@const e = exactOf(r)}{#if e}<span title={EXACT[e].why}><StateChip tone={EXACT[e].tone} icon={EXACT[e].icon}>{EXACT[e].word}</StateChip></span>{/if}{/if}
     {/snippet}
     {#snippet foot()}{view === 'ready' ? 'Click a row to see that trade.' : ''}{/snippet}
   </Table>

@@ -33,7 +33,7 @@
   import ShareDialog from '../lib/components/ShareDialog.svelte';
   import ReviewBlocks from './wallet/ReviewBlocks.svelte';
   import { noSaleWords } from './wallet/nosale';
-  import { getTrips, resultSplit, stillReading, type Trips } from './wallet/data';
+  import { getTrips, periodQuery, resultSplit, stillReading, type Trips } from './wallet/data';
   import { dayMonth, num, plural, sol, solD, walletName } from '../lib/format';
 
   const desk = new MediaQuery('(width >= 1024px)', true);
@@ -42,7 +42,7 @@
   let error = $state<string | null>(null);
   // a refused new wallet: the line under the field links to the wallets this browser or account already checked
   let limited = $state(false);
-  let errorLink = $state<{ href: string; label: string } | null>(null);
+  let errorLink = $state<{ href?: string; label: string; onclick?: () => void } | null>(null);
   /** A new wallet was refused at the day's limit: the wallets already checked move up under the field. */
   const refused = $derived(limited && !!error);
   let busy = $state(false);
@@ -88,6 +88,7 @@
       const err = e instanceof ApiError ? e : null;
       if (err?.status === 429) { error = newWalletRefused(err.why, err.retryAfter, session.signedIn); limited = true; }
       else error = err ? err.message : 'That did not work. Try again.';
+      if (err?.code === 'sign_in_for_more') errorLink = { label: 'Sign in with a Solana wallet', onclick: () => (shell.signIn = true) };
       if (err?.code === 'is_token') errorLink = { href: `#/safety/${encodeURIComponent(address.trim())}`, label: 'Check this token' };
     } finally { busy = false; }
   }
@@ -125,8 +126,8 @@
   let trips = $state<Trips | null>(null);
   let tripsErr = $state(false);
   $effect(() => {
-    // every buy Tare read (up to 180 days), named in the kicker and sentence; no period switch here
-    const w = wallet, q = '';
+    // the buys of the period picked, with their sales
+    const w = wallet, q = periodQuery(w, shell.period);
     trips = null; tripsErr = false;
     if (!w || stillReading(w)) return;
     const ac = new AbortController();
@@ -258,7 +259,7 @@
           <ReviewBlocks trips={trips!} {you} />
         {/if}
       </section>
-      {#if wallet}<ShareDialog walletId={wallet.id} bind:open={shareOpen} canShowAddress={!!wallet.yours} />{/if}
+      {#if wallet}<ShareDialog walletId={wallet.id} range={periodQuery(wallet, shell.period)} bind:open={shareOpen} canShowAddress={!!wallet.yours} />{/if}
     {:else if tripsErr}
       <section class="card ans"><p>Tare could not add up this wallet just now. Try again in a minute.</p></section>
     {:else if !wallet && session.loaded}

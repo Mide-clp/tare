@@ -12,6 +12,7 @@
 -->
 <script lang="ts">
   import Credit from '../lib/components/Credit.svelte';
+  import ExactLine from '../lib/components/ExactLine.svelte';
   import { pct, solD, walletName } from '../lib/format';
   import { paused, restWhen } from '../lib/partial';
   import { Button } from '@platform/ui/components';
@@ -32,7 +33,7 @@
   import { addCommands } from '../lib/commands.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { reducedMotion } from '../lib/theme.svelte';
-  import { dayMonth, num, plural, short, sol, THIN, usd, windowWords } from '../lib/format';
+  import { dayMonth, spanDates, num, plural, short, sol, THIN, usd, windowWords } from '../lib/format';
   import CostCard, { costSums, type CostLineIn, type CostPart } from '../lib/components/CostCard.svelte';
   import FieldChart, { type FieldPoint } from './costs/FieldChart.svelte';
   import CloseChart from './costs/CloseChart.svelte';
@@ -280,12 +281,11 @@
   // ---- words -------------------------------------------------------------------------------------------------------
   /** The period in view: the month's window as words; a day or a week as its dates, so the kicker matches the switch. */
   const rangeWords = (from: string | null, to: string | null) => {
-    if (shell.period === 'month' || !from || !to) return windowWords(from, to);
-    const a = dayMonth(from), b = dayMonth(to);
-    return a === b ? a : `${a} to ${b}`;
+    if (!from || !to) return windowWords(from, to);
+    return spanDates(from, to);
   };
   /** "from 3 Nov to 3 Dec", or "on 3 Dec" for one day */
-  const ledeDates = (from: string, to: string) => { const a = dayMonth(from), c = dayMonth(to); return a === c ? `on ${a}` : `from ${a} to ${c}`; };
+  const ledeDates = (from: string, to: string) => { const s = spanDates(from, to); return s.includes(' to ') ? `from ${s}` : `on ${s}`; };
   const kicker = $derived([wallet ? walletName(wallet) : null, costs ? rangeWords(costs.range.from, costs.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
   const panelKind = $derived(sel ? `${when(sel.at)} ${zoneWords} · ${exchangeOf(sel)}` : costs && !empty && !isReading && t?.priced ? rangeWords(costs.range.from, costs.range.to) : 'Trade details');
   /** What Plan a trade reads as the token: the symbol when it has one, else the token's address. */
@@ -624,6 +624,7 @@
         {#if sel}
           {#key sel.signature}<Trade swap={sel} {detail} error={detailErr} onclose={() => setClose(true)} canPlan={canPlan(sel.mint)} />{/key}
         {:else if costs && !empty && !isReading && t?.priced}
+          <ExactLine exact={costs.exact} />
           <Summary {you} {costs} csv={csvHref(costs.wallet.id, range)} {range} onshare={session.shared ? undefined : () => (shareOpen = true)} />
         {:else}
           <div class="rise">
@@ -638,7 +639,7 @@
     </DetailPanel>
 {/snippet}
 
-{#if wallet}<ShareDialog walletId={wallet.id} bind:open={shareOpen} canShowAddress={!!wallet.yours} />{/if}
+{#if wallet}<ShareDialog walletId={wallet.id} {range} bind:open={shareOpen} canShowAddress={!!wallet.yours} />{/if}
 
 <style>
   .fill { position: absolute; inset: 0; }

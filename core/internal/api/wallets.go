@@ -50,9 +50,13 @@ type Wallet struct {
 	WindowTo     *time.Time `json:"window_to"`
 	// WantFrom is the start of the longest period asked for; the report's own
 	// start (WindowFrom) is later when the wallet's stored history is shorter.
-	WantFrom  *time.Time `json:"want_from"`
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt time.Time  `json:"updated_at"`
+	WantFrom *time.Time `json:"want_from"`
+	// Extending: older history is being read for a longer period; the report
+	// shows what is read so far. ReadBackTo is how far back that goes.
+	Extending  bool       `json:"extending"`
+	ReadBackTo *time.Time `json:"read_back_to"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 
 	// Hidden is set on a report opened by a share link made without the
 	// address: the address is blanked and the page says "Shared report".
@@ -81,7 +85,9 @@ const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'call_budget')::int,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'too_small')::int,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'pending')::int, w.resume_at, w.max_txs,
-	w.window_from, w.window_to, w.want_from, w.created_at, w.updated_at
+	w.window_from, w.window_to, w.want_from, w.extending,
+	case when w.extending then (select min(t.block_time) from txs t where t.wallet_id = w.id) end,
+	w.created_at, w.updated_at
 	from wallets w `
 
 type scanner interface{ Scan(...any) error }
@@ -90,7 +96,7 @@ func scanWallet(r scanner) (Wallet, error) {
 	var w Wallet
 	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.Saved, &w.CanPrivate,
 		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.SwapsUnchecked, &w.SwapsTooSmall, &w.SwapsWaiting, &w.ResumeAt, &w.MaxTxs,
-		&w.WindowFrom, &w.WindowTo, &w.WantFrom, &w.CreatedAt, &w.UpdatedAt)
+		&w.WindowFrom, &w.WindowTo, &w.WantFrom, &w.Extending, &w.ReadBackTo, &w.CreatedAt, &w.UpdatedAt)
 	return w, err
 }
 
@@ -254,12 +260,17 @@ func (s *Server) getWallet(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Fair use of the shared keys: new wallets read per visitor or user and per
+// OneWalletWords is what a visitor who is not signed in reads on pasting a
+// second address.
+const OneWalletWords = "Sign in with your wallet to check more wallets."
+
+// Fair use of the shared keys: a visitor who is not signed in checks one
+// wallet in all; new wallets read per user and per
 // network address each UTC day, and how far back each report reads. Only a
 // new wallet that is read counts: a refused attempt, a bad address, opening a
 // wallet already read and a read that fails on Tare's side never do.
-// SetWalletLimits changes the daily numbers (TARE_VISITOR_WALLETS_DAY,
-// TARE_USER_WALLETS_DAY, TARE_IP_WALLETS_DAY).
+// SetWalletLimits changes the daily numbers (TARE_USER_WALLETS_DAY,
+// TARE_IP_WALLETS_DAY).
 var (
 	VisitorLimits = []accounts.Limit{{Kind: "report_day", N: 5, Window: 24 * time.Hour}}
 	UserLimits    = []accounts.Limit{{Kind: "report_hour", N: 10, Window: time.Hour}, {Kind: "report_day", N: 40, Window: 24 * time.Hour}}
@@ -363,6 +374,21 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "is_token", "This is a token, not a wallet.")
 		return
 	}
+	// Not signed in, one wallet for the browser: the first address it checks.
+	// Opening that wallet again is always allowed; another address asks for a
+	// sign-in. The place is taken only once the wallet opens (see below).
+	if !who.SignedIn() {
+		var mine string
+		err := s.DB.QueryRow(ctx, `select address from visitor_wallets where visitor_hash = $1`, who.VisitorHash).Scan(&mine)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			s.dbFail(w, err)
+			return
+		}
+		if err == nil && mine != addr {
+			fail(w, http.StatusForbidden, "sign_in_for_more", OneWalletWords)
+			return
+		}
+	}
 	// A report that exists: follow it, unless its owner made it private.
 	var id int64
 	var owner *int64
@@ -449,6 +475,12 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	if err := s.follow(ctx, who, id, pipeline.CleanLabel(body.Label), body.Save); err != nil {
 		s.dbFail(w, err)
 		return
+	}
+	if !who.SignedIn() && who.VisitorHash != "" {
+		if _, err := s.DB.Exec(ctx, `insert into visitor_wallets (visitor_hash, address) values ($1, $2) on conflict do nothing`, who.VisitorHash, addr); err != nil {
+			s.dbFail(w, err)
+			return
+		}
 	}
 	if s.Wake != nil {
 		s.Wake()

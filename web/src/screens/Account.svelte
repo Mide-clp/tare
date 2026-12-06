@@ -26,6 +26,8 @@
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import { toast } from '../lib/toast.svelte';
+  import { PERIODS, periodLabel, periodOf } from '../lib/period';
+  import { setMyPeriod } from '../lib/api';
   import { dateLong, num, pct, plural, short } from '../lib/format';
   import { costsOf, nameOf, standing, statusLook, windowWords, working, type Costs } from './start/reports';
   import Visitor from './account/Visitor.svelte';
@@ -140,6 +142,7 @@
     { id: 'address', name: 'Signed in with', now: short(me?.address), words: 'The wallet you proved is yours by signing a message. Tare never asks for its key.' },
     { id: 'addresses', name: 'Wallets you signed in with', now: plural(me?.addresses.length ?? 0, 'address', 'addresses'), words: 'Each one you sign in with joins this account.' },
     { id: 'theme', name: 'Light or dark', now: theme.current === 'night' ? 'Dark' : 'Light', words: 'How Tare looks in this browser.' },
+    { id: 'period', name: 'Period when a page opens', now: periodLabel(periodOf(me?.period) ?? '1m'), words: 'The dates every wallet page opens on. You can change them on any page.' },
     { id: 'limits', name: 'Limits on your trades', now: 'On Your limits', words: 'Plan a trade weighs every size against them.' },
   ]);
   const setPick = $derived(settings.find((x) => x.id === pickSet) ?? null);
@@ -260,6 +263,10 @@
             <p class="note slip-sub">{setPick.words}</p>
             <dl class="rows picked"><div class="rows-r"><dt>Now</dt><dd class:mono={setPick.id === 'address'}>{setPick.now}</dd></div></dl>
             {#if setPick.id === 'theme'}<div class="acts"><Button variant="neutral" glyph={theme.current === 'night' ? 'sun' : 'moon'} onclick={() => theme.toggle()}>{theme.current === 'night' ? 'Use light' : 'Use dark'}</Button></div>
+            {:else if setPick.id === 'period'}
+              <div class="seg period" role="group" aria-label="Period when a page opens">
+                {#each PERIODS as p (p.id)}<button type="button" aria-pressed={(periodOf(me?.period) ?? '1m') === p.id} onclick={() => void setMyPeriod(p.id).then((m) => session.setMe(m)).catch(() => toast('Tare could not save that. Try again.'))}>{p.label}</button>{/each}
+              </div>
             {:else if setPick.id === 'limits'}<div class="acts"><Button variant="neutral" glyph="arrow-right" onclick={() => router.go('#/limits')}>Your limits</Button></div>{/if}
           {:else}
             <h2 class="slip-t">Kept with your account</h2>

@@ -106,6 +106,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/me/shares", s.myShares)
 	m.HandleFunc("DELETE /api/me/shares/{share_id}", s.turnOffShare)
 	m.HandleFunc("PUT /api/me/practice", s.practiceSet)
+	m.HandleFunc("PUT /api/me/period", s.periodSet)
 	m.HandleFunc("GET /api/admin/usage", s.admin(s.adminUsage))
 	m.HandleFunc("GET /api/admin/service", s.admin(s.adminService))
 	m.HandleFunc("POST /api/admin/stop", s.admin(s.adminStop(true)))

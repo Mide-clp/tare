@@ -20,7 +20,7 @@ export type ExitList = { tokens: ExitToken[]; planned: number; count: Record<Sta
   edit_words: string; max_steps: number };
 export type ExitOne = { token: ExitToken; history: Plan[]; can_edit: boolean; edit_words: string; max_steps: number };
 
-export const getExits = (id: string, signal?: AbortSignal) => api.get<ExitList>(`/api/wallets/${seg(id)}/exits`, { signal });
+export const getExits = (id: string, query: string, signal?: AbortSignal) => api.get<ExitList>(`/api/wallets/${seg(id)}/exits${query ? `?${query}` : ''}`, { signal });
 export const getExit = (id: string, mint: string, signal?: AbortSignal) => api.get<ExitOne>(`/api/wallets/${seg(id)}/exits/${seg(mint)}`, { signal });
 export const putExit = (id: string, mint: string, steps: Step[]) => api.put<ExitOne>(`/api/wallets/${seg(id)}/exits/${seg(mint)}`, { steps });
 

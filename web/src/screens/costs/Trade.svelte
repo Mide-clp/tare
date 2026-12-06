@@ -15,12 +15,15 @@
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import { num, plural, short, sol, usd, THIN } from '../../lib/format';
   import { session } from '../../lib/session.svelte';
-  import { DIRECT_HOVER, FEE_WORDS, PART_HELP, PART_WORDS, SURE, dFor, isGrade, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
+  import { DIRECT_HOVER, FEE_WORDS, PART_HELP, PART_WORDS, EXACT, exactOf, isAbout, dFor, price, sideWord, symbolOf, weigh, type Swap, type SwapDetail } from './data';
 
   let { swap, detail, error = null, onclose: onmoment, canPlan = true }: { swap: Swap; detail: SwapDetail | null; error?: string | null; onclose: () => void; canPlan?: boolean } = $props();
   const x = $derived(detail?.swap ?? swap);
   const priced = $derived(x.status === 'priced' && x.cost_bps != null);
   const w = $derived(weigh(x));
+  const ex = $derived(exactOf(x));
+  /** An hourly or daily market price makes the slippage a guide: it reads "about". */
+  const about = $derived(isAbout(x));
   const unitOf = (u: string) => (u === 'USD' ? 'USD' : u);
   // The split in the term list's order. A price move in the trade's favour is not a bare negative row: it is said in
   // words under the rows (yourWay).
@@ -69,7 +72,7 @@
   <header class="slip-head">
     <h2 class="slip-t">
       <span>{sideWord(x)} {symbolOf(x)}</span>
-      {#if priced && isGrade(x.grade)}<span title={SURE[x.grade].why}><StateChip tone={SURE[x.grade].tone} icon={SURE[x.grade].icon}>{SURE[x.grade].word}</StateChip></span>{/if}
+      {#if priced && ex}<span title={EXACT[ex].why}><StateChip tone={EXACT[ex].tone} icon={EXACT[ex].icon}>{EXACT[ex].word}</StateChip></span>{/if}
       {#if x.status === 'left_out'}<StateChip tone="muted">{x.left_out_reason === 'call_budget' ? 'Still to check' : x.left_out_reason === 'too_small' ? 'Too small to check' : 'Could not be checked'}</StateChip>{/if}
     </h2>
     {#if x.size_sol != null}<p class="slip-sub">{x.size_sol < 0.01 ? 'under 0.01 SOL' : `${num(x.size_sol, 2)} SOL`}</p>{/if}
@@ -93,7 +96,7 @@
   {:else}
     <div class="gtn">
       <div class="gtn-r"><span class="gtn-l">You got<HelpMark label="You got" kind="figure" /></span>{#if w}<Fig value={w.net} d={solD(w.net)} unit={unitOf(w.unit)} />{:else}<span class="muted">Not known</span>{/if}</div>
-      <div class="gtn-r gtn-t"><span class="gtn-l">Cost<HelpMark label="Cost" kind="figure" /></span><Fig value={x.cost_sol} {d} unit="SOL" /></div>
+      <div class="gtn-r gtn-t"><span class="gtn-l">Cost<HelpMark label="Cost" kind="figure" /></span>{#if about}<span class="muted abt">about </span>{/if}<Fig value={x.cost_sol} {d} unit="SOL" /></div>
       <div class="gtn-r gtn-n"><span class="gtn-l">Of the trade<HelpMark label="Of the trade" kind="figure" /></span><span class="fig">{pct(x.cost_bps)}</span></div>
     </div>
     <section class="blk split">
@@ -117,7 +120,7 @@
     </div>
     {#if detail}
       <Disclosure summary="How sure is this?">
-        <p class="note">{detail.grade_line}</p>
+        <p class="note">{ex ? EXACT[ex].why : detail.grade_line}</p>
         <dl class="rows">
           <div class="rows-r"><dt>Your price<HelpMark label="Your price" kind="figure" /></dt><dd>{price(x.swap_price)} {unitOf(x.price_unit)}</dd></div>
           <div class="rows-r"><dt>Market price<HelpMark label="Market price" kind="figure" /></dt><dd>{price(x.fair_price)} {unitOf(x.price_unit)}</dd></div>
