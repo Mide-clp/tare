@@ -27,7 +27,7 @@ export type Limits = {
 
 const withQ = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
 export const getLimits = (id: string, q = '', signal?: AbortSignal) => api.get<Limits>(withQ(`/api/wallets/${seg(id)}/limits?tz=${-new Date().getTimezoneOffset()}`, q), { signal });
-export const putLimits = (id: string, set: LimitSet, q = '') => api.put<Limits>(withQ(`/api/wallets/${seg(id)}/limits`, q), set);
+export const putLimits = (id: string, set: LimitSet, q = '') => api.put<Limits>(withQ(`/api/wallets/${seg(id)}/limits?tz=${-new Date().getTimezoneOffset()}`, q), set);
 
 export const KEYS: Key[] = ['largest_trade', 'pool_share', 'daily_loss', 'price_impact'];
 export const FIELD: Record<Key, keyof LimitSet> = { largest_trade: 'max_trade_sol', pool_share: 'max_pool_pct', daily_loss: 'daily_loss_sol', price_impact: 'max_impact_pct' };
