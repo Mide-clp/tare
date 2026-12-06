@@ -21,7 +21,8 @@
   import VerdictCard from './safety/VerdictCard.svelte';
   import CheckStrip from './safety/CheckStrip.svelte';
   import CheckPanel from './safety/CheckPanel.svelte';
-  import TokenPicker from './safety/TokenPicker.svelte';
+  import FirstCheck from './safety/FirstCheck.svelte';
+  import { addressKind } from '../lib/api';
   import { api, seg } from '../lib/api';
   import { session } from '../lib/session.svelte';
   import { router } from '../lib/router.svelte';
@@ -80,6 +81,17 @@
   const view = $derived<'loading' | 'ready' | 'trouble' | 'pick' | 'nosuch'>(
     rep && !busy ? 'ready' : busy || mint == null ? 'loading' : trouble ? 'trouble' : mint === '' && arg ? 'nosuch' : mint === '' ? 'pick' : 'loading');
   const sym = $derived(rep ? rep.symbol : tokens.find((t) => t.mint === mint)?.label ?? (arg && !looksLikeMint(arg) ? arg : mint ? short(mint) : 'this token'));
+
+  // a wallet's address where a token's should be: said, with a link, and nothing is checked
+  let asWallet = $state<string | null>(null);
+  $effect(() => {
+    const a = arg;
+    asWallet = null;
+    if (!a || !looksLikeMint(a)) return;
+    let live = true;
+    void addressKind(a).then((k) => { if (live && k === 'wallet') asWallet = a; });
+    return () => { live = false; };
+  });
 
   // ---- picking a token, a check and a tab ---------------------------------------------------------------------
   function pickToken(m: string) {
@@ -140,6 +152,19 @@
 
 <svelte:window onkeydown={onkey} />
 
+{#if view === 'pick' || asWallet}
+<!-- first visit, or a wallet's address in the token's place: one field, and what Tare checks -->
+<Page>
+  {#snippet lede()}
+    <PlanTabs here="check" mint={null} />
+    <Lede kicker={['Check a token']}>
+      {#if asWallet}This is a wallet, not a token. <a class="lnk" href="#/review?paste={encodeURIComponent(asWallet)}">Check this wallet</a>
+      {:else}Check a token before you buy it.{/if}
+    </Lede>
+  {/snippet}
+  <FirstCheck {tokens} onpick={pickToken} />
+</Page>
+{:else}
 <Page>
   {#snippet lede()}
     <PlanTabs here="check" mint={mint || null} />
@@ -160,8 +185,6 @@
         {:else if view !== 'loading' && mint}<Button variant="primary" glyph="search" onclick={another}>Check another token</Button>{/if}
       {/snippet}
     </VerdictCard>
-    <!-- on a phone the side panel is a sheet: with no token yet, the field sits on the page itself -->
-    {#if !mint}<div class="card card-pad first-pick"><TokenPicker {tokens} mint={null} idp="sfp" onpick={pickToken} /></div>{/if}
   {/snippet}
 
   <Stage label="The checks" {tabs} bind:tab {tools}
@@ -203,10 +226,9 @@
     </DetailPanel>
   {/snippet}
 </Page>
+{/if}
 
 <style>
-  .first-pick { display: none; margin-top: var(--space-gap, 16px); }
-  @media (max-width: 1023px) { .first-pick { display: block; } }
   .wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 24px; text-align: center; font-size: var(--text-small); color: var(--fg-muted); }
   .lg { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; white-space: nowrap; }
   .sq { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }

@@ -66,6 +66,9 @@ type Candle struct {
 	Open, High, Low float64
 	Close           float64
 	InUSD           bool
+	// Frame is the candle's length: "" or "minute", "hour" or "day". An older
+	// trade has no minute candle left, so its hour or day stands in.
+	Frame string
 }
 
 // Grade is how sure the market price is.
@@ -112,7 +115,10 @@ type Comparable struct {
 
 // Result is a priced swap.
 type Result struct {
-	Method      string // "trades", "candles" or ""
+	Method string // "trades", "candles" or ""
+	// Exact is how exact the market price is in time: "minute" (another trade
+	// or the minute's candle), "hour" or "day" (that candle's price range).
+	Exact       string
 	Grade       Grade
 	GradeReason string
 	InUSD       bool // compared in USD because the pool's other side is not the swap's quote
@@ -264,7 +270,17 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	case candle != nil && candle.Open > 0:
 		r.Grade = GradeC
 		r.Method = "candles"
-		r.GradeReason = "Rough: no other trade close enough, so the market price is the price at the start of that minute."
+		switch candle.Frame {
+		case "hour":
+			r.Exact = "hour"
+			r.GradeReason = "Rough: the market price is known to the hour only, so the trade is compared with the prices paid in that hour."
+		case "day":
+			r.Exact = "day"
+			r.GradeReason = "Rough: the market price is known to the day only, so the trade is compared with the prices paid on that day."
+		default:
+			r.Exact = "minute"
+			r.GradeReason = "Rough: no other trade close enough, so the market price is the price at the start of that minute."
+		}
 	default:
 		r.Grade, r.LeftOut = GradeNone, LeftNoBenchmark
 		r.GradeReason = "Could not be checked: no other trade in this pool within 30 minutes of yours."
@@ -287,9 +303,20 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 		swapPx = cs
 		r.ShortfallBps = CostBps(sw.Side, fair, swapPx)
 		r.ShortfallLo, r.ShortfallHi = r.ShortfallBps, r.ShortfallBps
+		// An hour or a day holds many prices: a trade inside that range
+		// cannot be said to have paid more or less than the market, so its
+		// price cost is 0 and the range says how far off that may be. Only
+		// what lies outside the range is counted.
+		if (r.Exact == "hour" || r.Exact == "day") && candle.Low > 0 && candle.High >= candle.Low {
+			fair = math.Min(math.Max(swapPx, candle.Low), candle.High)
+			r.ShortfallBps = CostBps(sw.Side, fair, swapPx)
+			a, b := CostBps(sw.Side, candle.Low, swapPx), CostBps(sw.Side, candle.High, swapPx)
+			r.ShortfallLo, r.ShortfallHi = math.Min(a, b), math.Max(a, b)
+		}
 		r.Comparables = nil
 	} else {
 		r.Method = "trades"
+		r.Exact = "minute"
 		r.Arrival = arrival
 		r.GapS = gap
 		fair = px(*arrival)

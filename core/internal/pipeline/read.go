@@ -163,8 +163,8 @@ func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, curs
 		return err
 	}
 	var oldestSig *string
-	var reviewFrom *time.Time
-	if err := e.DB.QueryRow(ctx, `select oldest_sig, review_from from wallets where id = $1`, id).Scan(&oldestSig, &reviewFrom); err != nil {
+	var reviewFrom, want *time.Time
+	if err := e.DB.QueryRow(ctx, `select oldest_sig, review_from, want_from from wallets where id = $1`, id).Scan(&oldestSig, &reviewFrom, &want); err != nil {
 		e.endRun(ctx, runID, 0, err)
 		return err
 	}
@@ -174,6 +174,10 @@ func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, curs
 	target := now.Add(-e.Cfg.ReviewWindow)
 	if target.After(*from) {
 		target = *from
+	}
+	// A longer period was chosen: the history is read back to its start.
+	if want != nil && want.Before(target) {
+		target = *want
 	}
 	list := func(before, until string, stopAt time.Time, limit int) ([]chain.Sig, bool, error) {
 		var out []chain.Sig
@@ -226,10 +230,13 @@ func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, curs
 			}
 		}
 	}
-	// A report read before the review reached back: read the older part
-	// once, from its oldest transaction back, within what is left of the cap.
+	// A report whose stored history stops short of the target (read before
+	// the review reached back, or a longer period chosen since): read only
+	// the missing older part, from its oldest transaction back, within what
+	// is left of the cap.
 	var older []chain.Sig
-	if cursor != nil && reviewFrom == nil && oldestSig != nil {
+	extend := cursor != nil && oldestSig != nil && (reviewFrom == nil || target.Before(reviewFrom.Add(-time.Hour)))
+	if extend {
 		var have int
 		_ = e.DB.QueryRow(ctx, `select count(*) from txs where wallet_id = $1`, id).Scan(&have)
 		limit := 0
@@ -248,12 +255,24 @@ func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, curs
 					reached = at
 				}
 			}
+		} else if reviewFrom != nil {
+			// the cap is spent: the history stays where it stops
+			reached = *reviewFrom
 		} else {
 			reached = *from
 		}
 	}
-	if cursor == nil || reviewFrom == nil {
-		if _, err := e.DB.Exec(ctx, `update wallets set review_from = least($2::timestamptz, window_from) where id = $1`, id, reached); err != nil {
+	if cursor == nil || reviewFrom == nil || extend {
+		if _, err := e.DB.Exec(ctx, `update wallets set review_from = least($2::timestamptz, window_from, coalesce(review_from, $2::timestamptz)) where id = $1`, id, reached); err != nil {
+			e.endRun(ctx, runID, 0, err)
+			return err
+		}
+	}
+	// The report's own dates move back to the period chosen, as far as the
+	// stored history goes; the trades in the part gained are priced like the
+	// rest (until now they were only paired for the review).
+	if want != nil && want.Before(*from) {
+		if err := e.widen(ctx, id, *want); err != nil {
 			e.endRun(ctx, runID, 0, err)
 			return err
 		}
@@ -287,6 +306,34 @@ func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, curs
 		where id = $1`, id, newest, oldest, now, newOldest)
 	e.endRun(ctx, runID, len(sigs), err)
 	return err
+}
+
+// widen moves a report's start back to want, or to where its stored history
+// begins when that is later, and queues the trades gained for pricing.
+func (e *Engine) widen(ctx context.Context, id int64, want time.Time) error {
+	tx, err := e.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var from time.Time
+	if err := tx.QueryRow(ctx, `update wallets set window_from = least(window_from, greatest($2::timestamptz, coalesce(review_from, window_from)))
+		where id = $1 returning window_from`, id, want).Scan(&from); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `delete from position_log p using swaps s where s.wallet_id = $1 and s.left_out_reason = $2 and s.block_time >= $3
+		and p.wallet_id = $1 and p.signature = s.signature and p.mint = s.mint`, id, Early, from); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `delete from benchmarks b using swaps s where s.wallet_id = $1 and s.left_out_reason = $2 and s.block_time >= $3
+		and b.swap_id = s.id`, id, Early, from); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `update swaps set status = 'pending', left_out_reason = null where wallet_id = $1 and left_out_reason = $2 and block_time >= $3`,
+		id, Early, from); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (e *Engine) endRun(ctx context.Context, runID int64, n int, err error) {

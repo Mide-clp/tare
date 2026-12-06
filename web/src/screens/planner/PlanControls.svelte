@@ -6,10 +6,12 @@
 <script lang="ts">
   import { looksLikeMint, sizeWords, MAX_SIZE, type Side, type TokenOption } from './model';
 
-  let { tokens, mint, name = '', size, side, idp = 'pl', ontoken, onsize, onside }: {
+  let { tokens, mint, name = '', size, side, idp = 'pl', ontoken, onsize, onside, onbad }: {
     /** name: the picked token's symbol when it is not one of the wallet's tokens */
     tokens: TokenOption[]; mint: string | null; name?: string; size: number; side: Side; idp?: string;
     ontoken: (mint: string) => void; onsize: (v: number) => void; onside: (s: Side) => void;
+    /** told while the size field holds no usable size, so the page can say so */
+    onbad?: (bad: boolean) => void;
   } = $props();
 
   let typed = $state('');
@@ -18,13 +20,14 @@
   $effect(() => { sizeText = sizeWords(size).replace(/,/g, ''); });
   let sizeMsg = $state<string | null>(null);
 
-  const SIZE_HELP = 'Type a size as a number, above 0 and up to 100,000 SOL.';
+  const SIZE_HELP = 'Enter a size in SOL, such as 0.5.';
   const sizeOf = (t: string) => { const v = Number(t.replace(/,/g, '').trim()); return t.trim() && v > 0 && v <= MAX_SIZE ? v : null; };
   /** While typing: say at once when the text is not a usable size, so the field and the plan never disagree in silence. */
-  function liveSize() { sizeMsg = sizeText.trim() && sizeOf(sizeText) == null ? `${SIZE_HELP} The plan below still shows ${sizeWords(size)} SOL.` : null; }
+  function liveSize() { sizeMsg = sizeOf(sizeText) == null ? SIZE_HELP : null; onbad?.(sizeMsg != null); }
   function commitSize() {
     const v = sizeOf(sizeText);
-    if (v == null) { sizeMsg = `${SIZE_HELP} The plan below still shows ${sizeWords(size)} SOL.`; return; }
+    if (v == null) { sizeMsg = SIZE_HELP; onbad?.(true); return; }
+    onbad?.(false);
     sizeMsg = null;
     if (Math.abs(v - size) > 1e-12) onsize(v);
   }

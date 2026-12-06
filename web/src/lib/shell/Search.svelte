@@ -12,6 +12,7 @@
   import { session } from '../session.svelte';
   import { theme } from '../theme.svelte';
   import { short } from '../format';
+  import { addressKind } from '../api';
   import { YOU } from './you';
   import { signOutNow } from './signout';
 
@@ -47,12 +48,13 @@
     const a = q.trim();
     if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)) return [];
     if (session.wallets.some((w) => w.address === a)) return [];
-    const name = short(a);
-    return [
+    const name = short(a), kind = await addressKind(a);
+    const token: CommandItem[] = [
       { value: `addr:token:${a}`, trail: ['Check this token', name], keywords: [a], run: () => router.go(`#/safety/${encodeURIComponent(a)}`) },
       { value: `addr:plan:${a}`, trail: ['Plan a trade of this token', name], keywords: [a], run: () => router.go(`#/planner?token=${encodeURIComponent(a)}`) },
-      { value: `addr:wallet:${a}`, trail: ['Check this wallet', name], keywords: [a], run: () => router.go(`#/review?paste=${encodeURIComponent(a)}`) },
     ];
+    const wallet: CommandItem[] = [{ value: `addr:wallet:${a}`, trail: ['Check this wallet', name], keywords: [a], run: () => router.go(`#/review?paste=${encodeURIComponent(a)}`) }];
+    return kind === 'token' ? token : kind === 'wallet' ? wallet : [...token, ...wallet];
   }
 </script>
 

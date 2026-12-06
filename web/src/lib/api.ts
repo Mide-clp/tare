@@ -190,6 +190,17 @@ export const signOut = () => api.del<{ signed_in: false }>('/api/auth');
 /** Turns practice mode on or off; off needs confirm (the person said yes in a dialog). */
 export const setPractice = (on: boolean, confirm = false) => api.put<Me>('/api/me/practice', { on, confirm });
 
+/** What a Solana address is: a token, a wallet, or '' when Tare cannot tell (GET /api/address/{address}/kind). Asked once per address. */
+const kinds = new Map<string, Promise<'token' | 'wallet' | ''>>();
+export function addressKind(address: string): Promise<'token' | 'wallet' | ''> {
+  let k = kinds.get(address);
+  if (!k) {
+    k = api.get<{ kind: 'token' | 'wallet' | '' }>(`/api/address/${encodeURIComponent(address)}/kind`).then((r) => r.kind, () => '' as const);
+    kinds.set(address, k);
+  }
+  return k;
+}
+
 // ---- operator --------------------------------------------------------------------------------------------------
 // Admin routes answer only to a person signed in with an admin wallet; anyone else gets 404.
 

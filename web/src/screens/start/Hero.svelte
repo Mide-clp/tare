@@ -31,7 +31,7 @@
   /** The check message shows once the user has typed something; a bad paste shows at once. */
   let shown = $state(false);
   const locked = $derived(!!reading && mode === 'open');
-  const bad = $derived(mode === 'open' && !locked && ((shown && check.ok === false) || (!!error && !limit)));
+  const bad = $derived(mode === 'open' && !locked && ((shown && check.ok === false) || (!!error && !limit && !errorLink)));
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -72,11 +72,12 @@
       <Button variant="primary" size="lg" type="submit">{action.label}</Button>
     {/if}
   </form>
-  <p class="field-msg" id="start-msg" role="status" class:is-danger={bad} class:is-limit={!bad && limit && !!error && mode === 'open' && !locked} class:is-ok={mode === 'open' && !error && shown && check.ok === true}>
+  <p class="field-msg" id="start-msg" role="status" class:is-danger={bad} class:is-limit={!bad && (limit || !!errorLink) && !!error && mode === 'open' && !locked} class:is-ok={mode === 'open' && !error && shown && check.ok === true}>
     {#if locked}<!-- the card below says what is being read -->
     {:else if mode !== 'open'}{words}
     {:else if error && limit && !(shown && check.ok === false)}<Icon name="clock" size={12} />{error}
-    {:else if error}<Icon name="triangle-alert" size={12} />{error}{#if errorLink}{' '}<a class="lnk" href={errorLink.href}>{errorLink.label}</a>{/if}
+    {:else if error && errorLink}<Icon name="info" size={12} />{error}{' '}<a class="lnk" href={errorLink.href}>{errorLink.label}</a>
+    {:else if error}<Icon name="triangle-alert" size={12} />{error}
     {:else if shown && check.ok === false}<Icon name="triangle-alert" size={12} />{check.words}
     {:else if shown && check.ok}<Icon name="check" size={12} />{check.words}
     {:else}{reassure}{/if}

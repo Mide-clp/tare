@@ -48,8 +48,11 @@ type Wallet struct {
 	MaxTxs       int        `json:"max_txs"`
 	WindowFrom   *time.Time `json:"window_from"`
 	WindowTo     *time.Time `json:"window_to"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
+	// WantFrom is the start of the longest period asked for; the report's own
+	// start (WindowFrom) is later when the wallet's stored history is shorter.
+	WantFrom  *time.Time `json:"want_from"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
 
 	// Hidden is set on a report opened by a share link made without the
 	// address: the address is blanked and the page says "Shared report".
@@ -78,7 +81,7 @@ const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'call_budget')::int,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'too_small')::int,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'pending')::int, w.resume_at, w.max_txs,
-	w.window_from, w.window_to, w.created_at, w.updated_at
+	w.window_from, w.window_to, w.want_from, w.created_at, w.updated_at
 	from wallets w `
 
 type scanner interface{ Scan(...any) error }
@@ -87,7 +90,7 @@ func scanWallet(r scanner) (Wallet, error) {
 	var w Wallet
 	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.Saved, &w.CanPrivate,
 		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.SwapsUnchecked, &w.SwapsTooSmall, &w.SwapsWaiting, &w.ResumeAt, &w.MaxTxs,
-		&w.WindowFrom, &w.WindowTo, &w.CreatedAt, &w.UpdatedAt)
+		&w.WindowFrom, &w.WindowTo, &w.WantFrom, &w.CreatedAt, &w.UpdatedAt)
 	return w, err
 }
 
@@ -263,8 +266,8 @@ var (
 	// Per network address, above the per-visitor number: on one shared address
 	// (a home network, or everyone on localhost) several browsers fit.
 	IPLimits      = []accounts.Limit{{Kind: "report_day", N: 50, Window: 24 * time.Hour}}
-	VisitorMaxTxs = 1000
-	UserMaxTxs    = 3000
+	VisitorMaxTxs = 5000
+	UserMaxTxs    = 20000
 	// CoinGecko calls one read of a report may spend. The same for visitors
 	// and users: a report is never stopped part way
 	// for a visitor. The pool read cache keeps a 1,000-transaction wallet to
@@ -294,24 +297,44 @@ func SetWalletLimits(visitor, user, ip int) {
 // held by one of Solana's token programs and is not a holder's token
 // account). When Solana does not answer, it says no and the read goes on.
 func (s *Server) isTokenAddress(ctx context.Context, addr string) bool {
+	return s.addressKind(ctx, addr) == "token"
+}
+
+// addressKind says what a Solana address is: "token" (a token's own
+// record), "wallet" (an account that holds SOL, or one Solana has no record
+// of yet), or "" when it is something else or Solana did not answer.
+func (s *Server) addressKind(ctx context.Context, addr string) string {
 	if s.Engine == nil || s.Engine.Chain == nil {
-		return false
+		return ""
 	}
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	acc, err := s.Engine.Chain.Accounts(ctx, []string{addr})
-	if err != nil || len(acc) != 1 || acc[0] == nil {
-		return false
+	if err != nil || len(acc) != 1 {
+		return ""
 	}
 	a := acc[0]
-	if a.Owner != ledger.TokenProgram && a.Owner != ledger.Token2022Program {
-		return false
-	}
+	switch {
+	case a == nil, a.Owner == ledger.SystemProgram:
+		return "wallet"
+	case a.Owner != ledger.TokenProgram && a.Owner != ledger.Token2022Program:
+		return ""
 	// a holder's token account is 165 bytes, or longer with its kind byte set to 2
-	if len(a.Data) == 165 || (len(a.Data) > 165 && a.Data[165] == 2) {
-		return false
+	case len(a.Data) == 165, len(a.Data) > 165 && a.Data[165] == 2:
+		return ""
 	}
-	return true
+	return "token"
+}
+
+// addressKindOf answers GET /api/address/{address}/kind, so a page can say
+// "this is a token, not a wallet" before anything is read.
+func (s *Server) addressKindOf(w http.ResponseWriter, r *http.Request) {
+	addr, err := pipeline.CleanAddress(r.PathValue("address"))
+	if err != nil {
+		fail(w, http.StatusBadRequest, "bad_address", pipeline.ErrBadAddress.Error())
+		return
+	}
+	ok(w, map[string]any{"kind": s.addressKind(r.Context(), addr)})
 }
 
 func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
@@ -331,6 +354,13 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	addr, err := pipeline.CleanAddress(body.Address)
 	if err != nil {
 		fail(w, http.StatusBadRequest, "bad_address", pipeline.ErrBadAddress.Error())
+		return
+	}
+	// A token's own address is not a wallet: say so before anything is read
+	// or opened, and drop a report made for it before this was checked.
+	if s.isTokenAddress(ctx, addr) {
+		_, _ = s.DB.Exec(ctx, `delete from wallets where address = $1 and swaps_found = 0`, addr)
+		fail(w, http.StatusBadRequest, "is_token", "This is a token, not a wallet.")
 		return
 	}
 	// A report that exists: follow it, unless its owner made it private.
@@ -355,11 +385,6 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !exists {
-		// A token's own address is not a wallet: say so before anything is read.
-		if s.isTokenAddress(ctx, addr) {
-			fail(w, http.StatusBadRequest, "is_token", "This is a token's address, not a wallet.")
-			return
-		}
 		// A source's daily ceiling is used up: say when to come back rather than start a read that cannot finish.
 		if s.readsFull() && s.ceilingWait(w, sources.ErrCeiling) {
 			return
@@ -464,6 +489,45 @@ func (s *Server) follow(ctx context.Context, who accounts.Who, id int64, label s
 
 // removeWallet stops following a report; one nobody follows any more is
 // deleted with all its rows at once (not a public one).
+// PeriodDays are the periods a report can cover.
+var PeriodDays = map[string]int{"7d": 7, "1m": 30, "3m": 90, "6m": 180, "1y": 365}
+
+// reachWallet asks for a report that covers a longer period:
+// POST /api/wallets/{id}/reach {"period": "3m"}. Only the part of the
+// wallet's history not stored yet is read. The answer is the report, and
+// whether anything new was asked for.
+func (s *Server) reachWallet(w http.ResponseWriter, r *http.Request) {
+	wl, good := s.ownedFor(w, r)
+	if !good {
+		return
+	}
+	var body struct {
+		Period string `json:"period"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
+		fail(w, http.StatusBadRequest, "bad_body", "Send the period as JSON.")
+		return
+	}
+	days, known := PeriodDays[body.Period]
+	if !known {
+		fail(w, http.StatusBadRequest, "bad_period", "Choose 7 days, 1 month, 3 months, 6 months or 1 year.")
+		return
+	}
+	max := VisitorMaxTxs
+	if whoOf(r).SignedIn() {
+		max = UserMaxTxs
+	}
+	asked, err := s.Engine.Reach(r.Context(), wl.ID, s.Engine.Cfg.Now().Add(-time.Duration(days)*24*time.Hour), max)
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	if asked && s.Wake != nil {
+		s.Wake()
+	}
+	ok(w, map[string]any{"asked": asked})
+}
+
 func (s *Server) removeWallet(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.ownedFor(w, r)
 	if !good {

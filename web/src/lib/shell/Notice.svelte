@@ -21,11 +21,11 @@
   <Banner kind="unavailable" inset heading="Tare is not answering right now." text="The pages fill in as soon as it does."
     action={{ label: 'Try again', onclick: () => void session.refresh() }} />
 {:else if session.shareError}
-  <Banner kind="info" inset heading="This share link does not open a report." text="{session.shareError} Its owner may have turned the link off."
+  <Banner kind="info" inset heading="This link no longer opens a report." text="Its owner turned it off, or it ended. You can check a wallet of your own."
     action={{ label: 'Check a wallet', onclick: () => router.go('#/review') }} />
 {:else if session.unknownWallet}
-  <Banner kind="info" inset heading="Tare does not know this wallet." text={session.wallet ? 'The address names a wallet that is not on your list, so this page shows the wallet you last opened.' : 'The address names a wallet that is not on your list.'}
-    action={{ label: 'Check a wallet', onclick: () => { session.unknownWallet = null; router.go('#/review'); } }} />
+  <Banner kind="info" inset heading="Tare has no report for this wallet." text={session.wallet ? 'This page shows the wallet you last opened.' : 'Check it to see its trades.'}
+    action={{ label: 'Check this wallet', onclick: () => { session.unknownWallet = null; router.go('#/review'); } }} />
 {:else if session.status?.stopped}
   <Banner kind="paused" inset heading="Not reading new wallets right now." text="Try again in a little while. Every report already made stays open." />
 {:else if capped}

@@ -4,8 +4,8 @@
   opened a share link sees that the report is read only. Signing in moves the reports this browser made into the account (the API does it).
 -->
 <script lang="ts">
-  import { Button, ConfirmDialog } from '@platform/ui/components';
-  import { api, seg, type Wallet } from '../../lib/api';
+  import { Button } from '@platform/ui/components';
+  import { api, ApiError, seg, type Wallet } from '../../lib/api';
   import { toast } from '../../lib/toast.svelte';
   import Page from '../../lib/components/Page.svelte';
   import Lede from '../../lib/components/Lede.svelte';
@@ -31,9 +31,14 @@
     : reports ? `You have checked ${plural(reports, 'wallet')} as a visitor. ${reports === 1 ? 'It is' : 'They are'} kept with this browser only.`
     : 'You are using Tare as a visitor. Nothing of yours is saved yet.');
   function open(id: string) { session.useWallet(id); router.go('#/review'); }
-  // Remove: this browser forgets the wallet (DELETE /api/wallets/{id}); asked first
-  let removing = $state(false);
-  let target = $state<Wallet | null>(null);
+  // Forget: this browser no longer lists the wallet (DELETE /api/wallets/{id}). No dialog: a paste brings it back.
+  let forgetting = $state<string | null>(null);
+  async function forget(w: Wallet) {
+    forgetting = w.id;
+    try { await api.del(`/api/wallets/${seg(w.id)}`); toast('Forgotten. This browser no longer lists that wallet.'); await session.refresh(); }
+    catch (e) { toast(e instanceof ApiError ? e.message : 'That did not work. Try again.'); }
+    finally { forgetting = null; }
+  }
 </script>
 
 {#snippet keptHere()}
@@ -72,7 +77,7 @@
             {#each checked as w (w.id)}
               <li><span class:mono={!w.label} class="nm">{nameOf(w)}</span><span class="muted">{plural(w.swaps_found, 'trade')}</span>
                 {#if w.status === 'ready'}<a class="lnk" href="#/review" onclick={(e) => { e.preventDefault(); open(w.id); }}>Open</a>{:else}<span class="muted">{statusLook(w).word}</span>{/if}
-                <button type="button" class="lnk rm" aria-label={`Remove ${nameOf(w)}`} onclick={() => { target = w; removing = true; }}>Remove</button></li>
+                <button type="button" class="lnk rm" aria-label={`Forget ${nameOf(w)}`} disabled={forgetting === w.id} onclick={() => void forget(w)}>Forget</button></li>
             {/each}
           </ul>
         {:else}
@@ -114,13 +119,8 @@
   </div>
 </Page>
 
-<ConfirmDialog bind:open={removing} key="remove-wallet" kind="This browser only" title={target ? `Remove ${nameOf(target)}?` : 'Remove this wallet?'}
-  body={`Tare forgets this wallet${target?.swaps_found ? ` and its ${num(target.swaps_found)} trades` : ''}, unless someone else keeps it too. The wallet itself is not touched.`}
-  backOut="Keep it" confirm="Remove" pendingLabel="Removing"
-  onconfirm={async () => { const w = target; if (!w) return; await api.del(`/api/wallets/${seg(w.id)}`); toast(`${nameOf(w)} is removed.`); await session.refresh(); }} />
-
 <style>
-  .rm { background: none; border: 0; padding: 0; font: inherit; color: var(--fg-muted); cursor: pointer; }
+  .rm { background: none; border: 0; padding: 0; min-height: 44px; font: inherit; color: var(--fg-muted); cursor: pointer; }
   .solo { max-width: 860px; display: flex; flex-direction: column; gap: var(--space-section); }
   .acct-card { padding: var(--space-card); display: flex; flex-direction: column; gap: 16px; }
   .acct-card h2 { margin: 0; font: 600 var(--text-h1)/var(--text-h1-lh) var(--font-sans); letter-spacing: -0.01em; }

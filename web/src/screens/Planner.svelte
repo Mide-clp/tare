@@ -49,6 +49,7 @@
   type PnlToken = { mint: string; symbol: string | null; bought_sol: number; sold_sol: number };
   let tokens = $state<TokenOption[]>([]);
   let tokensDone = $state(false);
+  let badSize = $state(false);
   $effect(() => {
     const id = session.wallet?.id;
     if (!id) { if (session.loaded) tokensDone = true; return; }
@@ -317,7 +318,7 @@
 <svelte:window onkeydown={onkey} />
 
 {#snippet controls(idp: string)}
-  <PlanControls {tokens} {mint} name={mint ? names[mint] ?? '' : ''} {size} {side} {idp} ontoken={pick} onsize={commit} onside={setSide} />
+  <PlanControls {tokens} {mint} name={mint ? names[mint] ?? '' : ''} {size} {side} {idp} ontoken={pick} onsize={commit} onside={setSide} onbad={(b) => (badSize = b)} />
 {/snippet}
 
 {#snippet problem()}
@@ -342,6 +343,7 @@
     <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', "Based on this pool's trades in the last 24 hours"]}
       meta={reading ? 'An estimate only. Nothing is sent.' : undefined}>
       {#if !mint && tokensDone}Pick a token to see what a trade of it would cost.
+      {:else if badSize}Enter a size to see what this trade would cost.
       {:else if err && err.code === 'no_pool'}{err.words}
       {:else if err && err.code === 'rate_limited'}{@const at = err.retryAt ? atWords(afterSeconds(Math.max(0, (err.retryAt - Date.now()) / 1000))) : 'later'}{err.why === 'busy' ? `Tare has used up its price lookups for today. Plans work again ${at}.` : `You have asked for a lot of plans. You can ask again ${at}.`}
       {:else if err}There is no estimate for <span class:mono={monoOf(mint)}>{sym}</span> yet.
