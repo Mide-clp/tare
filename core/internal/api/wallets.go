@@ -36,13 +36,18 @@ type Wallet struct {
 	SwapsPriced   int     `json:"swaps_priced"`
 	// SwapsUnchecked were not priced because the report used its CoinGecko
 	// calls (a visitor's allowance); SwapsTooSmall were under 0.01 SOL.
-	SwapsUnchecked int        `json:"swaps_unchecked"`
-	SwapsTooSmall  int        `json:"swaps_too_small"`
-	MaxTxs         int        `json:"max_txs"`
-	WindowFrom     *time.Time `json:"window_from"`
-	WindowTo       *time.Time `json:"window_to"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
+	SwapsUnchecked int `json:"swaps_unchecked"`
+	SwapsTooSmall  int `json:"swaps_too_small"`
+	// SwapsWaiting are trades read but not checked yet. ResumeAt is set on a
+	// report that stopped at a day's limit: the waiting trades are checked
+	// from then on, by itself.
+	SwapsWaiting int        `json:"swaps_waiting"`
+	ResumeAt     *time.Time `json:"resume_at"`
+	MaxTxs       int        `json:"max_txs"`
+	WindowFrom   *time.Time `json:"window_from"`
+	WindowTo     *time.Time `json:"window_to"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 
 	// Hidden is set on a report opened by a share link made without the
 	// address: the address is blanked and the page says "Shared report".
@@ -65,7 +70,8 @@ const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	w.txs_read, w.txs_total, w.swaps_found,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'priced')::int,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'call_budget')::int,
-	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'too_small')::int, w.max_txs,
+	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'too_small')::int,
+	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'pending')::int, w.resume_at, w.max_txs,
 	w.window_from, w.window_to, w.created_at, w.updated_at
 	from wallets w `
 
@@ -74,7 +80,7 @@ type scanner interface{ Scan(...any) error }
 func scanWallet(r scanner) (Wallet, error) {
 	var w Wallet
 	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.CanPrivate,
-		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.SwapsUnchecked, &w.SwapsTooSmall, &w.MaxTxs,
+		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.SwapsUnchecked, &w.SwapsTooSmall, &w.SwapsWaiting, &w.ResumeAt, &w.MaxTxs,
 		&w.WindowFrom, &w.WindowTo, &w.CreatedAt, &w.UpdatedAt)
 	return w, err
 }
@@ -315,7 +321,7 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	}
 	if !exists {
 		// A source's daily ceiling is used up: say when to come back rather than start a read that cannot finish.
-		if s.Ceiling != nil && s.Ceiling() && s.ceilingWait(w, sources.ErrCeiling) {
+		if s.readsFull() && s.ceilingWait(w, sources.ErrCeiling) {
 			return
 		}
 		limits, max, calls := VisitorLimits, VisitorMaxTxs, VisitorMaxCGCalls
@@ -356,10 +362,10 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		// A report whose last read failed is read again at once: an earlier
 		// failure never blocks the next attempt.
 		var stale bool
-		_ = s.DB.QueryRow(ctx, `select status = 'error' or (status = 'ready' and updated_at < now() - interval '1 hour') from wallets where id = $1`, id).Scan(&stale)
+		_ = s.DB.QueryRow(ctx, `select status = 'error' or (status = 'ready' and resume_at is null and updated_at < now() - interval '1 hour') from wallets where id = $1`, id).Scan(&stale)
 		// With today's call ceiling used up a new read could not get prices and would turn a good report into an
 		// error, so the report opens as it is.
-		if stale && s.Ceiling != nil && s.Ceiling() {
+		if stale && s.readsFull() {
 			stale = false
 		}
 		if stale && s.Accounts != nil {

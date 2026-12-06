@@ -15,6 +15,7 @@ import (
 	"github.com/mide-clp/tare/internal/benchmark"
 	"github.com/mide-clp/tare/internal/cg"
 	"github.com/mide-clp/tare/internal/solana/decode"
+	"github.com/mide-clp/tare/internal/sources"
 	"github.com/mide-clp/tare/internal/swaps"
 )
 
@@ -115,6 +116,9 @@ func (e *Engine) priceWallet(ctx context.Context, id int64, batch int) (bool, er
 				e.Logf("no Analyst access: pricing from candles")
 			case ctx.Err() != nil:
 				return false, ctx.Err()
+			case sources.Stopped(err):
+				// a day's limit, not a fault: the trade stays waiting and the report goes on tomorrow
+				return false, err
 			default:
 				failed++
 				e.Logf("wallet %d: price %s: %v", id, short(p.Sig), err)

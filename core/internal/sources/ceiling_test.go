@@ -84,3 +84,57 @@ func TestResetTodayStartsTheCountAgain(t *testing.T) {
 		t.Fatalf("recorded calls %d, want 3 kept", kept)
 	}
 }
+
+// Wallet reads stop at their share of the day, and what is left is kept for
+// what a person asks for directly (a plan, a token check).
+func TestCeilingKeepsAReserveForPlansAndTokenChecks(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	c := &Ceiling{Source: CoinGecko, Daily: 20, Now: func() time.Time { return now }}
+	read := callctx.WithWallet(context.Background(), 7)
+	for i := 0; i < 17; i++ {
+		if err := c.Allow(read); err != nil {
+			t.Fatalf("wallet read call %d refused: %v", i+1, err)
+		}
+	}
+	if err := c.Allow(read); !errors.Is(err, ErrCeiling) {
+		t.Fatalf("wallet read call 18: got %v, want ErrCeiling at the read share", err)
+	}
+	if !c.ReadsReached() || c.Reached() {
+		t.Fatalf("ReadsReached %v, Reached %v; want reads full and the day not", c.ReadsReached(), c.Reached())
+	}
+	for i := 0; i < 3; i++ {
+		if err := c.Allow(context.Background()); err != nil {
+			t.Fatalf("plan call %d refused after reads stopped: %v", i+1, err)
+		}
+	}
+	if err := c.Allow(context.Background()); !errors.Is(err, ErrCeiling) {
+		t.Fatalf("call past the day: got %v, want ErrCeiling", err)
+	}
+}
+
+// One wallet cannot take the day: it stops at its own cap, another wallet
+// still reads, and the first goes on the next day.
+func TestCeilingCapsOneWalletADay(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	c := &Ceiling{Source: CoinGecko, Daily: 100, PerWallet: 5, Now: func() time.Time { return now }}
+	busy, other := callctx.WithWallet(context.Background(), 1), callctx.WithWallet(context.Background(), 2)
+	for i := 0; i < 5; i++ {
+		if err := c.Allow(busy); err != nil {
+			t.Fatalf("call %d refused: %v", i+1, err)
+		}
+	}
+	err := c.Allow(busy)
+	if !errors.Is(err, ErrWalletDay) || !Stopped(err) {
+		t.Fatalf("call 6 for the busy wallet: got %v, want ErrWalletDay", err)
+	}
+	if err := c.Allow(other); err != nil {
+		t.Fatalf("another wallet refused: %v", err)
+	}
+	if c.ReadsReached() {
+		t.Fatal("one capped wallet filled the day for everyone")
+	}
+	now = now.Add(24 * time.Hour)
+	if err := c.Allow(busy); err != nil {
+		t.Fatalf("the busy wallet the next day: %v", err)
+	}
+}

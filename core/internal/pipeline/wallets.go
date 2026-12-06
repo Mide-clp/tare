@@ -71,7 +71,7 @@ func (e *Engine) Refresh(ctx context.Context, id int64) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	tag, err := tx.Exec(ctx, `update wallets set status = 'queued', status_note = null, cg_calls_this_read = 0, cross_check = null, pnl_check = null, updated_at = now() where id = $1 and status in ('ready','error')`, id)
+	tag, err := tx.Exec(ctx, `update wallets set status = 'queued', status_note = null, resume_at = null, cg_calls_this_read = 0, cross_check = null, pnl_check = null, updated_at = now() where id = $1 and status in ('ready','error')`, id)
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
 	}

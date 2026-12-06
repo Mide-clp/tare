@@ -65,6 +65,17 @@ type Server struct {
 	// Ceiling reports that a source's daily call ceiling is used up (nil: none). Answers that need a fresh call
 	// then wait for 00:00 UTC with the neutral limit line; nothing says which source or how many calls.
 	Ceiling func() bool
+	// ReadsFull reports that wallet reads have used their share of today (nil: Ceiling decides). New wallets then
+	// wait for 00:00 UTC, while plans and token checks go on from the part kept for them.
+	ReadsFull func() bool
+}
+
+// readsFull reports whether a new wallet could not be read today.
+func (s *Server) readsFull() bool {
+	if s.ReadsFull != nil {
+		return s.ReadsFull()
+	}
+	return s.Ceiling != nil && s.Ceiling()
 }
 
 // ceilingWait answers 429 with the limit line and the time to 00:00 UTC when err came from a used-up ceiling.

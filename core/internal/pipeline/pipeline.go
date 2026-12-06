@@ -18,6 +18,7 @@ import (
 	"github.com/mide-clp/tare/internal/cg"
 	"github.com/mide-clp/tare/internal/chain"
 	"github.com/mide-clp/tare/internal/ledger"
+	"github.com/mide-clp/tare/internal/sources"
 	"github.com/mide-clp/tare/internal/store"
 	"github.com/mide-clp/tare/internal/swaps"
 )
@@ -111,6 +112,11 @@ func (e *Engine) release(id int64) {
 // whether anything was done.
 func (e *Engine) Step(ctx context.Context) (bool, error) {
 	did := false
+	// A report that stopped at a day's limit goes on once its time has come.
+	if _, err := e.DB.Exec(ctx, `update wallets set status = 'pricing', resume_at = null, updated_at = now()
+		where resume_at <= $1 and status = 'ready'`, e.Cfg.Now()); err != nil {
+		return false, err
+	}
 	rows, err := e.DB.Query(ctx, `select id, status from wallets where status in ('queued','reading','pricing') order by updated_at, id`)
 	if err != nil {
 		return false, err
@@ -159,6 +165,11 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 				}
 			case "pricing":
 				ready, err := e.PriceWallet(ctx, x.id)
+				if sources.Stopped(err) {
+					e.pause(ctx, x.id)
+					did = true
+					return
+				}
 				if err != nil {
 					e.failPricing(ctx, x.id, err)
 					return
@@ -195,6 +206,23 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 	if err := e.RulePrices(ctx, id); err != nil {
 		e.Logf("simple rule prices: %v", err)
 	}
+}
+
+// pause stops a report at a day's limit (the whole day's calls, or this
+// wallet's share of them) with what it has: the trades checked so far open as
+// a report, the rest wait, and Step takes it up again after 00:00 UTC.
+func (e *Engine) pause(ctx context.Context, id int64) {
+	if err := e.Rebuild(callctx.WithWallet(ctx, id), id); err != nil {
+		e.Logf("rebuild positions: %v", err)
+	}
+	now := e.Cfg.Now()
+	at := now.Add(sources.UntilReset(now)).Add(time.Minute)
+	if _, err := e.DB.Exec(ctx, `update wallets set status = 'ready', status_note = null, resume_at = $2,
+		swaps_found = (select count(*) from swaps where wallet_id = $1 and `+NotEarly+`), updated_at = now() where id = $1`, id, at); err != nil {
+		e.Logf("wallet %d: pause: %v", id, err)
+		return
+	}
+	e.Logf("wallet %d: today's calls are used; it goes on at %s", id, at.Format(time.RFC3339))
 }
 
 // failPricing stops a wallet whose prices did not come. With nothing

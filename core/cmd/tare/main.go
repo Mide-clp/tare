@@ -162,6 +162,13 @@ func resetToday(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// each wallet's own count for today starts again too, and a report waiting for tomorrow goes on now
+	if _, err := db.Exec(ctx, `delete from wallet_calls where day = (now() at time zone 'utc')::date and source = $1`, sources.CoinGecko); err != nil {
+		return err
+	}
+	if _, err := db.Exec(ctx, `update wallets set resume_at = now() where resume_at is not null`); err != nil {
+		return err
+	}
 	fmt.Printf("reset: today's call ceilings count from zero again; %d wallet allowance counts cleared\n", ct.RowsAffected())
 	return nil
 }
@@ -201,7 +208,9 @@ func serve(ctx context.Context) error {
 	r := chain.NewLiveURL(rpcNow, rpcPace())
 	counter.Hook(c, r)
 	// Daily call ceilings across every visitor and job, kept from source_calls across restarts; reset at 00:00 UTC.
-	cgCeil := &sources.Ceiling{DB: db, Source: sources.CoinGecko, Daily: envInt(app.EnvPrefix+"COINGECKO_DAILY", 700)}
+	// One wallet's report uses at most a quarter of a day's CoinGecko calls, and goes on the next day by itself.
+	cgCeil := &sources.Ceiling{DB: db, Source: sources.CoinGecko, Daily: envInt(app.EnvPrefix+"COINGECKO_DAILY", 4000),
+		PerWallet: envInt(app.EnvPrefix+"COINGECKO_WALLET_DAILY", 1000)}
 	rpcCeil := &sources.Ceiling{DB: db, Source: sources.Solana, Daily: envInt(app.EnvPrefix+"RPC_DAILY", 200000)}
 	c.Allow, r.Allow = cgCeil.Allow, rpcCeil.Allow
 	api.SetWalletLimits(envInt(app.EnvPrefix+"VISITOR_WALLETS_DAY", 0), envInt(app.EnvPrefix+"USER_WALLETS_DAY", 0), envInt(app.EnvPrefix+"IP_WALLETS_DAY", 0))
@@ -277,7 +286,8 @@ func serve(ctx context.Context) error {
 		return fmt.Errorf("share cards: %w", err)
 	}
 	s := &api.Server{DB: db, Engine: e, Info: info, Wake: poke, Static: static(cfg.WebDir), Accounts: acc, AdminToken: adminToken.Get,
-		Cards: cards, PublicURL: cfg.PublicURL, Ceiling: func() bool { return cgCeil.Reached() || rpcCeil.Reached() }}
+		Cards: cards, PublicURL: cfg.PublicURL, Ceiling: func() bool { return cgCeil.Reached() || rpcCeil.Reached() },
+		ReadsFull: func() bool { return cgCeil.ReadsReached() || rpcCeil.ReadsReached() }}
 	return listen(ctx, cfg.Addr, s.Handler())
 }
 
