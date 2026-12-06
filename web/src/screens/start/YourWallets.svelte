@@ -40,7 +40,7 @@
 
 <section class="card yw" aria-labelledby="yw-t">
   <div class="yw-head">
-    <h2 class="card-t" id="yw-t">Wallets you checked</h2>
+    <h2 class="card-t" id="yw-t">{session.signedIn ? 'Wallets you checked' : 'The wallet you checked'}</h2>
     {#if session.signedIn}<a class="lnk" href="#/account/wallets">Manage <Icon name="arrow-right" size={14} /></a>{/if}
   </div>
   {#if note}<p class="note yw-says">{note}</p>{/if}

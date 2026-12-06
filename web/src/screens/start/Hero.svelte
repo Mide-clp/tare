@@ -22,8 +22,10 @@
   import Icon from '../../lib/components/Icon.svelte';
   import { checkAddress } from './reports';
 
-  let { value = $bindable(''), mode = 'open', reading = null, words = '', reassure = '', error = $bindable(null), errorLink = null, limit = false, busy = false, action, onsubmit, field = $bindable(null) }: {
-    value?: string; mode?: 'open' | 'closed' | 'capped'; reading?: string | null; words?: string; reassure?: string; error?: string | null; errorLink?: { href?: string; label: string; onclick?: () => void } | null; limit?: boolean; busy?: boolean;
+  let { value = $bindable(''), mode = 'open', reading = null, words = '', reassure = '', error = $bindable(null), errorLink = null, quiet = false, limit = false, busy = false, action, onsubmit, field = $bindable(null) }: {
+    value?: string; mode?: 'open' | 'closed' | 'capped'; reading?: string | null; words?: string; reassure?: string; error?: string | null; errorLink?: { href: string; label: string } | null;
+    /** Another control on the page is the main one for now: the field's button is neutral */
+    quiet?: boolean; limit?: boolean; busy?: boolean;
     action?: { label: string; run: () => void }; onsubmit: (address: string) => void; field?: HTMLInputElement | null;
   } = $props();
 
@@ -67,22 +69,21 @@
     {#if locked}
       <!-- the report below has the next step -->
     {:else if mode === 'open'}
-      <Button variant="primary" size="lg" type="submit" pending={busy} pendingLabel="Checking">Check this wallet</Button>
+      <Button variant={quiet ? 'neutral' : 'primary'} size="lg" type="submit" pending={busy} pendingLabel="Checking">Check this wallet</Button>
     {:else if action}
       <Button variant="primary" size="lg" type="submit">{action.label}</Button>
     {/if}
   </form>
-  <p class="field-msg" id="start-msg" role="status" class:is-danger={bad} class:is-limit={!bad && (limit || (!!errorLink && !errorLink.onclick)) && !!error && mode === 'open' && !locked} class:is-ok={mode === 'open' && !error && shown && check.ok === true}>
+  <p class="field-msg" id="start-msg" role="status" class:is-danger={bad} class:is-limit={!bad && (limit || !!errorLink) && !!error && mode === 'open' && !locked} class:is-ok={mode === 'open' && !error && shown && check.ok === true}>
     {#if locked}<!-- the card below says what is being read -->
     {:else if mode !== 'open'}{words}
     {:else if error && limit && !(shown && check.ok === false)}<Icon name="clock" size={12} />{error}
-    {:else if error && errorLink}<Icon name="info" size={12} />{error}{#if !errorLink.onclick}{' '}<a class="lnk" href={errorLink.href}>{errorLink.label}</a>{/if}
+    {:else if error && errorLink}<Icon name="info" size={12} />{error}{' '}<a class="lnk" href={errorLink.href}>{errorLink.label}</a>
     {:else if error}<Icon name="triangle-alert" size={12} />{error}
     {:else if shown && check.ok === false}<Icon name="triangle-alert" size={12} />{check.words}
     {:else if shown && check.ok}<Icon name="check" size={12} />{check.words}
     {:else}{reassure}{/if}
   </p>
-  {#if error && errorLink?.onclick && mode === 'open' && !locked}<p class="more"><Button variant="neutral" glyph="circle-user" onclick={errorLink.onclick}>{errorLink.label}</Button></p>{/if}
 </section>
 
 <style>
@@ -110,5 +111,4 @@
     .hero .field-msg { align-items: flex-start; }
     .hero .field-msg :global(.ic) { margin-top: 3px; }
   }
-  .more { margin: 8px 0 0; }
 </style>

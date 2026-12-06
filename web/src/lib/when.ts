@@ -38,7 +38,7 @@ export function allowanceEnds(a: Allowance, now = new Date()): Date {
 export function newWalletRefused(why: string | null, retryS: number | null, signedIn: boolean): string {
   const at = retryS ? atWords(afterSeconds(retryS)) : 'later';
   if (why === 'busy') return `Tare has read all the new wallets it can for today. It can read more ${at}.`;
-  return `You have checked all the new wallets you can for today. You can check more ${at}.${signedIn ? '' : ' Signed in, you can check more each day.'}`;
+  return `You have checked all the new wallets you can for today. You can check more ${at}.`;
 }
 
 /** "You can check another wallet at 15:00." or "You can check more after midnight, your time." */

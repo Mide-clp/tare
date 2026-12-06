@@ -376,7 +376,8 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	}
 	// Not signed in, one wallet for the browser: the first address it checks.
 	// Opening that wallet again is always allowed; another address asks for a
-	// sign-in. The place is taken only once the wallet opens (see below).
+	// sign-in. The place is taken only once the wallet opens (see below), and
+	// forgetting the wallet frees it.
 	if !who.SignedIn() {
 		var mine string
 		err := s.DB.QueryRow(ctx, `select address from visitor_wallets where visitor_hash = $1`, who.VisitorHash).Scan(&mine)
@@ -571,6 +572,13 @@ func (s *Server) removeWallet(w http.ResponseWriter, r *http.Request) {
 		wl.ID, who.UserID, who.VisitorHash); err != nil {
 		s.dbFail(w, err)
 		return
+	}
+	// A visitor who forgets their one wallet may check a different one.
+	if !who.SignedIn() && who.VisitorHash != "" {
+		if _, err := s.DB.Exec(ctx, `delete from visitor_wallets where visitor_hash = $1 and address = $2`, who.VisitorHash, wl.Address); err != nil {
+			s.dbFail(w, err)
+			return
+		}
 	}
 	if err := s.dropOrphans(ctx); err != nil {
 		s.dbFail(w, err)

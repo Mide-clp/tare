@@ -1,5 +1,5 @@
 -- A visitor who is not signed in checks one wallet: the address this browser
--- checked first. Forgetting the wallet does not free the place.
+-- checked first. Forgetting the wallet frees the place.
 create table if not exists visitor_wallets (
   visitor_hash text primary key,
   address text not null,

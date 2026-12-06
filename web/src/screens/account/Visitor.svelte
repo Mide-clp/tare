@@ -14,7 +14,7 @@
   import { session } from '../../lib/session.svelte';
   import { shell } from '../../lib/shell/shell.svelte';
   import { router } from '../../lib/router.svelte';
-  import { num, plural } from '../../lib/format';
+  import { num, plural, short } from '../../lib/format';
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import type { YouSection } from '../../lib/shell/you';
   import { nameOf, statusLook } from '../start/reports';
@@ -25,7 +25,7 @@
   const checked = $derived(session.wallets.filter((w) => w.yours));
   const KEPT_NOTE = 'A wallet checked here and not opened for 30 days is removed. When you sign in, these move into your account, where you can take a copy or delete all of it.';
   const sentence = $derived(shared ? 'You are reading a report someone shared with you. Nothing of yours is saved.'
-    : section === 'wallets' ? 'Wallets you check stay in this browser until you sign in.'
+    : section === 'wallets' ? 'Without signing in, Tare keeps one wallet for you, in this browser.'
     : section === 'shares' ? 'Sign in to see your shared links and turn them off.'
     : section === 'data' ? 'Until you sign in, what you check is kept with this browser only.'
     : reports ? `You have checked ${plural(reports, 'wallet')} as a visitor. ${reports === 1 ? 'It is' : 'They are'} kept with this browser only.`
@@ -43,7 +43,7 @@
 
 {#snippet keptHere()}
   <dl class="rows">
-    <div class="rows-r"><dt>Wallets you checked<HelpMark label="Wallets you checked" kind="figure" /></dt><dd class="fig">{num(reports)}</dd></div>
+    <div class="rows-r"><dt>The wallet you checked</dt><dd class:mono={!!checked[0]}>{checked[0] ? short(checked[0].address) : 'None yet'}</dd></div>
     <div class="rows-r"><dt>Your limits and exit plans</dt><dd>Until you clear this browser</dd></div>
     <div class="rows-r"><dt>Moves you marked as known</dt><dd>Until you clear this browser</dd></div>
     <div class="rows-r"><dt>This browser</dt><dd>Remembered, so your wallets come back</dd></div>
@@ -83,7 +83,7 @@
         {:else}
           <p>None yet. <a class="lnk" href="#/review">Paste a wallet on Review</a> to check it.</p>
         {/if}
-        <p>Sign in to save them, name them and keep them private.</p>
+        <p>Sign in to check more wallets, name them and keep them private.</p>
         {@render signIn()}
       </section>
     {:else if section === 'shares'}

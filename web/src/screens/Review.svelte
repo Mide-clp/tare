@@ -34,7 +34,7 @@
   import ReviewBlocks from './wallet/ReviewBlocks.svelte';
   import { noSaleWords } from './wallet/nosale';
   import { getTrips, periodQuery, resultSplit, stillReading, type Trips } from './wallet/data';
-  import { dayMonth, num, plural, sol, solD, walletName } from '../lib/format';
+  import { dayMonth, num, plural, short, sol, solD, walletName } from '../lib/format';
 
   const desk = new MediaQuery('(width >= 1024px)', true);
   // #/review?paste=<address> (from Find a page): the address sits in the field, ready to check
@@ -42,9 +42,14 @@
   let error = $state<string | null>(null);
   // a refused new wallet: the line under the field links to the wallets this browser or account already checked
   let limited = $state(false);
-  let errorLink = $state<{ href?: string; label: string; onclick?: () => void } | null>(null);
+  let errorLink = $state<{ href: string; label: string } | null>(null);
   /** A new wallet was refused at the day's limit: the wallets already checked move up under the field. */
   const refused = $derived(limited && !!error);
+  /** The second address a visitor pasted: a card asks them to sign in, and the address is checked once they are in. */
+  let ask = $state<string | null>(null);
+  const keptWallet = $derived(session.wallets.find((w) => w.yours) ?? null);
+  $effect(() => { if (session.signedIn && ask) { const a = ask; ask = null; void check(a); } });
+  $effect(() => { if (ask && value.trim() !== ask) ask = null; });
   let busy = $state(false);
   let made = $state<Wallet | null>(null);
   let field = $state<HTMLInputElement | null>(null);
@@ -77,7 +82,7 @@
 
 
   async function check(address: string) {
-    busy = true; error = null; errorLink = null;
+    busy = true; error = null; errorLink = null; ask = null;
     try {
       const w = await api.post<Wallet>('/api/wallets', { address, label: '' });
       made = w;
@@ -88,7 +93,8 @@
       const err = e instanceof ApiError ? e : null;
       if (err?.status === 429) { error = newWalletRefused(err.why, err.retryAfter, session.signedIn); limited = true; }
       else error = err ? err.message : 'That did not work. Try again.';
-      if (err?.code === 'sign_in_for_more') errorLink = { label: 'Sign in with a Solana wallet', onclick: () => (shell.signIn = true) };
+      // not signed in, and this browser already has its one wallet: a card asks, the field keeps the address
+      if (err?.code === 'sign_in_for_more') { ask = address.trim(); error = null; }
       if (err?.code === 'is_token') errorLink = { href: `#/safety/${encodeURIComponent(address.trim())}`, label: 'Check this token' };
     } finally { busy = false; }
   }
@@ -200,7 +206,18 @@
 
 <Page>
   <div class="start">
-    <Hero bind:value bind:error bind:field {errorLink} limit={limited} {mode} reading={readingWallet} words={closedWords} {reassure} {busy} onsubmit={check} />
+    <Hero bind:value bind:error bind:field {errorLink} quiet={!!ask && !session.signedIn} limit={limited} {mode} reading={readingWallet} words={closedWords} {reassure} {busy} onsubmit={check} />
+    {#if ask && !session.signedIn}
+      <section class="card card-pad rv-ask" role="status" aria-labelledby="rv-ask-t">
+        <h2 class="card-t" id="rv-ask-t">Sign in to check another wallet</h2>
+        <p class="note">Without signing in, Tare keeps one wallet for you{keptWallet ? `: ${short(keptWallet.address)}` : ''}. Sign in and you can check more, and Tare saves them for you.</p>
+        <div class="btn-row">
+          <Button variant="primary" glyph="circle-user" onclick={() => (shell.signIn = true)}>Sign in with a Solana wallet</Button>
+          {#if keptWallet}<Button variant="neutral" onclick={() => { const k = keptWallet; ask = null; value = ''; session.useWallet(k.id); router.setQuery({ report: null }); }}>Open {short(keptWallet.address)}</Button>{/if}
+        </div>
+        <p class="note rv-calm"><Icon name="shield-check" size={14} />You sign a message, not a transaction. No key, no fee. The wallet you pasted is checked as soon as you are in.</p>
+      </section>
+    {/if}
     {#if mine.length && (refused || (!reportId && !wallet))}<YourWallets wallets={mine} note={refused ? 'Every wallet already checked still opens.' : ''} />{/if}
     {#if reportId}
       <ReportProgress id={reportId} initial={made} onclose={another} onchange={(w) => (current = w)} />
@@ -304,4 +321,7 @@
   .muted { color: var(--fg-muted); }
   .start { max-width: 960px; width: 100%; margin: 0 auto; padding-top: 48px; display: flex; flex-direction: column; gap: 20px; }
   @media (width < 1024px) { .start { padding-top: 8px; gap: 16px; } }
+  .rv-ask { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
+  .rv-ask .note { margin: 0; }
+  .rv-calm { display: flex; align-items: flex-start; gap: 6px; }
 </style>
