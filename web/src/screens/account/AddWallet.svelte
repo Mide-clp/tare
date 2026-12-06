@@ -31,7 +31,7 @@
     if (!check.ok) { field?.focus(); return; }
     busy = true; error = null;
     try {
-      const w = await api.post<Wallet>('/api/wallets', { address: value.trim(), label: '' });
+      const w = await api.post<Wallet>('/api/wallets', { address: value.trim(), label: '', save: true });
       value = ''; shown = false;
       await session.refresh();
       onsaved?.(w);

@@ -289,7 +289,7 @@ export const HELP = {
   'account:Cost': ['What trading cost this wallet in the last month: slippage, fees and tips.', 'trading cost'],
   'Private': ['Only you can see this wallet in Tare.', null],
   'Public': ['Anyone with the address can open this wallet’s report.', null],
-  'Shared links': ['Read-only links to one wallet’s report. They expire, and you can take them back.', 'share link'],
+  'Shared links': ['Read-only links to one wallet’s report. A link stops working after 30 days, and you can turn it off sooner.', 'share link'],
   'account:Account': ['Who you are signed in as, and what your account keeps for any browser you sign in on.', 'sign in'],
   'Kept with your account': ['What is saved to your account, not to this browser.', null],
   'account:Setting': ['Something about your account or how Tare looks.', null],

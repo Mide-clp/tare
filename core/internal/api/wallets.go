@@ -25,7 +25,8 @@ type Wallet struct {
 	Label         *string `json:"label"`
 	Public        bool    `json:"public"`
 	Private       bool    `json:"private"`
-	Yours         bool    `json:"yours"`            // the caller follows it
+	Yours         bool    `json:"yours"`            // the caller checked it (it is in their list)
+	Saved         bool    `json:"saved"`            // the signed-in caller chose to keep it in their account
 	CanPrivate    bool    `json:"can_make_private"` // the caller proved it holds this address
 	Status        string  `json:"status"`
 	StatusNote    *string `json:"status_note"`
@@ -63,6 +64,7 @@ const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	         case when w.public then w.label end),
 	w.public, w.private_owner is not null, w.private_owner,
 	exists (select 1 from follows f where f.wallet_id = w.id and ((f.user_id = $1 and $1 <> 0) or (f.visitor_hash = $2 and $2 <> ''))),
+	exists (select 1 from follows f where f.wallet_id = w.id and f.user_id = $1 and $1 <> 0 and f.saved),
 	exists (select 1 from user_addresses ua where ua.user_id = $1 and ua.address = w.address),
 	w.status, w.status_note,
 	case when w.status in ('queued','reading','pricing') then
@@ -79,7 +81,7 @@ type scanner interface{ Scan(...any) error }
 
 func scanWallet(r scanner) (Wallet, error) {
 	var w Wallet
-	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.CanPrivate,
+	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.Saved, &w.CanPrivate,
 		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.SwapsUnchecked, &w.SwapsTooSmall, &w.SwapsWaiting, &w.ResumeAt, &w.MaxTxs,
 		&w.WindowFrom, &w.WindowTo, &w.CreatedAt, &w.UpdatedAt)
 	return w, err
@@ -288,6 +290,9 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Address string `json:"address"`
 		Label   string `json:"label"`
+		// Save keeps the wallet in the signed-in caller's account. Without it
+		// the wallet is only checked: it opens, and is listed as checked.
+		Save bool `json:"save"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
 		fail(w, http.StatusBadRequest, "bad_body", "Send the address as JSON.")
@@ -381,7 +386,7 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		_, _ = s.DB.Exec(ctx, `update wallets set max_txs = greatest(max_txs, $2),
 			max_cg_calls = case when max_cg_calls = 0 then 0 else greatest(max_cg_calls, $3) end where id = $1`, id, UserMaxTxs, UserMaxCGCalls)
 	}
-	if err := s.follow(ctx, who, id, pipeline.CleanLabel(body.Label)); err != nil {
+	if err := s.follow(ctx, who, id, pipeline.CleanLabel(body.Label), body.Save); err != nil {
 		s.dbFail(w, err)
 		return
 	}
@@ -400,14 +405,17 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 	send(w, code, wl)
 }
 
-func (s *Server) follow(ctx context.Context, who accounts.Who, id int64, label string) error {
+// follow lists a report as one the caller checked; save keeps it in a
+// signed-in caller's account (a wallet once saved stays saved).
+func (s *Server) follow(ctx context.Context, who accounts.Who, id int64, label string, save bool) error {
 	var lab *string
 	if label != "" {
 		lab = &label
 	}
 	if who.SignedIn() {
-		_, err := s.DB.Exec(ctx, `insert into follows (wallet_id, user_id, label) values ($1, $2, $3)
-			on conflict (user_id, wallet_id) where user_id is not null do update set label = coalesce(excluded.label, follows.label)`, id, who.UserID, lab)
+		_, err := s.DB.Exec(ctx, `insert into follows (wallet_id, user_id, label, saved) values ($1, $2, $3, $4)
+			on conflict (user_id, wallet_id) where user_id is not null do update set label = coalesce(excluded.label, follows.label),
+			saved = follows.saved or excluded.saved`, id, who.UserID, lab, save)
 		return err
 	}
 	if who.VisitorHash == "" {
@@ -466,6 +474,35 @@ func (s *Server) labelWallet(w http.ResponseWriter, r *http.Request) {
 	ok(w, wl)
 }
 
+// saveWallet is PUT /api/wallets/{id}/saved {"saved": true|false}: a
+// signed-in user keeps a wallet they checked in their account, or stops
+// keeping it (it stays in their list of wallets checked).
+func (s *Server) saveWallet(w http.ResponseWriter, r *http.Request) {
+	wl, good := s.walletFor(w, r)
+	if !good {
+		return
+	}
+	who := whoOf(r)
+	if !who.SignedIn() {
+		fail(w, http.StatusUnauthorized, "sign_in", "Sign in to save a wallet to your account.")
+		return
+	}
+	var body struct {
+		Saved bool `json:"saved"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		fail(w, http.StatusBadRequest, "bad_body", "Send saved as JSON.")
+		return
+	}
+	if _, err := s.DB.Exec(r.Context(), `insert into follows (wallet_id, user_id, saved) values ($1, $2, $3)
+		on conflict (user_id, wallet_id) where user_id is not null do update set saved = excluded.saved`, wl.ID, who.UserID, body.Saved); err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	wl, _ = s.walletByID(r.Context(), who, wl.ID)
+	ok(w, wl)
+}
+
 // privacy makes a report private to its proven owner, or open again.
 func (s *Server) privacy(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.walletFor(w, r)
@@ -484,7 +521,7 @@ func (s *Server) privacy(w http.ResponseWriter, r *http.Request) {
 	var owner *int64
 	if body.Private {
 		owner = &who.UserID
-		_ = s.follow(r.Context(), who, wl.ID, "")
+		_ = s.follow(r.Context(), who, wl.ID, "", true)
 	}
 	if _, err := s.DB.Exec(r.Context(), `update wallets set private_owner = $2 where id = $1`, wl.ID, owner); err != nil {
 		s.dbFail(w, err)

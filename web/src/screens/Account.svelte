@@ -26,7 +26,7 @@
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import { toast } from '../lib/toast.svelte';
-  import { num, pct, plural, short } from '../lib/format';
+  import { dateLong, num, pct, plural, short } from '../lib/format';
   import { costsOf, nameOf, standing, statusLook, windowWords, working, type Costs } from './start/reports';
   import Visitor from './account/Visitor.svelte';
   import FirstUse from './account/FirstUse.svelte';
@@ -94,12 +94,17 @@
   });
 
   // ---- the lede, per tab -----------------------------------------------------------------------------------------
-  const privateN = $derived(mine.filter((w) => w.private).length);
-  const openLinks = $derived(shares.made.filter((l) => !l.off).length);
+  // kept: the wallets this account chose to save; the rest of the list were only checked
+  const keptW = $derived(mine.filter((w) => w.saved));
+  const lookedN = $derived(mine.length - keptW.length);
+  const privateN = $derived(keptW.filter((w) => w.private).length);
+  const openLinks = $derived(shares.made.filter((l) => !l.off && !l.ended).length);
+  // every link this account made, wherever it was made; read again each time the tab opens
+  $effect(() => { if (tab === 'shares' && session.signedIn) void shares.load().catch(() => undefined); });
   const sentence = $derived(tab === 'overview' ? `You are signed in as ${short(me?.address)}. Your account keeps your wallets, limits and plans for any browser you sign in on.`
     : tab === 'data' ? 'Your data is yours. Take a copy, or delete all of it, at any time.'
-    : tab === 'shares' ? (openLinks ? `${plural(openLinks, 'shared link')} ${openLinks === 1 ? 'is' : 'are'} open. Each opens one wallet, read only, until you turn it off.` : 'A shared link opens one wallet\'s report, read only, until you turn it off.')
-    : `You keep ${plural(mine.length, 'wallet')} here. ${privateN === 0 ? (mine.length === 1 ? 'It is public.' : 'All are public.') : privateN === mine.length ? (mine.length === 1 ? 'It is private.' : 'All are private.') : `${num(privateN)} ${privateN === 1 ? 'is' : 'are'} private.`}`);
+    : tab === 'shares' ? (openLinks ? `${plural(openLinks, 'shared link')} ${openLinks === 1 ? 'is' : 'are'} working. Each opens one wallet, read only, for 30 days or until you turn it off.` : 'A shared link opens one wallet\'s report, read only, for 30 days or until you turn it off.')
+    : `${keptW.length ? `You keep ${plural(keptW.length, 'wallet')} here. ${privateN === 0 ? (keptW.length === 1 ? 'It is public.' : 'All are public.') : privateN === keptW.length ? (keptW.length === 1 ? 'It is private.' : 'All are private.') : `${num(privateN)} ${privateN === 1 ? 'is' : 'are'} private.`}` : 'You have not saved a wallet to your account yet.'}${lookedN ? ` You checked ${lookedN === 1 ? '1 wallet' : `${num(lookedN)} wallets`} without saving ${lookedN === 1 ? 'it' : 'them'}: click one to save it.` : ''}`);
 
   // ---- tables ----------------------------------------------------------------------------------------------------
   const walletCols: TableColumn<Wallet>[] = [
@@ -114,8 +119,8 @@
   type LinkRow = ShareLink & Record<string, unknown>;
   const linkCols: TableColumn<LinkRow>[] = [
     { key: 'name', label: 'Wallet' },
-    { key: 'token', label: 'Link', mono: true, width: '120px' },
-    { key: 'madeAt', label: 'Made', width: '110px' },
+    { key: 'madeAt', label: 'Made', width: '130px' },
+    { key: 'opens', label: 'Opened', width: '100px' },
     { key: 'off', label: 'Now', width: '110px' },
   ];
   type Kept = { id: string; what: string; now: string; how: string };
@@ -206,11 +211,11 @@
         </Table>
       {:else if tab === 'wallets'}
         <Table title="Your wallets" label="Your wallets" columns={walletCols} rows={mine} rowKey={(w) => w.id} hideOnPhone={['address', 'trades', 'status']}
-          onselect={(w) => { pickId = w.id; sheet = true; }} onopen={openWallet} empty="No saved wallets yet. Add one with the button above.">
+          onselect={(w) => { pickId = w.id; sheet = true; }} onopen={openWallet} empty="No wallets yet. Add one with the button above, or check one on Review.">
           {#snippet cell(c, w)}
             {#if c.key === 'name'}<b class="nm" class:mono={!w.label}>{nameOf(w)}</b>
             {:else if c.key === 'address'}{short(w.address)}
-            {:else if c.key === 'who'}{@const s = standing(w)}<span title={s.title}><StateChip tone={s.tone} icon={s.icon}>{s.word}</StateChip></span>
+            {:else if c.key === 'who'}{#if !w.saved}<span title="Checked, not saved to your account"><StateChip tone="muted" icon="minus">Not saved</StateChip></span>{:else}{@const s = standing(w)}<span title={s.title}><StateChip tone={s.tone} icon={s.icon}>{s.word}</StateChip></span>{/if}
             {:else if c.key === 'trades'}{num(w.swaps_found)}
             {:else if c.key === 'cost'}
               {#if w.status !== 'ready'}<span class="muted">{phone.current ? statusLook(w).word : 'Not yet'}</span>
@@ -221,19 +226,19 @@
             {:else if c.key === 'open'}{#if w.status === 'ready'}<a class="open" href="#/costs" onclick={(e) => { e.preventDefault(); e.stopPropagation(); openWallet(w); }}>Open</a>{/if}
             {/if}
           {/snippet}
-          {#snippet foot()}Click a wallet to rename it or share it. Open goes to its report.{/snippet}
+          {#snippet foot()}Click a wallet to save, rename or share it. Open goes to its report. A wallet you checked without saving is removed 30 days after it was last opened.{/snippet}
         </Table>
       {:else if tab === 'shares'}
-        <Table title="Shared links" label="Shared links made on this visit" columns={linkCols} rows={shares.made as LinkRow[]} rowKey={(l) => l.token}
-          onselect={(l) => { pickLink = l.token; sheet = true; }} empty="You have made no links on this visit. Pick a wallet on the right to make one. Copy it then: Tare shows a link only once.">
+        <Table title="Shared links" label="Shared links you made" columns={linkCols} rows={shares.made as LinkRow[]} rowKey={(l) => l.token}
+          onselect={(l) => { pickLink = l.token; sheet = true; }} empty={shares.loaded ? 'You have made no links. Pick a wallet on the right to make one, or use Share this result on Review.' : 'Loading your links.'}>
           {#snippet cell(c, l)}
             {#if c.key === 'name'}<b class="nm">{l.name}</b>
-            {:else if c.key === 'token'}{l.token.slice(0, 4)}…{l.token.slice(-4)}
-            {:else if c.key === 'madeAt'}Today {hhmm(l.madeAt)}
-            {:else if c.key === 'off'}{#if l.off}<StateChip tone="muted" icon="minus">Off</StateChip>{:else}<StateChip tone="ok" icon="check">Working</StateChip>{/if}
+            {:else if c.key === 'madeAt'}{new Date(l.madeAt).toDateString() === new Date().toDateString() ? `Today ${hhmm(l.madeAt)}` : dateLong(l.madeAt)}
+            {:else if c.key === 'opens'}{l.opens === 1 ? 'once' : `${num(l.opens)} times`}
+            {:else if c.key === 'off'}{#if l.off}<StateChip tone="muted" icon="minus">Off</StateChip>{:else if l.ended}<StateChip tone="muted" icon="minus">Ended</StateChip>{:else}<StateChip tone="ok" icon="check">Working</StateChip>{/if}
             {/if}
           {/snippet}
-          {#snippet foot()}Links made before this visit keep working.{/snippet}
+          {#snippet foot()}A link stops working 30 days after it was made, or when you turn it off.{/snippet}
         </Table>
       {:else}
         <Table title="What Tare keeps about you" label="What Tare keeps about you" columns={keptCols} rows={kept} rowKey={(k) => k.id} hideOnPhone={['how']}
@@ -273,21 +278,25 @@
           {/if}
         {:else if tab === 'shares'}
           {#if link}
-            <p class="mono slip-k">{link.token.slice(0, 4)}…{link.token.slice(-4)}</p>
             <h2 class="slip-t">Link to {link.name}</h2>
-            <p class="note slip-sub">Read only. It opens {link.name} and nothing else of yours.</p>
-            {#if link.off}
-              <p class="note"><StateChip tone="muted" icon="minus">Off</StateChip> Anyone opening it now sees that the report is not there.</p>
+            <p class="note slip-sub">Read only. It opens {link.name} and nothing else of yours. Opened {link.opens === 1 ? 'once' : `${num(link.opens)} times`}.</p>
+            {#if link.off || link.ended}
+              <p class="note"><StateChip tone="muted" icon="minus">{link.off ? 'Off' : 'Ended'}</StateChip> Anyone opening it now sees that the report is not there.</p>
             {:else}
-              <div class="link-row">
-                <input class="mono link-in" readonly value={link.url} aria-label="Share link" onfocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
-                <Button variant="neutral" glyph="copy" onclick={async () => toast((await copy(link.url)) ? 'Link copied.' : 'Select the link and copy it.')}>Copy</Button>
-              </div>
+              {#if link.url}
+                {@const url = link.url}
+                <div class="link-row">
+                  <input class="mono link-in" readonly value={url} aria-label="Share link" onfocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
+                  <Button variant="neutral" glyph="copy" onclick={async () => toast((await copy(url)) ? 'Link copied.' : 'Select the link and copy it.')}>Copy</Button>
+                </div>
+              {:else}
+                <p class="note">Tare shows a link's address only when it is made, so it cannot be copied again here. It still works{link.endsAt ? ` until ${dateLong(link.endsAt)}` : ''}. Turn it off and make a new one if you need the address.</p>
+              {/if}
               <div class="acts"><Button variant="destructive" glyph="x" onclick={() => (turningOff = link)}>Turn this link off</Button></div>
             {/if}
           {:else}
             <h2 class="slip-t">{openLinks ? `${plural(openLinks, 'link')} working` : 'Make a link'}</h2>
-            <p class="note slip-sub">A link opens one wallet's pages, read only, until you turn it off. It is shown once, when it is made.</p>
+            <p class="note slip-sub">A link opens one wallet's pages, read only, for 30 days or until you turn it off. Its address is shown once, when it is made.</p>
             {#if mine.length}
               <ul class="mk">
                 {#each mine as w (w.id)}
@@ -339,7 +348,6 @@
   .seg { height: auto; }
   .seg button { height: 30px; padding: 0 12px; white-space: nowrap; }
   .nm { font-weight: 500; }
-  .slip-k { margin: 0 0 2px; font-size: var(--text-small); color: var(--fg-muted); }
   .slip-t { margin: 0; font: 600 var(--text-h1)/var(--text-h1-lh) var(--font-sans); }
   .slip-sub { margin: 4px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle); }
   .bh-t { display: block; margin: 16px 0 4px; }

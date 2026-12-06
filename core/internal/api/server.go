@@ -117,6 +117,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/wallets/{id}", s.getWallet)
 	m.HandleFunc("DELETE /api/wallets/{id}", s.removeWallet)
 	m.HandleFunc("PUT /api/wallets/{id}/label", s.labelWallet)
+	m.HandleFunc("PUT /api/wallets/{id}/saved", s.saveWallet)
 	m.HandleFunc("PUT /api/wallets/{id}/privacy", s.privacy)
 	m.HandleFunc("POST /api/wallets/{id}/share", s.share)
 	m.HandleFunc("DELETE /api/wallets/{id}/share/{token}", s.unshare)

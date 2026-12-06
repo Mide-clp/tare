@@ -139,7 +139,10 @@ export type Wallet = {
   label: string | null;
   public: boolean;
   private: boolean;
+  /** the caller checked it: it is in their list */
   yours: boolean;
+  /** the signed-in caller chose to keep it in their account */
+  saved?: boolean;
   can_make_private: boolean;
   status: 'queued' | 'reading' | 'pricing' | 'ready' | 'error' | string;
   status_note: string | null;

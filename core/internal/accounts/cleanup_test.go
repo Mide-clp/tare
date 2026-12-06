@@ -30,12 +30,22 @@ func TestCleanupRemovesOnlyUnsavedReportsNotOpened(t *testing.T) {
 	if err := db.QueryRow(ctx, `insert into users (address) values ('RetainTestUser11111111111111111111111111111') returning id`).Scan(&uid); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(ctx, `insert into follows (wallet_id, user_id) values ($1, $2)`, saved, uid); err != nil {
+	if _, err := db.Exec(ctx, `insert into follows (wallet_id, user_id, saved) values ($1, $2, true)`, saved, uid); err != nil {
+		t.Fatal(err)
+	}
+	// a wallet a signed-in user only looked at is not kept: it goes like a visitor's
+	looked := add("RetainTestLooked111111111111111111111111111", false, old)
+	if _, err := db.Exec(ctx, `insert into follows (wallet_id, user_id) values ($1, $2)`, looked, uid); err != nil {
 		t.Fatal(err)
 	}
 	n, err := s.Cleanup(ctx, 30*24*time.Hour)
-	if err != nil || n != 1 {
-		t.Fatalf("removed %d, %v; want 1", n, err)
+	if err != nil || n != 2 {
+		t.Fatalf("removed %d, %v; want 2 (the unopened one and the one only looked at)", n, err)
+	}
+	var kept int
+	_ = db.QueryRow(ctx, `select count(*) from wallets where id = $1`, saved).Scan(&kept)
+	if kept != 1 {
+		t.Fatal("the saved wallet was removed")
 	}
 	var left int
 	_ = db.QueryRow(ctx, `select count(*) from wallets where id = $1`, gone).Scan(&left)

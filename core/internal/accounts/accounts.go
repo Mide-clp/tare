@@ -299,8 +299,8 @@ func (s *Service) Give(ctx context.Context, owner string, limits ...Limit) {
 }
 
 // Cleanup removes expired sessions, nonces and old allowance windows, and
-// the reports nobody follows that nobody opened in retain (the retention
-// rule). A public report is kept. It returns the reports removed.
+// the reports nobody saved to an account that nobody opened in retain (the
+// retention rule). A public report is kept. It returns the reports removed.
 func (s *Service) Cleanup(ctx context.Context, retain time.Duration) (int64, error) {
 	if _, err := s.DB.Exec(ctx, `delete from sessions where expires_at < now()`); err != nil {
 		return 0, err
@@ -312,7 +312,7 @@ func (s *Service) Cleanup(ctx context.Context, retain time.Duration) (int64, err
 		return 0, err
 	}
 	ct, err := s.DB.Exec(ctx, `delete from wallets w where not w.public
-		and not exists (select 1 from follows f where f.wallet_id = w.id and f.user_id is not null)
+		and not exists (select 1 from follows f where f.wallet_id = w.id and f.user_id is not null and f.saved)
 		and coalesce(w.viewed_at, w.created_at) < $1`, s.now().Add(-retain))
 	if err != nil {
 		return 0, err

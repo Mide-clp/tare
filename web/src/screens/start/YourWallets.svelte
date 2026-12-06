@@ -40,7 +40,7 @@
 
 <section class="card yw" aria-labelledby="yw-t">
   <div class="yw-head">
-    <h2 class="card-t" id="yw-t">{session.signedIn ? 'Your wallets' : 'Wallets you checked'}</h2>
+    <h2 class="card-t" id="yw-t">Wallets you checked</h2>
     {#if session.signedIn}<a class="lnk" href="#/account/wallets">Manage <Icon name="arrow-right" size={14} /></a>{/if}
   </div>
   {#if note}<p class="note yw-says">{note}</p>{/if}
@@ -50,7 +50,8 @@
       {@const look = statusLook(w)}
       {@const c = costs[w.id]}
       <li>
-        <span class="yw-ic" title={st.title}><Icon name={st.icon} size={14} label={st.word} /></span>
+        {#if session.signedIn && !w.saved}<span class="yw-ic" title="Checked, not saved to your account"><Icon name="minus" size={14} label="Not saved" /></span>
+        {:else}<span class="yw-ic" title={st.title}><Icon name={st.icon} size={14} label={st.word} /></span>{/if}
         <span class="yw-n" class:mono={!w.label}>{nameOf(w)}</span>
         {#if w.status === 'ready' && c?.totals.cost_bps != null}
           <span class="fig is-tare yw-c">{pct(c.totals.cost_bps)} <span class="muted">cost</span></span>

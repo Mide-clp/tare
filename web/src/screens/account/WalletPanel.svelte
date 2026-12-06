@@ -46,16 +46,17 @@
   function startRename() { label = w.label ?? ''; renaming = true; queueMicrotask(() => nameField?.focus()); }
   const saveName = () => run('label', async () => { await api.put(`/api/wallets/${seg(w.id)}/label`, { label: label.trim() }); renaming = false; }, 'Renamed.');
   const setPrivate = (on: boolean) => run('privacy', () => api.put(`/api/wallets/${seg(w.id)}/privacy`, { private: on }), on ? 'Only you can see it now.' : 'Anyone with its address can see it now.');
+  const keep = (on: boolean) => run('save', () => api.put(`/api/wallets/${seg(w.id)}/saved`, { saved: on }), on ? 'Saved to your account.' : 'No longer saved. It stays in the list for 30 days after it was last opened.');
   const again = () => run('refresh', () => api.post(`/api/wallets/${seg(w.id)}/refresh`), 'Checking it again.');
   const share = () => run('share', async () => { link = await shares.make(w, nameOf(w)); copied = false; });
-  async function copyLink() { if (link) { copied = await copy(link.url); toast(copied ? 'Link copied.' : 'Select the link and copy it.'); } }
+  async function copyLink() { if (link?.url) { copied = await copy(link.url); toast(copied ? 'Link copied.' : 'Select the link and copy it.'); } }
   function open() { session.useWallet(w.id); router.go('#/costs'); }
 </script>
 
 <div class="wp">
   <p class="wp-k"><span class="mono">{short(w.address)}</span></p>
   <h2 class="wp-t">{nameOf(w)}</h2>
-  <p class="note wp-sub">{st.title}.</p>
+  <p class="note wp-sub">{#if session.signedIn && !w.saved}You checked this wallet but have not saved it to your account.{:else}{st.title}.{/if}</p>
 
   <dl class="rows">
     <div class="rows-r"><dt>Who can see it<HelpMark label="Who can see it" kind="figure" /></dt><dd><StateChip tone={st.tone} icon={st.icon}>{st.word}</StateChip></dd></div>
@@ -73,7 +74,8 @@
   {#if w.status === 'error' && w.status_note}<p class="note wp-err"><Icon name="triangle-alert" size={14} />{w.status_note}</p>{/if}
 
   <div class="acts">
-    <Button variant="primary" glyph="arrow-right" onclick={open} unavailable={w.status === 'ready' ? undefined : 'The report is not ready yet'}>Open its report</Button>
+    {#if session.signedIn && !w.saved}<Button variant="primary" onclick={() => keep(true)} pending={busy === 'save'} pendingLabel="Saving">Save this wallet</Button>{/if}
+    <Button variant={session.signedIn && !w.saved ? 'neutral' : 'primary'} glyph="arrow-right" onclick={open} unavailable={w.status === 'ready' ? undefined : 'The report is not ready yet'}>Open its report</Button>
     <Button variant="neutral" onclick={share} pending={busy === 'share'} pendingLabel="Making a link">Share by link</Button>
   </div>
 

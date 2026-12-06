@@ -13,7 +13,8 @@
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity';
   import Page from '../lib/components/Page.svelte';
-  import { api, ApiError, getWallet, type Wallet } from '../lib/api';
+  import { api, ApiError, getWallet, seg, type Wallet } from '../lib/api';
+  import { toast } from '../lib/toast.svelte';
   import { session } from '../lib/session.svelte';
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
@@ -67,7 +68,7 @@
     return w && working(w) ? w.address : null;
   });
   const reassure = $derived(session.signedIn
-    ? 'Tare saves this wallet to your account. It only reads trades that are already public, and never asks for your key.'
+    ? 'Looking at a wallet does not save it to your account. Tare only reads trades that are already public, and never asks for your key.'
     : 'You don’t need to sign in. Tare only reads trades that are already public, and never asks for your key.');
 
 
@@ -174,6 +175,15 @@
   const held = $derived((trips?.open ?? []).map((o) => o.symbol || o.mint.slice(0, 4)));
   const listWords = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   let shareOpen = $state(false);
+  // Keeping a wallet is a choice: a look only lists it under the wallets checked.
+  let saving = $state(false);
+  async function saveIt() {
+    if (!wallet) return;
+    saving = true;
+    try { await api.put(`/api/wallets/${seg(wallet.id)}/saved`, { saved: true }); await session.refresh(); toast('Saved to your account.'); }
+    catch (e) { toast(e instanceof ApiError ? e.message : 'That did not work. Try again.'); }
+    finally { saving = false; }
+  }
   let counts = $state(false);
 
   // A signed-in user is not limited by the visitor's count: forget a visitor's refusal after sign-in.
@@ -222,6 +232,10 @@
           <p class="ans-acts">
             <Button variant="neutral" glyph="arrow-right" href="#/planner">Plan the next trade</Button>
             <Button variant="neutral" onclick={() => (shareOpen = true)}>Share this result</Button>
+            {#if session.signedIn && wallet.yours && !session.shared}
+              {#if wallet.saved}<span class="muted saved"><Icon name="check" size={14} /> Saved to your account</span>
+              {:else}<Button variant="neutral" pending={saving} pendingLabel="Saving" onclick={saveIt}>Save this wallet</Button>{/if}
+            {/if}
             <button type="button" class="lnk" aria-expanded={counts} onclick={() => (counts = !counts)}>What this counts</button>
             <CoinGeckoAttribution variant="compact" />
           </p>
@@ -266,6 +280,7 @@
   .will-i { width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--bg-sunk); display: inline-flex; align-items: center; justify-content: center; flex: none; }
   .ans { padding: 20px 24px; }
   .ans p { margin: 0 0 12px; }
+  .saved { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-small); }
   .ans-part { display: flex; gap: 8px; align-items: baseline; margin: 6px 0 0; color: var(--warning); }
   .ans-part .muted { display: block; }
   .ans-k { display: flex; gap: 12px; align-items: center; margin: 0; font-size: var(--text-small); }
