@@ -41,7 +41,7 @@ By default Postgres runs in Docker beside Tare, with its files in `DATA_DIR/post
 
 | Page | What it answers |
 | --- | --- |
-| Review | The home page. Paste an address and get the answer in about a minute: what the buys since sold made or lost, and how much of that was slippage, fees and tips. Where it went: the groups of buys that made or lost the most. Against a simple rule: what selling every buy 2 hours later would have done. Visitors can check a few wallets an hour; signing in with a Solana wallet gives more and lets you save and share reports. |
+| Review | The home page. Paste an address and the first trades show in under a minute (a busy wallet takes longer, and the page says how long): what the buys since sold made or lost, and how much of that was slippage, fees and tips. Where it went: the groups of buys that made or lost the most. Against a simple rule: what selling every buy 2 hours later would have done. Visitors can check a few new wallets a day; signing in with a Solana wallet gives more. Looking at a wallet does not keep it: signed in, Save this wallet keeps it in your account. A busy wallet that uses its share of the day opens with the trades checked so far, says how many follow, and goes on by itself the next day. |
 | What it cost | What every trade cost, in SOL, dollars and percent of what you traded: slippage (price impact, delay, and not sure which) plus fees and tips. Every trade, with its trading app, how sure the figure is and the other trades it was compared with. Download as CSV. |
 | Trades | Your buys and sells of one token at the price each got, and what each cost. |
 | Plan a trade | What a trade of a given size would cost now, from the pool's recent trades, and whether splitting it would cost less. Check the token beside it. Nothing is sent. |
@@ -50,10 +50,10 @@ By default Postgres runs in Docker beside Tare, with its files in `DATA_DIR/post
 | More: You against a simple rule | Each buy against one fixed rule (sell it all 2 hours later), and which did better. |
 | More: Your exits | A plan for when to sell a token, and how each sale went against it. |
 | More: Unexpected moves | Anything in the wallet that was not a trade: an approval, a send to a new address, an unknown program, tokens nobody asked for. |
-| More: Your limits | Limits you set (largest trade, share of a pool, daily loss, price impact) and the trades that went over them. |
+| More: Your limits | Limits you set (largest trade, share of a pool, daily loss, price impact) and the trades that went over them. Limits, exit plans and the moves you mark as known are your own: someone else who checks the same wallet does not see them. |
 | More: Ready for bigger trades? | Eight checks, worked out from your own trades, before trading one step above your largest size. |
 | More: Where the data comes from | Every source Tare reads, when it last read it, and the wallet's trades checked against CoinGecko's list for the same wallet. |
-| You (rail foot, top bar menu, phone More sheet) | Account `#/account`, Your wallets `#/account/wallets`, Shared links `#/account/shares`, Your data `#/account/data` (copy or delete), then Sign in or Sign out. Signed out, each says what signing in adds. |
+| You (rail foot, top bar menu, phone More sheet) | Account `#/account`, Your wallets `#/account/wallets`, Shared links `#/account/shares` (every link you made, each working for 30 days or until you turn it off), Your data `#/account/data` (copy or delete), then Sign in or Sign out. Signed out, each says what signing in adds. |
 
 ## How CoinGecko API is used
 
@@ -79,11 +79,11 @@ Each trade says how sure its market price is: very sure (other trades in the sam
 ## Tests
 
 ```sh
-cd core && TARE_TEST_DSN='postgres://postgres:<password>@127.0.0.1:<port>/<db>?sslmode=disable' go test ./...
+cd core && TARE_TEST_DSN='postgres://postgres:<password>@127.0.0.1:<port>/<db>?sslmode=disable' go test -timeout 30m ./...
 cd web && npm ci && npm run check && npm run check:dashes && npm run build
 ```
 
-The Go tests that need a database skip without `TARE_TEST_DSN` (any scratch Postgres 16 will do; each test makes and drops its own schema). The rest run against a synthetic CoinGecko and Solana server in `core/internal/testdb/synth`.
+The Go tests that need a database skip without `TARE_TEST_DSN` (any scratch Postgres 16 will do; each test makes and drops its own schema). The rest run against a synthetic CoinGecko and Solana server in `core/internal/testdb/synth`. The API tests take about ten minutes, which is Go's default limit, so the command gives them longer.
 
 
 ## The web app
