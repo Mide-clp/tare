@@ -192,7 +192,7 @@
         <div class="rows-r"><dt>{you ? 'Your limit' : 'The limit'}</dt><dd>{capWords(draft[f], UNIT[sel])}</dd></div>
         {#if Math.abs(draft[f] - saved[f]) > 1e-9}<div class="rows-r"><dt>Saved</dt><dd class="muted">{capWords(saved[f], UNIT[sel])}</dd></div>{/if}
         {#if r}
-          <div class="rows-r"><dt>Most reached, {dates}</dt><dd>{sel === 'daily_loss' ? (r.value && r.value > 0 ? `${valWords(r.value, 'SOL')} lost` : 'none lost') : valWords(r.value, UNIT[sel])}{#if r.value != null && r.value > draft[f] * (1 + 1e-9)} <StateChip tone="warning">Over</StateChip>{/if}</dd></div>
+          <div class="rows-r"><dt>Most reached, {dates}</dt><dd>{sel === 'daily_loss' ? (r.value && r.value > 0 ? `${valWords(r.value, 'SOL')} lost` : 'none lost') : valWords(r.value, UNIT[sel])}{#if r.value != null && r.value > draft[f] * (1 + 1e-9)}{' '}<StateChip tone="warning">Over</StateChip>{/if}</dd></div>
           {#if r.signature && r.symbol != null}<div class="rows-r"><dt>{sel === 'daily_loss' && r.day ? `On ${dayMonth(r.day + 'T00:00:00Z')}, last sell` : 'The trade'}</dt><dd>{symOf({ symbol: r.symbol, mint: r.mint })}, {clock(r.at!)}</dd></div>{/if}
         {/if}
       </dl>
@@ -241,7 +241,7 @@
       {#if view === 'none'}No wallet is picked yet. Check a wallet on Review to set its limits.
       {:else if view === 'loading'}Weighing {your} trades against {your} limits.
       {:else if view === 'error'}Tare could not load {your} limits just now.
-      {:else if data && !data.saved}{you ? 'You have' : 'This wallet has'} no limits set yet.{#if bigTrade != null} {you ? 'Your' : 'Its'} largest trade {dates} was <Fig>{num(bigTrade, bigTrade < 1 ? 3 : 2)} SOL</Fig>.{/if}{#if data.can_edit} Set a limit and Tare warns when a trade goes over it.{/if}
+      {:else if data && !data.saved}{you ? 'You have' : 'This wallet has'} no limits set yet.{#if bigTrade != null}{' '}{you ? 'Your' : 'Its'} largest trade {dates} was <Fig>{num(bigTrade, bigTrade < 1 ? 3 : 2)} SOL</Fig>.{/if}{#if data.can_edit}{' '}Set a limit and Tare warns when a trade goes over it.{/if}
       {:else if data && !data.trades}No trades {dates}, so none went over {whose}.
       {:else if data && !overTrades}None of {you ? 'your' : 'this wallet’s'} <Fig>{num(data.trades)}</Fig> trades {dates} went over {whose}.
       {:else if data}<Fig>{num(overTrades)}</Fig> of {you ? 'your' : 'this wallet’s'} {plural(data.trades, 'trade')} {dates} went over {whose}.

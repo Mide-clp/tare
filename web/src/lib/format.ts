@@ -41,6 +41,8 @@ export function pct(bps: number | null | undefined, d?: number | boolean): strin
 /** A likely range of a cost, never with a negative low end: "0% to 1.5%", or with upTo "up to 1.5%" from zero. */
 export function pctRange(loBps: number, hiBps: number, upTo = false): string {
   const lo = Math.max(0, loBps), hi = Math.max(0, hiBps);
+  // "under 0.01%" already says how high it can be: never "up to under 0.01%"
+  if (pct(hi).startsWith('under')) return pct(hi);
   return upTo && lo === 0 ? `up to ${pct(hi)}` : `${pct(lo)} to ${pct(hi)}`;
 }
 

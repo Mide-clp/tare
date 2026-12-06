@@ -17,7 +17,7 @@ export type Band = { size_sol: number; cost_bps: number; low_bps: number; high_b
 export type Split = { trades: number; size_sol_each: number; cost_bps: number; cost_sol: number; saves_sol: number; note: string };
 
 export type Plan = {
-  mint: string; side: Side; size_sol: number; pool: string;
+  mint: string; symbol?: string; side: Side; size_sol: number; pool: string;
   window_from: string | null; window_to: string | null; trades_read: number; side_trades: number;
   partial: boolean; partial_words?: string; note: string; data_source: string;
   enough: boolean; words?: string; trades: number;
@@ -102,9 +102,10 @@ export function anyKept(mint: string, side: Side, beyond = false): Plan | null {
   return null;
 }
 
-export type PlanError = { words: string; code: string | null; status: number; retryAt: number | null };
+/** why "busy": Tare as a whole has used the day's price lookups; else this person's own limit. */
+export type PlanError = { words: string; code: string | null; status: number; retryAt: number | null; why?: string | null };
 export function planError(e: unknown): PlanError {
-  if (e instanceof ApiError) return { words: e.message, code: e.code, status: e.status, retryAt: e.retryAfter ? Date.now() + e.retryAfter * 1000 : null };
+  if (e instanceof ApiError) return { words: e.message, code: e.code, status: e.status, retryAt: e.retryAfter ? Date.now() + e.retryAfter * 1000 : null, why: e.why };
   return { words: 'Tare did not answer. Check your connection, then try again.', code: null, status: 0, retryAt: null };
 }
 

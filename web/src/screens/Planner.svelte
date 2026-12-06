@@ -100,9 +100,13 @@
     const can = new Set(picks.tokens.filter((t) => t.can_plan).map((t) => t.mint));
     return tokens.find((t) => t.mint !== mint && can.has(t.mint)) ?? null;
   });
-  // A pasted address that is not one of the wallet's tokens shows as its short address, in mono.
-  const labelOf = (m: string | null) => (m ? tokens.find((t) => t.mint === m)?.label ?? short(m) : '');
-  const monoOf = (m: string | null) => !!m && !tokens.some((t) => t.mint === m);
+  // A token is shown by its symbol: the wallet's own list, else the name Tare learned for it (a plan's answer, the
+  // wallet's costliest trade). Only a token with no known name shows as its short address, in mono.
+  let names = $state<Record<string, string>>({});
+  const labelOf = (m: string | null) => (m ? tokens.find((t) => t.mint === m)?.label ?? names[m] ?? short(m) : '');
+  const monoOf = (m: string | null) => !!m && !tokens.some((t) => t.mint === m) && !names[m];
+  const learn = (m: string | null | undefined, s: string | null | undefined) => { const v = s ? unescape(s).trim() : ''; if (m && v && names[m] !== v) names[m] = v; };
+  $effect(() => { learn(plan?.mint, plan?.symbol); learn(picks?.pick?.mint, picks?.pick?.symbol); });
 
   // ---- what is being planned ----------------------------------------------------------------------------------------
   const q0 = router.route.query;
@@ -312,11 +316,11 @@
 <svelte:window onkeydown={onkey} />
 
 {#snippet controls(idp: string)}
-  <PlanControls {tokens} {mint} {size} {side} {idp} ontoken={pick} onsize={commit} onside={setSide} />
+  <PlanControls {tokens} {mint} name={mint ? names[mint] ?? '' : ''} {size} {side} {idp} ontoken={pick} onsize={commit} onside={setSide} />
 {/snippet}
 
 {#snippet problem()}
-  {#if err}
+  {#if err && err.code !== 'rate_limited'}
     <div class="err" role="alert">
       {#if err.code !== 'no_pool'}
         <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? (err.retryAt ? `You can ask again ${atWords(afterSeconds(Math.max(0, (err.retryAt - Date.now()) / 1000)))}.` : 'Try again later.') : err.code === 'source' || err.status === 0 ? 'Tare could not get prices just now.' : 'Tare has no estimate for this yet'}</p>
@@ -338,6 +342,7 @@
       meta={reading ? 'An estimate only. Nothing is sent.' : undefined}>
       {#if !mint && tokensDone}Pick a token to see what a trade of it would cost.
       {:else if err && err.code === 'no_pool'}{err.words}
+      {:else if err && err.code === 'rate_limited'}{@const at = err.retryAt ? atWords(afterSeconds(Math.max(0, (err.retryAt - Date.now()) / 1000))) : 'later'}{err.why === 'busy' ? `Tare has used up its price lookups for today. Plans work again ${at}.` : `You have asked for a lot of plans. You can ask again ${at}.`}
       {:else if err}There is no estimate for <span class:mono={monoOf(mint)}>{sym}</span> yet.
       {:else if tooFew && plan && plan.trades_read === 0}The <span class:mono={monoOf(mint)}>{sym}</span> pool had no recent trades, so Tare cannot say what a trade would cost.
       {:else if tooFew && plan}The <span class:mono={monoOf(mint)}>{sym}</span> pool had only <Fig>{num(plan.trades || plan.trades_read)}</Fig> recent {(plan.trades || plan.trades_read) === 1 ? 'trade' : 'trades'}, too few to say what a trade would cost.

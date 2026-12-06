@@ -6,8 +6,9 @@
 <script lang="ts">
   import { looksLikeMint, sizeWords, MAX_SIZE, type Side, type TokenOption } from './model';
 
-  let { tokens, mint, size, side, idp = 'pl', ontoken, onsize, onside }: {
-    tokens: TokenOption[]; mint: string | null; size: number; side: Side; idp?: string;
+  let { tokens, mint, name = '', size, side, idp = 'pl', ontoken, onsize, onside }: {
+    /** name: the picked token's symbol when it is not one of the wallet's tokens */
+    tokens: TokenOption[]; mint: string | null; name?: string; size: number; side: Side; idp?: string;
     ontoken: (mint: string) => void; onsize: (v: number) => void; onside: (s: Side) => void;
   } = $props();
 
@@ -38,7 +39,7 @@
   <label class="lab" for="{idp}-token">Token</label>
   <div class="field sel">
     <select id="{idp}-token" value={inList ? mint : ''} onchange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v) ontoken(v); }}>
-      {#if !inList}<option value="" disabled>{mint ? 'A pasted token' : 'Pick a token'}</option>{/if}
+      {#if !inList}<option value="" disabled>{mint ? (name || 'A pasted token') : 'Pick a token'}</option>{/if}
       {#each tokens as t (t.mint)}<option value={t.mint}>{t.label}</option>{/each}
     </select>
   </div>

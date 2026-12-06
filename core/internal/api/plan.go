@@ -90,11 +90,25 @@ const AllBeyondWords = "This pool had too few recent trades to estimate any size
 
 // tokenName is a token's symbol as CoinGecko gives it, or "this token".
 func (s *Server) tokenName(ctx context.Context, mint string) string {
-	var sym *string
-	if err := s.DB.QueryRow(ctx, `select symbol from tokens where mint = $1`, mint).Scan(&sym); err != nil || sym == nil || strings.TrimSpace(*sym) == "" {
-		return "this token"
+	if sym := s.symbolFor(ctx, mint); sym != "" {
+		return sym
 	}
-	return html.UnescapeString(strings.TrimSpace(*sym))
+	return "this token"
+}
+
+// symbolFor is the symbol Tare holds for a token: the one stored with it, else
+// the token's side of a stored pool's name ("JUP / SOL"); "" when neither.
+func (s *Server) symbolFor(ctx context.Context, mint string) string {
+	var sym string
+	_ = s.DB.QueryRow(ctx, `select coalesce(
+		(select nullif(trim(symbol), '') from tokens where mint = $1),
+		(select trim(split_part(name, ' / ', 1)) from pools where base_mint = $1 and name like '% / %' order by volume_24h_usd desc nulls last limit 1),
+		'')`, mint).Scan(&sym)
+	sym = html.UnescapeString(strings.TrimSpace(sym))
+	if sym == "" || len([]rune(sym)) > 12 {
+		return ""
+	}
+	return sym
 }
 
 // MaxPlanSOL is the largest size the planner takes.
@@ -167,7 +181,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	}
 	pts := planner.Costs(d.Trades, side)
 	out := map[string]any{
-		"mint": mint, "side": side, "size_sol": body.SizeSOL, "pool": d.Pool,
+		"mint": mint, "symbol": s.symbolFor(ctx, mint), "side": side, "size_sol": body.SizeSOL, "pool": d.Pool,
 		"window_from": d.From, "window_to": d.To, "trades_read": len(d.Trades), "side_trades": sideTrades,
 		"partial": d.Partial, "pages": d.Pages,
 		"note":        "From this pool's CoinGecko trades: each trade's price against the trades around it. Nothing is sent.",

@@ -74,9 +74,7 @@ func (s *Server) tokenCheck(w http.ResponseWriter, r *http.Request) {
 
 	src := tokencheck.Sources{CG: s.Engine.CG, Chain: s.Engine.Chain, Now: s.Engine.Cfg.Now, DexName: dexName,
 		Symbol: func(mint string) string {
-			var sym string
-			_ = s.DB.QueryRow(ctx, `select coalesce((select symbol from tokens where mint = $1), '')`, mint).Scan(&sym)
-			return sym
+			return s.symbolFor(ctx, mint)
 		}}
 	rep, err := tokencheck.Run(ctx, src, mint)
 	switch {

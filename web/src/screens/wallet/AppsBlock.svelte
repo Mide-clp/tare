@@ -41,7 +41,7 @@
           <dt>Trades</dt><dd>{num(a.trades)}</dd>
           <dt>Paid to it</dt><dd>{num(a.fee_sol, 2)}{THIN}SOL</dd>
           <dt>Rate paid</dt><dd>{a.fee_pct == null ? 'Not known' : pct(a.fee_pct)}</dd>
-          <dt>Its own rate</dt><dd>{a.published ? pct(a.published.pct) : 'Not known'}{#if a.published?.assumed} <span class="tag">Assumed</span>{/if}</dd>
+          <dt>Its own rate</dt><dd>{a.published ? pct(a.published.pct) : 'Not known'}{#if a.published?.assumed}{' '}<span class="tag">Assumed</span>{/if}</dd>
           <dt>At Jupiter</dt><dd>{num(a.route_sol, 2)}{THIN}SOL</dd>
           <dt>Less</dt><dd><b>{a.saved_sol > 0 ? `${num(a.saved_sol, 2)}${THIN}SOL` : 'None'}</b></dd>
         </dl>
@@ -56,7 +56,7 @@
               <td class="num">{num(a.trades)}</td>
               <td class="num">{num(a.fee_sol, 2)}{THIN}SOL</td>
               <td class="num">{a.fee_pct == null ? 'Not known' : pct(a.fee_pct)}</td>
-              <td class="num">{a.published ? pct(a.published.pct) : 'Not known'}{#if a.published?.assumed} <span class="tag">Assumed</span>{/if}</td>
+              <td class="num">{a.published ? pct(a.published.pct) : 'Not known'}{#if a.published?.assumed}{' '}<span class="tag">Assumed</span>{/if}</td>
               <td class="num">{num(a.route_sol, 2)}{THIN}SOL</td>
               <td class="num"><b>{a.saved_sol > 0 ? `${num(a.saved_sol, 2)}${THIN}SOL` : 'None'}</b></td>
             </tr>
