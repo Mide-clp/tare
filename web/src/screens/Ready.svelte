@@ -26,7 +26,7 @@
   import { session } from '../lib/session.svelte';
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
-  import { dayMonth, walletName } from '../lib/format';
+  import { dayMonth, num, walletName } from '../lib/format';
   import { screenKey } from './wallet/data';
   import FirstOn from '../lib/components/FirstOn.svelte';
   import { getReady, HELP_OF, type Check, type CheckKey, type Ready } from './ready/data';
@@ -197,7 +197,7 @@
       <div class="card card-pad"><Button variant="primary" href="#/review">Check a wallet</Button></div>
     {:else if young && data}
       <FirstOn when={`on ${dayMonth(young.on)}`} soFar={[young.days, 30, `${young.days} of 30 days`]}
-        why={`Tare has read ${yours} trades since ${dayMonth(young.since)}, ${young.days === 1 ? '1 day' : `${young.days} days`} so far. The checks need 30 days of trading, so the answer comes on ${dayMonth(young.on)}. The other checks below already count.`}>
+        why={`Tare has read ${yours} trades since ${dayMonth(young.since)}, ${young.days === 1 ? '1 day' : `${young.days} days`} so far. The checks need 30 days of trading, so the answer comes on ${dayMonth(young.on)}.${wallet && wallet.max_txs > 0 && wallet.txs_read >= wallet.max_txs ? ` Tare reads a wallet's latest ${num(wallet.max_txs)} transactions, so older trading is not counted.` : ''} The other checks below already count.`}>
         <Button variant="primary" glyph="arrow-right" href="#/planner">Plan a trade meanwhile</Button>
       </FirstOn>
     {:else}

@@ -22,6 +22,7 @@
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { MINUS, dayMonth, num, plural, THIN, walletName } from '../lib/format';
+  import { restWhen } from '../lib/partial';
   import { getTrips, heldWords, localClock, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
 
   // ---- data: the review's own source ----------------------------------------------------------------------------
@@ -175,7 +176,7 @@
       {#if view === 'none'}No wallet is picked yet. Check a wallet on Review to compare it with the rule.
       {:else if view === 'loading'}Comparing the buys with the rule.
       {:else if view === 'error'}Tare could not add up this wallet just now. Try again in a minute.
-      {:else if view === 'empty'}{!trips?.totals.closed ? `Nothing sold yet, ${dates}. Each buy is compared with the rule once it is sold.` : firstAt ? `The rule's first result comes ${firstAt}.` : `Tare found no price ${hold} hours after ${you ? 'your' : 'these'} buys: their pools had no trades close to then.`}
+      {:else if view === 'empty'}{!trips?.totals.closed ? `Nothing sold yet, ${dates}. Each buy is compared with the rule once it is sold.` : firstAt ? `The rule's first result comes ${firstAt}.` : `The simple rule sells every buy ${hold} hours after it. ${wallet?.resume_at ? `Tare has not looked up those prices yet; they follow ${restWhen(wallet)}.` : `Tare found no price ${hold} hours after ${you ? 'your' : 'these'} buys: their pools had no trades close to then.`}`}
       {:else if r}<RuleWords {r} {hold} {you} part="sentence" />{/if}
     </Lede>
   {/snippet}

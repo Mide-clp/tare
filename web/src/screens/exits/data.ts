@@ -30,7 +30,8 @@ export const TONE: Record<Status, 'ok' | 'warning' | 'muted'> = { FILLED: 'ok', 
 export const ICON = { FILLED: 'check', 'SOLD EARLY': 'triangle-alert', MISSED: 'x', WAITING: 'ellipsis' } as const;
 
 /** A multiple: "1.5×", "3×", up to 2 decimals. */
-export const times = (v: number, d = 2) => `${num(v, d).replace(/\.?0+$/, '')}×`;
+/** A multiple of the buy price: "2×", "0.5×"; one too small to print is "under 0.01×", never "0×". */
+export const times = (v: number, d = 2) => (v > 0 && v < 0.5 / 10 ** d ? `under ${num(1 / 10 ** d, d)}×` : `${num(v, d).replace(/\.?0+$/, '')}×`);
 /** A share: "25%", "66.7%". */
 export const share = (v: number) => `${num(v, Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1)}%`;
 /** What a step sells, in words: "25% of what you bought" or "enough to take your stake back". */

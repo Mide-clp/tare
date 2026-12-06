@@ -205,6 +205,10 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 	}
 	if err := e.RulePrices(ctx, id); err != nil {
 		e.Logf("simple rule prices: %v", err)
+		// at a day's limit the rule's prices are not lost: the report goes on with them the next day
+		if sources.Stopped(err) {
+			e.pause(ctx, id)
+		}
 	}
 }
 

@@ -81,7 +81,7 @@
         </div>
         <p class="note"><RuleWords {r} hold={trips.rule_hold_h} {you} part="note" total={trips.totals.closed} /> <a class="lnk" href="#/rule">How the rule works</a></p>
       {:else}
-        <p>Tare has no prices 2 hours after these buys yet, so it cannot compare them with the rule.</p>
+        <p>The simple rule sells every buy 2 hours after it. Tare has no prices 2 hours after these buys yet, so it cannot compare them with the rule.</p>
       {/if}
     </section>
   {/if}
