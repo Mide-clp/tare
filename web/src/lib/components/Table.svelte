@@ -22,7 +22,7 @@
   onselect(row, via), onopen(row), rowClass(row) (e.g. "out": a muted row), empty (the sentence when there are no
   rows), sort (bindable), onsort (the page sorts; rows shown as given), maxHeight (the body scrolls, the head stays),
   page (show this many rows, then "Show n more"), noun (what a row is, for that line: "trade"), fixed (fixed layout:
-  the widths hold, long text ends in an ellipsis), foot (snippet), attribution (the CoinGecko line in the foot),
+  the widths hold, long text ends in an ellipsis), foot (snippet), attribution (the data credit in the foot; solana adds what was read from Solana, e.g. "Trades from Solana"),
   hideOnPhone (column keys left out under 1024 px).
   No cell clips without an ellipsis. On the phone a text cell wraps whole (the row grows); figures (figure: true) never wrap; addresses (mono) stay on one line and end in an ellipsis.
 -->
@@ -36,9 +36,9 @@
 </script>
 
 <script lang="ts" generics="T extends Record<string, unknown>">
+  import Credit from './Credit.svelte';
   import { setContext, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { CoinGeckoAttribution } from '@platform/ui/components';
   import { nextSort, sortRows, type SortState, type SortValue } from '@platform/ui/table';
   import { num, plural } from '../format';
   import HelpMark from './HelpMark.svelte';
@@ -47,11 +47,11 @@
   import { router } from '../router.svelte';
 
   let { title, help, meta, label, columns, rows, rowKey, cell, selected = $bindable(null), jump = false, onselect, onopen, rowClass, empty = 'Nothing here yet.',
-    sort = $bindable(null), onsort, maxHeight, page, noun = 'row', fixed = false, foot, attribution = false, hideOnPhone = [] }: {
+    sort = $bindable(null), onsort, maxHeight, page, noun = 'row', fixed = false, foot, attribution = false, solana = '', hideOnPhone = [] }: {
     title?: string; help?: HelpKey; meta?: string; label?: string; columns: TableColumn<T>[]; rows: T[]; rowKey: (r: T) => string;
     cell?: Snippet<[TableColumn<T>, T]>; selected?: string | null; jump?: boolean; onselect?: (r: T, via: 'pointer' | 'key') => void; onopen?: (r: T) => void;
     rowClass?: (r: T) => string | undefined; empty?: string; sort?: SortState; onsort?: (s: SortState) => void; maxHeight?: string;
-    page?: number; noun?: string; fixed?: boolean; foot?: Snippet; attribution?: boolean; hideOnPhone?: string[];
+    page?: number; noun?: string; fixed?: boolean; foot?: Snippet; attribution?: boolean; solana?: string; hideOnPhone?: string[];
   } = $props();
 
   // StateChips rendered in this table's cells leave their help mark to the column head.
@@ -180,7 +180,7 @@
   {#if foot || attribution}
     <div class="foot">
       <span>{#if foot}{@render foot()}{/if}</span>
-      {#if attribution}<CoinGeckoAttribution variant="compact" />{/if}
+      {#if attribution}<span><Credit {solana} /></span>{/if}
     </div>
   {/if}
 </section>

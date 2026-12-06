@@ -5,8 +5,9 @@
   and its deepest fall); and every buy since sold, newest sale first.
 -->
 <script lang="ts">
+  import Credit from '../lib/components/Credit.svelte';
   import { untrack } from 'svelte';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
@@ -283,14 +284,14 @@
     {/snippet}
     {#snippet caption()}
       {#if view === 'loading'}The line grows as each sale is matched to its buy.
-      {:else if tab === 'run'}The running total, made or lost, one step per buy in the order it was sold, after slippage, fees and tips.{#if split && !split.rest}{" "}Dashed: the price change alone; the gap between the lines is what slippage, fees and tips took.{/if}{#if money && money.fall_sol > 0}{" "}Shaded: the deepest fall, <Fig>{MINUS}{num(money.fall_sol, 2)}{THIN}SOL</Fig>.{/if} <CoinGeckoAttribution variant="compact" />
+      {:else if tab === 'run'}The running total, made or lost, one step per buy in the order it was sold, after slippage, fees and tips.{#if split && !split.rest}{" "}Dashed: the price change alone; the gap between the lines is what slippage, fees and tips took.{/if}{#if money && money.fall_sol > 0}{" "}Shaded: the deepest fall, <Fig>{MINUS}{num(money.fall_sol, 2)}{THIN}SOL</Fig>.{/if} <Credit />
       {:else}What each group of buys made or lost, in SOL. A group under {trips?.min_trades} buys shows its count only. Click a row to see it.{/if}
     {/snippet}
   </Stage>
 
   <Table title="{W.poss === 'Your' ? 'Your' : 'This wallet’s'} buys since sold" meta={view === 'ready' && tt ? `${num(tt.wins)} of ${plural(tt.closed, 'buy')} made money, newest sale first` : undefined}
     label="Buys since sold" columns={COLS} rows={view === 'ready' ? tableRows : []} rowKey={(r) => r.key} selected={tab === 'run' ? pick : null}
-    hideOnPhone={['sold', 'held', 'size', 'cost', 'run']} attribution={view === 'ready'}
+    hideOnPhone={['sold', 'held', 'size', 'cost', 'run']} solana="Trades from Solana" attribution={view === 'ready'}
     empty={view === 'loading' ? 'Buys show here as each sale is matched.' : 'No buy has been matched with a sale yet.'}
     onselect={(r, via) => { if (tab !== 'run') setTab('run'); pickBuy(r.n - 1, via === 'key' ? 'key' : 'pointer'); }}
     onopen={(r) => router.go(`#/costs?swap=${encodeURIComponent(r.key)}`)}>

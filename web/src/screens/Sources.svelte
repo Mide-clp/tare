@@ -8,9 +8,10 @@
   report in view, error. Keys: 1 and 2 the views, J and K the next or previous part, Esc clears the pick.
 -->
 <script lang="ts">
+  import Credit from '../lib/components/Credit.svelte';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button, attributionText } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
@@ -147,7 +148,7 @@
             {@const more = cross.only_coingecko_count ?? 0}
             <span class="hero-fig"><span class="fig-v">{num(cross.both)}</span></span>
             <span class="hero-sub">Tare found {plural(cross.found_by_tare ?? 0, 'trade')} in this wallet. CoinGecko lists {cross.both === (cross.found_by_tare ?? 0) ? `all ${num(cross.both)}` : `${num(cross.both)} of them`}{more > 0 ? `, and ${num(more)} more that Tare did not find` : ''}.</span>
-            <span class="hero-cg"><CoinGeckoAttribution variant="compact" /></span>
+            <span class="hero-cg"><Credit logo /></span>
           {:else if cross}
             <span class="hero-fig none">Not checked</span>
             <span class="hero-sub">{cross.words}</span>
@@ -183,7 +184,7 @@
                 {#if s.ok}<StateChip tone="ok" help="Answering">Working</StateChip>{:else}<StateChip tone="danger">Not working</StateChip>{/if}
                 <span class="muted">Last read {readAt(s.last_read)}</span>
               </span>
-              {#if s.kind === 'coingecko'}<span class="bc-cg">Data by CoinGecko API</span>{/if}
+              {#if s.kind === 'coingecko'}<span class="bc-cg">{attributionText('geckoterminal')}</span>{/if}
             </button>
           {/each}
         {:else}
@@ -210,7 +211,7 @@
       </div>
     {/snippet}
     {#snippet caption()}
-      {tab === 'sources' ? 'Pick a source to see what it gives and when it was last read. ' : "Tare's numbers for this wallet next to CoinGecko's own. "}<CoinGeckoAttribution variant="compact" />
+      {tab === 'sources' ? 'Pick a source to see what it gives and when it was last read. ' : "Tare's numbers for this wallet next to CoinGecko's own. "}<Credit />
     {/snippet}
   </Stage>
 
@@ -287,7 +288,7 @@
           </dl>
         </Disclosure>
       {/if}
-      <p class="note attr"><CoinGeckoAttribution variant="compact" /></p>
+      <p class="note attr"><Credit /></p>
     </DetailPanel>
   {/snippet}
 </Page>

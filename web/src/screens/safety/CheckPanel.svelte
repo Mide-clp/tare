@@ -4,7 +4,8 @@
   that check: its result, what it means for you, and the evidence one click away (what was found, read from, when).
 -->
 <script lang="ts">
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import Credit from '../../lib/components/Credit.svelte';
+  import { Button } from '@platform/ui/components';
   import StateChip from '../../lib/components/StateChip.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import Disclosure from '../../lib/components/Disclosure.svelte';
@@ -37,7 +38,7 @@
       <div class="rows-r is-words"><dt>Read from<HelpMark label="Read from" kind="figure" /></dt><dd>{sel.read_from}</dd></div>
       <div class="rows-r"><dt>When</dt><dd>{checkedWords(rep.checked_at)}</dd></div>
     </dl>
-    {#if sel.source === 'coingecko'}<p class="note"><CoinGeckoAttribution variant="compact" /></p>{/if}
+    {#if sel.source === 'coingecko'}<p class="note"><Credit /></p>{/if}
   </Disclosure>
   <div class="acts"><Button variant="neutral" glyph="arrow-right" href={planHref}>Plan a trade of {sym}</Button></div>
 {:else}
@@ -63,7 +64,7 @@
             <div class="rows-r is-words"><dt>{p.name}{p.exchange ? `, ${p.exchange}` : ''}</dt><dd>{usd(p.liquidity_usd)} in the pool, {usd(p.volume_24h_usd)} traded in the last day{p.created_at && !p.created_at.startsWith('0001') ? `, opened ${dateLong(p.created_at)}` : ''}</dd></div>
           {/each}
         </dl>
-        <p class="note"><CoinGeckoAttribution variant="compact" /></p>
+        <p class="note"><Credit /></p>
       </Disclosure>
     {/if}
     <Disclosure summary="What Tare cannot check">

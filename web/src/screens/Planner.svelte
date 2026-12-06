@@ -9,11 +9,12 @@
   answering, no token yet. Keys: [ and ] (or the slider's arrows) step the size, B buy or sell, X split, 1 to 7 tokens.
 -->
 <script lang="ts">
+  import Credit from '../lib/components/Credit.svelte';
   import PlanTabs from '../lib/components/PlanTabs.svelte';
   import { pct, solD as solDec } from '../lib/format';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
@@ -406,7 +407,7 @@
       {/if}
     {/snippet}
     {#snippet caption()}
-      {#if reading && !allBeyond}The line is what each size would cost; the shaded band is how far it may be off. {/if}<CoinGeckoAttribution variant="compact" />
+      {#if reading && !allBeyond}The line is what each size would cost; the shaded band is how far it may be off. {/if}<Credit />
     {/snippet}
   </Stage>
 
@@ -476,7 +477,7 @@
         <!-- Nothing that cannot be done yet is shown: one plain line instead of the place block. -->
         <p class="note blk">Tare cannot place trades yet. To make this trade, use your own wallet or trading app with the size above.</p>
       {/if}
-      <p class="note attr"><CoinGeckoAttribution variant="compact" /></p>
+      <p class="note attr"><Credit /></p>
     </DetailPanel>
   {/snippet}
 </Page>

@@ -5,7 +5,8 @@
   A share link (POST .../share) is shown once, with Copy.
 -->
 <script lang="ts">
-  import { Button, CoinGeckoAttribution, ConfirmDialog } from '@platform/ui/components';
+  import Credit from '../../lib/components/Credit.svelte';
+  import { Button, ConfirmDialog } from '@platform/ui/components';
   import Icon from '../../lib/components/Icon.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
   import Disclosure from '../../lib/components/Disclosure.svelte';
@@ -70,7 +71,7 @@
     </dd></div>
     <div class="rows-r"><dt>Saved<HelpMark label="Saved" kind="figure" /></dt><dd>{dateLong(w.created_at)}</dd></div>
   </dl>
-  {#if t?.cost_sol != null}<p class="cg"><CoinGeckoAttribution variant="compact" /></p>{/if}
+  {#if t?.cost_sol != null}<p class="cg"><Credit /></p>{/if}
   {#if w.status === 'error' && w.status_note}<p class="note wp-err"><Icon name="triangle-alert" size={14} />{w.status_note}</p>{/if}
 
   <div class="acts">

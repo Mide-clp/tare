@@ -84,6 +84,6 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 		"wallet": wl, "range": rg, "mint": mint, "symbol": sym, "name": name,
 		"trades": len(rows), "buys": buys, "sells": sells, "first_at": first, "last_at": last,
 		"totals": totals(rows), "position": position, "price_move": move,
-		"data_source": "Data by CoinGecko API",
+		"data_source": dataCredit,
 	})
 }

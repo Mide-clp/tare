@@ -3,8 +3,9 @@
   picked, that trade (GET /api/wallets/{id}/swaps/{sig} adds its split in SOL, the pool, how sure and the proof).
 -->
 <script lang="ts">
+  import Credit from '../../lib/components/Credit.svelte';
   import { partsAt, partWords, pct, solD, THIN } from '../../lib/format';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import Disclosure from '../../lib/components/Disclosure.svelte';
   import Tip from '../../lib/components/Tip.svelte';
   import Fig from '../../lib/components/Fig.svelte';
@@ -79,7 +80,7 @@
         {#if t && t.left_out}<div class="rows-r"><dt>Trades not checked<HelpMark label="Trades not checked" kind="figure" /></dt><dd><Fig value={t.left_out} d={0} /></dd></div>{/if}
         <div class="rows-r"><dt>Token address<HelpMark label="Token address" kind="figure" /></dt><dd><span class="mono">{short(tok.mint)}</span></dd></div>
       </dl>
-      <p class="note"><CoinGeckoAttribution variant="compact" /></p>
+      <p class="note"><Credit /></p>
     </Disclosure>
   {/if}
 {:else}
@@ -126,7 +127,7 @@
       {#if detail?.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" />{detail.pool.name ? `, ${detail.pool.name}` : ''}</dt><dd>{#if detail.explorer?.pool}<a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noreferrer noopener">{short(detail.pool.address)}</a>{:else}<span class="mono">{short(detail.pool.address)}</span>{/if}</dd></div>{/if}
       <div class="rows-r"><dt>Trade<HelpMark label="Trade" kind="figure" /></dt><dd>{#if detail?.explorer?.tx}<a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noreferrer noopener">{short(sel.signature)}</a>{:else}<span class="mono">{short(sel.signature)}</span>{/if}</dd></div>
     </dl>
-    <p class="note"><CoinGeckoAttribution variant="compact" /></p>
+    <p class="note"><Credit /></p>
   </Disclosure>
 {/if}
 

@@ -38,7 +38,7 @@ func (s *Server) crossCheck(w http.ResponseWriter, r *http.Request) {
 	if status != nil {
 		st = *status
 	}
-	out := map[string]any{"status": st, "checked_at": at, "data_source": "Data by CoinGecko API",
+	out := map[string]any{"status": st, "checked_at": at, "data_source": dataCredit,
 		"note": "Matched by the Solana transaction each trade is in: CoinGecko lists a trade once per pool it crossed, Tare once per token bought or sold."}
 	if st != "done" {
 		if st == "" {

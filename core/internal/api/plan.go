@@ -185,7 +185,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 		"window_from": d.From, "window_to": d.To, "trades_read": len(d.Trades), "side_trades": sideTrades,
 		"partial": d.Partial, "pages": d.Pages,
 		"note":        "From this pool's CoinGecko trades: each trade's price against the trades around it. Nothing is sent.",
-		"data_source": "Data by CoinGecko API",
+		"data_source": dataCredit,
 	}
 	if v := s.poolVenue(ctx, d.Pool); v != "" {
 		out["venue"] = v

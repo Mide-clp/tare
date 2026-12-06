@@ -288,7 +288,7 @@ export const PARTS: Part[] = [
     prims: SOLF.prims },
   { n: 3, id: 'coingecko', kind: 'source', name: 'Market trades from CoinGecko', short: 'CoinGecko', at: 'CoinGecko',
     does: 'What everyone else got in the same pool, second by second.',
-    words: 'For each of your trades, Tare needs the trades other people made in the same pool at the same moment. They come from CoinGecko. Data by CoinGecko API.',
+    words: 'For each of your trades, Tare needs the trades other people made in the same pool at the same moment. On-chain data provided by GeckoTerminal.',
     use: { action: 'See where the data comes from', href: '#/sources', where: 'Where the data comes from' },
     live: (f) => (f.shareA != null ? [['Trades checked, very sure', `${num(f.shareA * 100)}%`]] : []),
     ex: [0, 6, 4], lab: [-7, 84, CGF.top], labDir: [-0.3, -1], rest: [-7, 84, CGF.top + 2.4],

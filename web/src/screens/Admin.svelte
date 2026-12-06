@@ -10,9 +10,10 @@
   error. Keys: 1 and 2 the views, J and K the rows (in the table), Esc clears the pick.
 -->
 <script lang="ts">
+  import Credit from '../lib/components/Credit.svelte';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { Button, CoinGeckoAttribution, ConfirmDialog } from '@platform/ui/components';
+  import { Button, ConfirmDialog } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
@@ -185,7 +186,7 @@
       {/snippet}
       {#snippet caption()}
         {tab === 'usage' ? "Each user's calls today, most first. Users are never shown by address: a number, or a hash for a visitor." : 'Calls to each CoinGecko and Solana endpoint since the start, most first; errors in amber.'}
-        <CoinGeckoAttribution variant="compact" />
+        <Credit />
       {/snippet}
     </Stage>
 
@@ -258,7 +259,7 @@
               <div class="rows-r"><dt>Pool trade history<HelpMark label="Pool trade history" kind="figure" /></dt><dd>{#if svc.cg.analyst}<StateChip tone="ok">In the plan</StateChip>{:else}<StateChip tone="warning">Not in the plan</StateChip>{/if}</dd></div>
               {#if cgUse?.last_error}<div class="rows-r"><dt>Last error<HelpMark label="Last error" kind="figure" /></dt><dd>{cgUse.last_error}</dd></div>{/if}
             </dl>
-            <p class="note"><CoinGeckoAttribution variant="compact" /></p>
+            <p class="note"><Credit /></p>
           </Disclosure>
           <Disclosure summary="Solana node">
             <dl class="rows">

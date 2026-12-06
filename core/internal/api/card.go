@@ -36,10 +36,14 @@ const cardPctLeadSOL = 0.1
 // ShareLinkDays is how long a share link opens its report.
 const ShareLinkDays = 30
 
+// dataCredit is the credit for the market data Tare shows: all of it comes
+// from CoinGecko's on-chain endpoints, credited in the provider's words.
+const dataCredit = sharecard.CreditGeckoTerminal
+
 // The card's fixed words.
 const (
 	cardPromise = "Where Solana trading makes and loses money, and what it costs."
-	cardSource  = "Prices: Data by CoinGecko API"
+	cardSource  = dataCredit
 )
 
 // The parts' names on a card, in "this wallet" words, in the cost
@@ -390,7 +394,7 @@ func (s *Server) sharePage(w http.ResponseWriter, r *http.Request) {
 	}
 	meta := sharecard.Meta{SiteName: "Tare", PageURL: page,
 		Title:       "What this wallet's Solana trades cost",
-		Description: "A wallet's trades checked against other people's trades in the same pools at the same moment. Data by CoinGecko API."}
+		Description: "A wallet's trades checked against other people's trades in the same pools at the same moment. " + dataCredit + "."}
 	if ref == nil {
 		meta.Title, meta.Description = v.title, v.desc
 		meta.ImageURL, meta.ImageAlt = page+"/card.png", v.card.Alt

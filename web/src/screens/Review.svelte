@@ -11,6 +11,7 @@
   Reads: GET /api/status, GET /api/me, GET /api/wallets (session), POST /api/wallets, GET /api/wallets/{id}.
 -->
 <script lang="ts">
+  import Credit from '../lib/components/Credit.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import Page from '../lib/components/Page.svelte';
   import { api, ApiError, getWallet, seg, type Wallet } from '../lib/api';
@@ -25,7 +26,7 @@
   import { newWalletRefused } from '../lib/when';
   import { countParts, partlyWords, paused, restWhen } from '../lib/partial';
   import { etaWords } from '../lib/eta';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import Icon from '../lib/components/Icon.svelte';
   import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
   import Fig from '../lib/components/Fig.svelte';
@@ -241,7 +242,7 @@
               {:else}<Button variant="neutral" pending={saving} pendingLabel="Saving" onclick={saveIt}>Save this wallet</Button>{/if}
             {/if}
             <button type="button" class="lnk" aria-expanded={counts} onclick={() => (counts = !counts)}>What this counts</button>
-            <CoinGeckoAttribution variant="compact" />
+            <Credit />
           </p>
           {#if counts}
             <div class="card counts">

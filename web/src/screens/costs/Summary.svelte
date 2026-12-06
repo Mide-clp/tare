@@ -4,9 +4,10 @@
   Reads costs.totals, grades, left_out_by_reason and priced_back_to.
 -->
 <script lang="ts">
+  import Credit from '../../lib/components/Credit.svelte';
   import { listD, partsAt, partWords, solD, solIn, THIN } from '../../lib/format';
   import { zoneName } from '../wallet/data';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import Disclosure from '../../lib/components/Disclosure.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
   import Tip from '../../lib/components/Tip.svelte';
@@ -90,7 +91,7 @@
       <p class="note">{r.reason === 'too_small' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} under 0.01 SOL, too small to check.` : r.reason === 'call_budget' ? `${r.count === 1 ? '1 trade is' : `${num(r.count)} trades are`} still to check. Check this wallet again and Tare checks ${r.count === 1 ? 'it' : 'them'}.` : leftOutWords(r)}</p>
     {/each}
     <p><a class="lnk" href="#/guide">How Tare checks a price</a></p>
-    <CoinGeckoAttribution variant="compact" />
+    <Credit />
   </Disclosure>
   {#if failedRows?.length}
     <Disclosure summary={`The ${failedRows.length === 1 ? 'failed transaction' : `${num(failedRows.length)} failed transactions`}`}>

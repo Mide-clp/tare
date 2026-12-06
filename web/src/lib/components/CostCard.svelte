@@ -124,6 +124,7 @@
 </script>
 
 <script lang="ts">
+  import Credit from './Credit.svelte';
   import type { Snippet } from 'svelte';
   import { signed as signedNum, solD, THIN, whose } from '../format';
   import HelpMark from './HelpMark.svelte';
@@ -283,7 +284,7 @@
           </ul>
           {#if bd.partsLine}<p class="sum">{bd.partsLine}</p>{/if}
           {#if favourWords}<p class="favour">{favourWords}</p>{/if}
-          {#if priceSource}<p class="src">{priceSource} Data by CoinGecko API</p>{/if}
+          {#if priceSource}<p class="src">{priceSource} <Credit /></p>{/if}
         </section>
       {/if}
       {#if bd.hasFees}

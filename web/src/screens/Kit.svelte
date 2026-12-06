@@ -4,7 +4,8 @@
   not data: real screens take every figure from the API.
 -->
 <script lang="ts">
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import Credit from '../lib/components/Credit.svelte';
+  import { Button } from '@platform/ui/components';
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
   import Fig from '../lib/components/Fig.svelte';
@@ -60,7 +61,7 @@
       {#if t === 'every'}<ChartMark label="Cost" x={44} y={24} anchor="start" />{/if}
       </div>
     {/snippet}
-    {#snippet caption()}Each dot is one example trade. <CoinGeckoAttribution variant="compact" />{/snippet}
+    {#snippet caption()}Each dot is one example trade. <Credit />{/snippet}
   </Stage>
 
   <Table title="Your trades" meta="Example rows" rows={rows} rowKey={(r) => r.id} attribution hideOnPhone={['when']}
@@ -87,7 +88,7 @@
       <div style="margin: 14px 0"><Tip>Most of it came from size. Splitting bigger trades would have cost less.</Tip></div>
       <Disclosure summary="How sure are these numbers?"><p class="note">An example disclosure body.</p></Disclosure>
       <p class="note" style="margin-top: 8px"><StateChip tone="ok">Very sure</StateChip> <StateChip tone="warning">Rough</StateChip> <StateChip tone="danger">Stopped</StateChip> </p>
-      <p class="note" style="margin-top: 8px"><span class="mono">2QUf…zRuR</span> <CoinGeckoAttribution variant="compact" /></p>
+      <p class="note" style="margin-top: 8px"><span class="mono">2QUf…zRuR</span> <Credit /></p>
     </DetailPanel>
   {/snippet}
 </Page>

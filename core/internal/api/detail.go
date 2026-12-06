@@ -264,7 +264,7 @@ func (s *Server) swapDetail(w http.ResponseWriter, r *http.Request) {
 // --- CSV
 
 // CSVCredit is the first line of every CSV.
-const CSVCredit = "# Data by CoinGecko API"
+const CSVCredit = "# Trades from Solana. " + dataCredit
 
 func csvStart(w http.ResponseWriter, name string) *csv.Writer {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")

@@ -7,9 +7,10 @@
   States: checking, the answer, Tare could not check it (try again), a limit, and an address that is no token.
 -->
 <script lang="ts">
+  import Credit from '../lib/components/Credit.svelte';
   import PlanTabs from '../lib/components/PlanTabs.svelte';
   import { untrack } from 'svelte';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
@@ -176,14 +177,14 @@
       {/if}
     {/snippet}
     {#snippet caption()}
-      {#if view === 'ready'}<span class="lg"><i class="sq is-pass"></i>Passed</span><span class="lg"><i class="sq is-warn"></i>Warning</span><span class="lg"><i class="sq is-fail"></i>Failed</span>{#if rep?.counts.not_known}<span class="lg"><i class="sq is-nr"></i>Not known</span>{/if}<CoinGeckoAttribution variant="compact" />
+      {#if view === 'ready'}<span class="lg"><i class="sq is-pass"></i>Passed</span><span class="lg"><i class="sq is-warn"></i>Warning</span><span class="lg"><i class="sq is-fail"></i>Failed</span>{#if rep?.counts.not_known}<span class="lg"><i class="sq is-nr"></i>Not known</span>{/if}<Credit />
       {:else if view === 'loading'}A ring is a check still waiting for its answer.
       {:else}Green passed, amber is a warning, red failed. What Tare could not check is never counted as passed.{/if}
     {/snippet}
   </Stage>
 
   <Table title="Every check" meta={rep ? `${rep.ran} of ${rep.total} checked` : undefined} label="Every check on this token" columns={COLS} rows={view === 'ready' ? rows : []}
-    rowKey={(r) => r.id} selected={picked} hideOnPhone={['found', 'group']} attribution={view === 'ready'}
+    rowKey={(r) => r.id} selected={picked} hideOnPhone={['found', 'group']} attribution={view === 'ready'} solana="Token record from Solana"
     empty={view === 'loading' ? 'The checks appear as they answer.' : tab === 'bad' && rep ? 'No check found a problem.' : `Tare has not checked ${sym}.`}
     onselect={(r, via) => pick(r.id, via)}>
     {#snippet cell(c, r)}

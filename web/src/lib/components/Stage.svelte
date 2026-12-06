@@ -19,7 +19,7 @@
     step: { label, noun?, prev, next }  the stepper: label names what it steps and where ("Trade 3 of 151",
                           "Token 2 of 8"); noun names one ("trade") for the buttons, "Previous trade" and "Next
                           trade". No label (or no step) and the stepper is hidden: it has nothing to step.
-    caption               snippet or string: one line in Tare's voice; add <CoinGeckoAttribution variant="compact" />
+    caption               snippet or string: one line in Tare's voice; add <Credit />
     legend: { label, help?, swatch? }[]
                           the chart's key, under the well: a swatch (a class from charts.css: sw-impact, sw-timing,
                           sw-fees, sw-ink, sw-joined, or any class the chart defines) and the words, each with its help

@@ -6,7 +6,7 @@
   Account, Your wallets, Shared links, Your data, then Sign out or Sign in; the open place lit), then the CoinGecko line.
 -->
 <script lang="ts">
-  import { CoinGeckoAttribution } from '@platform/ui/components';
+  import Credit from '../components/Credit.svelte';
   import Icon from '../components/Icon.svelte';
   import WalletSwitch from './WalletSwitch.svelte';
   import { navPages, hrefOf, placeOf, type PageDef } from '../pages';
@@ -69,7 +69,7 @@
     {/if}
   </div>
   <div class="side-foot">
-    <p class="side-data"><span>Prices:</span> <CoinGeckoAttribution variant="compact" /></p>
+    <p class="side-data"><Credit words="powered" /></p>
   </div>
 </nav>
 
@@ -105,6 +105,6 @@
   .you-i.is-in { color: var(--fg); font-weight: 600; }
   .side-foot { padding: 12px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 6px; }
   .side-data { display: flex; gap: 4px; align-items: center; margin: 0 0 0 0; padding-left: 0; font-size: var(--text-caption); line-height: var(--text-caption-lh); color: var(--fg-muted); }
-  .side-data :global([data-component="CoinGeckoAttribution"] .src) { color: var(--fg); font-weight: 500; text-decoration: none; }
+  .side-data :global([data-component="Attribution"] .link) { color: var(--fg); font-weight: 500; text-decoration: none; }
   @media (prefers-reduced-motion: reduce) { .nav-i :global(.chev) { transition: none; } }
 </style>

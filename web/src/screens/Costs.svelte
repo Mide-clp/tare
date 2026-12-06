@@ -11,9 +11,10 @@
   R the ruler, [ ] move it, + - 0 zoom, 1 to 4 the views.
 -->
 <script lang="ts">
+  import Credit from '../lib/components/Credit.svelte';
   import { pct, solD, walletName } from '../lib/format';
   import { paused, restWhen } from '../lib/partial';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import { untrack } from 'svelte';
   import { fly, fade } from 'svelte/transition';
@@ -577,15 +578,15 @@
     {/snippet}
     {#snippet caption()}
       {#if first}Dots appear as each trade is checked.
-      {:else if tab === 'hour'}Hours are in your time zone ({zoneWords}), in clock order. Each dot is what a typical trade in that hour cost. The dashed line is the typical trade overall. <CoinGeckoAttribution variant="compact" />
-      {:else if tab !== 'all'}Most costly first. Each dot is what a typical trade in that group cost. The dashed line is the typical trade overall. Click a row to see its trades. <CoinGeckoAttribution variant="compact" />
-      {:else if close && sel}Other people's trades in the same pool, 5 minutes either side. The dashed line is the market price{#if detail?.arrival?.gap_s != null}, from a trade <Fig value={detail.arrival.gap_s} d={0} unit={detail.arrival.gap_s === 1 ? 'second' : 'seconds'} /> before yours{/if}. <CoinGeckoAttribution variant="compact" />
+      {:else if tab === 'hour'}Hours are in your time zone ({zoneWords}), in clock order. Each dot is what a typical trade in that hour cost. The dashed line is the typical trade overall. <Credit />
+      {:else if tab !== 'all'}Most costly first. Each dot is what a typical trade in that group cost. The dashed line is the typical trade overall. Click a row to see its trades. <Credit />
+      {:else if close && sel}Other people's trades in the same pool, 5 minutes either side. The dashed line is the market price{#if detail?.arrival?.gap_s != null}, from a trade <Fig value={detail.arrival.gap_s} d={0} unit={detail.arrival.gap_s === 1 ? 'second' : 'seconds'} /> before yours{/if}. <Credit />
       {:else if isReading}Dots appear as each trade is checked.
       {:else if riderOn}
         {@const b = bandAt(rider)}
         {#if b?.median_bps != null}Trades of about <Fig value={rider} d={rider < 1 ? 2 : 1} unit="SOL" /> usually cost <b>{pct(b.median_bps)}</b>. That is from {plural(b.n, 'trade')}. Drag the line to try another size.
         {:else}You have no trades near <Fig value={rider} d={1} unit="SOL" />. Plan a trade estimates sizes you have not traded.{/if}
-      {:else}Each dot is one trade. The line is what a trade of that size usually cost. Further right is bigger, and the scale gives small trades more room. <CoinGeckoAttribution variant="compact" />{/if}
+      {:else}Each dot is one trade. The line is what a trade of that size usually cost. Further right is bigger, and the scale gives small trades more room. <Credit />{/if}
     {/snippet}
   </Stage>
   {/if}
@@ -596,7 +597,7 @@
         meta={first ? 'Reading' : empty ? 'None' : groupRow ? `${plural(rows.length, 'trade')} in ${groupLabel(groupRow.key)}, newest first, times in your time zone (${zoneWords})` : `${plural(rows.length, 'trade')}, newest first, times in your time zone (${zoneWords})`}
         empty={first ? 'Trades appear here as they are read.' : `No trades ${periodWords(shell.period)}.`}
         page={100} noun="trade" fixed hideOnPhone={['size', 'ex', 'bar']} rowClass={(r) => (isPriced(r) ? undefined : 'out')}
-        attribution={rows.length > 0 && !first} onselect={(x, via) => pick(x, via === 'key' ? 'key' : 'row')} onopen={(x) => { pick(x, 'row'); setClose(true); }}>
+        solana="Trades from Solana" attribution={rows.length > 0 && !first} onselect={(x, via) => pick(x, via === 'key' ? 'key' : 'row')} onopen={(x) => { pick(x, 'row'); setClose(true); }}>
         {#snippet cell(c, r)}
           {@const wait = pendingSet?.has(r.signature) || r.status === 'pending'}
           {@const out = !isPriced(r)}

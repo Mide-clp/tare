@@ -44,7 +44,7 @@ func (s *Server) tokenCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	key := fmt.Sprintf("%p:%s", s.Engine, mint)
 	out := func(rep tokencheck.Report, cached bool) {
-		ok(w, map[string]any{"report": rep, "cached": cached, "data_source": "Data by CoinGecko API"})
+		ok(w, map[string]any{"report": rep, "cached": cached, "data_source": dataCredit})
 	}
 	if rep, found := tokenChecks.Get(key); found {
 		out(rep, true)

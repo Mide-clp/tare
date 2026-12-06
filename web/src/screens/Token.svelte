@@ -6,9 +6,10 @@
   {mint}, GET /api/wallets/{id}/swaps?mint= and, for a picked trade, GET /api/wallets/{id}/swaps/{sig}.
 -->
 <script lang="ts">
+  import Credit from '../lib/components/Credit.svelte';
   import { pct, solD, walletName } from '../lib/format';
   import { untrack } from 'svelte';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
@@ -265,12 +266,12 @@
     {#snippet caption()}
       {#if view === 'error'}Nothing is shown rather than a guess. Try again.
       {:else if view === 'loading'}{yw('Your trades show on the chart once they are checked.')}
-      {:else}<span class="lg"><i class="is-buy"></i>{you ? 'Your buys' : 'Its buys'}<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>{you ? 'Your sells' : 'Its sells'}<HelpMark label="Your sells" kind="legend" /></span><span class="no-hand">{yw('Each dot is one of your trades, at the price it got.')} 0% is the price of the first trade shown.</span>{' '}<CoinGeckoAttribution variant="compact" />{/if}
+      {:else}<span class="lg"><i class="is-buy"></i>{you ? 'Your buys' : 'Its buys'}<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>{you ? 'Your sells' : 'Its sells'}<HelpMark label="Your sells" kind="legend" /></span><span class="no-hand">{yw('Each dot is one of your trades, at the price it got.')} 0% is the price of the first trade shown.</span>{' '}<Credit />{/if}
     {/snippet}
   </Stage>
 
   <Table title={yw(`Your ${symTrades}`)} help="Your token trades" meta={`Newest first, times in your time zone (${zoneName()})`} label={yw('Your trades of this token')} columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
-    hideOnPhone={['size', 'cost', 'gap', 'sure']} attribution={view === 'ready'}
+    hideOnPhone={['size', 'cost', 'gap', 'sure']} solana="Trades from Solana" attribution={view === 'ready'}
     empty={view === 'loading' ? 'Checking the trades.' : view === 'error' ? 'Tare could not load these trades.' : `No ${symTrades} ${when}.`}
     onselect={(r, via) => pick(r.signature, via)} onopen={(r) => { pick(r.signature); moment(); }}>
     {#snippet cell(c, r)}

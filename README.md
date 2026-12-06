@@ -67,7 +67,7 @@ Every price comes from CoinGecko's onchain API (Solana network):
 - `/onchain/simple/networks/solana/token_price/{tokens}`: today's value of what a wallet still holds.
 - `/onchain/networks/solana/wallets/{address}/trades` and `/onchain/wallets/{address}/pnl`: CoinGecko's own list of the wallet's trades and its results, to check Tare's reading against.
 
-Calls are cached and capped per report, and a report that reaches its share says so rather than guessing. "Data by CoinGecko API" is shown wherever its data is.
+Calls are cached and capped per report, and a report that reaches its share says so rather than guessing. Wherever this data shows, the page credits it in the words of CoinGecko's attribution guide: "On-chain data provided by GeckoTerminal", linked to GeckoTerminal. What Tare reads from Solana itself (the wallet's trades, a token's record) is credited to Solana.
 
 ## How Solana is used
 
@@ -145,8 +145,9 @@ before first paint.
    user, `/api/status`, the wallets and the picked wallet are in `session` (`src/lib/session.svelte.ts`). The route
    and its params are in `router.route`.
 4. Every figure and sentence comes from the API. Write plain words, with no em or en dashes. Use monospace only for
-   addresses and signatures. Show a state as colour, word and glyph together (`StateChip`). Put "Data by
-   CoinGecko API" (`CoinGeckoAttribution`, or `Table`'s `attribution` prop) wherever CoinGecko's data shows.
+   addresses and signatures. Show a state as colour, word and glyph together (`StateChip`). Put the data credit
+   (`Credit`, or `Table`'s `attribution` prop) beside every data set that shows CoinGecko's on-chain data, and say
+   "from Solana" for what Tare read there.
 5. Run `npm run check`, `npm run check:dashes` and `npm run build`.
 
 Screen-level commands for search go through `addCommands(heading, items)` from `src/lib/commands.svelte.ts`. Call

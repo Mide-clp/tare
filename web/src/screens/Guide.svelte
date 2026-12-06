@@ -15,9 +15,10 @@
   + - 0 zoom and fit; Esc closes.
 -->
 <script lang="ts">
+  import Credit from '../lib/components/Credit.svelte';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import Expand from '@lucide/svelte/icons/expand';
   import Shrink from '@lucide/svelte/icons/shrink';
@@ -500,7 +501,7 @@
             <h3>In this report, now</h3>{@render rows(figs)}
           </section>
         {/if}
-        {#if p.id === 'coingecko'}<p class="gd-hint"><CoinGeckoAttribution variant="compact" /></p>{/if}
+        {#if p.id === 'coingecko'}<p class="gd-hint"><Credit /></p>{/if}
       {:else}
         <div class="gd-stage-c">
           <span class="gd-muted">{stepWords(step)}</span>
@@ -583,7 +584,7 @@
 
   <p class="gd-foot">
     <span class="gd-shield"><Icon name="shield-check" /></span><span>{G.NEVER}</span>
-    <span class="gd-sep" aria-hidden="true">·</span><CoinGeckoAttribution variant="compact" />
+    <span class="gd-sep" aria-hidden="true">·</span><Credit />
     <span class="gd-sep" aria-hidden="true">·</span><button type="button" class="gd-all" onclick={() => (shell.terms = '')}>All terms</button>
   </p>
 </Page>

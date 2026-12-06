@@ -208,7 +208,7 @@ function titleBlock(g: Element, date: string) {
   cell(x0, y0, 'Title', 'Tare, as you use it', 'g-tb-title');
   cell(x0, 262, 'Drawing', 'How Tare works'); cell(318, 262, 'Sheet', '1 of 1, A3'); cell(364, 262, 'Date', date);
   cell(x0, 274, 'Scale', 'Not to scale'); cell(318, 274, 'Parts', String(G.PARTS.length)); cell(364, 274, 'Projection', 'First angle');
-  txt(g, x1 - 1.6, y0 + 3.6, 'Data by CoinGecko API', 'g-tb-l', 'end');
+  txt(g, x1 - 1.6, y0 + 3.6, 'Powered by GeckoTerminal', 'g-tb-l', 'end');
 }
 function partsList(g: Element) {
   const x0 = 272, x1 = FR.x1, rh = 6.2, yb = 250, cols = [x0, x0 + 9, x0 + 62], n = G.PARTS.length, ytop = yb - rh * (n + 1);

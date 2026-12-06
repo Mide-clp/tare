@@ -4,8 +4,9 @@
   and the rule dashed; the panel (one buy, or the rule and how sure it is); and every buy compared, newest first.
 -->
 <script lang="ts">
+  import Credit from '../lib/components/Credit.svelte';
   import { untrack } from 'svelte';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
@@ -224,12 +225,12 @@
     {/snippet}
     {#snippet caption()}
       {#if view === 'loading'}Each buy is compared once the price {hold} hours later is known.
-      {:else}<span class="lg"><i class="sw ink"></i>{YOU}</span><span class="lg"><i class="sw dash"></i>The rule: sell {hold} hours after each buy</span> Both added up buy by buy, after slippage, fees and tips. <CoinGeckoAttribution variant="compact" />{/if}
+      {:else}<span class="lg"><i class="sw ink"></i>{YOU}</span><span class="lg"><i class="sw dash"></i>The rule: sell {hold} hours after each buy</span> Both added up buy by buy, after slippage, fees and tips. <Credit />{/if}
     {/snippet}
   </Stage>
 
   <Table title="Buys compared" meta={view === 'ready' ? `${plural(rows.length, 'buy')}, newest first` : undefined} label="Buys compared" columns={COLS}
-    rows={view === 'ready' ? newest : []} rowKey={(x) => x.key} selected={pick} hideOnPhone={['when', 'held', 'size', 'rule']} attribution={view === 'ready'}
+    rows={view === 'ready' ? newest : []} rowKey={(x) => x.key} selected={pick} hideOnPhone={['when', 'held', 'size', 'rule']} solana="Trades from Solana" attribution={view === 'ready'}
     empty="Buys show here once each is compared."
     onselect={(x, via) => pickBuy(x.n - 1, via === 'key' ? 'key' : 'pointer')}
     onopen={(x) => router.go(`#/costs?swap=${encodeURIComponent(x.key)}`)}>

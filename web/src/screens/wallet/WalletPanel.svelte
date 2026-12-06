@@ -4,7 +4,8 @@
   tip). The panel's first line (the DetailPanel kind) is set by the screen.
 -->
 <script lang="ts">
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import Credit from '../../lib/components/Credit.svelte';
+  import { Button } from '@platform/ui/components';
   import { etaWords } from '../../lib/eta';
   import Disclosure from '../../lib/components/Disclosure.svelte';
   import Tip from '../../lib/components/Tip.svelte';
@@ -58,7 +59,7 @@
   </dl>
   <div class="acts"><Button variant="primary" glyph="arrow-right" href={t.href} title="Open the token (Enter)">Open {t.label}</Button></div>
   {#if held != null && t.state === 'open' && t.marked_at}
-    <Disclosure summary="About today’s price"><p class="note">Price from {clock(t.marked_at)}, your time. <CoinGeckoAttribution variant="compact" /></p></Disclosure>
+    <Disclosure summary="About today’s price"><p class="note">Price from {clock(t.marked_at)}, your time. <Credit /></p></Disclosure>
   {/if}
 {/snippet}
 
@@ -167,7 +168,7 @@
       <p class="note">The big number counts only tokens sold in full: {plural(closed.tokens, 'token')}, {plural(closed.trades, 'trade')}.</p>
       {#if left.length}<p class="note">{left.length === 1 ? '1 token was' : `${plural(left.length, 'token')} were`} sent to this wallet, not bought here. Tare does not know what {left.length === 1 ? 'it' : 'they'} cost, so {left.length === 1 ? 'it is' : 'they are'} left out.</p>{/if}
       {#each sum.missing as line, i (i)}<p class="note">{line}</p>{/each}
-      <p class="note">Today’s prices: <CoinGeckoAttribution variant="compact" /></p>
+      <p class="note">Today’s prices: <Credit /></p>
     </Disclosure>
     <div class="acts"><a class="lnk" href={exportHref} download>Download transactions</a></div>
   {/if}

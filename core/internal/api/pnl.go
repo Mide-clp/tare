@@ -124,7 +124,7 @@ func (s *Server) pnlCheck(w http.ResponseWriter, r *http.Request) {
 	if status != nil {
 		st = *status
 	}
-	out := map[string]any{"status": st, "checked_at": at, "data_source": "Data by CoinGecko API",
+	out := map[string]any{"status": st, "checked_at": at, "data_source": dataCredit,
 		"note": "CoinGecko's P&L covers the wallet's whole history. Only tokens whose every trade is in this report are compared."}
 	if st != "done" {
 		if st == "" {

@@ -5,8 +5,9 @@
   Reads GET /api/wallets/{id}/swaps/{sig}; until it answers, the row's own figures show with rings for the rest.
 -->
 <script lang="ts">
+  import Credit from '../../lib/components/Credit.svelte';
   import { listD, partsAt, partWords, pct, solD, solIn } from '../../lib/format';
-  import { Button, CoinGeckoAttribution } from '@platform/ui/components';
+  import { Button } from '@platform/ui/components';
   import CostBar from '../../lib/components/CostBar.svelte';
   import Disclosure from '../../lib/components/Disclosure.svelte';
   import StateChip from '../../lib/components/StateChip.svelte';
@@ -143,7 +144,7 @@
           {#if detail.pool && detail.explorer.pool}<div class="rows-r"><dt>Pool<HelpMark label="Pool" kind="figure" /></dt><dd><a class="lnk mono" href={detail.explorer.pool} target="_blank" rel="noopener noreferrer" title={detail.pool.address}>{short(detail.pool.address)}</a></dd></div>{/if}
           <div class="rows-r"><dt>Trade<HelpMark label="Trade" kind="figure" /></dt><dd>{#if session.wallet && !session.wallet.address}<span class="mono">{short(x.signature)}</span>{:else}<a class="lnk mono" href={detail.explorer.tx} target="_blank" rel="noopener noreferrer" title={x.signature}>{short(x.signature)}</a>{/if}</dd></div>
         </dl>
-        <CoinGeckoAttribution variant="compact" />
+        <Credit />
       </Disclosure>
     {/if}
   {/if}
