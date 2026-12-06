@@ -84,7 +84,7 @@ func (s *Server) exitTokensOf(ctx context.Context, wl Wallet, mint string, trim 
 	if err != nil {
 		return nil, err
 	}
-	plans, err := exits.Current(ctx, s.DB, wl.ID)
+	plans, err := exits.Current(ctx, s.DB, wl.ID, wl.viewer)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +177,7 @@ func (s *Server) sendExit(w http.ResponseWriter, r *http.Request, wl Wallet, min
 		fail(w, http.StatusNotFound, "no_token", "This wallet has no buy of that token, so there is nothing to plan against.")
 		return
 	}
-	history, err := exits.History(r.Context(), s.DB, wl.ID, mint)
+	history, err := exits.History(r.Context(), s.DB, wl.ID, wl.viewer, mint)
 	if err != nil {
 		s.dbFail(w, err)
 		return
@@ -223,7 +223,7 @@ func (s *Server) exitsPut(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "no_token", "This wallet has no buy of that token, so there is nothing to plan against.")
 		return
 	}
-	if _, err := exits.Save(r.Context(), s.DB, wl.ID, mint, body.Steps); err != nil {
+	if _, err := exits.Save(r.Context(), s.DB, wl.ID, wl.viewer, mint, body.Steps); err != nil {
 		if errors.Is(err, exits.ErrSteps) {
 			fail(w, http.StatusUnprocessableEntity, "plan_rules", "These steps break the plan rules.")
 			return

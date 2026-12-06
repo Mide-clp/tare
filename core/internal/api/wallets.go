@@ -55,6 +55,9 @@ type Wallet struct {
 	Hidden bool `json:"address_hidden,omitempty"`
 
 	privateOwner *int64
+	// viewer is whose own settings on this wallet the request reads and writes
+	// (limits, exit plans, moves marked as known): "user:<id>", "visitor:<hash>", or "".
+	viewer string
 }
 
 // walletSQL selects reports with the caller's view: $1 user id (0 when
@@ -130,6 +133,7 @@ func (s *Server) walletFor(w http.ResponseWriter, r *http.Request) (Wallet, bool
 		// own token, so the link really ends when it ends or is taken back.
 		if wl, err = s.walletByShare(ctx, who, token); err == nil {
 			_, _ = s.DB.Exec(ctx, `update wallets set viewed_at = now() where id = $1`, wl.ID)
+			wl.viewer = limitsOwner(r)
 			return wl, true
 		}
 	}
@@ -142,6 +146,7 @@ func (s *Server) walletFor(w http.ResponseWriter, r *http.Request) (Wallet, bool
 		return Wallet{}, false
 	}
 	_, _ = s.DB.Exec(ctx, `update wallets set viewed_at = now() where id = $1`, wl.ID)
+	wl.viewer = limitsOwner(r)
 	return wl, true
 }
 

@@ -163,7 +163,7 @@ func (s *Server) movesOf(ctx context.Context, wl Wallet, rg Range, reach bool) (
 		rg.From = res.From
 	}
 	known := map[string]bool{}
-	kr, err := s.DB.Query(ctx, `select signature from known_moves where wallet_id = $1`, wl.ID)
+	kr, err := s.DB.Query(ctx, `select signature from known_moves where wallet_id = $1 and owner = $2 and owner <> ''`, wl.ID, wl.viewer)
 	if err != nil {
 		return movesResp{}, err
 	}
@@ -283,9 +283,9 @@ func (s *Server) markMove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if mark {
-		_, err = s.DB.Exec(ctx, `insert into known_moves (wallet_id, signature) values ($1, $2) on conflict do nothing`, wl.ID, sig)
+		_, err = s.DB.Exec(ctx, `insert into known_moves (wallet_id, signature, owner) values ($1, $2, $3) on conflict do nothing`, wl.ID, sig, wl.viewer)
 	} else {
-		_, err = s.DB.Exec(ctx, `delete from known_moves where wallet_id = $1 and signature = $2`, wl.ID, sig)
+		_, err = s.DB.Exec(ctx, `delete from known_moves where wallet_id = $1 and signature = $2 and owner = $3`, wl.ID, sig, wl.viewer)
 	}
 	if err != nil {
 		s.dbFail(w, err)

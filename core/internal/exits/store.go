@@ -28,26 +28,29 @@ var ErrSteps = errors.New("exits: the steps break the plan rules")
 // Save puts steps in force for the wallet's token: the plan in force (if
 // any) is marked replaced, and kept, and the new one is the next version.
 // No steps takes the plan off, as a version of its own.
-func Save(ctx context.Context, db *pgxpool.Pool, walletID int64, mint string, steps []Step) (Plan, error) {
+func Save(ctx context.Context, db *pgxpool.Pool, walletID int64, owner, mint string, steps []Step) (Plan, error) {
+	if owner == "" {
+		return Plan{}, errors.New("exits: no owner")
+	}
 	if len(Problems(steps)) > 0 {
 		return Plan{}, ErrSteps
 	}
 	var p Plan
 	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		// one writer at a time per wallet and token
-		if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended($1, 0))`, fmt.Sprintf("exit_plans:%d:%s", walletID, mint)); err != nil {
+		if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended($1, 0))`, fmt.Sprintf("exit_plans:%d:%s:%s", walletID, owner, mint)); err != nil {
 			return err
 		}
 		var next int
-		if err := tx.QueryRow(ctx, `select coalesce(max(version), 0) + 1 from exit_plans where wallet_id = $1 and mint = $2`, walletID, mint).Scan(&next); err != nil {
+		if err := tx.QueryRow(ctx, `select coalesce(max(version), 0) + 1 from exit_plans where wallet_id = $1 and mint = $2 and owner = $3`, walletID, mint, owner).Scan(&next); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update exit_plans set replaced_at = now() where wallet_id = $1 and mint = $2 and replaced_at is null`, walletID, mint); err != nil {
+		if _, err := tx.Exec(ctx, `update exit_plans set replaced_at = now() where wallet_id = $1 and mint = $2 and owner = $3 and replaced_at is null`, walletID, mint, owner); err != nil {
 			return err
 		}
 		p = Plan{Mint: mint, Version: next, Steps: append([]Step{}, steps...)}
-		if err := tx.QueryRow(ctx, `insert into exit_plans (wallet_id, mint, version) values ($1, $2, $3) returning id, created_at`,
-			walletID, mint, next).Scan(&p.ID, &p.CreatedAt); err != nil {
+		if err := tx.QueryRow(ctx, `insert into exit_plans (wallet_id, mint, version, owner) values ($1, $2, $3, $4) returning id, created_at`,
+			walletID, mint, next, owner).Scan(&p.ID, &p.CreatedAt); err != nil {
 			return err
 		}
 		for i, s := range steps {
@@ -66,10 +69,10 @@ func Save(ctx context.Context, db *pgxpool.Pool, walletID int64, mint string, st
 	return p, err
 }
 
-// Current is every plan in force for the wallet, by token (a plan taken off
+// Current is every plan the owner has in force for the wallet, by token (a plan taken off
 // is left out).
-func Current(ctx context.Context, db *pgxpool.Pool, walletID int64) (map[string]Plan, error) {
-	ps, err := plans(ctx, db, `where p.wallet_id = $1 and p.replaced_at is null`, walletID)
+func Current(ctx context.Context, db *pgxpool.Pool, walletID int64, owner string) (map[string]Plan, error) {
+	ps, err := plans(ctx, db, `where p.wallet_id = $1 and p.owner = $2 and p.owner <> '' and p.replaced_at is null`, walletID, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -83,8 +86,8 @@ func Current(ctx context.Context, db *pgxpool.Pool, walletID int64) (map[string]
 }
 
 // History is every version of the wallet's plan for the token, newest first.
-func History(ctx context.Context, db *pgxpool.Pool, walletID int64, mint string) ([]Plan, error) {
-	return plans(ctx, db, `where p.wallet_id = $1 and p.mint = $2`, walletID, mint)
+func History(ctx context.Context, db *pgxpool.Pool, walletID int64, owner, mint string) ([]Plan, error) {
+	return plans(ctx, db, `where p.wallet_id = $1 and p.mint = $2 and p.owner = $3 and p.owner <> ''`, walletID, mint, owner)
 }
 
 func plans(ctx context.Context, db *pgxpool.Pool, where string, args ...any) ([]Plan, error) {

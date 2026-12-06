@@ -41,3 +41,47 @@ func TestLimitsBelongToThePersonWhoSetThem(t *testing.T) {
 		t.Fatalf("a's limits after signing in: %+v", va)
 	}
 }
+
+// An exit plan is the person's own too: someone else who checks the same
+// wallet sees no plan there.
+func TestExitPlansBelongToThePersonWhoMadeThem(t *testing.T) {
+	e := setup(t)
+	a, b := e.person(t), e.person(t)
+	wl := a.add(e.world.Wallet)
+	b.add(e.world.Wallet)
+	var list struct {
+		Tokens []struct {
+			Mint string `json:"mint"`
+			Plan *struct {
+				Version int `json:"version"`
+			} `json:"plan"`
+		} `json:"tokens"`
+	}
+	a.get("/api/wallets/"+wl.Token+"/exits", &list)
+	if len(list.Tokens) == 0 {
+		t.Skip("the synthetic wallet has no token to plan an exit for")
+	}
+	mint := list.Tokens[0].Mint
+	path := "/api/wallets/" + wl.Token + "/exits/" + mint
+	steps := map[string]any{"steps": []map[string]any{{"at_multiple": 2, "sell": "share", "share_pct": 50}}}
+	if c := a.do("PUT", path, steps, nil); c != 200 {
+		t.Fatalf("a saves a plan: %d", c)
+	}
+	planned := func(p *person) int {
+		list.Tokens = nil
+		p.get("/api/wallets/"+wl.Token+"/exits", &list)
+		n := 0
+		for _, tk := range list.Tokens {
+			if tk.Plan != nil {
+				n++
+			}
+		}
+		return n
+	}
+	if planned(a) != 1 {
+		t.Fatal("a does not see their own plan")
+	}
+	if n := planned(b); n != 0 {
+		t.Fatalf("b sees %d of a's plans", n)
+	}
+}

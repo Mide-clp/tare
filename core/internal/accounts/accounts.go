@@ -220,6 +220,21 @@ func (s *Service) Verify(ctx context.Context, w http.ResponseWriter, current Who
 		if _, err := tx.Exec(ctx, `delete from wallet_limits where owner = $1`, visitor); err != nil {
 			return current, err
 		}
+		// the same for exit plans and the moves marked as known
+		if _, err := tx.Exec(ctx, `update exit_plans p set owner = $1 where p.owner = $2
+			and not exists (select 1 from exit_plans u where u.wallet_id = p.wallet_id and u.mint = p.mint and u.owner = $1)`, user, visitor); err != nil {
+			return current, err
+		}
+		if _, err := tx.Exec(ctx, `delete from exit_plans where owner = $1`, visitor); err != nil {
+			return current, err
+		}
+		if _, err := tx.Exec(ctx, `update known_moves k set owner = $1 where k.owner = $2
+			and not exists (select 1 from known_moves u where u.wallet_id = k.wallet_id and u.signature = k.signature and u.owner = $1)`, user, visitor); err != nil {
+			return current, err
+		}
+		if _, err := tx.Exec(ctx, `delete from known_moves where owner = $1`, visitor); err != nil {
+			return current, err
+		}
 	}
 	if current.UserID == 0 {
 		v := randomToken()
