@@ -122,7 +122,7 @@
 <Page>
   {#snippet lede()}
     <Lede kicker={[session.wallet?.label ?? (session.wallet ? short(session.wallet.address) : null), 'Where the data comes from']}
-      meta={cg?.last_read ? `Last read ${readAt(cg.last_read)}.` : undefined}>
+      meta={session.wallet && cg?.last_read ? `Last read ${readAt(cg.last_read)}.` : undefined}>
       {#if srcErr}Tare could not say where its data comes from just now.
       {:else if !src}Checking where your numbers come from.
       {:else if down.length}{down[0].kind === 'coingecko' ? 'Prices are running late.' : 'Reading new trades is running late.'} Numbers already shown stay; new ones follow on their own.

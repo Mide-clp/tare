@@ -581,7 +581,7 @@ func (s *Server) costs(w http.ResponseWriter, r *http.Request) {
 		back = oldest.Format("2006-01-02")
 	}
 	ok(w, map[string]any{
-		"wallet": wl, "range": rg, "priced_back_to": back, "totals": t, "left_out_by_reason": left,
+		"wallet": wl, "range": s.shownRange(r.Context(), r, wl, rg), "priced_back_to": back, "totals": t, "left_out_by_reason": left,
 		"grades": grades, "by_size": bands, "scatter": scatter, "groups": groups,
 	})
 }

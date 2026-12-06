@@ -191,7 +191,7 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 	readings, breaks := limits.Read(body.Set, trades, closes)
 	can, why := s.limitsAccess(wl)
 	ok(w, map[string]any{
-		"range": rg, "limits": body, "saved": saved, "can_edit": can, "edit_words": why,
+		"range": s.shownRange(r.Context(), r, wl, rg), "limits": body, "saved": saved, "can_edit": can, "edit_words": why,
 		"history": history, "readings": readings, "breaks": breaks,
 		"trades": len(trades), "sold_in_full": len(closes),
 		"bounds": map[string]any{"max_sol": limits.MaxSOL, "max_pct": limits.MaxPct},

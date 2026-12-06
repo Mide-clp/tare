@@ -425,7 +425,7 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ok(w, map[string]any{
-		"range": rg, "size_sol": size, "sizes": ReadySizes, "checks": checks, "met": met, "total": len(checks),
+		"range": s.shownRange(r.Context(), r, wl, rg), "size_sol": size, "sizes": ReadySizes, "checks": checks, "met": met, "total": len(checks),
 		"ready": met == len(checks), "you": f.You,
 		"note": "Every check is worked out from what Tare stored: the swaps and their checked costs, the limits, the exit plans and the transactions. " +
 			"A check that cannot be worked out reads met false and known false. Size trades are the wallet's own checked trades from half to twice the size. " +

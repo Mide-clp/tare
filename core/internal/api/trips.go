@@ -191,7 +191,7 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		ac = AppCompare{Apps: []AppUse{}}
 	}
-	ok(w, map[string]any{"range": rg, "trades": v.trades, "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
+	ok(w, map[string]any{"range": s.shownRange(r.Context(), r, wl, rg), "trades": v.trades, "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
 		"cuts": cuts, "min_trades": review.MinTrades, "tz_min": tz, "where": review.WhereItWent(cuts, 3),
 		"rule": review.AgainstRule(b.Closed), "rule_hold_h": 2, "money": review.MoneyOf(b.Closed), "apps": ac,
 		"note": "Each buy is matched to its sales, first in first out; a buy sold in full is in closed. result_sol is after slippage, fees and tips (SOL out less SOL in less fees and tips). cost_sol is missing when a trade in it could not be checked; such trades count in the result, not in the cost. Tokens sold with no buy in these dates, sold past what was bought, or traded against another token are left out (unknown)."})

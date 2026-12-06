@@ -452,7 +452,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ok(w, map[string]any{
-		"wallet": wl, "range": rg,
+		"wallet": wl, "range": s.shownRange(r.Context(), r, wl, rg),
 		"totals": map[string]any{"sol_in": t.SOLIn, "sol_out": t.SOLOut, "transfers_in_sol": t.TransfersIn, "transfers_out_sol": t.TransfersOut,
 			"fees_sol": t.FeesSOL, "tips_sol": t.TipsSOL, "net_sol": t.NetSOL, "txs": t.Txs, "swaps": t.Swaps,
 			"cost_sol": t.CostSOL, "cost_sol_all": t.CostSOL, "cost_sol_closed": costClosed, "cost_usd": t.CostUSD, "cost_bps": t.CostBps, "priced": t.Priced, "left_out": t.LeftOut,

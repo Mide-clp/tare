@@ -280,6 +280,25 @@ func rangeOf(r *http.Request, w Wallet) Range {
 	return rg
 }
 
+// shownRange is the range a page prints: it starts at the wallet's first trade
+// in the range when that is later than the range's own start, so every page
+// names the same first day for a wallet whose trading began after the dates
+// Tare read. A range the request asked for (from, day) is printed as asked.
+func (s *Server) shownRange(ctx context.Context, r *http.Request, wl Wallet, rg Range) Range {
+	q := r.URL.Query()
+	if q.Get("from") != "" || q.Get("day") != "" {
+		return rg
+	}
+	var first *time.Time
+	if err := s.DB.QueryRow(ctx, `select min(block_time) from swaps where wallet_id = $1 and block_time between $2 and $3`, wl.ID, rg.From, rg.To).Scan(&first); err != nil || first == nil {
+		return rg
+	}
+	if first.After(rg.From) {
+		rg.From = first.UTC()
+	}
+	return rg
+}
+
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
