@@ -139,7 +139,7 @@
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (performance.now() - gAt < 1200) {
       gAt = 0;
-      const p = PAGES.find((x) => x.keys === k && (x.place !== 'admin' || session.isAdmin));
+      const p = PAGES.find((x) => x.keys === k);
       if (p) { e.preventDefault(); router.go(hrefOf(p)); }
       return;
     }

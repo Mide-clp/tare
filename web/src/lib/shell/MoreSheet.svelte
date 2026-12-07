@@ -8,7 +8,7 @@
   import { Dialog } from 'bits-ui';
   import Icon from '../components/Icon.svelte';
   import WalletSwitch from './WalletSwitch.svelte';
-  import { navPages, sheetPages, hrefOf } from '../pages';
+  import { sheetPages, hrefOf } from '../pages';
   import { shell } from './shell.svelte';
   import { session } from '../session.svelte';
   import { router } from '../router.svelte';
@@ -17,8 +17,8 @@
   import { signOutNow } from './signout';
   import { YOU, youOpen } from './you';
 
-  // How it works first (a place on the rail), then the More pages; the operator's Admin last
-  const listed = $derived([...sheetPages(), ...navPages().filter((p) => p.place === 'admin' && session.isAdmin)]);
+  // How it works first (a place on the rail), then the More pages
+  const listed = $derived(sheetPages());
   const close = () => (shell.more = false);
 
   // The fade at the cut: on while there is more below the fold of the list.

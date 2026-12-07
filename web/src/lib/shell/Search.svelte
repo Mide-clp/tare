@@ -17,7 +17,7 @@
   import { signOutNow } from './signout';
 
   const groups = $derived.by<CommandGroup[]>(() => {
-    const pages: CommandItem[] = navPages().filter((p) => (p.place !== 'admin' || session.isAdmin) && p.id !== 'account').map((p) => ({
+    const pages: CommandItem[] = navPages().filter((p) => p.id !== 'account').map((p) => ({
       value: `page:${p.id}`, trail: [p.name], keywords: ['page'], kbd: p.keys ? `g ${p.keys}` : undefined, run: () => router.go(hrefOf(p)),
     }));
     // the You places, each by its own name, signed in or not

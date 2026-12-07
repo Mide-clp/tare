@@ -389,8 +389,21 @@ func TestWritesAreGuardedAndAdminIsSeparate(t *testing.T) {
 	if res.StatusCode != 403 {
 		t.Fatalf("cross-site write: %d", res.StatusCode)
 	}
-	if c := p.do("POST", "/api/admin/stop", map[string]any{}, nil); c != 404 {
-		t.Fatalf("admin without token: %d", c)
+	// every operator control answers 404 without the token, signed in or not,
+	// and with a wrong one
+	for _, r := range [][2]string{{"GET", "/api/admin/usage"}, {"GET", "/api/admin/service"}, {"POST", "/api/admin/stop"},
+		{"POST", "/api/admin/resume"}, {"POST", "/api/admin/block"}} {
+		if c := p.do(r[0], r[1], map[string]any{}, nil); c != 404 {
+			t.Fatalf("%s %s without token: %d", r[0], r[1], c)
+		}
+		req, _ := http.NewRequest(r[0], e.srv.URL+r[1], strings.NewReader(`{}`))
+		req.Header.Set("Authorization", "Bearer not-the-token")
+		req.Header.Set("Content-Type", "application/json")
+		res, _ := http.DefaultClient.Do(req)
+		res.Body.Close()
+		if res.StatusCode != 404 {
+			t.Fatalf("%s %s with a wrong token: %d", r[0], r[1], res.StatusCode)
+		}
 	}
 	req, _ = http.NewRequest("GET", e.srv.URL+"/api/admin/usage", nil)
 	req.Header.Set("Authorization", "Bearer "+adminToken)

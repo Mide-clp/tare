@@ -18,8 +18,6 @@ class Session {
   loaded = $state(false);
   /** A plain sentence when the shell could not load; null when fine. */
   error = $state<string | null>(null);
-  /** Signed in with an admin wallet. */
-  isAdmin = $derived(!!this.me?.admin);
   /** Kept on this browser: the report last picked, used when the address names none. */
   private stored = $state<string | null>(read(WALLET_KEY));
   /** The report in view: the address's wallet=, else a share link's report, else the one last picked. */

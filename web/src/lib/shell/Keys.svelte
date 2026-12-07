@@ -13,7 +13,7 @@
     { group: 'Everywhere', label: 'Light or dark', keys: ['t'] },
     { group: 'Everywhere', label: 'This sheet', keys: ['?'] },
     { group: 'Everywhere', label: 'Close, or step back', keys: ['esc'] },
-    ...navPages().filter((p) => p.keys && p.place !== 'admin').map((p) => ({ group: 'Go to', label: p.name, keys: [`g ${p.keys}`] })),
+    ...navPages().filter((p) => p.keys).map((p) => ({ group: 'Go to', label: p.name, keys: [`g ${p.keys}`] })),
   ];
   // The screen's own keys come first: they are what the person is looking at.
   const rows = $derived([...screenKeys.rows, ...base]);

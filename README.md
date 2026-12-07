@@ -33,10 +33,21 @@ By default Postgres runs in Docker beside Tare, with its files in `DATA_DIR/post
 
 - **Backups.** Everything is in `DATA_DIR`: stop the stack and copy the folder, or run `docker compose exec postgres pg_dump -U tare tare > tare.sql` while it runs. With an external database, back that database up as you already do.
 - **How long reports stay.** A report that no signed-in user saved is removed after 30 days without being opened. Saved reports stay until their owner removes them or deletes their data on Your data.
-- **Becoming admin.** Put your wallet address in `TARE_ADMIN_WALLETS` in `.env` (comma-separated for more than one) and restart. Sign in with that wallet and Admin appears in the account menu; nobody else sees it, and its routes answer 404 to everyone else.
-- **Admin from scripts.** For scripts and curl, put a long random token in `tare_admin_token` in the keys folder and send it to `/api/admin/*` as a bearer token.
 - **Call ceilings.** Tare stops calling CoinGecko after `TARE_COINGECKO_DAILY` calls a day (default 4,000) and the Solana node after `TARE_RPC_DAILY` (default 200,000), across every visitor; both reset at 00:00 UTC. The day is shared: background work stops at half, reading wallets at 85%, and the rest is kept for plans and token checks, so those never stop because of wallet reads. One wallet's report uses at most `TARE_COINGECKO_WALLET_DAILY` CoinGecko calls a day (default 1,000): at the cap it opens with the trades checked so far and goes on the next day by itself. At a ceiling a new wallet is told when to come back, and wallets already read still open. `docker compose exec app tare reset-today` gives today back after a test.
 - **How many wallets.** A visitor who is not signed in may check one wallet: the first address that browser checks. That wallet opens again as often as they like, and forgetting it on Your wallets lets them check a different one; a second address shows "Sign in with your wallet to check more wallets." with the sign-in button. A signed-in user may have 40 new wallets read a day, one network address 50 (`TARE_USER_WALLETS_DAY`, `TARE_IP_WALLETS_DAY`). Only a wallet read in full counts towards a day: a refusal, a bad address, opening a wallet already read and a read that fails never do. Every setting is listed with its default in `.env.example`.
+
+### Operator controls
+
+The app has no admin pages. The operator's controls are API only: put a long random token in `tare_admin_token` in the keys folder, then send it as a bearer token. Without that file, or with another token, every one of these answers 404.
+
+```sh
+T=$(cat data/keys/tare_admin_token)
+curl -H "Authorization: Bearer $T" http://localhost:8801/api/admin/usage      # who used Tare today
+curl -H "Authorization: Bearer $T" http://localhost:8801/api/admin/service    # calls, ceilings, the node, the database
+curl -X POST -H "Authorization: Bearer $T" http://localhost:8801/api/admin/stop     # pause reading and pricing for everyone
+curl -X POST -H "Authorization: Bearer $T" http://localhost:8801/api/admin/resume   # resume
+curl -X POST -H "Authorization: Bearer $T" -d '{"address":"<wallet>","blocked":true}' http://localhost:8801/api/admin/block
+```
 
 ## What you can do
 
@@ -138,7 +149,7 @@ before first paint.
    Run the dev server and open `#/kit` to see every part with example values.
 2. Add it to `PAGES` in `src/lib/pages.ts`, or point the existing placeholder entry's `screen` at it. The fields are
    `id` (the route, `#/<id>`), `name` (the page name in the top bar and the title), `icon`, `place` (`main`,
-   `more`, `admin` or `none`), `tab` (the phone tab label, if any), `wallet` (the page reads a wallet and gets the
+   `more` or `none`), `tab` (the phone tab label, if any), `wallet` (the page reads a wallet and gets the
    period switch), `period` (the page shows the period switch), `keys` (G then this letter), and
    `screen: () => import('../screens/YourScreen.svelte')`. The sidebar, the tab bar, the More sheet, search and the
    keys sheet all read this list (through `navPages()` and `tabPages()`), so nothing else needs editing. A page not

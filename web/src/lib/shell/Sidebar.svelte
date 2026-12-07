@@ -2,7 +2,7 @@
   Sidebar (desk, 1024 px and up): a floating card 12 px in from the window, radius 20, the raised
   shadow. Brand; the wallet switcher (the report wallet pages show, and its trades); search, which opens the command
   bar; the places from the page config; More, which expands in place and is open while the current page is inside
-  it; Admin for the operator; at the foot the You group (you.ts: "You" with the short address or "Not signed in",
+  it; at the foot the You group (you.ts: "You" with the short address or "Not signed in",
   Account, Your wallets, Shared links, Your data, then Sign out or Sign in; the open place lit), then the CoinGecko line.
 -->
 <script lang="ts">
@@ -19,7 +19,6 @@
 
   const main = navPages().filter((p) => p.place === 'main');
   const more = navPages().filter((p) => p.place === 'more');
-  const adminPage = navPages().find((p) => p.place === 'admin');
   const cur = $derived(router.route.id);
   const inMore = $derived(more.some((p) => p.id === cur));
   let opened = $state<boolean | null>(null);
@@ -51,10 +50,6 @@
       {#if moreOpen}
         <div class="nav-more" id="nav-more">{#each more as p (p.id)}{@render item(p)}{/each}</div>
       {/if}
-    {/if}
-    {#if adminPage && session.isAdmin}
-      <div class="nav-sep"></div>
-      {@render item(adminPage)}
     {/if}
   </div>
   <div class="side-you" role="group" aria-labelledby="side-you-h">
@@ -94,7 +89,6 @@
   /* A row grows with its label: a two-line name never touches the next. */
   .nav-more .nav-i { min-height: 34px; padding-block: 6px; font-weight: 400; margin-bottom: 2px; }
   .nav-l { min-width: 0; }
-  .nav-sep { height: 1px; background: var(--border-subtle); margin: 8px 4px; }
   .side-you { padding: 8px 12px; border-top: 1px solid var(--border-subtle); }
   .you-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; padding: 2px 10px 4px; font-size: var(--text-caption); line-height: var(--text-caption-lh); font-weight: 600; color: var(--fg); }
   .you-who { color: var(--fg-muted); font-weight: 400; white-space: nowrap; }

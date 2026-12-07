@@ -1,6 +1,6 @@
 <!--
   The account button, last in the top bar, in the same spot on desk and phone. It opens the You list in both states
-  (you.ts): signed in, "Signed in as…", Account, Your wallets, Shared links, Your data, Admin for the operator, then
+  (you.ts): signed in, "Signed in as…", Account, Your wallets, Shared links, Your data, then
   Sign out; signed out, "Not signed in", Sign in with a Solana wallet, then the same four places. The button is the
   neutral one either way: the short address and a wallet glyph signed in (the glyph only on the phone, 44 px), the
   words Sign in signed out. While an Account place shows it carries aria-current=page.
@@ -22,7 +22,6 @@
     ? [
       { heading: `Signed in as ${addr}`, key: 'h' },
       ...places,
-      ...(session.isAdmin ? [{ key: 'admin', title: 'Admin', href: '#/admin' } as MenuEntry] : []),
       { separator: true, key: 'sep' },
       { key: 'out', title: 'Sign out', onselect: () => void signOutNow() },
     ]

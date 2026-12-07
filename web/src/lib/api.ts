@@ -125,8 +125,6 @@ export type Me = {
   addresses: string[];
   /** Practice mode (see Status.practice). */
   practice: boolean;
-  /** Signed in with an admin wallet; absent for everyone else. */
-  admin?: boolean;
   /** The period this person last chose (7d, 1m, 3m, 6m, 1y), kept with the account. */
   period?: string;
   reports: number;
@@ -216,11 +214,3 @@ export function addressKind(address: string): Promise<'token' | 'wallet' | ''> {
   }
   return k;
 }
-
-// ---- operator --------------------------------------------------------------------------------------------------
-// Admin routes answer only to a person signed in with an admin wallet; anyone else gets 404.
-
-export const admin = {
-  get: <T>(path: string, o: RequestOptions = {}) => api.get<T>(path, o),
-  post: <T>(path: string, body?: unknown, o: RequestOptions = {}) => api.post<T>(path, body, o),
-};

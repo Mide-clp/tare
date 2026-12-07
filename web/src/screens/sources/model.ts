@@ -1,7 +1,7 @@
 /**
  * Where the data comes from: the user's view of the sources (GET /api/sources, core/internal/api/server.go `sources`)
  * and the two checks of one report against CoinGecko (GET /api/wallets/{id}/cross-check, cross.go; GET
- * /api/wallets/{id}/pnl-check, pnl.go). Users never see call counts, credits, hosts or versions: those are on Admin.
+ * /api/wallets/{id}/pnl-check, pnl.go). Users never see call counts, credits, hosts or versions.
  */
 import { zoneName } from '../wallet/data';
 export type Source = { name: string; kind: 'coingecko' | 'rpc' | string; provides: string; last_read: string | null; ok: boolean };

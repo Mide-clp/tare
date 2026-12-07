@@ -5,7 +5,7 @@
  *   id        the route's first segment: #/<id>
  *   name      the page name (top bar, sidebar, title): plain words
  *   icon      an Icon name
- *   place     'main' (the five places), 'more' (under More), 'admin' (operator only), 'none' (routed, not in the
+ *   place     'main' (the five places), 'more' (under More), 'none' (routed, not in the
  *             sidebar list: Start is reached from the wallet switcher; Account from the top bar's account button, and it
  *             lights no place)
  *   tab       the phone tab bar's short word, for the four tabs before More (Cost, Wallet, Plan, Token)
@@ -31,7 +31,7 @@ export type PageDef = {
   id: string;
   name: string;
   icon: IconName;
-  place: 'main' | 'more' | 'admin' | 'none';
+  place: 'main' | 'more' | 'none';
   /** not built yet: the page shows Coming soon */
   soon?: boolean;
   tab?: string;
@@ -72,7 +72,6 @@ export const PAGES: PageDef[] = [
   { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'more', keys: 'd', screen: () => import('../screens/Sources.svelte') },
   // The old Check a wallet: #/review opens Review (App.svelte), keeping its ?report.
   { id: 'start', name: 'Review', icon: 'plus', place: 'none', under: 'review', moved: true, screen: () => import('../screens/Review.svelte') },
-  { id: 'admin', name: 'Admin', icon: 'lock', place: 'admin', screen: () => import('../screens/Admin.svelte') },
 ];
 
 export const pageById = (id: string) => PAGES.find((p) => p.id === id);

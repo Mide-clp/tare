@@ -5,7 +5,7 @@
  *
  * Keys are the label as the user sees it; the most specific wins: 'screen:kind:Label', then 'screen:Label', then
  * 'kind:Label', then 'Label'. Kinds: heading, column, legend, axis, badge, figure. Screens are the route ids (costs,
- * wallet, token, planner, start, account, sources, admin). Labels that carry a figure or a name ("Where the 5.20 SOL
+ * wallet, token, planner, start, account, sources). Labels that carry a figure or a name ("Where the 5.20 SOL
  * went") match PATTERNS; labels that are data (token names, dates, ids) match VALUES and take no mark.
  * Each entry: [sentence, glossary word or null].
  *
@@ -294,22 +294,9 @@ export const HELP = {
   'Ended': ['The link no longer works.', 'share link'],
   'Open': ['The link still works.', 'share link'],
 
-  /* ---- Admin (operator) ---- */
-  'admin:State': ['Whether the task ran on time.', null],
-  'On time': ['The task ran when it should.', null],
   'Late': ['The task has not run when it should.', null],
-  'Usage today': ['Who used Tare today and how much.', null],
-  'Blocked': ['This user is blocked from Tare.', null],
   'Plan': ['The CoinGecko plan the service pays for.', null],
-  // copy-lint-ignore: the operator's Admin labels; the CoinGecko plan counts by calendar month
-  'This month': ['CoinGecko calls used this month.', null],
-  'Today': ['CoinGecko calls used today.', null],
-  // copy-lint-ignore: as above
-  'Left this month': ['CoinGecko calls left before the plan runs out.', null],
   'Answering': ['The service answers, with the time it took.', null],
-  'admin:Open': ['New wallet reads are open. Pause for everyone closes them.', null],
-  'New reads': ['Whether Tare is taking new wallets to read.', null],
-  'Database': ['Where Tare keeps its records.', null],
 
   /* ---- Tare's own: labels on the built screens ---- */
   'costs:You traded': ['The SOL value of every trade Tare checked, buys and sales together. Every percent on this page is a share of it.', 'trade'],
@@ -354,11 +341,6 @@ export const HELP = {
   'sources:Tokens worth a look': ['Tokens where the two numbers differ enough to check by hand.', null],
   'account:Report': ['Whether this wallet’s report is ready, still being read, or stopped. Check the wallet again if it stopped.', null],
   'account:Wallets you checked': ['Wallets checked from this browser.', null],
-  'admin:Calls today': ['Requests sent to this source since the start of today.', null],
-  'admin:Share of all calls today': ['This caller’s part of every call made today.', null],
-  'admin:Users': ['Accounts that have signed in at least once.', null],
-  'admin:Pool trade history': ['Whether the CoinGecko plan includes past trades for each pool. Tare needs them to find the market price.', 'market price'],
-  'admin:Node': ['The Solana node Tare reads the chain from.', null],
 
   /* ---- Check a token: the result and verdict words the built page uses ---- */
   'safety:Not known': ['Tare could not check this, so it says nothing either way.', null], // HELP.md "Not checked", the word the page shows

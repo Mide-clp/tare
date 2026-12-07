@@ -134,9 +134,6 @@ func (s *Server) meFor(w http.ResponseWriter, r *http.Request) {
 			who.Owner(), l.Kind, l.Window.Seconds()).Scan(&used)
 		allow = append(allow, map[string]any{"kind": l.Kind, "limit": l.N, "used": used, "window_s": int(l.Window.Seconds())})
 	}
-	if s.isAdmin(r) {
-		out["admin"] = true
-	}
 	out["reports"] = reports
 	out["calls_today"] = callsToday
 	out["allowances"] = allow
@@ -233,8 +230,9 @@ func (s *Server) periodSet(w http.ResponseWriter, r *http.Request) {
 	s.meFor(w, r)
 }
 
-// --- admin: a person signed in with an admin wallet, or a script with the
-// admin token; everyone else gets the not-found answer
+// --- operator controls: API only, for a caller with the token from the
+// keys folder (tare_admin_token); everyone else, and everyone when no token
+// is set, gets the not-found answer
 
 func (s *Server) admin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -243,48 +241,12 @@ func (s *Server) admin(next http.HandlerFunc) http.HandlerFunc {
 			tok = s.AdminToken()
 		}
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		byToken := tok != "" && subtle.ConstantTimeCompare([]byte(got), []byte(tok)) == 1
-		if !byToken && !s.isAdmin(r) {
+		if tok == "" || subtle.ConstantTimeCompare([]byte(got), []byte(tok)) != 1 {
 			fail(w, http.StatusNotFound, "not_found", "There is nothing at this address.")
 			return
 		}
 		next(w, r)
 	}
-}
-
-// isAdmin reports whether the caller is signed in and has proved an admin
-// wallet (TARE_ADMIN_WALLETS).
-func (s *Server) isAdmin(r *http.Request) bool {
-	who := whoOf(r)
-	if len(s.AdminWallets) == 0 || !who.SignedIn() {
-		return false
-	}
-	if s.AdminWallets[who.Address] {
-		return true
-	}
-	rows, err := s.DB.Query(r.Context(), `select address from user_addresses where user_id = $1`, who.UserID)
-	if err != nil {
-		return false
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var a string
-		if rows.Scan(&a) == nil && s.AdminWallets[a] {
-			return true
-		}
-	}
-	return false
-}
-
-// AdminWalletsFrom reads a comma-separated list of wallet addresses.
-func AdminWalletsFrom(list string) map[string]bool {
-	out := map[string]bool{}
-	for _, a := range strings.Split(list, ",") {
-		if a = strings.TrimSpace(a); a != "" {
-			out[a] = true
-		}
-	}
-	return out
 }
 
 func (s *Server) adminUsage(w http.ResponseWriter, r *http.Request) {

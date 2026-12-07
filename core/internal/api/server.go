@@ -62,8 +62,6 @@ type Server struct {
 	// AdminToken is a bearer token for the admin routes from scripts, read
 	// before each use ("" means no token opens them).
 	AdminToken func() string
-	// AdminWallets are the addresses whose signed-in owner is an admin.
-	AdminWallets map[string]bool
 
 	// Cards draws share cards (nil: a renderer that keeps them in memory).
 	Cards *sharecard.Renderer

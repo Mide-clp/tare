@@ -3,7 +3,7 @@
   read status (ReadStatus) and the period switch; light or dark; then the account button (AccountButton: the You menu, signed in or not).
   On the phone: only the page name and the same account button (44 px; the glyph only when signed in); the period
   switch sits at the head of the page (App). Light or dark and Find a page are in the More sheet.
-  No service figures: those live on Admin only.
+  No service figures.
 -->
 <script lang="ts">
   import { Tip } from '@platform/ui/components';
