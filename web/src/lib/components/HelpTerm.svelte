@@ -7,6 +7,8 @@
   Props: label (defaults to nothing: give it unless you give key), kind, key, screen, side, children (the words).
 -->
 <script lang="ts">
+  import { liftTips } from './tipLayer';
+  liftTips();
   import type { Snippet } from 'svelte';
   import { InfoTip } from '@platform/ui/components';
   import { helpKey, type HelpKey, type HelpKind } from '../copy/help';

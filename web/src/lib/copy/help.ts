@@ -323,6 +323,10 @@ export const HELP = {
   'Trades found': ['How many of the transactions read were trades. Sends and other moves are not trades.', 'trade'],
   'Prices checked': ['Trades Tare has compared with the market price.', 'market price'],
   'What costs took': ['What slippage, fees and tips took from these trades, in SOL.', 'trading cost'],
+  'token:Your buys': ['The prices you bought at.', null],
+  'token:Your sells': ['The prices you sold at.', null],
+  'costs:You got': ['What came back once slippage, fees and tips were taken off.', null],
+  'wallet:Paid': ['What that kind of fee or tip came to in the dates shown, in SOL.', 'fees and tips'],
   'token:Now': ['Whether the wallet still holds the token, sold part of it or sold it all.', null],
   'token:Market price, first to last trade': ['How the market price moved between your first and last trade in this token.', null],
   'Trades not checked': ['Trades Tare could not compare with the market price. Only their fees and tips are in these numbers.', null],
@@ -336,13 +340,19 @@ export const HELP = {
   'sources:Agree': ['How closely the two lists match.', null],
   'sources:Does CoinGecko get the same profit?': ['For each token sold, what Tare says was made or lost beside what CoinGecko says. A big gap is worth a look.', null],
   'sources:Tokens compared': ['Tokens that both Tare and CoinGecko have a number for.', null],
-  'sources:Tare\'s figure': ['What was made or lost on this token’s sales, by Tare’s count.', null],
-  'sources:CoinGecko\'s figure': ['What was made or lost on this token’s sales, by CoinGecko’s count.', null],
+  'sources:Last read': ['When Tare last read this source.', null], // HELP.md "Last updated"
+  'sources:Found by Tare': ['Trades in these pools that Tare read from your wallet’s record on Solana.', 'trade'],
+  'sources:Found by GeckoTerminal': ['Trades by this wallet in the same pools that GeckoTerminal’s record has.', 'trade'],
+  'sources:In both': ['Trades that Tare and GeckoTerminal both have.', 'trade'],
+  'sources:Tare\'s number': ['What was made or lost on these tokens’ sales, by Tare’s count.', null],
+  'sources:CoinGecko\'s number': ['What was made or lost on these tokens’ sales, by CoinGecko’s count.', null],
   'sources:Tokens worth a look': ['Tokens where the two numbers differ enough to check by hand.', null],
   'account:Report': ['Whether this wallet’s report is ready, still being read, or stopped. Check the wallet again if it stopped.', null],
   'account:Wallets you checked': ['Wallets checked from this browser.', null],
 
   /* ---- Check a token: the result and verdict words the built page uses ---- */
+  'safety:What was found': ['What the check read, in plain words.', null],
+  'safety:Read from': ['Where the check got its answer.', null],
   'safety:Not known': ['Tare could not check this, so it says nothing either way.', null], // HELP.md "Not checked", the word the page shows
   'safety:Be careful': ['At least one check found something to be careful about. It may still be fine.', null],
   'safety:No problems found': ['Nothing Tare could check showed a problem. That does not make the token safe.', null],
@@ -362,6 +372,7 @@ const PATTERN_SRC: [string, HelpKey][] = [
   ['^Your [A-Z]{2,6} trades$', 'Your token trades'],
   ['^Ended ', 'Ended'],
   ['^Answering', 'Answering'],
+  ['^.+, last read$', 'sources:Last read'],
   ['^Sell .* at [\\d.]+×$', 'Exit step'],
   ['^On the \\d+ buys compared, you made$', 'On the buys compared, you made'],
   ['^Over (the|your) limits?: ', 'Over the limit'],
@@ -376,8 +387,9 @@ export const isHelpKey = (k: string | null | undefined): k is HelpKey => !!k && 
 export function helpKey(label: string | null | undefined, screen?: string | null, kind?: HelpKind | null): HelpKey | undefined {
   const t = clean(label);
   if (!t || t.length > 60 || VALUES.some((re) => re.test(t))) return undefined;
-  const sc = screen ?? '';
-  for (const k of [kind && `${sc}:${kind}:${t}`, `${sc}:${t}`, kind && `${kind}:${t}`, t]) if (k && isHelpKey(k)) return k;
+  // Review took over the wallet page (#/wallet moves to #/review): its words keep the wallet: keys.
+  const scs = screen === 'review' ? ['review', 'wallet'] : [screen ?? ''];
+  for (const k of [...scs.flatMap((sc) => [kind && `${sc}:${kind}:${t}`, `${sc}:${t}`]), kind && `${kind}:${t}`, t]) if (k && isHelpKey(k)) return k;
   for (const [re, k] of PATTERNS) if (re.test(t)) return k;
   return undefined;
 }

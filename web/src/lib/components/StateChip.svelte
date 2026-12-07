@@ -10,6 +10,8 @@
   <StateChip tone="warning">Rough</StateChip>
 -->
 <script lang="ts">
+  import { liftTips } from './tipLayer';
+  liftTips();
   import { getContext, type Snippet } from 'svelte';
   import { Chip } from '@platform/ui/components';
   import Icon, { type IconName } from './Icon.svelte';

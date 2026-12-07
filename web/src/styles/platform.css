@@ -49,3 +49,7 @@
 /* Buttons: 14 px side padding on md; the primary keeps its flat ink. */
 :root .btn[data-size="md"] { --pad: 14px; }
 :root .btn[data-size="lg"] { --pad: 18px; font-size: 15px; }
+
+/* InfoTip's bubble in the top layer (lib/components/tipLayer.ts): undo the browser's popover box (inset 0 with auto
+   margins would centre it on the screen) so the InfoTip's own left and top place it beside its mark. */
+:root [data-infotip-bubble][popover] { inset: auto; margin: 0; overflow: visible; }
