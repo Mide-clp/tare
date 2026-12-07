@@ -155,7 +155,15 @@ func short(s string) string {
 }
 
 func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) error {
-	solUSD, _ := e.SOLUSD(ctx, p.At)
+	solUSD, err := e.SOLUSD(ctx, p.At)
+	if err != nil {
+		// a day's limit stops the read with the trade still waiting; any
+		// other failure leaves the trade without dollar figures
+		if sources.Stopped(err) {
+			return err
+		}
+		e.Logf("wallet %d: SOL price for %s: %v", walletID, short(p.Sig), err)
+	}
 	quoteUSD := 0.0
 	switch p.QuoteMint {
 	case swaps.WSOL, decode.Token2022NativeMint:
@@ -573,16 +581,24 @@ func (e *Engine) SOLUSD(ctx context.Context, t time.Time) (float64, error) {
 	if v, ok := e.nearestSOL(ctx, m); ok {
 		return v, nil
 	}
-	if err := e.ensureCandles(ctx, e.Cfg.SOLUSDPool, "usd", "", blockEnd(m)); err != nil {
-		return 0, err
-	}
-	// copy into sol_usd
-	if _, err := e.DB.Exec(ctx, `insert into sol_usd (minute, price) select ts, close from cg_candles
-		where pool_address = $1 and timeframe = 'minute' and currency = 'usd' and close > 0 on conflict do nothing`, e.Cfg.SOLUSDPool); err != nil {
-		return 0, err
-	}
-	if v, ok := e.nearestSOL(ctx, m); ok {
-		return v, nil
+	// minute candles reach back about MinuteReach; an older time goes
+	// straight to the hour, and a minute read that fails for a reason other
+	// than a day's limit leaves the hour and the day to try
+	if e.Cfg.Now().Sub(t) <= MinuteReach {
+		err := e.ensureCandles(ctx, e.Cfg.SOLUSDPool, "usd", "", blockEnd(m))
+		if err != nil && (sources.Stopped(err) || ctx.Err() != nil) {
+			return 0, err
+		}
+		if err == nil {
+			// copy into sol_usd
+			if _, err := e.DB.Exec(ctx, `insert into sol_usd (minute, price) select ts, close from cg_candles
+				where pool_address = $1 and timeframe = 'minute' and currency = 'usd' and close > 0 on conflict do nothing`, e.Cfg.SOLUSDPool); err != nil {
+				return 0, err
+			}
+			if v, ok := e.nearestSOL(ctx, m); ok {
+				return v, nil
+			}
+		}
 	}
 	// older than the minute candles reach: that hour's price, else that day's
 	for _, f := range []string{"hour", "day"} {
