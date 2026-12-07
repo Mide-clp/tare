@@ -140,8 +140,8 @@
   {/snippet}
 
   {#snippet top()}
+    {#if view === 'ready' || view === 'few'}<h2 class="sec-h">What exit would have suited {you ? 'you' : 'this wallet'}</h2>{/if}
     {#if view === 'ready' && r}
-      <h2 class="sec-h">What exit would have suited {you ? 'you' : 'this wallet'}</h2>
       <section class="card fit" aria-label="Each exit against what was done">
         <div class="bars">
           {#each bars as b (b.key)}
