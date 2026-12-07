@@ -71,7 +71,13 @@
   {:else}
     <dl class="rows"><div class="rows-r is-total"><dt>Trading cost<HelpMark label="Trading cost" kind="figure" /></dt><dd><Fig value={null} /></dd></div></dl>
   {/if}
-  <p class="note pick">Pick a dot or a row to see one trade.</p>
+  <p class="note pick">Pick a trade: a dot or a row.</p>
+  {#if tok}
+    <div class="acts">
+      <Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(tok.mint)}">Plan the next {sym} trade</Button>
+      <Button variant="neutral" href="#/safety/{encodeURIComponent(tok.mint)}">Is {sym} safe to trade?</Button>
+    </div>
+  {/if}
   {#if tok}
     <Disclosure summary="About this token">
       <dl class="rows">

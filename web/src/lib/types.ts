@@ -140,4 +140,6 @@ export type TokenView = {
   position: { state: string; qty: number; cost_usd: number | null; realised_usd: number | null; mark_usd: number | null } | null;
   price_move: { from: string; to: string; price_from_usd: number; price_to_usd: number; pct: number; words: string } | null;
   data_source: string;
+  /** the market price over the period, hour by hour, in SOL, where Tare holds candles for the token's main pool */
+  series?: { at: string; price_sol: number }[];
 };

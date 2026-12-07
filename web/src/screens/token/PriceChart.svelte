@@ -12,8 +12,10 @@
   import type { Swap } from '../../lib/api';
   import { clock, firstView, ticks as tickOf } from '../wallet/data';
 
-  let { swaps, from, to, range, picked = null, onpick, sym, inkKey }: {
+  let { swaps, series = [], from, to, range, picked = null, onpick, sym, inkKey }: {
     swaps: Swap[]; from: string; to: string; range: number; picked?: string | null;
+    /** the market price hour by hour in SOL (TokenView.series), drawn as a line under the trades when they are priced in SOL */
+    series?: { at: string; price_sol: number }[];
     onpick: (sig: string | null) => void; sym: string; inkKey: string;
   } = $props();
 
@@ -37,9 +39,11 @@
   });
   const shown = $derived(swaps.filter((x) => x.swap_price && x.price_unit === unit && +new Date(x.at) >= t0 && +new Date(x.at) <= t1)
     .sort((a, b) => +new Date(a.at) - +new Date(b.at)));
-  const base = $derived(shown[0]?.swap_price ?? 1);
+  const line = $derived(unit === 'SOL' ? series.filter((p) => p.price_sol > 0 && +new Date(p.at) >= t0 && +new Date(p.at) <= t1) : []);
+  const base = $derived(shown[0]?.swap_price ?? line[0]?.price_sol ?? 1);
   const rel = (p: number) => (p / base - 1) * 100;
-  const Y = $derived(tickOf(Math.min(0, ...shown.map((x) => rel(x.swap_price!))), Math.max(0, ...shown.map((x) => rel(x.swap_price!))), hand ? 4 : 6));
+  const all = $derived([...shown.map((x) => rel(x.swap_price!)), ...line.map((p) => rel(p.price_sol))]);
+  const Y = $derived(tickOf(Math.min(0, ...all), Math.max(0, ...all), hand ? 4 : 6));
   const x = (t: number) => box.x + ((t - t0) / Math.max(1, t1 - t0)) * box.w;
   const y = (v: number) => box.y + box.h - ((v - Y.lo) / Math.max(1e-12, Y.hi - Y.lo)) * box.h;
   const px = (v: number) => Math.round(v) + 0.5;
@@ -76,6 +80,10 @@
       <!-- the dots are each trade's price against the first in view, so the title says so (copy's token:Price says SOL) -->
       <text class="ax-unit" x={12} y={box.y - 22} text-anchor="start">{AXIS}</text>
       {#each xticks.filter((k) => !(sel && selIn && Math.abs(x(k.t) - x(+new Date(sel.at))) < 60)) as k (k.t)}<text x={x(k.t)} y={box.y + box.h + 20} text-anchor="middle">{k.l}</text>{/each}
+      {#if line.length > 1}
+        <!-- the price hour by hour; a gap of more than 3 hours with no candle breaks the line -->
+        <path class="pc-line" d={line.map((p, i) => `${i && +new Date(p.at) - +new Date(line[i - 1].at) <= 3 * 36e5 ? 'L' : 'M'}${x(+new Date(p.at)).toFixed(1)},${y(rel(p.price_sol)).toFixed(1)}`).join('')} />
+      {/if}
       {#if !shown.length}
         <text class="lbl-m" x={box.x + 10} y={box.y + 16}>{swaps.length ? 'No trade in this view. Try a longer one.' : `No ${sym} trades yet.`}</text>
       {/if}
@@ -112,6 +120,7 @@
 
 <style>
   .price { position: absolute; inset: 0; }
+  .pc-line { fill: none; stroke: var(--fg-muted); stroke-width: 1.25; stroke-linejoin: round; opacity: 0.7; }
   .zero { stroke: var(--border); stroke-width: 1; shape-rendering: crispEdges; }
   .tk-buy { fill: var(--fg); stroke: var(--bg-sunk); stroke-width: 1.5; cursor: pointer; }
   .tk-sell { fill: var(--bg-sunk); stroke: var(--fg); stroke-width: 2; cursor: pointer; }

@@ -21,19 +21,7 @@
   import { fromTo, MINUS, num, plural, short, solD, THIN, usd, walletName } from '../lib/format';
   import { periodQuery, stillReading } from './wallet/data';
 
-  type Tok = {
-    mint: string; symbol: string | null; name: string | null; bought_sol: number; sold_sol: number; fees_sol: number; trades: number;
-    held_qty: number; held_cost_sol: number; held_value_sol: number | null; realised_sol: number; unrealised_sol: number | null; total_sol: number;
-    return_pct: number | null; realised_usd: number; unrealised_usd: number | null; total_usd: number; no_price: boolean;
-    received_sold_sol: number; received_qty: number; received_value_sol: number | null; swapped: number;
-  };
-  type PnL = {
-    wallet: Wallet; range: Range;
-    totals: { realised_sol: number; unrealised_sol: number; total_sol: number; realised_usd: number; unrealised_usd: number; total_usd: number;
-      fees_sol: number; bought_sol: number; sold_sol: number; trades: number; tokens: number; wins: number; losses: number; win_rate_pct: number | null;
-      no_price: number; received_sold_sol: number };
-    tokens: Tok[]; by_day: { day: string; realised_sol: number; total_sol: number }[]; priced_at: string | null; sol_usd_now: number; words: string; pricing_now?: boolean;
-  };
+  import { type PnL, type Tok } from './money/data';
 
   let live = $state<Wallet | null>(null);
   const wallet = $derived(live && live.id === session.wallet?.id ? live : session.wallet);

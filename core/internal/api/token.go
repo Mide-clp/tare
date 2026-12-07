@@ -80,10 +80,51 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 		move = map[string]any{"from": at0, "to": at1, "price_from_usd": *p0, "price_to_usd": *p1,
 			"pct": 100 * (*p1 - *p0) / *p0, "words": "The market price at your first and at your last trade of it."}
 	}
+	// the price over the period, hour by hour, in SOL: the last minute candle
+	// of each hour that Tare holds for the pool most of these trades were in
+	// (no call is made for it; an hour with no candle is left out)
+	type point struct {
+		At       time.Time `json:"at"`
+		PriceSOL float64   `json:"price_sol"`
+	}
+	series := []point{}
+	if main := mainPool(rows); main != "" {
+		if pr, err := s.mkt(wl).Query(ctx, `with h as (select distinct on (date_trunc('hour', ts)) ts, close from cg_candles
+			where pool_address = $1 and timeframe = 'minute' and currency = 'usd' and close > 0 and ts between $2 and $3
+			order by date_trunc('hour', ts), ts desc)
+			select date_trunc('hour', h.ts), h.close / u.price from h
+			join lateral (select price from sol_usd where minute <= h.ts and minute > h.ts - interval '1 hour' and price > 0 order by minute desc limit 1) u on true
+			order by 1`, main, rg.From, rg.To); err == nil {
+			for pr.Next() {
+				var p point
+				if pr.Scan(&p.At, &p.PriceSOL) == nil {
+					series = append(series, p)
+				}
+			}
+			pr.Close()
+		}
+	}
 	ok(w, map[string]any{
+		"series": series,
 		"wallet": wl, "range": rg, "mint": mint, "symbol": sym, "name": name,
 		"trades": len(rows), "buys": buys, "sells": sells, "first_at": first, "last_at": last,
 		"totals": totals(rows), "position": position, "price_move": move,
 		"data_source": dataCredit,
 	})
+}
+
+// mainPool is the pool most of the trades went through, "" with none.
+func mainPool(rows []SwapRow) string {
+	n := map[string]int{}
+	best := ""
+	for _, x := range rows {
+		if x.PoolAddress == nil {
+			continue
+		}
+		n[*x.PoolAddress]++
+		if best == "" || n[*x.PoolAddress] > n[best] {
+			best = *x.PoolAddress
+		}
+	}
+	return best
 }

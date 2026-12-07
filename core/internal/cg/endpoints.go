@@ -23,6 +23,7 @@ const (
 	EpKey         = "/key"
 	EpWalletTrade = "/onchain/networks/solana/wallets/{address}/trades"
 	EpWalletPnL   = "/onchain/wallets/{address}/pnl"
+	EpTokensMulti = "/onchain/networks/solana/tokens/multi/{addresses}"
 )
 
 // Query parameter names of the trades/range call, as the platform's
@@ -401,6 +402,46 @@ func (c *Client) TokenPrices(ctx context.Context, mints []string) (map[string]fl
 		}
 	}
 	return m, nil
+}
+
+// TokenInfo is a token's name, symbol, logo and whether CoinGecko lists it
+// as a coin (CoinID, "" when not).
+type TokenInfo struct {
+	Mint, Symbol, Name, ImageURL, CoinID string
+}
+
+// TokensInfo reads up to 30 tokens' names and logos.
+func (c *Client) TokensInfo(ctx context.Context, mints []string) ([]TokenInfo, error) {
+	if len(mints) == 0 {
+		return nil, nil
+	}
+	if len(mints) > 30 {
+		mints = mints[:30]
+	}
+	var out struct {
+		Data []struct {
+			Attributes struct {
+				Address  string `json:"address"`
+				Symbol   string `json:"symbol"`
+				Name     string `json:"name"`
+				ImageURL string `json:"image_url"`
+				CoinID   string `json:"coingecko_coin_id"`
+			} `json:"attributes"`
+		} `json:"data"`
+	}
+	if _, err := c.do(ctx, EpTokensMulti, "/onchain/networks/"+Network+"/tokens/multi/"+strings.Join(mints, ","), nil, &out); err != nil {
+		return nil, err
+	}
+	var ts []TokenInfo
+	for _, d := range out.Data {
+		a := d.Attributes
+		img := a.ImageURL
+		if img == "missing.png" || !strings.HasPrefix(img, "https://") {
+			img = ""
+		}
+		ts = append(ts, TokenInfo{Mint: a.Address, Symbol: a.Symbol, Name: a.Name, ImageURL: img, CoinID: a.CoinID})
+	}
+	return ts, nil
 }
 
 // Usage is the key's plan and monthly credits.

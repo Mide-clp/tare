@@ -1,0 +1,28 @@
+/**
+ * Profit and loss by token (GET /api/wallets/{id}/pnl, core/internal/api/walletpnl.go): the one source for Profit
+ * and loss, the Trades overview and a token's summary, so the three give the same numbers.
+ */
+import { api, seg, type Range, type Wallet } from '../../lib/api';
+
+export type Tok = {
+  mint: string; symbol: string | null; name: string | null; bought_sol: number; sold_sol: number; fees_sol: number; trades: number;
+  held_qty: number; held_cost_sol: number; held_value_sol: number | null; realised_sol: number; unrealised_sol: number | null; total_sol: number;
+  return_pct: number | null; realised_usd: number; unrealised_usd: number | null; total_usd: number; no_price: boolean;
+  received_sold_sol: number; received_qty: number; received_value_sol: number | null; swapped: number;
+  /** GeckoTerminal's logo for the token, null when it has none; CoinGecko's coin id when CoinGecko lists it */
+  image_url?: string | null; coin_id?: string | null;
+  /** trading cost of its checked trades in the period, how many were checked, its first and last trade */
+  cost_sol?: number; priced?: number; first_at?: string | null; last_at?: string | null;
+};
+export type PnL = {
+  wallet: Wallet; range: Range;
+  totals: { realised_sol: number; unrealised_sol: number; total_sol: number; realised_usd: number; unrealised_usd: number; total_usd: number;
+    fees_sol: number; bought_sol: number; sold_sol: number; trades: number; tokens: number; wins: number; losses: number; win_rate_pct: number | null;
+    no_price: number; received_sold_sol: number };
+  tokens: Tok[]; by_day: { day: string; realised_sol: number; total_sol: number }[]; priced_at: string | null; sol_usd_now: number; words: string; pricing_now?: boolean;
+};
+
+export const getPnl = (id: string, q: string, signal?: AbortSignal) => api.get<PnL>(`/api/wallets/${seg(id)}/pnl${q ? `?${q}` : ''}`, { signal });
+
+/** A token that partly arrived by transfer: its result is not counted as trading. */
+export const notCounted = (t: Tok) => t.received_qty > 0 || t.received_sold_sol > 0;

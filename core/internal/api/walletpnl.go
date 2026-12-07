@@ -16,6 +16,16 @@ type pnlToken struct {
 	*pnl.Token
 	Symbol *string `json:"symbol"`
 	Name   *string `json:"name"`
+	// The token's logo (GeckoTerminal's image, "" or nil when none) and
+	// CoinGecko's coin id when CoinGecko lists it.
+	ImageURL *string `json:"image_url"`
+	CoinID   *string `json:"coin_id"`
+	// Trading cost of its checked trades in the period, how many were
+	// checked, and its first and last trade in the period.
+	CostSOL float64    `json:"cost_sol"`
+	Priced  int        `json:"priced"`
+	FirstAt *time.Time `json:"first_at"`
+	LastAt  *time.Time `json:"last_at"`
 }
 
 // walletPnL is GET /api/wallets/{id}/pnl: the wallet's trading profit and
@@ -112,11 +122,44 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 	}
 
 	res := pnl.Compute(events, rg.From, rg.To, priceNow, solNow)
+	// each token's trading cost, first and last trade in the period: the
+	// same rows What it cost reads
+	type span struct {
+		cost        float64
+		priced      int
+		first, last *time.Time
+	}
+	spans := map[string]*span{}
+	if sr, err := s.swapRows(ctx, `where s.wallet_id = $1 and s.block_time between $2 and $3 order by s.block_time, s.id`, wl.ID, rg.From, rg.To); err == nil {
+		for _, x := range sr {
+			sp := spans[x.Mint]
+			if sp == nil {
+				sp = &span{}
+				spans[x.Mint] = sp
+			}
+			sp.cost += x.fullSOL()
+			if x.priced() {
+				sp.priced++
+			}
+			at := x.At
+			if sp.first == nil || at.Before(*sp.first) {
+				sp.first = &at
+			}
+			if sp.last == nil || at.After(*sp.last) {
+				sp.last = &at
+			}
+		}
+	}
+	s.tokenInfo(wl.ID)
 	toks := make([]pnlToken, 0, len(res.Tokens))
 	for _, t := range res.Tokens {
-		var sym, name *string
-		_ = s.DB.QueryRow(ctx, `select symbol, name from tokens where mint = $1`, t.Mint).Scan(&sym, &name)
-		toks = append(toks, pnlToken{Token: t, Symbol: pipeline.CleanSymbolPtr(sym), Name: pipeline.CleanSymbolPtr(name)})
+		var sym, name, img, coin *string
+		_ = s.DB.QueryRow(ctx, `select symbol, name, nullif(image_url, ''), nullif(coin_id, '') from tokens where mint = $1`, t.Mint).Scan(&sym, &name, &img, &coin)
+		pt := pnlToken{Token: t, Symbol: pipeline.CleanSymbolPtr(sym), Name: pipeline.CleanSymbolPtr(name), ImageURL: img, CoinID: coin}
+		if sp := spans[t.Mint]; sp != nil {
+			pt.CostSOL, pt.Priced, pt.FirstAt, pt.LastAt = round9(sp.cost), sp.priced, sp.first, sp.last
+		}
+		toks = append(toks, pt)
 	}
 	var winRate *float64
 	if n := res.Wins + res.Losses; n > 0 {
@@ -156,4 +199,24 @@ func (s *Server) markHeld(ctx context.Context, id int64) bool {
 		}
 	}()
 	return true
+}
+
+// tokenInfo reads the logos of a wallet's tokens in the background, at most
+// every 10 minutes a wallet.
+func (s *Server) tokenInfo(id int64) {
+	if s.Engine == nil || s.Engine.CG == nil {
+		return
+	}
+	now := time.Now()
+	if v, seen := s.infoAt.Load(id); seen && now.Sub(v.(time.Time)) < 10*time.Minute {
+		return
+	}
+	s.infoAt.Store(id, now)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if err := s.Engine.TokenInfo(ctx, id); err != nil {
+			s.logf("token logos for wallet %d: %v", id, err)
+		}
+	}()
 }
