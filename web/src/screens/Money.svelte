@@ -16,6 +16,12 @@
   import Disclosure from '../lib/components/Disclosure.svelte';
   import StateChip from '../lib/components/StateChip.svelte';
   import PnlLine from './money/PnlLine.svelte';
+  import TokenLogo from '../lib/components/TokenLogo.svelte';
+  import Icon from '../lib/components/Icon.svelte';
+  import { router } from '../lib/router.svelte';
+  import { addKeys } from '../lib/keys.svelte';
+  import { untrack } from 'svelte';
+  import { tokenHref } from './wallet/data';
   import { api, seg, getWallet, type Range, type Wallet } from '../lib/api';
   import { session } from '../lib/session.svelte';
   import { fromTo, MINUS, num, plural, short, solD, THIN, usd, walletName } from '../lib/format';
@@ -63,7 +69,15 @@
   const kicker = $derived([wallet ? walletName(wallet) : null, dates || null, 'Profit and loss']);
 
   // SOL or dollars; dollars use SOL's price at each sale for sales and now for what is held
-  let inUsd = $state(false);
+  let inUsd = $state(router.route.query.get('unit') === 'usd');
+  $effect(() => { const u = inUsd; untrack(() => router.setQuery({ unit: u ? 'usd' : null })); });
+  $effect(() => addKeys('Profit and loss', [{ label: 'SOL or dollars', keys: ['u'] }]));
+  function onkey(e: KeyboardEvent) {
+    const el = e.target as HTMLElement | null;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable))) return;
+    if (e.key === 'u' || e.key === 'U') { inUsd = !inUsd; e.preventDefault(); }
+  }
+  const hrefOf = (x: Tok) => tokenHref(x, data?.tokens ?? []);
   const rate = $derived(inUsd && t && t.total_sol ? t.total_usd / t.total_sol : inUsd ? data?.sol_usd_now ?? null : null);
   const money = (solV: number | null | undefined, usdV: number | null | undefined, signed = false) => {
     const v = inUsd ? usdV : solV;
@@ -77,22 +91,33 @@
   const name = (x: Tok) => x.symbol || short(x.mint);
   const made = (v: number) => (v < 0 ? 'lost' : 'made');
 
-  const best = $derived(data?.tokens.length ? data.tokens[0] : null);
-  const worst = $derived(data?.tokens.length ? data.tokens[data.tokens.length - 1] : null);
+  const best = $derived(data?.tokens.length && data.tokens[0].total_sol >= 0.0005 ? data.tokens[0] : null);
+  const worst = $derived(data?.tokens.length && data.tokens[data.tokens.length - 1].total_sol <= -0.0005 ? data.tokens[data.tokens.length - 1] : null);
 
   const COLS: TableColumn<Tok>[] = [
-    { key: 'token', label: 'Token', width: '120px' },
+    { key: 'token', label: 'Token', width: '140px' },
     { key: 'bought', label: 'Bought', align: 'right', figure: true, sortable: true, sortValue: (r) => r.bought_sol },
     { key: 'sold', label: 'Sold', align: 'right', figure: true, sortable: true, sortValue: (r) => r.sold_sol },
-    { key: 'held', label: 'Still held, value now', align: 'right', figure: true, sortable: true, sortValue: (r) => r.held_value_sol ?? -1 },
+    { key: 'held', label: 'Still held, value now', align: 'right', figure: true, width: '148px', sortable: true, sortValue: (r) => r.held_value_sol ?? -1 },
     { key: 'real', label: 'On sales', align: 'right', figure: true, sortable: true, sortValue: (r) => r.realised_sol },
-    { key: 'unreal', label: 'On what is held', align: 'right', figure: true, sortable: true, sortValue: (r) => r.unrealised_sol ?? 0 },
+    { key: 'unreal', label: 'On what is held', align: 'right', figure: true, width: '120px', sortable: true, sortValue: (r) => r.unrealised_sol ?? 0 },
     { key: 'total', label: 'Total', align: 'right', figure: true, sortable: true, sortValue: (r) => r.total_sol },
     { key: 'ret', label: 'Return', align: 'right', figure: true, sortable: true, sortValue: (r) => r.return_pct ?? 0 },
     { key: 'n', label: 'Trades', align: 'right', figure: true, sortable: true, sortValue: (r) => r.trades },
+    { key: 'go', label: '', width: '32px' },
   ];
   const received = $derived((data?.tokens ?? []).filter((x) => x.received_sold_sol > 1e-9 || (x.received_value_sol ?? 0) > 1e-9));
 </script>
+
+<svelte:window onkeydown={onkey} />
+
+{#snippet res(solV: number | null | undefined, usdV: number | null | undefined, word = true)}
+  {#if solV != null}<span class="res" class:up={solV > 1e-9} class:down={solV < -1e-9}><Icon name={solV < 0 ? 'trending-down' : 'trending-up'} size={word ? 16 : 14} />{money(solV, usdV, true)}{#if word}<span class="res-w">{made(solV)}</span>{/if}</span>{/if}
+{/snippet}
+
+{#snippet tokLink(x: Tok)}
+  <a class="tl-a" href={hrefOf(x)}><TokenLogo src={x.image_url} sym={name(x)} size={22} /><span class:mono={!x.symbol}>{name(x)}</span><Icon name="chevron-right" size={14} /></a>
+{/snippet}
 
 <Page>
   <div class="money">
@@ -108,15 +133,16 @@
       <div class="card card-pad"><Button variant="primary" href="#/review">{view === 'none' ? 'Check a wallet' : 'See the review'}</Button></div>
     {:else if view === 'ready' && t && data}
       {#if wallet && stillReading(wallet)}<p class="note">Tare is still checking some of {you ? 'your' : 'its'} trades. These numbers grow as it does.</p>{/if}
-      <section class="card card-pad sum" aria-label="Made or lost on sales, on what is still held, and in total">
+      <section class="card card-pad sum" aria-label="The result for the period">
+        <h2 class="card-t">The result for the period</h2>
         <div class="seg unit" role="group" aria-label="Show in">
           <button type="button" aria-pressed={!inUsd} onclick={() => (inUsd = false)}>SOL</button>
           <button type="button" aria-pressed={inUsd} onclick={() => (inUsd = true)}>USD</button>
         </div>
         <dl class="three">
-          <div><dt>On what {you ? 'you' : 'it'} sold</dt><dd class="fig">{money(t.realised_sol, t.realised_usd, true)}</dd><p class="note">Made or lost on sales</p></div>
-          <div><dt>On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}</dt><dd class="fig">{money(t.unrealised_sol, t.unrealised_usd, true)}</dd><p class="note">At the price now, against what it cost</p></div>
-          <div class="tot"><dt>Total</dt><dd class="fig">{money(t.total_sol, t.total_usd, true)}</dd><p class="note">{plural(t.tokens, 'token')}, {plural(t.trades, 'trade')}</p></div>
+          <div><dt>On what {you ? 'you' : 'it'} sold</dt><dd class="fig">{@render res(t.realised_sol, t.realised_usd)}</dd><p class="note">Made or lost on sales</p></div>
+          <div><dt>On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}</dt><dd class="fig">{@render res(t.unrealised_sol, t.unrealised_usd)}</dd><p class="note">At the price now, against what it cost</p></div>
+          <div class="tot"><dt>Total</dt><dd class="fig">{@render res(t.total_sol, t.total_usd)}</dd><p class="note">{plural(t.tokens, 'token')}, {plural(t.trades, 'trade')}</p></div>
         </dl>
         <p class="note">Fees and tips are included: <span class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</span> on these trades, in the cost of each buy and taken from each sale.
           {#if t.no_price}{' '}{plural(t.no_price, 'token')} {t.no_price === 1 ? 'you hold has' : 'held have'} no price now, so {t.no_price === 1 ? 'it counts' : 'they count'} at what {you ? 'you' : 'it'} paid.{/if}</p>
@@ -124,8 +150,8 @@
 
       <section class="strip" aria-label="Wins and losses">
         <div class="card card-pad"><p class="k">Win rate</p><p class="fig big">{t.win_rate_pct == null ? 'None yet' : `${num(t.win_rate_pct, 0)}%`}</p><p class="note">{num(t.wins)} of {plural(t.wins + t.losses, 'token')} ahead</p></div>
-        {#if best && best.total_sol >= 0.0005}<div class="card card-pad"><p class="k">Biggest winner</p><p class="fig big">{money(best.total_sol, best.total_usd, true)}</p><p class="note">{name(best)}</p></div>{/if}
-        {#if worst && worst.total_sol <= -0.0005}<div class="card card-pad"><p class="k">Biggest loser</p><p class="fig big">{money(worst.total_sol, worst.total_usd, true)}</p><p class="note">{name(worst)}</p></div>{/if}
+        <div class="card card-pad"><p class="k">Biggest winner</p>{#if best}<p class="fig big">{@render res(best.total_sol, best.total_usd)}</p><p class="note">{@render tokLink(best)}</p>{:else}<p class="fig big">None</p><p class="note">No token {you ? 'you' : 'it'} traded is ahead</p>{/if}</div>
+        <div class="card card-pad"><p class="k">Biggest loser</p>{#if worst}<p class="fig big">{@render res(worst.total_sol, worst.total_usd)}</p><p class="note">{@render tokLink(worst)}</p>{:else}<p class="fig big">None</p><p class="note">Every token {you ? 'you' : 'it'} traded is ahead</p>{/if}</div>
       </section>
 
       <section class="card card-pad" aria-label="Running profit and loss">
@@ -134,27 +160,29 @@
       </section>
 
       <Table title="By token" label="Profit and loss by token" meta="Largest total first. Average cost per token." columns={COLS} rows={data.tokens} rowKey={(r) => r.mint}
-        hideOnPhone={['bought', 'sold', 'held', 'ret', 'n']} solana="Trades from Solana" attribution>
+        hideOnPhone={['bought', 'sold', 'held', 'ret', 'n']} solana="Trades from Solana" attribution
+        onselect={(r, via) => { if (via === 'pointer') router.go(hrefOf(r)); }} onopen={(r) => router.go(hrefOf(r))}>
         {#snippet cell(c, r)}
-          {#if c.key === 'token'}<span class:mono={!r.symbol}>{name(r)}</span>
+          {#if c.key === 'token'}<a class="tl-a" href={hrefOf(r)} tabindex="-1"><TokenLogo src={r.image_url} sym={name(r)} size={22} /><span class:mono={!r.symbol}>{name(r)}</span></a>
           {:else if c.key === 'bought'}{money(r.bought_sol, usdOf(r.bought_sol))}
           {:else if c.key === 'sold'}{money(r.sold_sol, usdOf(r.sold_sol))}
           {:else if c.key === 'held'}{#if r.held_qty > 1e-12}{#if r.no_price}<StateChip tone="muted">No price now</StateChip>{:else}{money(r.held_value_sol, usdOf(r.held_value_sol))}{/if}<span class="sub">{num(r.held_qty, r.held_qty >= 100 ? 0 : 2)} tokens</span>{:else}<span class="muted">None</span>{/if}
-          {:else if c.key === 'real'}{money(r.realised_sol, r.realised_usd, true)}
-          {:else if c.key === 'unreal'}{#if r.unrealised_sol != null}{money(r.unrealised_sol, r.unrealised_usd, true)}{/if}
-          {:else if c.key === 'total'}<b>{money(r.total_sol, r.total_usd, true)}</b>
+          {:else if c.key === 'real'}{@render res(r.realised_sol, r.realised_usd, false)}
+          {:else if c.key === 'unreal'}{#if r.unrealised_sol != null}{@render res(r.unrealised_sol, r.unrealised_usd, false)}{/if}
+          {:else if c.key === 'total'}<b>{@render res(r.total_sol, r.total_usd, false)}</b>
           {:else if c.key === 'ret'}{r.return_pct == null ? '' : `${r.return_pct < 0 ? MINUS : '+'}${num(Math.abs(r.return_pct), Math.abs(r.return_pct) >= 100 ? 0 : 1)}%`}
-          {:else if c.key === 'n'}{num(r.trades)}{/if}
+          {:else if c.key === 'n'}{num(r.trades)}
+          {:else if c.key === 'go'}<Icon name="chevron-right" size={16} />{/if}
         {/snippet}
-        {#snippet foot()}Sales plus what is held make each token's total, and the token totals add up to the headline.{/snippet}
+        {#snippet foot()}Click a token to see its trades. Sales plus what is held make each token's total, and the token totals add up to the headline.{/snippet}
       </Table>
 
       {#if received.length || t.received_sold_sol > 1e-9}
-        <section class="card card-pad" aria-label="Not counted as trading profit">
-          <h2 class="card-t">Not counted as trading profit</h2>
+        <section class="card card-pad" aria-label="Tokens sent to {you ? 'you' : 'it'}">
+          <h2 class="card-t">Tokens sent to {you ? 'you' : 'it'} <span class="card-m">Not counted as trading profit</span></h2>
           <p class="note">Tare knows no cost in SOL for these tokens. Some arrived by transfer or airdrop, or in a trade for another token. Some were bought with dollars on a day with no SOL price. Some never arrived in the history Tare read: they were bought before it, or sent straight to the wallet's token account. What they sold for, and what is still held, is kept out of the numbers above.</p>
           <ul class="recv">
-            {#each received as r (r.mint)}<li><span class:mono={!r.symbol}>{name(r)}</span>: {#if r.received_sold_sol > 1e-9}sold for {money(r.received_sold_sol, usdOf(r.received_sold_sol))}{/if}{#if r.received_sold_sol > 1e-9 && (r.received_value_sol ?? 0) > 1e-9}, {/if}{#if (r.received_value_sol ?? 0) > 1e-9}{num(r.received_qty, r.received_qty >= 100 ? 0 : 2)} still held, worth {money(r.received_value_sol, usdOf(r.received_value_sol))} now{/if}</li>{/each}
+            {#each received as r (r.mint)}<li>{@render tokLink(r)} {#if r.received_sold_sol > 1e-9}Sold for {money(r.received_sold_sol, usdOf(r.received_sold_sol))}{/if}{#if r.received_sold_sol > 1e-9 && (r.received_value_sol ?? 0) > 1e-9}, {/if}{#if (r.received_value_sol ?? 0) > 1e-9}{num(r.received_qty, r.received_qty >= 100 ? 0 : 2)} still held, worth {money(r.received_value_sol, usdOf(r.received_value_sol))} now{/if}</li>{/each}
           </ul>
         </section>
       {/if}
@@ -184,5 +212,14 @@
   .sub { display: block; font-size: var(--text-caption); color: var(--fg-muted); }
   .recv { margin: 8px 0 0; padding-left: 18px; font-size: var(--text-small); }
   .note { margin: 0; }
+  .res { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .res.up { color: var(--fg-ok, var(--fg)); }
+  .res.down { color: var(--fg-danger, var(--fg)); }
+  .res-w { font-size: var(--text-small); font-weight: 500; color: var(--fg-muted); }
+  .tl-a { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+  .tl-a:hover span { text-decoration: underline; }
+  .card-m { margin-left: 8px; font-size: var(--text-small); font-weight: 400; color: var(--fg-muted); }
+  .recv { list-style: none; padding-left: 0; display: grid; gap: 6px; }
+  .tot dd { font-size: 30px; }
   @media (max-width: 720px) { .three, .strip { grid-template-columns: 1fr; } .unit { position: static; align-self: flex-start; } }
 </style>
