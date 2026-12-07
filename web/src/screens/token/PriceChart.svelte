@@ -62,7 +62,10 @@
         if (range === 7 ? Math.round((t - s) / 864e5) % every === 0 : dd === 1 || dd % every === 0) out.push({ t, l: hand ? String(dd) : `${dd} ${MON[d.getMonth()]}` });
       }
     }
-    return out.filter((k) => x(k.t) > box.x + 8 && x(k.t) < box.x + box.w - 8);
+    // a label too close to the one before it (30 Nov beside 1 Dec) is dropped
+    const keep: { t: number; l: string }[] = [];
+    for (const k of out.filter((k) => x(k.t) > box.x + 8 && x(k.t) < box.x + box.w - 8)) if (!keep.length || x(k.t) - x(keep[keep.length - 1].t) >= 44) keep.push(k);
+    return keep;
   });
   const sel = $derived(swaps.find((s) => s.signature === picked) ?? null);
   const selIn = $derived(!!sel && shown.includes(sel));
