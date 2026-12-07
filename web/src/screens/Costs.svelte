@@ -484,7 +484,7 @@
       {:else if failed}Tare could not add up this wallet's costs.
       {:else if wallet?.status === 'error' && t && !t.priced}{wallet.status_note || 'Tare could not get prices for this wallet just now.'}
       {:else if first || (isReading && !t?.priced)}{#if live && reading(live)}Reading this wallet. <Fig>{num(live.swaps_priced)}</Fig> of <Fig>{num(live.swaps_found)}</Fig> trades are checked so far.{:else}Adding up what this wallet's trades cost.{/if}
-      {:else if isReading && live && t}Tare is still reading {you ? 'your' : 'this'} wallet. It has checked <Fig>{num(t.priced)}</Fig> of {you ? 'your' : 'its'} <Fig>{num(t.swaps)}</Fig> trades so far.
+      {:else if isReading && live && t}Tare is still reading {you ? 'your' : 'this'} wallet. It has checked <Fig>{num(t.priced)}</Fig> of {you ? 'your' : 'its'} <Fig>{num(t.swaps)}</Fig> trades so far.{#if live.extending && t.priced && t.cost_sol != null}{' '}On those {num(t.priced)}, trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig>.{/if}
       {:else if empty}No trades {periodWords(shell.period)}.
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
       {:else if noPrices && t && paused(wallet) && wallet}Tare checked <Fig>{num(t.priced)}</Fig> of {you ? 'your' : "this wallet's"} <Fig>{num(t.swaps)}</Fig> trades so far; the rest follow {restWhen(wallet)}. On those {num(t.priced)}, trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig>.
