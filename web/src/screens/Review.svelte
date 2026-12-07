@@ -2,7 +2,7 @@
   Review (#/review), the home: the promise line
   and the paste box, then the answer for the wallet in view: the sentence "This wallet
   made 9.76 SOL on the buys it has since sold, from 1 Nov to 30 Nov.", the split sentence whose two numbers make the
-  result, the bar, the count said once, What this counts, three actions; then Where it went, the simple rule, the
+  result, the bar, the count said once, What this counts, three actions; then Where it went, the exit block, the
   splits and Buys since sold (ReviewBlocks). #/start (the old Check a wallet) opens this page.
   #/start?report=<id> follows the report the user asked for (queued, reading,
   checking prices, ready, or failed); while it is read the field shows its address, locked. The field is off, and says
@@ -298,7 +298,7 @@
         <ul>
           <li><span class="will-i"><Icon name="scale" size={18} /></span><span>What you made or lost, and how much of it trading took</span></li>
           <li><span class="will-i"><Icon name="layers" size={18} /></span><span>Where it went: by hold time, size, hour, token age and trading app</span></li>
-          <li><span class="will-i"><Icon name="git-compare" size={18} /></span><span>How your selling did against a simple rule</span></li>
+          <li><span class="will-i"><Icon name="git-compare" size={18} /></span><span>Which simple exit would have suited your selling</span></li>
         </ul>
         <p class="muted">Your first trades show in under a minute.</p>
       </section>

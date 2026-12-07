@@ -1,6 +1,7 @@
 <!--
   The review's blocks: Where it went (three findings, or why there are none),
-  Against a simple rule, the buys split five ways, and Buys since sold.
+  What exit would have suited you (the exit sentence, then two bars on one scale: what was done and the best exit), the
+  buys split five ways, and Buys since sold.
   Props: trips (GET /api/wallets/{id}/trips), you (the "you" form), when (the period in words).
 -->
 <script lang="ts">
@@ -10,7 +11,8 @@
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import Result from './Result.svelte';
   import CutTable from './CutTable.svelte';
-  import { exitSentence, MIN_EXIT_BUYS, tooFewWords } from './exitwords';
+  import { bestOf, exitSentence, exitTotal, MIN_EXIT_BUYS, tooFewWords } from './exitwords';
+  import Icon from '../../lib/components/Icon.svelte';
   import AppsBlock from './AppsBlock.svelte';
   import { router } from '../../lib/router.svelte';
   import { fromTo, partWords } from '../../lib/format';
@@ -72,8 +74,21 @@
     <section class="card where" aria-label="What exit would have suited {you ? 'you' : 'it'}">
       <h2 class="where-t">What exit would have suited {you ? 'you' : 'it'}</h2>
       {#if er && er.buys >= MIN_EXIT_BUYS}
+        {@const b = bestOf(er)}
         <p>{exitSentence(er, you)}</p>
-        <p class="note"><a class="lnk" href="#/exits">Every exit, and {you ? 'your' : 'its'} habits</a></p>
+        {#if b}
+          {@const two = [{ k: 'done', l: you ? 'What you did' : 'What it did', v: er.actual_sol }, { k: 'best', l: b.label.split(', ')[0], v: exitTotal(er, b) }]}
+          {@const top = Math.max(1e-9, ...two.map((x) => Math.abs(x.v)))}
+          <div class="xb" role="img" aria-label="{two.map((x) => `${x.l}: ${signed(x.v, 2)} SOL`).join('; ')}">
+            {#each two as x (x.k)}
+              <span class="xb-l" class:is-done={x.k === 'done'}>{x.l}</span>
+              <span class="xb-t"><i class="xb-b" class:is-done={x.k === 'done'} class:neg={x.v < 0} style:width="{(Math.abs(x.v) / top) * 100}%"></i></span>
+              <span class="xb-v"><Icon name={x.v >= 0 ? 'trending-up' : 'trending-down'} size={14} />{signed(x.v, Math.abs(x.v) >= 10 ? 1 : 2)}{THIN}SOL</span>
+            {/each}
+          </div>
+          <p class="note">Both are the same {plural(er.buys, 'sold buy')}, with the same slippage, fees and tips.</p>
+        {/if}
+        <p class="note"><a class="lnk" href="#/exits">Every exit, and {you ? 'your' : 'its'} habits →</a></p>
       {:else if er}
         <p>{tooFewWords(er, you)}</p>
       {/if}
@@ -104,6 +119,15 @@
 <style>
   .where { padding: 20px 24px; margin-top: 16px; }
   .where-t { margin: 0 0 8px; font: 600 18px/1.3 var(--font-sans); }
+  /* the exit block's two bars, on one scale from zero */
+  .xb { display: grid; grid-template-columns: max-content 1fr max-content; align-items: center; gap: 8px 12px; margin: 12px 0 8px; max-width: 640px; font-size: var(--text-small); }
+  .xb-l.is-done { font-weight: 600; }
+  .xb-t { position: relative; height: 10px; }
+  .xb-b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--fg-muted); opacity: .6; }
+  .xb-b.is-done { background: var(--fg); opacity: 1; }
+  .xb-b.neg { background: repeating-linear-gradient(135deg, var(--fg-muted) 0 1px, transparent 1px 5px); border: 1px solid var(--fg-muted); opacity: 1; }
+  .xb-v { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .xb-v :global(.ic) { color: var(--fg-muted); }
   .where p { margin: 0 0 12px; }
   .where .cover { margin-top: -4px; font-size: var(--text-small); }
   .where-l { margin: 0; padding-left: 20px; display: grid; gap: 6px; }

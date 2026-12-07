@@ -119,7 +119,7 @@ export const HELP = {
   /* ---- Profit and loss ---- */
   'Buys, split': ['The buys since sold, split by how long they were held, their size or the time of day. Each group shows what it made or lost.', 'sold in full'],
   'Where it went': ['The three groups of buys that made or lost the most SOL, for better or worse. Each holds at least 10 buys.', 'sold in full'],
-  'Against a simple rule': ['What every buy would have made if it had been sold 2 hours later, with the same slippage, fees and tips. A yardstick for the selling, not advice.', 'simple rule'],
+  'Against a simple rule': ['What every buy would have made if it had been sold 2 hours later, with the same slippage, fees and tips. A yardstick for the selling, not advice.', 'exit'],
   // The trading apps compared with Jupiter's rate
   'What the trading apps charged': ['What each trading app took from this wallet’s trades, beside the rate it publishes. Then what Jupiter’s own swap would have charged for the same trades.', null],
   'Paid to it': ['The fees this trading app took on these trades, read from the trades on Solana.', null],
@@ -144,16 +144,16 @@ export const HELP = {
   'Deepest fall': ['The biggest drop in your running total in the dates shown.', null],
 
   /* ---- You against a simple rule ---- */
-  'Buys compared': ['Your buys in the dates shown, each compared with the simple rule.', 'simple rule'],
-  'Sell 2 hours after each buy': ['The simple rule: sell everything 2 hours after each buy. A yardstick for your own selling.', 'simple rule'],
+  'Buys compared': ['Your buys in the dates shown, each compared with the simple rule.', 'exit'],
+  'Sell 2 hours after each buy': ['The simple rule: sell everything 2 hours after each buy. A yardstick for your own selling.', 'exit'],
   'You made': ['What your own selling made on this buy, after slippage, fees and tips.', null],
-  'The rule': ['What selling 2 hours after the buy would have made.', 'simple rule'],
+  'The rule': ['What selling 2 hours after the buy would have made.', 'exit'],
   'Difference': ['You minus the rule. Above zero, you did better.', null],
   'What you made': ['What your own selling made, after slippage, fees and tips.', null],
   'On the buys compared, you made': ['What your own selling made on the buys the rule is compared with, after slippage, fees and tips.', null],
-  'The rule would have made': ['What selling 2 hours after each of the same buys would have made.', 'simple rule'],
-  'What the rule would have made': ['What the simple rule would have made from the same buys.', 'simple rule'],
-  'You did better by': ['How much more you made than the simple rule.', 'simple rule'],
+  'The rule would have made': ['What selling 2 hours after each of the same buys would have made.', 'exit'],
+  'What the rule would have made': ['What the simple rule would have made from the same buys.', 'exit'],
+  'You did better by': ['How much more you made than the simple rule.', 'exit'],
   'Buys left out': ['Buys Tare could not price, so they are not compared.', 'could not be checked'],
   'Likely range of the difference': ['Where the true difference most likely lies. If it crosses zero, the rule might be as good.', null],
 
