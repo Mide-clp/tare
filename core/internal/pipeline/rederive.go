@@ -16,6 +16,10 @@ const DeriveVersion = "2: outside payments (F18)"
 // that paid an outside account gets its payments, its price without them,
 // and is priced again.
 func (e *Engine) Rederive(ctx context.Context) error {
+	// one amount shared by several tokens, stored whole on each: split it (at every start, so rows stored before splitting are split)
+	if err := e.SplitAll(ctx); err != nil {
+		return err
+	}
 	var last string
 	if _, err := store.GetState(ctx, e.DB, "derive_version", &last); err != nil {
 		return err
@@ -61,7 +65,7 @@ func (e *Engine) Rederive(ctx context.Context) error {
 			return err
 		}
 		for _, l := range f.Legs {
-			if _, err := tx.Exec(ctx, `update swaps set quote_raw = $4::numeric, swap_price = $5, front_end_fee = $6
+			if _, err := tx.Exec(ctx, `update swaps set quote_raw = $4::numeric, swap_price = $5, front_end_fee = $6, tx_quote_raw = null
 				where wallet_id = $1 and signature = $2 and mint = $3`,
 				x.id, x.sig, l.Mint, l.QuoteRaw, nullF(l.Price()), l.FrontEndFee); err != nil {
 				tx.Rollback(ctx)
@@ -88,5 +92,9 @@ func (e *Engine) Rederive(ctx context.Context) error {
 		}
 	}
 	e.Logf("derived again: %d stored trades paid an outside account, in %d reports", n, len(touched))
+	// a shared transaction derived again holds its whole amount on each token: split it again
+	if err := e.SplitAll(ctx); err != nil {
+		return err
+	}
 	return store.SetState(ctx, e.DB, "derive_version", DeriveVersion)
 }

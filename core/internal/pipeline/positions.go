@@ -13,6 +13,10 @@ import (
 // Rebuild replays the wallet's cost-basis log into positions and marks
 // what is still held at CoinGecko's price now.
 func (e *Engine) Rebuild(ctx context.Context, id int64) error {
+	// one amount shared by several tokens is booked once, split over them
+	if err := e.SplitShared(ctx, id); err != nil {
+		e.Logf("split shared trades: %v", err)
+	}
 	rows, err := e.DB.Query(ctx, `select id, mint, side, qty_raw::text, decimals, usd, at from position_log where wallet_id = $1 order by at, id`, id)
 	if err != nil {
 		return err

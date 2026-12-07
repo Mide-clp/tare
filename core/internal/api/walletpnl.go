@@ -49,7 +49,7 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 			(select u.price from sol_usd u where u.minute between s.block_time - interval '1 day' and s.block_time order by u.minute desc limit 1),
 			(select c.close from cg_candles c where c.pool_address = $3 and c.currency = 'usd' and c.timeframe in ('hour', 'day') and c.close > 0
 				and c.ts between s.block_time - interval '1 day' and s.block_time order by c.ts desc limit 1), 0),
-		s.signature, coalesce(s.left_out_reason = 'token_to_token', false)
+		s.signature, coalesce(s.left_out_reason = 'token_to_token' and (s.tx_quote_raw is null or s.quote_raw = 0), false)
 		from swaps s left join benchmarks b on b.swap_id = s.id
 		where s.wallet_id = $1 and s.block_time <= $2`, wl.ID, rg.To, s.Engine.Cfg.SOLUSDPool)
 	if err != nil {

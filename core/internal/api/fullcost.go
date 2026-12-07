@@ -77,7 +77,7 @@ type payment struct {
 // receiving account, so fees are told from tips per account.
 func (s *Server) walletPayments(ctx context.Context, id int64) ([]payment, map[string]*paidAcct, error) {
 	prs, err := s.DB.Query(ctx, `select p.signature, p.account_hash, p.account_short, p.lamports,
-		(select max(x.quote_raw)::float8 from swaps x where x.wallet_id = p.wallet_id and x.signature = p.signature and x.quote_mint = $2)
+		(select max(coalesce(x.tx_quote_raw, x.quote_raw))::float8 from swaps x where x.wallet_id = p.wallet_id and x.signature = p.signature and x.quote_mint = $2)
 		from payments p where p.wallet_id = $1`, id, swaps.WSOL)
 	if err != nil {
 		return nil, nil, err
