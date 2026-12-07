@@ -53,3 +53,24 @@ func TestReachAndKeptPeriod(t *testing.T) {
 		t.Fatalf("the kept period reads back %v", me["period"])
 	}
 }
+
+// The share card shows the dates asked for: a card for part of the report
+// is a different picture from the card for all of it, or says there is
+// nothing to show for those dates.
+func TestShareCardFollowsThePeriod(t *testing.T) {
+	e := setup(t)
+	v := e.person(t)
+	wl := v.add(e.world.Wallet)
+	base := "/api/wallets/" + wl.Token
+	code, all, _ := v.raw("GET", base+"/card.png", nil)
+	if code != 200 {
+		t.Fatalf("the whole report's card: %d", code)
+	}
+	code, part, _ := v.raw("GET", base+"/card.png?from=2026-11-20T00:00:00Z&to=2026-12-01T00:00:00Z", nil)
+	if code != 200 && code != 409 {
+		t.Fatalf("a card for part of the report: %d", code)
+	}
+	if code == 200 && string(part) == string(all) {
+		t.Fatal("the card for part of the report is the same picture as the whole")
+	}
+}
