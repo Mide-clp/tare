@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/mide-clp/tare/internal/pipeline"
 	"net/http"
 	"sort"
 	"time"
@@ -67,6 +68,31 @@ func (s *Server) exitTrades(ctx context.Context, wl Wallet, mint string) (map[st
 		by[x.Mint] = append(by[x.Mint], t)
 		if x.Symbol != nil && *x.Symbol != "" {
 			sym[x.Mint] = *x.Symbol
+		}
+	}
+	// a token whose trades carry no symbol takes the one Tare holds for it,
+	// so the plan's tabs show a name, not an address
+	var missing []string
+	for m := range by {
+		if sym[m] == "" {
+			missing = append(missing, m)
+		}
+	}
+	if len(missing) > 0 {
+		if tr, err := s.DB.Query(ctx, `select mint, symbol, name from tokens where mint = any($1)`, missing); err == nil {
+			for tr.Next() {
+				var m string
+				var sy, nm *string
+				if tr.Scan(&m, &sy, &nm) != nil {
+					continue
+				}
+				if sy = pipeline.CleanSymbolPtr(sy); sy != nil {
+					sym[m] = *sy
+				} else if nm = pipeline.CleanSymbolPtr(nm); nm != nil {
+					sym[m] = *nm
+				}
+			}
+			tr.Close()
 		}
 	}
 	return by, sym, nil

@@ -137,14 +137,15 @@ func (s *Server) walletByID(ctx context.Context, who accounts.Who, id int64) (Wa
 }
 
 // labelled finishes a scanned report before it is served: whether its buys
-// are being priced now (and, when some wait and the day's limit has not
-// stopped it, a start to pricing them), and its daily share of calls.
+// are being priced now (and, when some wait, a start to pricing them: after
+// the day's limit that run uses only the candles already stored, which
+// costs no call), and its daily share of calls.
 func (s *Server) labelled(w Wallet, err error) (Wallet, error) {
 	if err != nil {
 		return w, err
 	}
 	w.CallsCap = s.CallsCap
-	if w.BuyPrices.Done < w.BuyPrices.Total && w.ResumeAt == nil && w.Status == "ready" {
+	if w.BuyPrices.Done < w.BuyPrices.Total && w.Status == "ready" {
 		s.fillExits(w.ID)
 	}
 	if s.Engine != nil {

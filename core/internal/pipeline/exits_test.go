@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mide-clp/tare/internal/sources"
 	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
@@ -62,6 +63,33 @@ func TestExitPathsSynthetic(t *testing.T) {
 	_ = e.DB.QueryRow(ctx, `select count(*) from exit_paths x join swaps s on s.id = x.swap_id where s.wallet_id = $1`, id).Scan(&n)
 	if n != due {
 		t.Fatalf("%d paths for %d buys due", n, due)
+	}
+
+	// at the day's limit: no call is made, every buy whose candles are
+	// stored still gets its path, and one pool's buys whose hours were never
+	// read wait for a later day rather than fail
+	var gone string
+	if err := e.DB.QueryRow(ctx, `select s.pool_address from swaps s join exit_paths x on x.swap_id = s.id where s.wallet_id = $1
+		and s.pool_address <> $2 group by 1 order by count(*) desc limit 1`, id, e.Cfg.SOLUSDPool).Scan(&gone); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{`delete from exit_paths where $1::text is not null`, `delete from candle_windows where pool_address = $1`, `delete from cg_candles where pool_address = $1`} {
+		if _, err := e.DB.Exec(ctx, q, gone); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.CG.Allow = func(context.Context) error { return sources.ErrWalletDay }
+	defer func() { e.CG.Allow = nil }()
+	calls, err = e.exitPaths(ctx, id, 0)
+	if !sources.Stopped(err) || calls != 0 {
+		t.Fatalf("at the limit: %d calls, %v; want none and the limit", calls, err)
+	}
+	var kept, failed, inGone int
+	_ = e.DB.QueryRow(ctx, `select count(*) filter (where x.status = 'ok'), count(*) filter (where x.status = 'failed'),
+		count(*) filter (where s.pool_address = $2) from exit_paths x join swaps s on s.id = x.swap_id where s.wallet_id = $1`, id, gone).Scan(&kept, &failed, &inGone)
+	t.Logf("at the limit: %d paths from stored candles, %d in the unread pool", kept, inGone)
+	if kept == 0 || failed != 0 || inGone != 0 {
+		t.Fatalf("at the limit: %d paths kept, %d failed, %d in the pool never read", kept, failed, inGone)
 	}
 }
 

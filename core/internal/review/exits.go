@@ -67,9 +67,9 @@ var Exits = []Exit{
 	{Key: "2h", Label: "Sell after 2 hours", After: 2 * time.Hour},
 	{Key: "6h", Label: "Sell after 6 hours", After: 6 * time.Hour},
 	{Key: "24h", Label: "Sell after 24 hours", After: 24 * time.Hour},
-	{Key: "tp50", Label: "Take profit at +50%", Up: 0.5},
-	{Key: "sl30", Label: "Stop loss at -30%", Down: 0.3},
-	{Key: "tp50sl30", Label: "+50% or -30%, whichever came first", Up: 0.5, Down: 0.3},
+	{Key: "tp50", Label: "Sell at +50%, or after 24 hours", Up: 0.5},
+	{Key: "sl30", Label: "Sell at \u221230%, or after 24 hours", Down: 0.3},
+	{Key: "tp50sl30", Label: "Sell at +50% or \u221230%, whichever first", Up: 0.5, Down: 0.3},
 }
 
 // priceAt is the price at d after the buy: the last price at or before it,
@@ -155,6 +155,9 @@ type ExitResult struct {
 	// Sure is "likely" when the range is all on one side of zero, else
 	// "cant_tell".
 	Sure string `json:"sure"`
+	// ToHour: the wallet typically holds under an hour and most of these
+	// buys have prices only to the hour, so Sure is never "likely"
+	ToHour bool `json:"to_hour,omitempty"`
 }
 
 // Habits are patterns in the wallet's own sold buys.
@@ -211,14 +214,26 @@ func ExitsOf(trips []Trip) ExitReport {
 			r.ToHour++
 		}
 	}
+	// a wallet that typically holds under an hour, compared mostly on prices
+	// known only to the hour, gives an answer Tare can't call likely: the
+	// hour hides the moves that decide its sales
+	holds := make([]int64, 0, len(with))
+	for _, t := range with {
+		holds = append(holds, t.HoldSec)
+	}
+	quick := len(holds) > 0 && median64(holds) < 3600
 	bestV, bestN := math.Inf(-1), 0
 	for _, x := range Exits {
 		e := ExitResult{Key: x.Key, Label: x.Label}
 		d := make([]float64, 0, len(with))
+		hourOnly := 0
 		for _, t := range with {
 			v, ok := t.Exits[x.Key]
 			if !ok {
 				continue
+			}
+			if t.ToHour {
+				hourOnly++
 			}
 			e.Buys++
 			e.SOL += v
@@ -228,7 +243,8 @@ func ExitsOf(trips []Trip) ExitReport {
 		e.DiffSOL = e.SOL - e.ActualSOL
 		e.Lo, e.Hi = sumRange(d)
 		e.Sure = "cant_tell"
-		if len(d) >= MinExitBuys && (e.Lo > 0 || e.Hi < 0) {
+		e.ToHour = quick && 2*hourOnly > e.Buys
+		if len(d) >= MinExitBuys && (e.Lo > 0 || e.Hi < 0) && !(quick && 2*hourOnly > e.Buys) {
 			e.Sure = "likely"
 		}
 		e.SOL, e.ActualSOL, e.DiffSOL, e.Lo, e.Hi = round9(e.SOL), round9(e.ActualSOL), round9(e.DiffSOL), round9(e.Lo), round9(e.Hi)

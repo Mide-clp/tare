@@ -2,7 +2,9 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"math"
+	"slices"
 	"sort"
 	"time"
 
@@ -56,8 +58,11 @@ func (e *Engine) exitPaths(ctx context.Context, id int64, max int) (int, error) 
 	r := exitRun{e: e, max: max}
 	hours, err := r.hourly(ctx, id)
 	heads := 0
-	if err == nil && !r.full() {
+	if err == nil || (r.stopped != nil && errors.Is(err, r.stopped)) {
 		heads, err = r.heads(ctx, id)
+		if err == nil {
+			err = r.stopped
+		}
 	}
 	if hours+heads > 0 || r.calls > 0 {
 		e.Logf("exit paths for wallet %d: %d buys to the hour, %d first hours in 5 minutes, %d calls, %s",
@@ -70,15 +75,37 @@ type exitRun struct {
 	e     *Engine
 	max   int
 	calls int
+	// stopped is the day's limit, once reached: from then on only candles
+	// already stored are used, so every buy whose pool was read before (by
+	// any wallet, on any day) still gets its path
+	stopped error
 }
 
 func (r *exitRun) full() bool { return r.max > 0 && r.calls >= r.max }
 
-// frame reads one block of a pool's candles, counting the call when one was made.
+// errNotStored: a block that would need a call, after the day's limit or
+// this round's share of calls
+var errNotStored = errors.New("candles not stored")
+
+// frame reads one block of a pool's candles, counting the call when one was
+// made. Once the limit is reached, or the round's calls are spent, it only
+// looks in what is stored.
 func (r *exitRun) frame(ctx context.Context, pool, frame, token string, before time.Time) error {
+	if r.stopped != nil || r.full() {
+		var n int
+		if err := r.e.DB.QueryRow(ctx, `select bars from candle_windows where pool_address = $1 and timeframe = $2 and currency = 'usd' and before_ts = $3`,
+			pool, frame, before).Scan(&n); err != nil {
+			return errNotStored
+		}
+		return nil
+	}
 	called, err := r.e.fetchFrame(ctx, pool, frame, "usd", token, before)
 	if called {
 		r.calls++
+	}
+	if err != nil && sources.Stopped(err) {
+		r.stopped = err
+		return r.frame(ctx, pool, frame, token, before)
 	}
 	return err
 }
@@ -144,15 +171,28 @@ func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 		sol[frameBlockEnd(s.Add(-time.Hour), "hour")] = true
 		sol[frameBlockEnd(s.Add(exitHours*time.Hour), "hour")] = true
 	}
+	solOK := map[time.Time]bool{}
 	for _, end := range sortedTimes(sol) {
-		if err := r.frame(ctx, e.Cfg.SOLUSDPool, "hour", "", end); err != nil {
+		switch err := r.frame(ctx, e.Cfg.SOLUSDPool, "hour", "", end); {
+		case err == nil:
+			solOK[end] = true
+		case errors.Is(err, errNotStored):
+		default:
 			return 0, err
 		}
 	}
 	stored := 0
 	for _, group := range byPool(bs) {
-		if r.full() {
-			break
+		if ctx.Err() != nil {
+			return stored, ctx.Err()
+		}
+		// a buy needs SOL's price over its span too
+		group = slices.DeleteFunc(group, func(b exitBuy) bool {
+			s := b.at.UTC().Truncate(time.Hour)
+			return !solOK[frameBlockEnd(s.Add(-time.Hour), "hour")] || !solOK[frameBlockEnd(s.Add(exitHours*time.Hour), "hour")]
+		})
+		if len(group) == 0 {
+			continue
 		}
 		pool := group[0].pool
 		blocks := map[time.Time]bool{}
@@ -171,8 +211,24 @@ func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 				break
 			}
 		}
+		if errors.Is(ferr, errNotStored) {
+			// no call to be had: a buy whose 24 hours are all stored, as
+			// hours or as minutes read for its trade prices, still gets
+			// its path; the rest wait for a later round
+			kept := group[:0:0]
+			for _, b := range group {
+				if ok, err := e.storedSpan(ctx, pool, b.at); err != nil {
+					return stored, err
+				} else if ok {
+					kept = append(kept, b)
+				}
+			}
+			if group, ferr = kept, nil; len(group) == 0 {
+				continue
+			}
+		}
 		if ferr != nil {
-			if sources.Stopped(ferr) || ctx.Err() != nil {
+			if ctx.Err() != nil {
 				return stored, ferr
 			}
 			// this pool's candles could not be read: its buys are tried again in an hour
@@ -185,7 +241,7 @@ func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 			}
 			continue
 		}
-		cs, err := e.candlesSOL(ctx, pool, "hour", lo, hi)
+		cs, err := e.hoursSOL(ctx, pool, lo, hi)
 		if err != nil {
 			return stored, err
 		}
@@ -225,7 +281,7 @@ func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 			stored++
 		}
 	}
-	return stored, nil
+	return stored, r.stopped
 }
 
 // heads adds the first hour after each hourly-priced buy in 5-minute
@@ -242,8 +298,8 @@ func (r *exitRun) heads(ctx context.Context, id int64) (int, error) {
 	}
 	done := 0
 	for _, group := range byPool(bs) {
-		if r.full() {
-			break
+		if ctx.Err() != nil {
+			return done, ctx.Err()
 		}
 		pool := group[0].pool
 		blocks := map[time.Time]bool{}
@@ -258,7 +314,10 @@ func (r *exitRun) heads(ctx context.Context, id int64) (int, error) {
 				break
 			}
 		}
-		if ferr != nil && (sources.Stopped(ferr) || ctx.Err() != nil) {
+		if errors.Is(ferr, errNotStored) {
+			continue // left for a later round, when there are calls again
+		}
+		if ferr != nil && ctx.Err() != nil {
 			return done, ferr
 		}
 		if ferr != nil {
@@ -314,6 +373,53 @@ func (r *exitRun) heads(ctx context.Context, id int64) (int, error) {
 }
 
 // solCandle is one candle of a token in SOL.
+// storedSpan: every hour from the one before the buy to 25 hours after it
+// lies in a block of the pool's candles already stored, hourly or by the
+// minute. A path from those is complete: an empty hour had no trade.
+func (e *Engine) storedSpan(ctx context.Context, pool string, at time.Time) (bool, error) {
+	var ok bool
+	err := e.DB.QueryRow(ctx, `select coalesce(bool_and(exists (select 1 from candle_windows w where w.pool_address = $1
+			and w.currency = 'usd' and w.timeframe in ('minute', 'hour') and k.at < w.before_ts
+			and k.at >= w.before_ts - case when w.timeframe = 'hour' then interval '1000 hours' else interval '1000 minutes' end)), false)
+		from generate_series($2::timestamptz - interval '1 hour', $2::timestamptz + interval '25 hours', interval '1 hour') k(at)`,
+		pool, at.UTC().Truncate(time.Hour)).Scan(&ok)
+	return ok, err
+}
+
+// hoursSOL is the pool's hourly candles in SOL from from to to, with any
+// hour that has no hourly candle made up from its stored minute candles.
+func (e *Engine) hoursSOL(ctx context.Context, pool string, from, to time.Time) ([]solCandle, error) {
+	hs, err := e.candlesSOL(ctx, pool, "hour", from, to)
+	if err != nil {
+		return nil, err
+	}
+	ms, err := e.candlesSOL(ctx, pool, "minute", from, to.Add(time.Hour))
+	if err != nil || len(ms) == 0 {
+		return hs, err
+	}
+	have := map[time.Time]bool{}
+	for _, c := range hs {
+		have[c.at] = true
+	}
+	agg := map[time.Time]*solCandle{}
+	for _, c := range ms {
+		h := c.at.Truncate(time.Hour)
+		if have[h] {
+			continue
+		}
+		if a := agg[h]; a == nil {
+			agg[h] = &solCandle{at: h, op: c.op, hi: c.hi, lo: c.lo, cl: c.cl}
+		} else {
+			a.hi, a.lo, a.cl = max(a.hi, c.hi), min(a.lo, c.lo), c.cl
+		}
+	}
+	for _, a := range agg {
+		hs = append(hs, *a)
+	}
+	slices.SortFunc(hs, func(a, b solCandle) int { return a.at.Compare(b.at) })
+	return hs, nil
+}
+
 type solCandle struct {
 	at             time.Time
 	op, hi, lo, cl float64

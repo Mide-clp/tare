@@ -1,7 +1,7 @@
 <!--
   Exits (#/exits; #/rule opens it too; exit=an exit's key, token= and step= for the plan). Two parts on one page.
   At the top, what exit would have suited you, worked out by itself: the wallet's sold buys in the period, replayed against
-  simple exits (sell after 15 minutes, 1, 2, 6 or 24 hours; +50%; -30%; +50% or -30%), with the same costs, from the
+  simple exits (sell after 15 minutes, 1, 2, 6 or 24 hours; +50%; −30%; +50% or −30%), with the same costs, from the
   pool's prices over the 24 hours after each buy (GET /api/wallets/{id}/trips, exit_report; review.ExitsOf). Leads with
   what the wallet did, then the best exit and its difference, and how sure in words; then the wallet's own habits; a
   small chart of each exit against what was done; and the table of exits. A wallet with too few priced buys says so,
@@ -84,21 +84,21 @@
   const sgn = (v: number) => `${v > 0 ? '+' : v < 0 ? MINUS : ''}${num(Math.abs(v), Math.abs(v) >= 10 ? 1 : 2)}`;
 
   // ---- the chart: each exit against what was done ---------------------------------------------------------------
-  type Bar = { key: string; label: string; sub: string; v: number; done?: boolean };
+  type Bar = { key: string; label: string; sub: string; v: number; done?: boolean; none?: boolean };
   // "Sell at +50%, or after 24 hours": the name, then its condition in the quiet colour
   const split = (l: string) => { const i = l.indexOf(', '); return i < 0 ? [l, ''] : [l.slice(0, i), l.slice(i + 2)]; };
   // an exit priced on fewer buys counts the rest as sold, so every bar is over the same buys
   const bars = $derived<Bar[]>(r ? [{ key: 'done', label: you ? 'What you did' : 'What it did', sub: '', v: r.actual_sol, done: true },
-    ...r.exits.map((e) => { const [l, sub] = split(e.label); return { key: e.key, label: l, sub, v: exitTotal(r, e) }; })] : []);
+    ...r.exits.map((e) => { const [l, sub] = split(e.label); return { key: e.key, label: l, sub, v: exitTotal(r, e), none: !e.buys }; })] : []);
   // bars grow from zero; with a loss among them zero moves right so both sides fit
-  const lo = $derived(Math.min(0, ...bars.map((b) => b.v)));
-  const hi = $derived(Math.max(1e-9, ...bars.map((b) => b.v)));
+  const lo = $derived(Math.min(0, ...bars.filter((b) => !b.none).map((b) => b.v)));
+  const hi = $derived(Math.max(1e-9, ...bars.filter((b) => !b.none).map((b) => b.v)));
   const at = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
 
   // ---- the picked exit ------------------------------------------------------------------------------------------
   let pick = $state<string | null>(router.route.query.get('exit'));
   $effect(() => { const qx = { exit: pick }; untrack(() => router.setQuery(qx)); });
-  const picked = $derived<ExitResult | null>(r?.exits.find((e) => e.key === pick) ?? best);
+  const picked = $derived<ExitResult | null>(r?.exits.find((e) => e.key === pick && e.buys > 0) ?? best);
   function choose(k: string) {
     pick = k;
     // on a narrow screen the exit's panel sits under the bars: bring it into view
@@ -116,7 +116,7 @@
 
 {#snippet how()}
   <Disclosure summary="How the exits are worked out">
-    <p class="note">Each exit sells the same tokens at that pool’s price at the exit. It pays the slippage, fees and tips of the real sale. A price exit sells at its price the first time the pool reached it, else after 24 hours. When one step reached both +50% and -30%, the stop is taken. Only buys with prices for the 24 hours after them count.</p>
+    <p class="note">Each exit sells the same tokens at that pool’s price at the exit. It pays the slippage, fees and tips of the real sale. A price exit sells at its price the first time the pool reached it, else after 24 hours. When one step reached both +50% and −30%, the stop is taken. Only buys with prices for the 24 hours after them count.</p>
     <p class="note">Prices are the pool’s hourly prices, and its 5-minute prices for the first hour where CoinGecko still has them. A buy with prices only to the hour counts for every exit but the 15-minute and 1-hour ones. There, it counts as sold. Prices from CoinGecko.</p>
   </Disclosure>
 {/snippet}
@@ -144,14 +144,14 @@
           <div class="bars" style:--done="{at(r.actual_sol)}%">
             {#each bars as b (b.key)}
               <button type="button" class="bar-r" class:is-done={b.done} class:is-best={b.key === r.best && best && best.diff_sol > 0} aria-pressed={b.done ? undefined : picked?.key === b.key}
-                disabled={b.done} onclick={() => choose(b.key)} aria-label="{b.label}{b.sub ? `, ${b.sub}` : ''}: {b.v >= 0 ? 'made' : 'lost'} {solWords(b.v)}">
-                <span class="bl"><span class="bl-t"><b class="bl-n">{b.label}</b>{#if b.sub}<span class="muted bl-s"> {b.sub}</span>{/if}{#if b.key === r.best && best && best.diff_sol > 0}<StateChip tone="ok" help={null}>Best</StateChip>{/if}</span>{#if !b.done && r.exits.find((e) => e.key === b.key) && partWords(r, r.exits.find((e) => e.key === b.key)!)}<span class="muted part">{partWords(r, r.exits.find((e) => e.key === b.key)!)}</span>{/if}</span>
-                <span class="bt"><i class="bb" class:neg={b.v < 0} style:left="{Math.min(at(0), at(b.v))}%" style:width="{Math.abs(at(b.v) - at(0))}%"></i>{#if !b.done}<i class="bd" aria-hidden="true"></i>{/if}</span>
-                <span class="bv">{@render res(b.v)}</span>
+                disabled={b.done || b.none} onclick={() => choose(b.key)} aria-label="{b.label}{b.sub ? `, ${b.sub}` : ''}: {b.v >= 0 ? 'made' : 'lost'} {solWords(b.v)}">
+                <span class="bl"><span class="bl-t"><b class="bl-n">{b.label}</b>{#if b.sub}{' '}<span class="muted bl-s">{b.sub}</span>{/if}{#if b.key === r.best && best && best.diff_sol > 0}<StateChip tone="ok" help={null}>Best</StateChip>{/if}</span>{#if !b.done && r.exits.find((e) => e.key === b.key) && partWords(r, r.exits.find((e) => e.key === b.key)!)}<span class="muted part">{partWords(r, r.exits.find((e) => e.key === b.key)!)}</span>{/if}</span>
+                <span class="bt">{#if !b.none}<i class="bb" class:neg={b.v < 0} style:left="{Math.min(at(0), at(b.v))}%" style:width="{Math.abs(at(b.v) - at(0))}%"></i>{/if}{#if !b.done}<i class="bd" aria-hidden="true"></i>{/if}</span>
+                <span class="bv">{#if b.none}<span class="muted">No prices yet</span>{:else}{@render res(b.v)}{/if}</span>
               </button>
             {/each}
           </div>
-          <p class="note key"><span class="key-k"><span class="key-d" aria-hidden="true"></span>{you ? 'What you did' : 'What it did'}</span>The result of {plural(r.buys, 'sold buy')} {dates}, after slippage, fees and tips. Click an exit to see it beside what {you ? 'you' : 'it'} did.{#if toHourWords(r)}{' '}{toHourWords(r)} There, they count as sold.{/if} <Credit /></p>
+          <p class="note key"><span class="key-k"><span class="key-d" aria-hidden="true"></span>{you ? 'What you did' : 'What it did'}</span>{' '}The result of {plural(r.buys, 'sold buy')} {dates}, after slippage, fees and tips. Click an exit to see it beside what {you ? 'you' : 'it'} did.{#if toHourWords(r)}{' '}{toHourWords(r)} There, they count as sold.{/if} <Credit /></p>
         </div>
         {#if picked}
           <aside class="one" id="one-exit" aria-label="One exit">
@@ -162,7 +162,7 @@
               <dt>This exit would have {exitTotal(r, picked) >= 0 ? 'made' : 'lost'}</dt><dd>{@render res(exitTotal(r, picked))}</dd>
               <dt class="tot">{picked.diff_sol >= 0 ? 'Better by' : 'Worse by'}</dt><dd class="tot">{num(Math.abs(picked.diff_sol), 2)}{THIN}SOL</dd>
             </dl>
-            <p class="note sure-l">{@render sure(picked)} {rangeWords(picked)}{#if picked.buys < r.buys}{' '}It covers {num(picked.buys)} of {num(r.buys)} buys, the ones with prices to 5 minutes; the rest count as sold.{/if}</p>
+            <p class="note sure-l">{@render sure(picked)} {rangeWords(picked)}{#if picked.to_hour}{' '}Most of these buys were held under an hour, and their prices are known only to the hour, so Tare can’t call it likely.{/if}{#if picked.buys < r.buys}{' '}It covers {num(picked.buys)} of {num(r.buys)} buys, the ones with prices to 5 minutes; the rest count as sold.{/if}</p>
             <Button variant="primary" glyph="arrow-down" onclick={toPlan}>Plan {you ? 'your' : 'its'} next sells</Button>
           </aside>
         {/if}
@@ -187,10 +187,10 @@
       rows={r.exits} rowKey={(e) => e.key} selected={picked?.key ?? null} hideOnPhone={['sure']} attribution
       onselect={(e) => choose(e.key)}>
       {#snippet cell(c, e)}
-        {#if c.key === 'label'}{split(e.label)[0]}{#if split(e.label)[1]}<span class="muted part"> {split(e.label)[1]}</span>{/if}{#if partWords(r, e)}<span class="muted part"> {partWords(r, e)}</span>{/if}
-        {:else if c.key === 'res'}{@render res(exitTotal(r, e))}
-        {:else if c.key === 'diff'}{@render against(e)}
-        {:else if c.key === 'sure'}{@render sure(e)}{/if}
+        {#if c.key === 'label'}{split(e.label)[0]}{#if split(e.label)[1]}{' '}<span class="muted part">{split(e.label)[1]}</span>{/if}{#if partWords(r, e)}{' '}<span class="muted part">{partWords(r, e)}</span>{/if}
+        {:else if c.key === 'res'}{#if e.buys}{@render res(exitTotal(r, e))}{:else}<span class="muted">No prices yet</span>{/if}
+        {:else if c.key === 'diff'}{#if e.buys}{@render against(e)}{/if}
+        {:else if c.key === 'sure'}{#if e.buys}{@render sure(e)}{/if}{/if}
       {/snippet}
       {#snippet foot()}Likely: the whole range is on one side of what {you ? 'you' : 'it'} did. Click an exit to see it beside what {you ? 'you' : 'it'} did.{#if r.waiting}{' '}{plural(r.waiting, 'more sold buy')} {r.waiting === 1 ? 'is' : 'are'} not counted yet: {r.waiting === 1 ? 'its' : 'their'} prices are still to come.{/if}{#if toHourWords(r)}{' '}{toHourWords(r)}{/if}{/snippet}
     </Table>

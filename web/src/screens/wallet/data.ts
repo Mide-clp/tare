@@ -34,7 +34,9 @@ export type Finding = { cut: string; cell: string; trades: number; wins: number;
 export type RuleCompare = { trades: number; left_out: number; actual_sol: number; rule_sol: number; diff_sol: number; lo_sol: number; hi_sol: number };
 /** What exit would have suited you (GET .../trips, exit_report; review.ExitsOf): the wallet's sold buys replayed against simple exits. */
 /** One exit: buys it could be priced on (the 15-minute and 1-hour exits need 5-minute prices) and what those made as sold. */
-export type ExitResult = { key: string; label: string; buys: number; actual_sol: number; result_sol: number; diff_sol: number; lo_sol: number; hi_sol: number; sure: 'likely' | 'cant_tell' };
+export type ExitResult = { key: string; label: string; buys: number; actual_sol: number; result_sol: number; diff_sol: number; lo_sol: number; hi_sol: number; sure: 'likely' | 'cant_tell';
+  /** the wallet typically holds under an hour and most of these buys have prices only to the hour */
+  to_hour?: boolean };
 export type ExitReport = {
   buys: number; actual_sol: number; exits: ExitResult[]; best: string; waiting: number; to_hour: number;
   habits: { wins: number; losses: number; win_hold_s: number; loss_hold_s: number; up_then_loss: number; up_of: number; given_back: number | null };

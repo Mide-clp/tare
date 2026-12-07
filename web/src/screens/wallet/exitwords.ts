@@ -22,8 +22,8 @@ export const EXIT_PHRASE: Record<string, string> = {
   '6h': 'Selling each after 6 hours',
   '24h': 'Selling each after 24 hours',
   tp50: 'Selling each at +50%, or after 24 hours if it never got there,',
-  sl30: 'Selling each at -30%, or after 24 hours if it never fell that far,',
-  tp50sl30: 'Selling each at +50% or -30%, whichever came first,',
+  sl30: 'Selling each at \u221230%, or after 24 hours if it never fell that far,',
+  tp50sl30: 'Selling each at +50% or \u221230%, whichever came first,',
 };
 
 const madeLost = (v: number) => (v >= 0 ? 'made' : 'lost');
@@ -49,7 +49,7 @@ export const bestOf = (r: ExitReport) => r.exits.find((e) => e.key === r.best) ?
 export const exitTotal = (r: ExitReport, e: ExitResult) => r.actual_sol + e.diff_sol;
 
 /** "on 40 of 133 buys" for an exit priced on fewer than all, else "". */
-export const partWords = (r: ExitReport, e: ExitResult) => (e.buys < r.buys ? `on ${num(e.buys)} of ${num(r.buys)} buys` : '');
+export const partWords = (r: ExitReport, e: ExitResult) => (e.buys && e.buys < r.buys ? `on ${num(e.buys)} of ${num(r.buys)} buys` : '');
 
 /** The headline: what was done, then the best exit and its difference, then how sure. */
 export function exitSentence(r: ExitReport, you: boolean): string {
@@ -93,8 +93,11 @@ export function planFrom(r: ExitReport | null, you: boolean): { steps: { at_mult
   const steps = [{ at_multiple: 1.5, sell: 'share' as const, share_pct: 100 }];
   const b = r && r.buys >= MIN_EXIT_BUYS ? bestOf(r) : null;
   if (!b) return { steps: [{ at_multiple: 2, sell: 'share', share_pct: 50 }], words: 'A first target to start from: sell half at 2× what was paid.', start: '' };
-  if (b.key === 'tp50' || b.key === 'tp50sl30') return { steps, start: 'sell at +50%', words: `${b.label} suited ${you ? 'you' : 'this wallet'} best, so the plan starts there: sell it all at 1.5× what was paid.` };
+  const who = you ? 'you' : 'this wallet';
+  if (b.key === 'tp50' || b.key === 'tp50sl30') return { steps, start: 'sell at +50%', words: `Selling at +50% suited ${who} best, so a new plan starts there: sell it all at 1.5× what was paid.` };
+  // a plan sells at a price; the best exit was a time or a stop, so it starts from the price exit instead
   const tp = r!.exits.find((e) => e.key === 'tp50');
-  const how = tp ? ` Selling at +50% did ${solWords(tp.diff_sol)} ${tp.diff_sol >= 0 ? 'better' : 'worse'} than what was done.` : '';
-  return { steps, start: 'sell at +50%', words: `${b.label} suited ${you ? 'you' : 'this wallet'} best. A plan is prices, so it starts at +50%.${how}` };
+  const how = tp && tp.buys ? ` On the same buys, selling at +50% did ${solWords(tp.diff_sol)} ${tp.diff_sol >= 0 ? 'better' : 'worse'} than what was done.` : '';
+  const what = b.key === 'sl30' ? 'Selling at \u221230% suited' : `${b.label} suited`;
+  return { steps, start: 'sell at +50%', words: `${what} ${who} best. A plan here sets a price to sell at, never a time or a stop, so it starts at +50%.${how}` };
 }
