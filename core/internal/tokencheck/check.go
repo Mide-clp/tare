@@ -548,7 +548,7 @@ func marketChecks(mint string, pools []cg.Pool, now time.Time, dex func(string) 
 		mk("age", "How long has it traded?"), mk("price_fall", "Has its price fallen sharply?"),
 		mk("burst", "Did its trading come in one burst?"), mk("traders", "Do many people trade it?")
 	if len(pools) == 0 {
-		liq.Result, liq.Says = Failed, "There is no pool listed for it on CoinGecko, so you may have nowhere to sell it."
+		liq.Result, liq.Says = Failed, "GeckoTerminal lists no pool for it, so you may have nowhere to sell it."
 		liq.Found = "GeckoTerminal lists no pool that trades it."
 		why := "GeckoTerminal lists no pool that trades it, so there is no trading to read."
 		out := []Check{liq}
@@ -606,7 +606,7 @@ func marketChecks(mint string, pools []cg.Pool, now time.Time, dex func(string) 
 
 	// age: its oldest pool
 	if oldest.IsZero() {
-		ag.Result, ag.Says = NotKnown, "CoinGecko does not say when its pools opened."
+		ag.Result, ag.Says = NotKnown, "GeckoTerminal does not say when its pools opened."
 		ag.Found = ag.Says
 	} else {
 		a := now.Sub(oldest)
@@ -681,7 +681,7 @@ func marketChecks(mint string, pools []cg.Pool, now time.Time, dex func(string) 
 		trd.Result, trd.Says = Warning, "A few traders make most of its trades: "+count(n)+" trades from "+plural(who, "trader", "traders")+" in the last day."
 		trd.Found = in + count(n) + " trades came from " + plural(who, "trader", "traders") + " in the last day."
 	case who == 0:
-		trd.Result, trd.Says = NotKnown, "CoinGecko does not say how many people traded it."
+		trd.Result, trd.Says = NotKnown, "GeckoTerminal does not say how many people traded it."
 		trd.Found = trd.Says
 	default:
 		trd.Result, trd.Says = Passed, count(who)+" different traders made its "+count(n)+" trades in the last day."

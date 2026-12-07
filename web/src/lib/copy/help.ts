@@ -272,9 +272,9 @@ export const HELP = {
   'Still to do': ['The checks not in place yet, each with the page that helps.', null],
 
   /* ---- Where the data comes from ---- */
-  'Where your numbers come from': ['Every number in Tare comes from Solana or CoinGecko. Here is which.', null],
+  'Where your numbers come from': ['Every number in Tare comes from Solana, CoinGecko or GeckoTerminal. Here is which.', null],
   'Prices': ['Every price comes from CoinGecko’s market data.', null],
-  'Checked against CoinGecko': ['Tare’s own numbers compared with CoinGecko’s, to catch mistakes.', null],
+  'Checked against GeckoTerminal and CoinGecko': ['Tare’s trades compared with GeckoTerminal’s, and its profit with CoinGecko’s, to catch mistakes.', null],
   'sources:Your trades': ['Your trades come from your wallet’s own record on Solana.', 'trade'],
 
   /* ---- Account ---- */
@@ -323,7 +323,7 @@ export const HELP = {
   'Trades found': ['How many of the transactions read were trades. Sends and other moves are not trades.', 'trade'],
   'Prices checked': ['Trades Tare has compared with the market price.', 'market price'],
   'What costs took': ['What slippage, fees and tips took from these trades, in SOL.', 'trading cost'],
-  'token:Now': ['The token’s market price now, from CoinGecko.', null],
+  'token:Now': ['Whether the wallet still holds the token, sold part of it or sold it all.', null],
   'token:Market price, first to last trade': ['How the market price moved between your first and last trade in this token.', null],
   'Trades not checked': ['Trades Tare could not compare with the market price. Only their fees and tips are in these numbers.', null],
   'planner:Buys among them': ['How many of the trades used were buys.', null],

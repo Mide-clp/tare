@@ -4,7 +4,7 @@
   real trade from the report in view travels through them. The drawing is plain SVG (guide/render.ts) of the model in
   guide/model.ts, posed by t, the place in the journey. Play, scrub, step and reduced motion all move t.
   The trade ends signed in your own wallet, at the stamp beside it.
-  Under the drawing, one line: "Tare only reads. Every trade is signed by you, in your own wallet.", the CoinGecko
+  Under the drawing, one line: "Tare only reads. Every trade is signed by you, in your own wallet.", the CoinGecko and GeckoTerminal
   attribution, and All terms (the glossary dialog).
   Reads GET /api/guide/live?wallet= (swaps, swaps_priced, swaps_left_out, share_grade_a, txs_read, window, label),
   GET /api/wallets/{id}/swaps?status=priced (the trade traced through), GET /api/wallets/{id}/costs (totals: cost_sol
@@ -584,7 +584,7 @@
 
   <p class="gd-foot">
     <span class="gd-shield"><Icon name="shield-check" /></span><span>{G.NEVER}</span>
-    <span class="gd-sep" aria-hidden="true">·</span><Credit />
+    <span class="gd-sep" aria-hidden="true">·</span><Credit prices />
     <span class="gd-sep" aria-hidden="true">·</span><button type="button" class="gd-all" onclick={() => (shell.terms = '')}>All terms</button>
   </p>
 </Page>

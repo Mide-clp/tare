@@ -6,7 +6,7 @@ export const WORDS = {
   'Cost words': [
     ['trading cost', 'Slippage plus fees and tips.'],
     ['slippage', 'How much more you paid than the market price at the moment you traded. On a sell, how much less you got. Made of price impact and delay.'],
-    ['market price', 'The price in the same pool just before your trade, from CoinGecko.'],
+    ['market price', 'The price in the same pool just before your trade, from the pool’s trades on GeckoTerminal.'],
     ['price impact', 'The part of slippage your trade’s own size caused. A bigger trade in a smaller pool has more. Jupiter shows its estimate before you swap.'],
     ['delay', 'The part of slippage from the price moving while your trade was waiting to land.'],
     ['not sure which', 'Slippage that was price impact or delay, on trades where too few other trades happened to split it.'],

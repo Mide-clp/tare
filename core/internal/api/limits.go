@@ -215,7 +215,7 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 		"trades": len(trades), "sold_in_full": len(closes),
 		"bounds": map[string]any{"max_sol": limits.MaxSOL, "max_pct": limits.MaxPct},
 		"note": "Every trade over the dates read is weighed against the limits in force now. value is the most any trade reached: its size in SOL; " +
-			"its size as a percent of its pool's money, from the pool's size as CoinGecko last gave it, only for trades within 7 days of when that size was read; its price impact in percent, from the trades Tare checked; " +
+			"its size as a percent of its pool's money, from the pool's size as GeckoTerminal last gave it, only for trades within 7 days of when that size was read; its price impact in percent, from the trades Tare checked; " +
 			"and the most lost in one day (midnight to midnight in the reader's time zone) on tokens sold in full, after slippage, fees and tips. A value at the limit is inside it. " +
 			"A daily loss break is the sell that took the day past the limit, with the whole day's loss. Nothing is ever blocked.",
 	})

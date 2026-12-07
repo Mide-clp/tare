@@ -80,7 +80,7 @@
         {#if t && t.left_out}<div class="rows-r"><dt>Trades not checked<HelpMark label="Trades not checked" kind="figure" /></dt><dd><Fig value={t.left_out} d={0} /></dd></div>{/if}
         <div class="rows-r"><dt>Token address<HelpMark label="Token address" kind="figure" /></dt><dd><span class="mono">{short(tok.mint)}</span></dd></div>
       </dl>
-      <p class="note"><Credit /></p>
+      <p class="note"><Credit prices /></p>
     </Disclosure>
   {/if}
 {:else}

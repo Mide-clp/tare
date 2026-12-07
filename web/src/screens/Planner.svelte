@@ -457,7 +457,7 @@
           label="What each size of {sym} would cost, as a share of the trade. {sizeWords(shownSize)} SOL would cost {pct(reading.est.cost_bps)}."
           onsize={(v) => (live = v)} oncommit={commit} />
       {:else}
-        <p class="pl-empty">{loading ? 'Working out the cost line.' : tooFew || allBeyond ? (plan?.words ?? 'Too few people traded this pool lately to estimate a cost.') : err ? (err.code === 'source' || err.status === 0 ? 'Tare could not reach CoinGecko just now.' : 'Tare has no estimate to draw yet.') : inFlight ? 'Working out the cost line.' : 'Pick a token to draw its cost line.'}</p>
+        <p class="pl-empty">{loading ? 'Working out the cost line.' : tooFew || allBeyond ? (plan?.words ?? 'Too few people traded this pool lately to estimate a cost.') : err ? (err.code === 'source' || err.status === 0 ? 'Tare could not reach GeckoTerminal just now.' : 'Tare has no estimate to draw yet.') : inFlight ? 'Working out the cost line.' : 'Pick a token to draw its cost line.'}</p>
       {/if}
     {/snippet}
     {#snippet caption()}

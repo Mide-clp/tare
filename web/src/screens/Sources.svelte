@@ -1,7 +1,7 @@
 <!--
   Where the data comes from (#/sources?tab=checks&pick=).
-  Every price comes from CoinGecko, every trade from the wallet's own record on Solana, and the report in
-  view is checked against CoinGecko's own records. Users never see call counts, credits, hosts or versions here.
+  Every price comes from CoinGecko, pools and other people's trades from GeckoTerminal, every trade of the wallet from its own record on Solana; the report in
+  view is checked against GeckoTerminal's trades and CoinGecko's profit. Users never see call counts, credits, hosts or versions here.
   Reads GET /api/sources (sources[] name, kind, provides, last_read, ok; cross_check, pnl_check) and, for
   the report in view, GET /api/wallets/{id}/cross-check and GET /api/wallets/{id}/pnl-check.
   States: loading, ready, running late, a check not run (pending, unavailable), no
@@ -128,7 +128,7 @@
       {:else if !src}Checking where your numbers come from.
       {:else if down.length}{down[0].kind === 'coingecko' ? 'Prices are running late.' : 'Reading new trades is running late.'} Numbers already shown stay; new ones follow on their own.
       {:else}
-        {#if cg}Every price comes from {plainName(cg.name)}.{/if}
+        {#if cg}Every price comes from CoinGecko, and every pool and other people’s trades from GeckoTerminal.{/if}
         {#if rpc}Every trade comes from your wallet's own record on {plainName(rpc.name)}.{/if}
       {/if}
     </Lede>
@@ -142,7 +142,7 @@
         <Button variant="neutral" glyph="rotate-cw" onclick={() => n++}>Try again</Button>
       </div>
     {:else}
-      <section class="hero card" aria-label="How well Tare and CoinGecko agree">
+      <section class="hero card" aria-label="How well Tare and GeckoTerminal agree">
         <div class="hero-read">
           {#if crossDone && cross}
             {@const more = cross.only_coingecko_count ?? 0}
@@ -167,7 +167,7 @@
     {/if}
   {/snippet}
 
-  <Stage label="Where the data comes from" tabs={[{ key: 'sources', label: 'Where each number comes from' }, { key: 'checks', label: 'Checked against CoinGecko' }]}
+  <Stage label="Where the data comes from" tabs={[{ key: 'sources', label: 'Where each number comes from' }, { key: 'checks', label: 'Checked against GeckoTerminal and CoinGecko' }]}
     bind:tab height={phone.current ? (tab === 'sources' ? '470px' : '640px') : '330px'}
     tools={[{ key: 'x', label: tab === 'sources' ? 'Show the checks' : 'Show the sources', icon: 'git-compare', keys: '1 2', onclick: () => (tab = tab === 'sources' ? 'checks' : 'sources') }]}
     step={{ label: stepLabel, noun: 'source or check', prev: () => move(-1), next: () => move(1) }}>
@@ -184,7 +184,7 @@
                 {#if s.ok}<StateChip tone="ok" help="Answering">Working</StateChip>{:else}<StateChip tone="danger">Not working</StateChip>{/if}
                 <span class="muted">Last read {readAt(s.last_read)}</span>
               </span>
-              {#if s.kind === 'coingecko'}<span class="bc-cg">{attributionText('geckoterminal')}</span>{/if}
+              {#if s.kind === 'coingecko'}<span class="bc-cg">{attributionText('coingecko', 'price')} · {attributionText('geckoterminal')}</span>{/if}
             </button>
           {/each}
         {:else}
@@ -211,12 +211,12 @@
       </div>
     {/snippet}
     {#snippet caption()}
-      {tab === 'sources' ? 'Pick a source to see what it gives and when it was last read. ' : "Tare's numbers for this wallet next to CoinGecko's own. "}<Credit />
+      {tab === 'sources' ? 'Pick a source to see what it gives and when it was last read. ' : "Tare's numbers for this wallet next to CoinGecko's own. "}<Credit prices />
     {/snippet}
   </Stage>
 
   {#snippet aside()}
-    <DetailPanel kind={picked ? kindOf(picked.kind).what : pick?.startsWith('check:') ? 'Checked against CoinGecko' : 'Sources'} bind:open={sheet}>
+    <DetailPanel kind={picked ? kindOf(picked.kind).what : pick?.startsWith('check:') ? 'Checked against GeckoTerminal and CoinGecko' : 'Sources'} bind:open={sheet}>
       {#if picked}
         <h2 class="slip-t">{plainName(picked.name)}</h2>
         <p class="ink">{picked.provides}</p>
@@ -288,7 +288,7 @@
           </dl>
         </Disclosure>
       {/if}
-      <p class="note attr"><Credit logo /></p>
+      <p class="note attr"><Credit logo prices /></p>
     </DetailPanel>
   {/snippet}
 </Page>
