@@ -1,6 +1,6 @@
 <!--
-  Phone tab bar (under 1024 px): the five places (Review, Cost, Trades, Plan, How it
-  works; pages.ts tabPages). A page outside the five lights the tab it belongs to. The fifth tab is More: a sheet with How it works and the More pages (MoreSheet), lit while one of them shows. The current tab's
+  Phone tab bar (under 1024 px): the four places (Review, Cost, Trades, Plan; pages.ts tabPages). A page outside the
+  four lights the tab it belongs to. The fifth tab is More: a sheet with the More pages in their groups (MoreSheet), lit while one of them shows. The current tab's
   glyph is berry. Each tab is the full height of the bar (64 px).
 -->
 <script lang="ts">
@@ -11,7 +11,7 @@
 
   const tabs = tabPages();
   const cur = $derived(router.route.id);
-  const inSheet = $derived(cur === 'account' || sheetPages().some((p) => p.id === cur || p.id === placeOf(cur)));
+  const inSheet = $derived(sheetPages().some((p) => p.id === cur || p.id === placeOf(cur)));
 </script>
 
 <nav class="tabbar hand-only" aria-label="Pages" style:--tabs={tabs.length + 1}>

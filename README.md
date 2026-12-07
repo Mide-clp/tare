@@ -2,7 +2,7 @@
 
 See where your Solana trading makes and loses money, and what it really costs.
 
-Paste a wallet address. Tare reads its trades from Solana and pairs each buy with its sale, so it can say what the wallet made or lost and where: by how long it held, how much it put in, the time of day, the token's age and the trading app it used. It compares each trade with the price other people got in the same pool at that moment (prices from CoinGecko) to show what trading itself cost: slippage (price impact and delay) plus fees and tips. It checks the selling against one simple rule, and helps plan the next trade so it costs less.
+Paste a wallet address. Tare reads its trades from Solana and pairs each buy with its sale, so it can say what the wallet made or lost and where: by how long it held, how much it put in, the time of day, the token's age and the trading app it used. It compares each trade with the price other people got in the same pool at that moment (prices from CoinGecko) to show what trading itself cost: slippage (price impact and delay) plus fees and tips. It checks the selling against simple exits, and helps plan the next trade so it costs less.
 
 Tare never holds your key. Trades you choose to place are approved in your own wallet.
 
@@ -51,28 +51,31 @@ curl -X POST -H "Authorization: Bearer $T" -d '{"address":"<wallet>","blocked":t
 
 ## What you can do
 
+The four places are Review, What it cost, Trades and Plan a trade. More holds the rest in three groups: Your results, Before you trade bigger, and About Tare.
+
 | Page | What it answers |
 | --- | --- |
-| Review | The home page. Paste an address and the first trades show in under a minute (a busy wallet takes longer, and the page says how long): what the buys since sold made or lost, and how much of that was slippage, fees and tips. Where it went: the groups of buys that made or lost the most. Against a simple rule: what selling every buy 2 hours later would have done. Visitors can check a few new wallets a day; signing in with a Solana wallet gives more. Looking at a wallet does not keep it: signed in, Save this wallet keeps it in your account. A busy wallet that uses its share of the day opens with the trades checked so far, says how many follow, and goes on by itself the next day. |
+| Review | The home page. Paste an address and the first trades show in under a minute (a busy wallet takes longer, and the page says how long): what the buys since sold made or lost, and how much of that was slippage, fees and tips. Where it went: the groups of buys that made or lost the most. Which exit would have suited the wallet, in one line. Visitors can check a few new wallets a day; signing in with a Solana wallet gives more. Looking at a wallet does not keep it: signed in, Save this wallet keeps it in your account. A busy wallet that uses its share of the day opens with the trades checked so far, says how many follow, and goes on by itself the next day. |
 | What it cost | What every trade cost, in SOL, dollars and percent of what you traded: slippage (price impact, delay, and not sure which) plus fees and tips. Every trade, with its trading app, how exact its market price is and the other trades it was compared with. Download as CSV. |
 | Trades | Your buys and sells of one token at the price each got, and what each cost. |
 | Plan a trade | What a trade of a given size would cost now, from the pool's recent trades and, past them, from the pool's own size, and whether splitting it would cost less. A size too big for the pool says so, with the largest sizes under 1% and 5% price impact. Jupiter's quote for the same size is shown beside it as a second source. Check the token beside it. Nothing is sent. |
-| How it works | Tare drawn part by part, then one of your trades followed through it, and every term it uses. |
 | More: Profit and loss | The wallet's trading result for the period, in SOL or dollars: made or lost on what it sold and on what it still holds (at the price now), at average cost per token with fees and tips included. Win rate, the biggest winner and loser, the result day by day, and a table of every token traded. Tokens with no known cost in SOL (sent to the wallet, got in a trade for another token, or bought with dollars on a day with no SOL price) are kept apart. The buys-since-sold groups by hold time, size, hour, token age and trading app are on Review. |
-| More: You against a simple rule | Each buy against one fixed rule (sell it all 2 hours later), and which did better. |
+| More: What exit would have suited you | Each sold buy against simple exits: sell after 15 minutes, 1, 2, 6 or 24 hours, at +50%, at -30%, or at whichever of those came first. It leads with what the wallet did, then the best exit, how much better and how sure. Then the wallet's own habits: how long it held winners against losers, how often a buy was up and then sold at a loss, and how much of the gain it gave back. |
 | More: Your exits | A plan for when to sell a token, and how each sale went against it. |
 | More: Unexpected moves | Anything in the wallet that was not a trade: an approval, a send to a new address, an unknown program, tokens nobody asked for. |
 | More: Your limits | Limits you set (largest trade, share of a pool, daily loss, price impact) and the trades that went over them. Limits, exit plans and the moves you mark as known are your own: someone else who checks the same wallet does not see them. |
 | More: Ready for bigger trades? | Eight checks, worked out from your own trades, before trading one step above your largest size. |
+| More: How it works | Tare drawn part by part, then one of your trades followed through it, and every term it uses. |
 | More: Where the data comes from | Every source Tare reads, when it last read it, and the wallet's trades checked against CoinGecko's list for the same wallet. |
-| You (rail foot, top bar menu, phone More sheet) | Account `#/account`, Your wallets `#/account/wallets`, Shared links `#/account/shares` (every link you made, each working for 30 days or until you turn it off), Your data `#/account/data` (copy or delete), then Sign in or Sign out. Signed out, each says what signing in adds. |
+| You (rail foot, top bar account menu) | Account `#/account`, Your wallets `#/account/wallets`, Shared links `#/account/shares` (every link you made, each working for 30 days or until you turn it off), Your data `#/account/data` (copy or delete), then Sign in or Sign out. Signed out, each says what signing in adds. |
 
 ## How CoinGecko API is used
 
 Every price comes from CoinGecko's onchain API (Solana network):
 
 - `/onchain/networks/solana/pools/{pool}/trades/range`: other people's trades in your pool around each of your trades. The market price is the price just before yours; trades of about your size show how much size alone moves the price.
-- `/onchain/networks/solana/pools/{pool}/ohlcv/minute`: the price at the start of the minute, when no trade was close enough, and the price 2 hours after each buy for the simple rule.
+- `/onchain/networks/solana/pools/{pool}/ohlcv/minute`: the price at the start of the minute, when no trade was close enough, and the first hour after each buy in 5-minute steps, for the 15-minute and 1-hour exits, while CoinGecko still has the minutes.
+- `/onchain/networks/solana/pools/{pool}/ohlcv/hour`: the price over the 24 hours after each buy, for What exit would have suited you. One call covers about 1,000 hours of a pool, so it is read pool by pool: every buy in that pool over about six weeks shares one call.
 - `/onchain/networks/solana/pools/{pool}`: when the pool was created, for the token's age at each buy.
 - `/onchain/networks/solana/tokens/{token}/pools` and `/pools/multi/{addresses}`: which pools a token trades in, for matching each trade to its pool, the other pools at the same minute, and Plan a trade.
 - `/onchain/simple/networks/solana/token_price/{tokens}`: today's value of what a wallet still holds.

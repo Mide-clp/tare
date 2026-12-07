@@ -19,9 +19,10 @@
  *             search, keys sheet). Use navPages() for those lists. Every page is built today; none carries it.
  *   screen    the screen component, loaded when first opened
  *
- * The five places, rail and phone alike: Review, What it cost, Trades, Plan a trade, How it works. Then More:
- * Profit and loss, What exit would have suited you, Your exits, Unexpected moves, Your limits,
- * Ready for bigger trades? and Where the data comes from; on the phone the fifth tab is More.
+ * The four places, rail and phone alike: Review, What it cost, Trades, Plan a trade. Then More, in three groups
+ * (group): Your results (Profit and loss, What exit would have suited you, Your exits); Before you trade bigger
+ * (Unexpected moves, Your limits, Ready for bigger trades?); About Tare (How it works, Where the data comes from).
+ * On the phone the fifth tab is More.
  */
 import { router } from './router.svelte';
 import type { Component } from 'svelte';
@@ -44,32 +45,34 @@ export type PageDef = {
   keys?: string;
   /** shows the period switch (Day, Week, Month): only pages whose figures follow it */
   period?: boolean;
-  /** a page outside the five: the place it lights in the rail and tabs */
+  /** a page outside the four: the place it lights in the rail and tabs */
   under?: string;
+  /** a page under More: its group there (MORE_GROUPS) */
+  group?: 'results' | 'bigger' | 'about';
   screen: () => Promise<{ default: Component }>;
 };
 
 export const PAGES: PageDef[] = [
-  // The five places, rail and phone tabs alike, in this order.
+  // The four places, rail and phone tabs alike, in this order.
   { id: 'review', name: 'Review', icon: 'lightbulb', place: 'main', tab: 'Review', wallet: true, period: true, keys: 'r', screen: () => import('../screens/Review.svelte') },
   { id: 'costs', name: 'What it cost', icon: 'scale', place: 'main', tab: 'Cost', wallet: true, keys: 'c', period: true, screen: () => import('../screens/Costs.svelte') },
   { id: 'token', name: 'Trades', icon: 'chart-line', place: 'main', tab: 'Trades', wallet: true, keys: 'k', period: true, screen: () => import('../screens/Token.svelte') },
   { id: 'planner', name: 'Plan a trade', icon: 'ruler', place: 'main', tab: 'Plan', keys: 'p', screen: () => import('../screens/Planner.svelte') },
-  { id: 'guide', name: 'How it works', icon: 'drafting-compass', place: 'main', tab: 'How it works', keys: 'h', screen: () => import('../screens/Guide.svelte') },
-  // Outside the five: each lights the place it belongs to (under), while aria-current stays on the exact page.
+  // Outside the four: each lights the place it belongs to (under), while aria-current stays on the exact page.
   // Your wallet became Review: #/wallet opens Review (App.svelte), so one page says what the wallet made or lost.
   { id: 'wallet', name: 'Review', icon: 'lightbulb', place: 'none', under: 'review', wallet: true, period: true, moved: true, screen: () => import('../screens/Review.svelte') },
   { id: 'safety', name: 'Check a token', icon: 'shield-check', place: 'none', under: 'planner', keys: 't', screen: () => import('../screens/Safety.svelte') },
   { id: 'account', name: 'Account', icon: 'circle-user', place: 'none', keys: 'a', screen: () => import('../screens/Account.svelte') },
-  // More: a disclosure under the five on the rail, the fifth tab on the
-  // phone. In this order; a page in More lights its own row and opens the group.
-  { id: 'money', name: 'Profit and loss', icon: 'chart-line', place: 'more', wallet: true, period: true, keys: 'm', screen: () => import('../screens/Money.svelte') },
-  { id: 'rule', name: 'What exit would have suited you', icon: 'git-compare', place: 'more', wallet: true, period: true, keys: 'u', screen: () => import('../screens/Rule.svelte') },
-  { id: 'exits', name: 'Your exits', icon: 'flag', place: 'more', wallet: true, period: true, keys: 'x', screen: () => import('../screens/Exits.svelte') },
-  { id: 'moves', name: 'Unexpected moves', icon: 'trending-down', place: 'more', wallet: true, keys: 'v', period: true, screen: () => import('../screens/Moves.svelte') },
-  { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'more', wallet: true, keys: 'l', period: true, screen: () => import('../screens/Limits.svelte') },
-  { id: 'ready', name: 'Ready for bigger trades?', icon: 'circle-check', place: 'more', wallet: true, period: true, keys: 'b', screen: () => import('../screens/Ready.svelte') },
-  { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'more', keys: 'd', screen: () => import('../screens/Sources.svelte') },
+  // More: a disclosure under the four on the rail, the fifth tab on the
+  // phone. In groups, in this order; a page in More lights its own row and opens the disclosure.
+  { id: 'money', name: 'Profit and loss', icon: 'chart-line', place: 'more', group: 'results', wallet: true, period: true, keys: 'm', screen: () => import('../screens/Money.svelte') },
+  { id: 'rule', name: 'What exit would have suited you', icon: 'git-compare', place: 'more', group: 'results', wallet: true, period: true, keys: 'u', screen: () => import('../screens/Rule.svelte') },
+  { id: 'exits', name: 'Your exits', icon: 'flag', place: 'more', group: 'results', wallet: true, period: true, keys: 'x', screen: () => import('../screens/Exits.svelte') },
+  { id: 'moves', name: 'Unexpected moves', icon: 'trending-down', place: 'more', group: 'bigger', wallet: true, keys: 'v', period: true, screen: () => import('../screens/Moves.svelte') },
+  { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'more', group: 'bigger', wallet: true, keys: 'l', period: true, screen: () => import('../screens/Limits.svelte') },
+  { id: 'ready', name: 'Ready for bigger trades?', icon: 'circle-check', place: 'more', group: 'bigger', wallet: true, period: true, keys: 'b', screen: () => import('../screens/Ready.svelte') },
+  { id: 'guide', name: 'How it works', icon: 'drafting-compass', place: 'more', group: 'about', keys: 'h', screen: () => import('../screens/Guide.svelte') },
+  { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'more', group: 'about', keys: 'd', screen: () => import('../screens/Sources.svelte') },
   // The old Check a wallet: #/review opens Review (App.svelte), keeping its ?report.
   { id: 'start', name: 'Review', icon: 'plus', place: 'none', under: 'review', moved: true, screen: () => import('../screens/Review.svelte') },
 ];
@@ -77,12 +80,20 @@ export const PAGES: PageDef[] = [
 export const pageById = (id: string) => PAGES.find((p) => p.id === id);
 /** The pages a person can pick from a list: built ones only (a page not ready is in no list). */
 export const navPages = () => PAGES.filter((p) => !p.soon && !p.moved);
-/** The phone's four tabs before More: the built pages with a tab word, a stand-in only while one is missing. */
+/** The phone's four tabs before More: the four places. */
 export function tabPages(): PageDef[] {
-  return navPages().filter((p) => p.place === 'main' && p.tab && p.id !== 'guide');
+  return navPages().filter((p) => p.place === 'main' && p.tab);
 }
-/** The phone's More sheet: How it works first (a place on the rail), then the More pages. */
-export const sheetPages = (): PageDef[] => navPages().filter((p) => p.id === 'guide' || p.place === 'more');
+/** More's groups, in order, rail and phone alike. */
+export const MORE_GROUPS = [
+  { id: 'results', name: 'Your results' },
+  { id: 'bigger', name: 'Before you trade bigger' },
+  { id: 'about', name: 'About Tare' },
+] as const;
+/** The More pages by group, in order. */
+export const moreGroups = () => MORE_GROUPS.map((g) => ({ ...g, pages: navPages().filter((p) => p.place === 'more' && p.group === g.id) })).filter((g) => g.pages.length);
+/** The phone's More sheet: the More pages. */
+export const sheetPages = (): PageDef[] => navPages().filter((p) => p.place === 'more');
 /** The place a page lights: itself for one of the five, else the place it belongs to. */
 export const placeOf = (id: string) => { const p = pageById(id); return p?.place === 'main' ? p.id : p?.under ?? id; };
 /** A page's link: its last address on this visit (its tab and pick come back), with the wallet and period in view. */

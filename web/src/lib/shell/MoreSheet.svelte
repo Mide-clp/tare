@@ -1,6 +1,7 @@
 <!--
-  The phone's More sheet, opened by the fifth tab: How it works, then the More pages, then the
-  wallet switch, the You group (you.ts, both states), then Light or dark at its foot. A bottom sheet on Bits Dialog (radius 20 at the top, a grab
+  The phone's More sheet, opened by the fifth tab: the More pages in their three groups (pages.ts MORE_GROUPS), then
+  the wallet switch, then Light or dark at its foot. Account, Your wallets, Shared links, Your data and signing in or
+  out are in the top bar's account menu (AccountButton), not here. A bottom sheet on Bits Dialog (radius 20 at the top, a grab
   handle), up in 240 ms, at once under reduced motion. It is sized to show everything; on a short screen the list
   scrolls and fades out at the cut, so the cut reads as more. Escape or a tap outside closes it; focus returns to More.
 -->
@@ -8,17 +9,12 @@
   import { Dialog } from 'bits-ui';
   import Icon from '../components/Icon.svelte';
   import WalletSwitch from './WalletSwitch.svelte';
-  import { sheetPages, hrefOf } from '../pages';
+  import { moreGroups, hrefOf } from '../pages';
   import { shell } from './shell.svelte';
-  import { session } from '../session.svelte';
   import { router } from '../router.svelte';
   import { theme } from '../theme.svelte';
-  import { short } from '../format';
-  import { signOutNow } from './signout';
-  import { YOU, youOpen } from './you';
 
-  // How it works first (a place on the rail), then the More pages
-  const listed = $derived(sheetPages());
+  const groups = moreGroups();
   const close = () => (shell.more = false);
 
   // The fade at the cut: on while there is more below the fold of the list.
@@ -43,25 +39,18 @@
       <div class="list" class:below bind:this={list} onscroll={measure}>
         <button class="row" type="button" onclick={() => { close(); shell.search = true; }}><Icon name="search" size={18} /><span>Find a page or a wallet</span></button>
         <div class="sep"></div>
-        {#each listed as p, i (p.id)}
-          {#if i === 1}<div class="sep"></div>{/if}
-          <a class="row" href={hrefOf(p)} aria-current={router.route.id === p.id ? 'page' : undefined} onclick={close}><Icon name={p.icon} size={18} /><span>{p.name}</span><Icon name="chevron-right" size={14} class="go" /></a>
+        {#each groups as g, i (g.id)}
+          {#if i > 0}<div class="sep"></div>{/if}
+          <p class="lab" id="more-g-{g.id}">{g.name}</p>
+          <div role="group" aria-labelledby="more-g-{g.id}">
+            {#each g.pages as p (p.id)}
+              <a class="row" href={hrefOf(p)} aria-current={router.route.id === p.id ? 'page' : undefined} onclick={close}><Icon name={p.icon} size={18} /><span>{p.name}</span><Icon name="chevron-right" size={14} class="go" /></a>
+            {/each}
+          </div>
         {/each}
         <div class="sep"></div>
         <p class="lab" id="more-wallet">Wallet</p>
         <div class="wallet" role="group" aria-labelledby="more-wallet"><WalletSwitch compact /></div>
-        <div class="sep"></div>
-        <p class="lab you-h" id="more-you"><span>You</span><span class:mono={session.signedIn}>{session.signedIn ? short(session.me?.address) : 'Not signed in'}</span></p>
-        <div role="group" aria-labelledby="more-you">
-          {#each YOU as y (y.key)}
-            <a class="row" href={y.href} aria-current={youOpen(router.route) === y.key ? 'page' : undefined} onclick={close}><Icon name={y.icon} size={18} /><span>{y.name}</span><Icon name="chevron-right" size={14} class="go" /></a>
-          {/each}
-          {#if session.signedIn}
-            <button class="row" type="button" onclick={() => { close(); void signOutNow(); }}><Icon name="arrow-right" size={18} /><span>Sign out</span></button>
-          {:else}
-            <button class="row is-in" type="button" onclick={() => { close(); shell.signIn = true; }}><Icon name="wallet" size={18} /><span>Sign in</span></button>
-          {/if}
-        </div>
         <div class="sep"></div>
         <button class="row" type="button" onclick={() => theme.toggle()}><Icon name={theme.current === 'night' ? 'sun' : 'moon'} size={18} /><span>{theme.current === 'night' ? 'Light' : 'Dark'}</span></button>
       </div>
@@ -85,7 +74,5 @@
   .row :global(.go) { margin-left: auto; }
   .sep { height: 1px; background: var(--border-subtle); margin: 6px 4px; }
   .lab { margin: 6px 10px 6px; font-size: var(--text-caption); line-height: var(--text-caption-lh); color: var(--fg-muted); }
-  .you-h { display: flex; justify-content: space-between; gap: 8px; }
-  .row.is-in { font-weight: 600; }
   .wallet { padding: 0 2px 4px; }
 </style>

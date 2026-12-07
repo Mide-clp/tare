@@ -1,15 +1,15 @@
 <!--
   Sidebar (desk, 1024 px and up): a floating card 12 px in from the window, radius 20, the raised
   shadow. Brand; the wallet switcher (the report wallet pages show, and its trades); search, which opens the command
-  bar; the places from the page config; More, which expands in place and is open while the current page is inside
-  it; at the foot the You group (you.ts: "You" with the short address or "Not signed in",
+  bar; the four places from the page config; More, which expands in place, in its three groups (pages.ts
+  MORE_GROUPS), and is open while the current page is inside it; at the foot the You group (you.ts: "You" with the short address or "Not signed in",
   Account, Your wallets, Shared links, Your data, then Sign out or Sign in; the open place lit), then the CoinGecko line.
 -->
 <script lang="ts">
   import Credit from '../components/Credit.svelte';
   import Icon from '../components/Icon.svelte';
   import WalletSwitch from './WalletSwitch.svelte';
-  import { navPages, hrefOf, placeOf, type PageDef } from '../pages';
+  import { navPages, moreGroups, hrefOf, placeOf, type PageDef } from '../pages';
   import { router } from '../router.svelte';
   import { session } from '../session.svelte';
   import { shell } from './shell.svelte';
@@ -18,7 +18,8 @@
   import { YOU, youOpen } from './you';
 
   const main = navPages().filter((p) => p.place === 'main');
-  const more = navPages().filter((p) => p.place === 'more');
+  const groups = moreGroups();
+  const more = groups.flatMap((g) => g.pages);
   const cur = $derived(router.route.id);
   const inMore = $derived(more.some((p) => p.id === cur));
   let opened = $state<boolean | null>(null);
@@ -48,7 +49,11 @@
         <Icon name="ellipsis" size={18} /><span>More</span><Icon name="chevron-down" size={14} class="chev" />
       </button>
       {#if moreOpen}
-        <div class="nav-more" id="nav-more">{#each more as p (p.id)}{@render item(p)}{/each}</div>
+        <div class="nav-more" id="nav-more">
+          {#each groups as g (g.id)}
+            <div class="nav-g" role="group" aria-labelledby="nav-g-{g.id}"><p class="nav-gh" id="nav-g-{g.id}">{g.name}</p>{#each g.pages as p (p.id)}{@render item(p)}{/each}</div>
+          {/each}
+        </div>
       {/if}
     {/if}
   </div>
@@ -80,11 +85,13 @@
   .nav-i:hover { background: var(--bg-hover); color: var(--fg); }
   .nav-i[aria-current="page"] { background: var(--bg-sunk); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border-subtle); }
   .nav-i[aria-current="page"] :global(.ic) { color: var(--tare); }
-  /* a page outside the five lights its place, more quietly than the page itself */
+  /* a page outside the four lights its place, more quietly than the page itself */
   .nav-i[data-here] { color: var(--fg); }
   .nav-i[data-here] :global(.ic) { color: var(--tare); }
   .nav-i :global(.chev) { margin-left: 2px; transition: transform var(--motion-base) var(--ease-in-place); }
   .nav-i[aria-expanded="true"] :global(.chev) { transform: rotate(180deg); }
+  .nav-gh { margin: 8px 0 2px 12px; font-size: var(--text-caption); line-height: var(--text-caption-lh); color: var(--fg-muted); }
+  .nav-g:first-child .nav-gh { margin-top: 2px; }
   .nav-more { padding-left: 18px; margin: 2px 0 4px 19px; border-left: 1px solid var(--border-subtle); }
   /* A row grows with its label: a two-line name never touches the next. */
   .nav-more .nav-i { min-height: 34px; padding-block: 6px; font-weight: 400; margin-bottom: 2px; }
