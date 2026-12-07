@@ -120,8 +120,8 @@ func pow10(n int) float64 {
 
 // MarkHeld refreshes the price now of the tokens a report still holds, when
 // the last price is older than maxAge or missing, without replaying the
-// log. It spends one CoinGecko call per 30 tokens, counted to Tare's own
-// share of the day, never to the report's.
+// log. It spends one CoinGecko call per 30 tokens, counted as a page view
+// (like a plan or a token check), never to the report's own daily share.
 func (e *Engine) MarkHeld(ctx context.Context, id int64, maxAge time.Duration) error {
 	rows, err := e.DB.Query(ctx, `select mint from positions where wallet_id = $1 and qty_raw > 0
 		and (marked_at is null or marked_at < $2) order by mint`, id, e.Cfg.Now().Add(-maxAge))
