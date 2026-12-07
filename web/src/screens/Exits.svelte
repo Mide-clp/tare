@@ -29,7 +29,7 @@
   import { router } from '../lib/router.svelte';
   import { fromTo, MINUS, num, pct, plural, THIN, walletName } from '../lib/format';
   import { getTrips, periodQuery, stillReading, type ExitResult, type Trips } from './wallet/data';
-  import { bestOf, exitSentence, exitTotal, holdWords, MIN_EXIT_BUYS, partWords, planFrom, solWords, rangeWords, toHourWords, tooFewWords } from './wallet/exitwords';
+  import { bestOf, exitSentence, exitTotal, holdWords, MIN_EXIT_BUYS, partWords, planFrom, solWords, rangeWords, soFarWords, toDayWords, toHourWords, tooFewWords } from './wallet/exitwords';
   import PlanSection from './exits/PlanSection.svelte';
 
   // ---- data: the review's own source ----------------------------------------------------------------------------
@@ -72,6 +72,19 @@
   });
 
   const r = $derived(trips?.exit_report ?? null);
+  // how far the buys' prices have come, and when the rest arrive: the pace seen on this page since it opened
+  let first = $state<{ t: number; n: number } | null>(null);
+  $effect(() => {
+    const n = r?.buys;
+    if (n == null) return;
+    untrack(() => { if (!first || n < first.n) first = { t: Date.now(), n }; });
+  });
+  const resume = $derived(session.wallet?.resume_at ? new Date(session.wallet.resume_at) : null);
+  const eta = $derived.by(() => {
+    if (!r?.waiting || !first || r.buys <= first.n) return null;
+    const rate = (r.buys - first.n) / (Date.now() - first.t);
+    return rate > 0 ? new Date(Date.now() + r.waiting / rate) : null;
+  });
   const view = $derived<'ready' | 'loading' | 'few' | 'error' | 'none'>(
     session.loaded && !session.wallet ? 'none' : failed ? 'error' : !trips ? 'loading' : !r || r.buys < MIN_EXIT_BUYS ? 'few' : 'ready');
   const you = $derived(!!wallet?.yours && !session.shared);
@@ -117,7 +130,7 @@
 {#snippet how()}
   <Disclosure summary="How the exits are worked out">
     <p class="note">Each exit sells the same tokens at that pool’s price at the exit. It pays the slippage, fees and tips of the real sale. A price exit sells at its price the first time the pool reached it, else after 24 hours. When one step reached both +50% and −30%, the stop is taken. Only buys with prices for the 24 hours after them count.</p>
-    <p class="note">Prices are the pool’s hourly prices, and its 5-minute prices for the first hour where CoinGecko still has them. A buy with prices only to the hour counts for every exit but the 15-minute and 1-hour ones. There, it counts as sold. Prices from CoinGecko.</p>
+    <p class="note">Prices are the pool’s hourly prices, and its 5-minute prices for the first hour where CoinGecko still has them. A buy with prices only to the hour counts for every exit but the 15-minute and 1-hour ones. There, it counts as sold. Where a pool has no hourly prices, its daily ones are used, to the day, for the price exits only. Prices from CoinGecko.</p>
   </Disclosure>
 {/snippet}
 
@@ -137,6 +150,13 @@
   {/snippet}
 
   {#snippet top()}
+    {#if r?.waiting && (view === 'ready' || view === 'few')}
+      <section class="card sofar" aria-label="Prices so far" role="status" aria-live="polite">
+        <p class="sofar-h"><b>{soFarWords(r, you, resume, eta)}</b></p>
+        <div class="sofar-m" role="progressbar" aria-label="Sold buys with prices" aria-valuemin={0} aria-valuemax={r.buys + r.waiting} aria-valuenow={r.buys}><span style:width="{Math.max(2, (r.buys / (r.buys + r.waiting)) * 100)}%"></span></div>
+        {#if r.buys < MIN_EXIT_BUYS}<p class="note sofar-p">The exits show once {MIN_EXIT_BUYS} have prices.</p>{/if}
+      </section>
+    {/if}
     {#if view === 'ready' || view === 'few'}<h2 class="sec-h">What exit would have suited {you ? 'you' : 'this wallet'}<HelpMark label="What exit would have suited {you ? 'you' : 'this wallet'}" kind="heading" /></h2>{/if}
     {#if view === 'ready' && r}
       <section class="card fit" aria-label="Each exit against what was done">
@@ -151,7 +171,7 @@
               </button>
             {/each}
           </div>
-          <p class="note key"><span class="key-k"><span class="key-d" aria-hidden="true"></span>{you ? 'What you did' : 'What it did'}</span>{' '}The result of {plural(r.buys, 'sold buy')} {dates}, after slippage, fees and tips. Click an exit to see it beside what {you ? 'you' : 'it'} did.{#if toHourWords(r)}{' '}{toHourWords(r)} There, they count as sold.{/if} <Credit /></p>
+          <p class="note key"><span class="key-k"><span class="key-d" aria-hidden="true"></span>{you ? 'What you did' : 'What it did'}</span>{' '}The result of {plural(r.buys, 'sold buy')} {dates}, after slippage, fees and tips. Click an exit to see it beside what {you ? 'you' : 'it'} did.{#if toHourWords(r)}{' '}{toHourWords(r)} There, they count as sold.{/if}{#if toDayWords(r)}{' '}{toDayWords(r)}{/if} <Credit /></p>
         </div>
         {#if picked}
           <aside class="one" id="one-exit" aria-label="One exit">
@@ -203,6 +223,11 @@
 
 <style>
   .pad { padding: 20px 24px; }
+  .sofar { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .sofar-h { margin: 0; font-variant-numeric: tabular-nums; }
+  .sofar-m { height: 6px; border-radius: 3px; overflow: hidden; background: var(--bg-sunk); }
+  .sofar-m span { display: block; height: 100%; background: var(--fg); transition: width 400ms ease; }
+  .sofar-p { margin: 0; }
   .sec-h { margin: 0; display: flex; align-items: center; gap: 4px; font: 600 var(--text-body)/1.3 var(--font-sans); }
   .pad-p { margin: 0 0 12px; max-width: 60ch; }
   .sec-h2 { margin: 8px 0 0; display: flex; align-items: center; gap: 4px; font: 600 var(--text-body)/1.3 var(--font-sans); }

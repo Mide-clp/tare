@@ -3,6 +3,7 @@
  * Review's block. Plain words, SOL figures rounded for reading; how sure is always in words.
  */
 import { num, plural } from '../../lib/format';
+import { atWords, hm } from '../../lib/when';
 import type { ExitReport, ExitResult } from './data';
 
 /** The fewest sold buys with prices for the 24 hours after them before exits are compared (review.MinExitBuys). */
@@ -76,6 +77,22 @@ export function toHourWords(r: ExitReport): string {
   if (!r.to_hour) return '';
   const all = r.to_hour === r.buys;
   return `${all ? `All ${num(r.buys)} buys are` : `${num(r.to_hour)} of ${num(r.buys)} buys are`} known only to the hour, so the 15-minute and 1-hour exits leave ${all ? 'them' : 'those'} out.`;
+}
+
+/** The buys priced only to the day (their pool has daily prices only), for a note: "" when none. */
+export function toDayWords(r: ExitReport): string {
+  const n = r.to_day ?? 0;
+  if (!n) return '';
+  return `${n === r.buys ? `All ${num(n)} buys are` : `${num(n)} of ${num(r.buys)} buys are`} known only to the day, because their pool has only daily prices. Only the price exits count ${n === 1 ? 'it' : 'them'}.`;
+}
+
+/** How many sold buys have their prices so far, and when the rest arrive: the reset time when the day's limit
+ *  stopped them, else the time the current pace reaches the last one, else no time yet. */
+export function soFarWords(r: ExitReport, you: boolean, resume: Date | null, eta: Date | null): string {
+  const lead = `Tare has prices for ${num(r.buys)} of ${you ? 'your' : 'its'} ${plural(r.buys + r.waiting, 'sold buy')} so far.`;
+  if (resume) return `${lead} The rest arrive once the day’s limit resets, ${atWords(resume)}.`;
+  if (eta) return `${lead} The rest arrive by ${hm(eta)}.`;
+  return `${lead} The rest are on their way.`;
 }
 
 /** A hold in plain words: "40 minutes", "3.5 hours", "2 days". */

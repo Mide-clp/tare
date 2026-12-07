@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"math"
-	"slices"
 	"sort"
 	"time"
 
@@ -28,10 +27,6 @@ const (
 	HeadStep  = 5 * time.Minute
 	headSteps = 13
 )
-
-// ExitStepCalls is how many calls a round of the pipeline gives a wallet's
-// exit paths before its trade prices, so the two go on side by side.
-const ExitStepCalls = 40
 
 // ExitPaths keeps, for each of the wallet's SOL-quoted buys whose 24 hours
 // have passed, the token's price in SOL over those 24 hours (exit_paths).
@@ -65,8 +60,8 @@ func (e *Engine) exitPaths(ctx context.Context, id int64, max int) (int, error) 
 		}
 	}
 	if hours+heads > 0 || r.calls > 0 {
-		e.Logf("exit paths for wallet %d: %d buys to the hour, %d first hours in 5 minutes, %d calls, %s",
-			id, hours, heads, r.calls, time.Since(began).Round(time.Second))
+		e.Logf("exit paths for wallet %d: %d buys (%d from stored prices, %d after hourly calls, %d to the day), %d first hours in 5 minutes, %d calls, %s",
+			id, hours, r.fromStore, r.fromHourly, r.fromDaily, heads, r.calls, time.Since(began).Round(time.Second))
 	}
 	return r.calls, err
 }
@@ -79,6 +74,8 @@ type exitRun struct {
 	// already stored are used, so every buy whose pool was read before (by
 	// any wallet, on any day) still gets its path
 	stopped error
+	// how the paths were made: from stored data alone, after hourly calls, to the day
+	fromStore, fromHourly, fromDaily int
 }
 
 func (r *exitRun) full() bool { return r.max > 0 && r.calls >= r.max }
@@ -149,8 +146,12 @@ func (r *exitRun) buys(ctx context.Context, q string, args ...any) ([]exitBuy, e
 	return bs, rows.Err()
 }
 
-// hourly prices every due buy to the hour, pool by pool. It returns how
-// many paths it stored.
+// hourly gives every due buy its 24 hours, pool by pool: first from what is
+// stored (storedHours: the pool's candles, its minute candles rolled up,
+// its trades, the wallet's own trades), then, for the buys still missing
+// hours, from the pool's hourly candles (one call covers about 1,000
+// hours), and where those are not served, its daily ones ("to the day").
+// It returns how many paths it stored.
 func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 	e := r.e
 	now := e.Cfg.Now()
@@ -163,69 +164,84 @@ func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 	if err != nil || len(bs) == 0 {
 		return 0, err
 	}
-	// SOL's hourly dollar price over every buy's span: a handful of calls
-	// shared by every wallet
-	sol := map[time.Time]bool{}
-	for _, b := range bs {
-		s := b.at.UTC().Truncate(time.Hour)
-		sol[frameBlockEnd(s.Add(-time.Hour), "hour")] = true
-		sol[frameBlockEnd(s.Add(exitHours*time.Hour), "hour")] = true
-	}
-	solOK := map[time.Time]bool{}
-	for _, end := range sortedTimes(sol) {
-		switch err := r.frame(ctx, e.Cfg.SOLUSDPool, "hour", "", end); {
-		case err == nil:
-			solOK[end] = true
-		case errors.Is(err, errNotStored):
-		default:
-			return 0, err
-		}
-	}
 	stored := 0
+	save := func(b exitBuy, start time.Time, step time.Duration, ref *float64, hiP, loP, clP []*float64) error {
+		status := "ok"
+		if ref == nil {
+			status = "no_price"
+		}
+		if _, err := e.DB.Exec(ctx, `insert into exit_paths (swap_id, start_at, step_s, ref_sol, hi, lo, cl, status) values ($1, $2, $3, $4, $5, $6, $7, $8)
+			on conflict (swap_id) do update set start_at = excluded.start_at, step_s = excluded.step_s, ref_sol = excluded.ref_sol, hi = excluded.hi, lo = excluded.lo,
+			cl = excluded.cl, status = excluded.status, fetched_at = now()`, b.id, start, int(step/time.Second), ref, hiP, loP, clP, status); err != nil {
+			return err
+		}
+		stored++
+		return nil
+	}
+	// fromStore builds what it can from stored data; it returns the buys still missing hours
+	fromStore := func(group []exitBuy) ([]exitBuy, *poolHours, error) {
+		lo := group[0].at.Add(-time.Hour)
+		hi := group[len(group)-1].at.Add((exitHours + 1) * time.Hour)
+		ph, err := e.storedHours(ctx, id, group[0].pool, group[0].mint, lo, hi)
+		if err != nil {
+			return nil, nil, err
+		}
+		var rest []exitBuy
+		for _, b := range group {
+			ref, hiP, loP, clP, full := ph.path(b.at)
+			if !full {
+				rest = append(rest, b)
+				continue
+			}
+			if err := save(b, b.at.UTC().Truncate(time.Hour), time.Hour, ref, hiP, loP, clP); err != nil {
+				return nil, nil, err
+			}
+		}
+		return rest, ph, nil
+	}
 	for _, group := range byPool(bs) {
 		if ctx.Err() != nil {
 			return stored, ctx.Err()
 		}
-		// a buy needs SOL's price over its span too
-		group = slices.DeleteFunc(group, func(b exitBuy) bool {
-			s := b.at.UTC().Truncate(time.Hour)
-			return !solOK[frameBlockEnd(s.Add(-time.Hour), "hour")] || !solOK[frameBlockEnd(s.Add(exitHours*time.Hour), "hour")]
-		})
-		if len(group) == 0 {
+		before := stored
+		rest, ph0, err := fromStore(group)
+		if err != nil {
+			return stored, err
+		}
+		r.fromStore += stored - before
+		if len(rest) == 0 {
 			continue
 		}
-		pool := group[0].pool
-		blocks := map[time.Time]bool{}
-		lo, hi := group[0].at.UTC().Truncate(time.Hour).Add(-time.Hour), time.Time{}
-		for _, b := range group {
+		// the hours still missing: the pool's hourly blocks over them, and SOL's
+		pool := rest[0].pool
+		blocks, sol := map[time.Time]bool{}, map[time.Time]bool{}
+		for _, b := range rest {
 			s := b.at.UTC().Truncate(time.Hour)
-			blocks[frameBlockEnd(s.Add(-time.Hour), "hour")] = true
-			blocks[frameBlockEnd(s.Add(exitHours*time.Hour), "hour")] = true
-			if end := s.Add(exitHours * time.Hour); end.After(hi) {
-				hi = end
+			for _, t := range []time.Time{s.Add(-time.Hour), s.Add(exitHours * time.Hour)} {
+				blocks[frameBlockEnd(t, "hour")] = true
+			}
+			// SOL's hourly candles only where no SOL price is stored
+			for h := s.Add(-time.Hour); h.Before(s.Add(exitHours * time.Hour)); h = h.Add(time.Hour) {
+				if ph0.solAt(h) == 0 {
+					sol[frameBlockEnd(h, "hour")] = true
+				}
 			}
 		}
 		var ferr error
-		for _, end := range sortedTimes(blocks) {
-			if ferr = r.frame(ctx, pool, "hour", group[0].mint, end); ferr != nil {
+		for _, end := range sortedTimes(sol) {
+			if err := r.frame(ctx, e.Cfg.SOLUSDPool, "hour", "", end); err != nil && !errors.Is(err, errNotStored) {
+				ferr = err
 				break
 			}
 		}
+		for _, end := range sortedTimes(blocks) {
+			if ferr != nil {
+				break
+			}
+			ferr = r.frame(ctx, pool, "hour", rest[0].mint, end)
+		}
 		if errors.Is(ferr, errNotStored) {
-			// no call to be had: a buy whose 24 hours are all stored, as
-			// hours or as minutes read for its trade prices, still gets
-			// its path; the rest wait for a later round
-			kept := group[:0:0]
-			for _, b := range group {
-				if ok, err := e.storedSpan(ctx, pool, b.at); err != nil {
-					return stored, err
-				} else if ok {
-					kept = append(kept, b)
-				}
-			}
-			if group, ferr = kept, nil; len(group) == 0 {
-				continue
-			}
+			continue // left for a later round, when there are calls again
 		}
 		if ferr != nil {
 			if ctx.Err() != nil {
@@ -233,7 +249,7 @@ func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 			}
 			// this pool's candles could not be read: its buys are tried again in an hour
 			e.Logf("exit paths, pool %s: %v", short(pool), ferr)
-			for _, b := range group {
+			for _, b := range rest {
 				if _, err := e.DB.Exec(ctx, `insert into exit_paths (swap_id, start_at, step_s, status) values ($1, $2, 3600, 'failed')
 					on conflict (swap_id) do update set fetched_at = now()`, b.id, b.at.UTC().Truncate(time.Hour)); err != nil {
 					return stored, err
@@ -241,27 +257,66 @@ func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 			}
 			continue
 		}
-		cs, err := e.hoursSOL(ctx, pool, lo, hi)
+		before = stored
+		still, ph, err := fromStore(rest)
 		if err != nil {
 			return stored, err
 		}
-		for _, b := range group {
-			start := b.at.UTC().Truncate(time.Hour)
-			hiP, loP, clP := make([]*float64, exitHours), make([]*float64, exitHours), make([]*float64, exitHours)
-			var ref *float64
-			for _, c := range cs {
-				if c.at.Before(start.Add(-time.Hour)) {
-					continue
-				}
-				if c.at.Before(start) {
-					v := c.cl
-					ref = &v // the last price before the buy's hour
-					continue
-				}
-				i := int(c.at.Sub(start) / time.Hour)
-				if i >= exitHours {
-					break
-				}
+		r.fromHourly += stored - before
+		if len(still) == 0 {
+			continue
+		}
+		if !ph.empty {
+			// hourly candles are served but an hour lacks SOL's price: waits
+			continue
+		}
+		// no hourly candles for this pool: its daily ones, to the day
+		n, err := r.daily(ctx, still, save)
+		r.fromDaily += n
+		if err != nil {
+			if errors.Is(err, errNotStored) {
+				continue
+			}
+			return stored, err
+		}
+	}
+	return stored, r.stopped
+}
+
+// daily prices buys from their pool's daily candles: two steps, the day of
+// the buy and the day after, so the price exits can be compared to the day.
+func (r *exitRun) daily(ctx context.Context, bs []exitBuy, save func(exitBuy, time.Time, time.Duration, *float64, []*float64, []*float64, []*float64) error) (int, error) {
+	e := r.e
+	const day = 24 * time.Hour
+	pool := bs[0].pool
+	blocks := map[time.Time]bool{}
+	for _, b := range bs {
+		d := b.at.UTC().Truncate(day)
+		blocks[frameBlockEnd(d.Add(-day), "day")] = true
+		blocks[frameBlockEnd(d.Add(day), "day")] = true
+	}
+	for _, end := range sortedTimes(blocks) {
+		if err := r.frame(ctx, pool, "day", bs[0].mint, end); err != nil {
+			return 0, err
+		}
+	}
+	lo, hi := bs[0].at.UTC().Truncate(day).Add(-day), bs[len(bs)-1].at.UTC().Truncate(day).Add(2*day)
+	cs, err := e.candlesSOL(ctx, pool, "day", lo, hi)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, b := range bs {
+		start := b.at.UTC().Truncate(day)
+		hiP, loP, clP := make([]*float64, 2), make([]*float64, 2), make([]*float64, 2)
+		var ref *float64
+		for _, c := range cs {
+			switch d := c.at.Sub(start); {
+			case d == -day:
+				v := c.cl
+				ref = &v
+			case d == 0 || d == day:
+				i := int(d / day)
 				h, l, cl := c.hi, c.lo, c.cl
 				hiP[i], loP[i], clP[i] = &h, &l, &cl
 				if i == 0 && ref == nil {
@@ -269,19 +324,13 @@ func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 					ref = &o
 				}
 			}
-			status := "ok"
-			if ref == nil {
-				status = "no_price"
-			}
-			if _, err := e.DB.Exec(ctx, `insert into exit_paths (swap_id, start_at, step_s, ref_sol, hi, lo, cl, status) values ($1, $2, 3600, $3, $4, $5, $6, $7)
-				on conflict (swap_id) do update set start_at = excluded.start_at, step_s = 3600, ref_sol = excluded.ref_sol, hi = excluded.hi, lo = excluded.lo,
-				cl = excluded.cl, status = excluded.status, fetched_at = now()`, b.id, start, ref, hiP, loP, clP, status); err != nil {
-				return stored, err
-			}
-			stored++
 		}
+		if err := save(b, start, day, ref, hiP, loP, clP); err != nil {
+			return n, err
+		}
+		n++
 	}
-	return stored, r.stopped
+	return n, nil
 }
 
 // heads adds the first hour after each hourly-priced buy in 5-minute
@@ -373,53 +422,6 @@ func (r *exitRun) heads(ctx context.Context, id int64) (int, error) {
 }
 
 // solCandle is one candle of a token in SOL.
-// storedSpan: every hour from the one before the buy to 25 hours after it
-// lies in a block of the pool's candles already stored, hourly or by the
-// minute. A path from those is complete: an empty hour had no trade.
-func (e *Engine) storedSpan(ctx context.Context, pool string, at time.Time) (bool, error) {
-	var ok bool
-	err := e.DB.QueryRow(ctx, `select coalesce(bool_and(exists (select 1 from candle_windows w where w.pool_address = $1
-			and w.currency = 'usd' and w.timeframe in ('minute', 'hour') and k.at < w.before_ts
-			and k.at >= w.before_ts - case when w.timeframe = 'hour' then interval '1000 hours' else interval '1000 minutes' end)), false)
-		from generate_series($2::timestamptz - interval '1 hour', $2::timestamptz + interval '25 hours', interval '1 hour') k(at)`,
-		pool, at.UTC().Truncate(time.Hour)).Scan(&ok)
-	return ok, err
-}
-
-// hoursSOL is the pool's hourly candles in SOL from from to to, with any
-// hour that has no hourly candle made up from its stored minute candles.
-func (e *Engine) hoursSOL(ctx context.Context, pool string, from, to time.Time) ([]solCandle, error) {
-	hs, err := e.candlesSOL(ctx, pool, "hour", from, to)
-	if err != nil {
-		return nil, err
-	}
-	ms, err := e.candlesSOL(ctx, pool, "minute", from, to.Add(time.Hour))
-	if err != nil || len(ms) == 0 {
-		return hs, err
-	}
-	have := map[time.Time]bool{}
-	for _, c := range hs {
-		have[c.at] = true
-	}
-	agg := map[time.Time]*solCandle{}
-	for _, c := range ms {
-		h := c.at.Truncate(time.Hour)
-		if have[h] {
-			continue
-		}
-		if a := agg[h]; a == nil {
-			agg[h] = &solCandle{at: h, op: c.op, hi: c.hi, lo: c.lo, cl: c.cl}
-		} else {
-			a.hi, a.lo, a.cl = max(a.hi, c.hi), min(a.lo, c.lo), c.cl
-		}
-	}
-	for _, a := range agg {
-		hs = append(hs, *a)
-	}
-	slices.SortFunc(hs, func(a, b solCandle) int { return a.at.Compare(b.at) })
-	return hs, nil
-}
-
 type solCandle struct {
 	at             time.Time
 	op, hi, lo, cl float64

@@ -5,7 +5,7 @@
  */
 import type { Allowance } from './api';
 
-const hm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+export const hm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
 /** "at 15:00" today, "after midnight, your time" at a local midnight, else "at 01:00 tomorrow". */
 export function atWords(d: Date, now = new Date()): string {

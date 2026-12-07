@@ -83,6 +83,8 @@ type Trip struct {
 	PeakSOL *float64 `json:"-"`
 	// ToHour: the path is known only to the hour.
 	ToHour bool `json:"-"`
+	// ToDay: the path is known only to the day.
+	ToDay bool `json:"-"`
 	// AgeSec is how old the token was at the buy, from its first known
 	// pool; nil when no pool is known.
 	AgeSec     *int64   `json:"token_age_s"`
@@ -285,6 +287,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 							}
 						}
 						l.t.ToHour = l.path.ToHour()
+						l.t.ToDay = l.path.ToDay()
 						pk := end(l.path.Peak(f.At))
 						l.t.PeakSOL = &pk
 					}

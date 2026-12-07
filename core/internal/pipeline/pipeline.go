@@ -168,8 +168,9 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 					e.finish(ctx, x.id)
 				}
 			case "pricing":
-				// the exit paths go on beside the trade prices, a few calls a round
-				if _, err := e.exitPaths(ctx, x.id, ExitStepCalls); err != nil {
+				// the exit paths come first: stored prices, then one hourly
+				// call per pool block, before any trade is priced by the minute
+				if _, err := e.exitPaths(ctx, x.id, 0); err != nil {
 					if sources.Stopped(err) {
 						e.pause(ctx, x.id, err)
 						did = true

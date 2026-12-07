@@ -32,7 +32,11 @@ func (p Path) at() time.Time {
 }
 
 // ToHour reports whether the path is known only to the hour (no Head).
-func (p Path) ToHour() bool { return p.Step >= time.Hour && len(p.Head) == 0 }
+func (p Path) ToHour() bool { return p.Step >= time.Hour && p.Step < 24*time.Hour && len(p.Head) == 0 }
+
+// ToDay reports whether the path is known only to the day: its pool has
+// daily prices only. It prices the price exits, never the time ones.
+func (p Path) ToDay() bool { return p.Step >= 24*time.Hour }
 
 // Has reports whether the path can price x: a time exit shorter than two
 // steps needs 5-minute prices (the steps' own or Head's).
@@ -188,7 +192,9 @@ type ExitReport struct {
 	// to price them).
 	Waiting int `json:"waiting"`
 	// ToHour is how many of Buys are priced only to the hour.
-	ToHour int    `json:"to_hour"`
+	ToHour int `json:"to_hour"`
+	// ToDay is how many of Buys are priced only to the day.
+	ToDay  int    `json:"to_day"`
 	Habits Habits `json:"habits"`
 }
 
@@ -212,6 +218,9 @@ func ExitsOf(trips []Trip) ExitReport {
 		r.ActualSOL += t.ResultSOL
 		if t.ToHour {
 			r.ToHour++
+		}
+		if t.ToDay {
+			r.ToDay++
 		}
 	}
 	// a wallet that typically holds under an hour, compared mostly on prices

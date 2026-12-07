@@ -38,7 +38,7 @@ export type ExitResult = { key: string; label: string; buys: number; actual_sol:
   /** the wallet typically holds under an hour and most of these buys have prices only to the hour */
   to_hour?: boolean };
 export type ExitReport = {
-  buys: number; actual_sol: number; exits: ExitResult[]; best: string; waiting: number; to_hour: number;
+  buys: number; actual_sol: number; exits: ExitResult[]; best: string; waiting: number; to_hour: number; to_day?: number;
   habits: { wins: number; losses: number; win_hold_s: number; loss_hold_s: number; up_then_loss: number; up_of: number; given_back: number | null };
 };
 export type Trips = { exit_report?: ExitReport; trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; rule: RuleCompare; rule_hold_h: number; money: Money; apps?: AppCompare; min_trades: number; tz_min: number;
