@@ -8,6 +8,10 @@ export type Tok = {
   mint: string; symbol: string | null; name: string | null; bought_sol: number; sold_sol: number; fees_sol: number; trades: number;
   held_qty: number; held_cost_sol: number; held_value_sol: number | null; realised_sol: number; unrealised_sol: number | null; total_sol: number;
   return_pct: number | null; realised_usd: number; unrealised_usd: number | null; total_usd: number; no_price: boolean;
+  /** why a held token has no reliable price now: none at all, its pools hold too little money, or the holding is too big for them */
+  no_price_why?: 'none' | 'thin' | 'large';
+  /** trades whose SOL was shared with other tokens in one transaction and could not be split */
+  unsplit?: number;
   received_sold_sol: number; received_qty: number; received_value_sol: number | null; swapped: number;
   /** GeckoTerminal's logo for the token, null when it has none; CoinGecko's coin id when CoinGecko lists it */
   image_url?: string | null; coin_id?: string | null;
@@ -18,7 +22,9 @@ export type PnL = {
   wallet: Wallet; range: Range;
   totals: { realised_sol: number; unrealised_sol: number; total_sol: number; realised_usd: number; unrealised_usd: number; total_usd: number;
     fees_sol: number; bought_sol: number; sold_sol: number; trades: number; tokens: number; wins: number; losses: number; win_rate_pct: number | null;
-    no_price: number; received_sold_sol: number };
+    no_price: number; received_sold_sol: number; swapped?: number; unsplit?: number };
+  /** every trade of the period is in the result; those whose trading cost Tare could not check, by reason */
+  counted?: { trades: number; not_checked: { reason: string; count: number; words: string }[] };
   tokens: Tok[]; by_day: { day: string; realised_sol: number; total_sol: number }[]; priced_at: string | null; sol_usd_now: number; words: string; pricing_now?: boolean;
 };
 

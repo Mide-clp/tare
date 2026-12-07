@@ -9,7 +9,14 @@
 // token, have no cost Tare knows: they are kept apart, a sell takes the
 // bought units first, and what the rest sells for is reported apart, never as
 // trading profit. Unrealised profit is the bought units still held, valued at
-// the price now, less their cost, for tokens traded in the period.
+// the price now, less their cost, for tokens traded in the period. A price
+// now counts only when the token's pools hold real money (MinReserveUSD) and
+// the holding is a small part of it (MaxShareOfReserve); else the token has
+// no reliable price, and what it holds is left out of the total.
+//
+// One transaction can trade several tokens against one SOL amount (a route
+// that leaves a few units of a token it passed through). That SOL is given
+// to the one token that is not dust; when that cannot be told, to none.
 package pnl
 
 import (
@@ -33,7 +40,37 @@ type Event struct {
 	// SOLUSD is SOL's dollar price at the trade, 0 when unknown (used to put
 	// a trade made in dollars into SOL).
 	SOLUSD float64
+	// Sig is the transaction; Shared says its SOL is the whole
+	// transaction's, shared with the other tokens it traded.
+	Sig    string
+	Shared bool
 }
+
+// Mark is a token's price now in SOL and the money in its pools, in dollars.
+type Mark struct {
+	SOL        float64
+	ReserveUSD float64
+}
+
+// A price now is reliable when the token's pools hold at least MinReserveUSD
+// and the holding is worth at most MaxShareOfReserve of that: below, the
+// pool is empty or dead, or selling the holding would move the price far
+// from it.
+const (
+	MinReserveUSD     = 1000.0
+	MaxShareOfReserve = 0.1
+)
+
+// Why a held token has no reliable price now.
+const (
+	NoPriceNone  = "none"  // no price now
+	NoPriceThin  = "thin"  // its pools hold under MinReserveUSD
+	NoPriceLarge = "large" // the holding is over MaxShareOfReserve of its pools
+)
+
+// dustShare: a token of a shared transaction worth under this share of the
+// transaction's SOL is dust left by the route.
+const dustShare = 0.01
 
 // Token is one token's result in the period.
 type Token struct {
@@ -53,6 +90,8 @@ type Token struct {
 	UnrealUSD  *float64 `json:"unrealised_usd"`
 	TotalUSD   float64  `json:"total_usd"`
 	NoPrice    bool     `json:"no_price"`
+	// NoPriceWhy is NoPriceNone, NoPriceThin or NoPriceLarge when NoPrice.
+	NoPriceWhy string `json:"no_price_why,omitempty"`
 	// Received is what tokens sent to the wallet (or got for another token)
 	// sold for in the period, and the value now of those still held: apart
 	// from the trading result.
@@ -61,6 +100,9 @@ type Token struct {
 	ReceivedValue   *float64 `json:"received_value_sol"`
 	// Swapped counts trades for another token in the period (no SOL side).
 	Swapped int `json:"swapped"`
+	// Unsplit counts trades in the period whose SOL was shared with other
+	// tokens and could not be split: counted like Swapped.
+	Unsplit int `json:"unsplit"`
 	base    float64
 }
 
@@ -91,7 +133,10 @@ type Result struct {
 	// ReceivedSoldSOL is what tokens sent to the wallet sold for in the
 	// period, not counted as trading profit.
 	ReceivedSoldSOL float64 `json:"received_sold_sol"`
-	Days            []Day   `json:"by_day"`
+	// Swapped and Unsplit count the period's trades with no SOL value.
+	Swapped int   `json:"swapped"`
+	Unsplit int   `json:"unsplit"`
+	Days    []Day `json:"by_day"`
 }
 
 const eps = 1e-12
@@ -100,11 +145,96 @@ type book struct {
 	qty, cost, recv float64
 }
 
-// Compute replays events (any order; they are sorted) and reports the period
-// from..to. priceNow is each token's price now in SOL (missing: no price);
-// solUSDNow is SOL's dollar price now (0: unknown).
+// Compute is ComputeMarks with every price now taken as reliable.
 func Compute(events []Event, from, to time.Time, priceNow map[string]float64, solUSDNow float64) Result {
+	marks := make(map[string]Mark, len(priceNow))
+	for m, p := range priceNow {
+		marks[m] = Mark{SOL: p, ReserveUSD: math.Inf(1)}
+	}
+	return ComputeMarks(events, from, to, marks, solUSDNow)
+}
+
+// reliable is the mark's price in SOL for a holding of qty units, or 0 and why
+// it has none.
+func reliable(mk Mark, ok bool, qty, solUSDNow float64) (float64, string) {
+	switch {
+	case !ok || mk.SOL <= 0:
+		return 0, NoPriceNone
+	case mk.ReserveUSD < MinReserveUSD:
+		return 0, NoPriceThin
+	case solUSDNow > 0 && !math.IsInf(mk.ReserveUSD, 1) && qty*mk.SOL*solUSDNow > MaxShareOfReserve*mk.ReserveUSD:
+		return 0, NoPriceLarge
+	}
+	return mk.SOL, ""
+}
+
+// splitShared gives a shared transaction's SOL to its one token that is not
+// shown to be dust at the price now; when there is none or more than one, no
+// token gets it (its value is not known).
+func splitShared(events []Event, marks map[string]Mark) {
+	bySig := map[string][]int{}
+	for i, e := range events {
+		if e.Shared && e.Sig != "" && (e.Kind == "buy" || e.Kind == "sell") {
+			bySig[e.Sig] = append(bySig[e.Sig], i)
+		}
+	}
+	for _, ix := range bySig {
+		if len(ix) < 2 {
+			events[ix[0]].Shared = false // one token: the SOL is all its own
+			continue
+		}
+		var sol *float64
+		for _, i := range ix {
+			if events[i].SOL != nil {
+				sol = events[i].SOL
+				break
+			}
+		}
+		// the one token not shown to be dust at its price now (a token with no
+		// price now may be the main one, never shown to be dust)
+		main := -1
+		known := sol != nil && *sol > 0
+		for _, i := range ix {
+			if !known {
+				break
+			}
+			mk, ok := marks[events[i].Mint]
+			if ok && mk.SOL > 0 && events[i].Qty*mk.SOL < dustShare**sol {
+				continue
+			}
+			if main >= 0 {
+				known = false
+				break
+			}
+			main = i
+		}
+		for _, i := range ix {
+			switch {
+			case known && main >= 0 && i == main:
+				v := *sol
+				events[i].SOL = &v
+				events[i].Shared = false
+			case known && main >= 0:
+				z := 0.0
+				events[i].SOL = &z
+				events[i].Shared = false
+			default:
+				events[i].SOL = nil
+			}
+		}
+	}
+}
+
+// settle zeroes what is left of a holding when it is a rounding remainder of
+// the units that just left it.
+func settle(left, moved float64) bool { return left <= eps || left < moved*1e-9 }
+
+// ComputeMarks replays events (any order; they are sorted) and reports the
+// period from..to. marks are the tokens' prices now (missing: no price);
+// solUSDNow is SOL's dollar price now (0: unknown).
+func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, solUSDNow float64) Result {
 	sort.SliceStable(events, func(i, j int) bool { return events[i].At.Before(events[j].At) })
+	splitShared(events, marks)
 	books := map[string]*book{}
 	toks := map[string]*Token{}
 	var order []string
@@ -160,7 +290,11 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 			if e.SOL == nil {
 				b.recv += e.Qty
 				if t != nil {
-					t.Swapped++
+					if e.Shared {
+						t.Unsplit++
+					} else {
+						t.Swapped++
+					}
 					t.Trades++
 					t.FeesSOL += e.Fees
 					t.Realised -= e.Fees
@@ -183,11 +317,14 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 			}
 			b.qty -= qb
 			b.cost -= costOut
-			if b.qty <= eps {
+			if settle(b.qty, qb) {
 				b.qty, b.cost = 0, 0
 			}
 			qr := math.Min(e.Qty-qb, b.recv)
 			b.recv -= qr
+			if settle(b.recv, qr) {
+				b.recv = 0
+			}
 			if t == nil {
 				continue
 			}
@@ -195,7 +332,11 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 			t.FeesSOL += e.Fees
 			if e.SOL == nil {
 				// traded for another token: its cost leaves with it, nothing is realised
-				t.Swapped++
+				if e.Shared {
+					t.Unsplit++
+				} else {
+					t.Swapped++
+				}
 				t.Realised -= e.Fees
 				running -= e.Fees
 				continue
@@ -215,10 +356,13 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 				b.cost -= b.cost * qb / b.qty
 			}
 			b.qty -= qb
-			if b.qty <= eps {
+			if settle(b.qty, qb) {
 				b.qty, b.cost = 0, 0
 			}
 			b.recv = math.Max(0, b.recv-(e.Qty-qb))
+			if settle(b.recv, e.Qty-qb) {
+				b.recv = 0
+			}
 		}
 	}
 	flushTo(to.Add(24 * time.Hour))
@@ -229,7 +373,12 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 			continue
 		}
 		t.HeldQty, t.HeldCost, t.ReceivedQty = b.qty, b.cost, b.recv
-		if p, ok := priceNow[m]; ok && p > 0 {
+		mk, has := marks[m]
+		if p, why := reliable(mk, has, b.qty+b.recv, solUSDNow); p <= 0 {
+			if b.qty > eps {
+				t.NoPrice, t.NoPriceWhy = true, why
+			}
+		} else {
 			if b.qty > eps {
 				v := b.qty * p
 				u := v - b.cost
@@ -243,8 +392,6 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 				rv := b.recv * p
 				t.ReceivedValue = &rv
 			}
-		} else if b.qty > eps {
-			t.NoPrice = true
 		}
 		// dollars are the SOL figures at SOL's price now, so they add up the same way
 		if solUSDNow > 0 {
@@ -271,6 +418,8 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 		res.SoldSOL += t.SoldSOL
 		res.Trades += t.Trades
 		res.ReceivedSoldSOL += t.ReceivedSoldSOL
+		res.Swapped += t.Swapped
+		res.Unsplit += t.Unsplit
 		if t.NoPrice {
 			res.NoPrice++
 		}

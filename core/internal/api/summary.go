@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mide-clp/tare/internal/pipeline"
+	pnlpkg "github.com/mide-clp/tare/internal/pnl"
 )
 
 type txRow struct {
@@ -278,13 +279,15 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 	missing := []string{}
 	unmarked := 0
 	if rows, err := s.DB.Query(ctx, `select p.mint, t.symbol, t.name, p.state, p.qty_raw::text, p.qty_raw::float8 / power(10, p.decimals), p.decimals,
-		p.cost_usd, p.realised_usd, p.mark_usd, p.marked_at,
+		p.cost_usd, p.realised_usd,
+		-- a price now only from pools with real money in them, the holding a small part of it (as on Profit and loss)
+		case when p.reserve_usd >= $5 and p.mark_usd * p.qty_raw::float8 / power(10, p.decimals) <= $6 * p.reserve_usd then p.mark_usd end, p.marked_at,
 		coalesce(m.bought, 0), coalesce(m.sold, 0), coalesce(m.fees, 0)
 		from positions p left join tokens t on t.mint = p.mint
 		left join (select mint, sum(quote_raw) filter (where side = 'buy')::float8 / 1e9 bought, sum(quote_raw) filter (where side = 'sell')::float8 / 1e9 sold,
 			sum(fee_base + fee_priority + tip + front_end_fee)::float8 / 1e9 fees
 			from swaps where wallet_id = $1 and quote_mint = $2 and block_time between $3 and $4 group by mint) m on m.mint = p.mint
-		where p.wallet_id = $1 order by p.realised_usd desc nulls last, p.mint`, wl.ID, solMint, rg.From, rg.To); err == nil {
+		where p.wallet_id = $1 order by p.realised_usd desc nulls last, p.mint`, wl.ID, solMint, rg.From, rg.To, pnlpkg.MinReserveUSD, pnlpkg.MaxShareOfReserve); err == nil {
 		for rows.Next() {
 			var mint, state, qty string
 			var sym, name *string

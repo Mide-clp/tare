@@ -142,4 +142,9 @@ export type TokenView = {
   data_source: string;
   /** the market price over the period, hour by hour, in SOL, where Tare holds candles for the token's main pool */
   series?: { at: string; price_sol: number }[];
+  /** what the page calls it: the symbol, else the name, else "Unnamed token Gt9b…EeAp" */
+  label: string;
+  links: { explorer: string; geckoterminal: string };
+  /** every trade of it the report holds, whatever the period (trades is 0 when none is in the period) */
+  ever: { trades: number; first_at: string | null; last_at: string | null };
 };

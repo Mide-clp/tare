@@ -93,10 +93,11 @@ func TestSyntheticWalletEndToEnd(t *testing.T) {
 		}
 	}
 	// positions are rebuilt and the held ones are marked
-	var npos, marked int
-	_ = e.DB.QueryRow(ctx, `select count(*), count(mark_usd) from positions where wallet_id = $1`, id).Scan(&npos, &marked)
-	if npos == 0 || marked == 0 {
-		t.Errorf("positions %d, marked %d", npos, marked)
+	// with the money in their pools beside each price
+	var npos, marked, reserved int
+	_ = e.DB.QueryRow(ctx, `select count(*), count(mark_usd), count(reserve_usd) filter (where reserve_usd > 0) from positions where wallet_id = $1`, id).Scan(&npos, &marked, &reserved)
+	if npos == 0 || marked == 0 || reserved != marked {
+		t.Errorf("positions %d, marked %d, with pool money %d", npos, marked, reserved)
 	}
 	// reading again fetches nothing new
 	if err := e.Refresh(ctx, id); err != nil {

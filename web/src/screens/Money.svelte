@@ -106,6 +106,13 @@
     { key: 'n', label: 'Trades', align: 'right', figure: true, sortable: true, sortValue: (r) => r.trades },
     { key: 'go', label: '', width: '32px' },
   ];
+  /** the period's trades whose trading cost could not be checked, by reason: they still count in the result */
+  const notChecked = $derived.by(() => {
+    const xs = (data?.counted?.not_checked ?? []).filter((x) => x.count > 0);
+    if (!xs.length) return '';
+    const n = xs.reduce((a, x) => a + x.count, 0);
+    return `Of them, ${num(n)} could not have ${n === 1 ? 'its' : 'their'} trading cost checked (${xs.map((x) => `${num(x.count)}: ${x.words}`).join('; ')}), and ${n === 1 ? 'it still counts' : 'they still count'}.`;
+  });
   const received = $derived((data?.tokens ?? []).filter((x) => x.received_sold_sol > 1e-9 || (x.received_value_sol ?? 0) > 1e-9));
 </script>
 
@@ -145,7 +152,8 @@
           <div class="tot"><dt>Total</dt><dd class="fig">{@render res(t.total_sol, t.total_usd)}</dd><p class="note">{plural(t.tokens, 'token')}, {plural(t.trades, 'trade')}</p></div>
         </dl>
         <p class="note">Fees and tips are included: <span class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</span> on these trades, in the cost of each buy and taken from each sale.
-          {#if t.no_price}{' '}{plural(t.no_price, 'token')} {t.no_price === 1 ? 'you hold has' : 'held have'} no price now, so {t.no_price === 1 ? 'it counts' : 'they count'} at what {you ? 'you' : 'it'} paid.{/if}</p>
+          {#if t.no_price}{' '}{plural(t.no_price, 'token')} still held {t.no_price === 1 ? 'has' : 'have'} no reliable price now: no price, or one from pools with too little money in them. What {t.no_price === 1 ? 'it is' : 'they are'} worth is left out of the total.{/if}</p>
+        {#if data.counted}<p class="note">Every trade of the period counts here: {plural(data.counted.trades, 'trade')}.{#if notChecked}{' '}{notChecked}{/if}{#if (t.swapped ?? 0) + (t.unsplit ?? 0) > 0}{' '}{plural((t.swapped ?? 0) + (t.unsplit ?? 0), 'trade')} had no SOL value of {(t.swapped ?? 0) + (t.unsplit ?? 0) === 1 ? 'its' : 'their'} own (a token for a token, or one SOL amount for several tokens), so those tokens are kept apart below.{/if}</p>{/if}
       </section>
 
       <section class="strip" aria-label="Wins and losses">
@@ -166,7 +174,7 @@
           {#if c.key === 'token'}<a class="tl-a" href={hrefOf(r)} tabindex="-1"><TokenLogo src={r.image_url} sym={name(r)} size={22} /><span class:mono={!r.symbol}>{name(r)}</span></a>
           {:else if c.key === 'bought'}{money(r.bought_sol, usdOf(r.bought_sol))}
           {:else if c.key === 'sold'}{money(r.sold_sol, usdOf(r.sold_sol))}
-          {:else if c.key === 'held'}{#if r.held_qty > 1e-12}{#if r.no_price}<StateChip tone="muted">No price now</StateChip>{:else}{money(r.held_value_sol, usdOf(r.held_value_sol))}{/if}<span class="sub">{num(r.held_qty, r.held_qty >= 100 ? 0 : 2)} tokens</span>{:else}<span class="muted">None</span>{/if}
+          {:else if c.key === 'held'}{#if r.held_qty > 1e-12}{#if r.no_price}<StateChip tone="muted">{r.no_price_why === 'none' ? 'No price now' : 'No reliable price'}</StateChip>{:else}{money(r.held_value_sol, usdOf(r.held_value_sol))}{/if}<span class="sub">{num(r.held_qty, r.held_qty >= 100 ? 0 : 2)} tokens</span>{:else}<span class="muted">None</span>{/if}
           {:else if c.key === 'real'}{@render res(r.realised_sol, r.realised_usd, false)}
           {:else if c.key === 'unreal'}{#if r.unrealised_sol != null}{@render res(r.unrealised_sol, r.unrealised_usd, false)}{/if}
           {:else if c.key === 'total'}<b>{@render res(r.total_sol, r.total_usd, false)}</b>

@@ -30,7 +30,7 @@
   import { shell } from '../../lib/shell/shell.svelte';
   import { router } from '../../lib/router.svelte';
   import { addKeys } from '../../lib/keys.svelte';
-  import { num, plural, short } from '../../lib/format';
+  import { num, plural, short, spanDates } from '../../lib/format';
   import { EXACT, exactOf } from '../costs/data';
   import {
     clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, whenWords, zoneName,
@@ -57,8 +57,8 @@
     if (!arg) return sum ? ((traded.find((t) => (t.priced ?? 0) > 0) ?? traded[0])?.mint ?? '') : null;
     const bySym = (sum?.pnl_by_token ?? []).filter((t) => t.mint && (t.symbol === arg || symOf(t) === arg));
     if (bySym.length) return bySym[0].mint;
-    if (looksLikeMint(arg)) return arg;
-    return sum ? '' : null; // '' = the summary has no such token
+    // a mint, or a symbol or name the summary does not hold: Tare finds it among the report's tokens
+    return arg;
   });
   const row = $derived((sum?.pnl_by_token ?? []).find((t) => t.mint === mint) ?? null);
   // the summary card: the token's row of Profit and loss, the same numbers as there and on the overview
@@ -71,7 +71,7 @@
     getPnl(w.id, q, ac.signal).then((x) => { pnlRows = x.tokens; solNow = x.sol_usd_now; }).catch(() => {});
     return () => ac.abort();
   });
-  const pr = $derived(pnlRows?.find((x) => x.mint === mint) ?? null);
+  const pr = $derived(pnlRows?.find((x) => x.mint === (tok?.mint ?? mint)) ?? null);
 
   // ---- its figures ---------------------------------------------------------------------------------------------
   let tok = $state<TokenView | null>(null);
@@ -87,8 +87,12 @@
     if (m === '') { busy = false; none = true; tok = null; swaps = []; return; }
     const ac = new AbortController();
     busy = true; err = null; none = false;
-    Promise.all([getToken(w.id, m, q, ac.signal), getSwaps(w.id, m, q, ac.signal)])
-      .then(([t, s]) => { tok = t; swaps = s.rows; busy = false; })
+    getToken(w.id, m, q, ac.signal)
+      .then(async (t) => {
+        // the token as Tare found it (a symbol or name in the address names its mint)
+        const s = t.trades > 0 ? await getSwaps(w.id, t.mint, q, ac.signal) : { rows: [] as Swap[] };
+        tok = t; swaps = s.rows; busy = false; none = t.trades === 0;
+      })
       .catch((e) => {
         if ((e as Error).name === 'AbortError') return;
         busy = false; tok = null; swaps = [];
@@ -101,7 +105,11 @@
   const view = $derived<'ready' | 'loading' | 'empty' | 'error'>(
     err || (sumErr && !sum) ? 'error' : none ? 'empty' : busy || !tok ? 'loading' : 'ready');
   const named = $derived(!!tok || !!row || (!!arg && !looksLikeMint(arg)));
-  const sym = $derived(tok ? symOf(tok) : row ? symOf(row) : arg && !looksLikeMint(arg) ? arg : 'this token');
+  /** the token's name for people: its symbol, else its name, else "Unnamed token Gt9b…EeAp" (never empty) */
+  const sym = $derived(tok?.label || (row?.symbol ? symOf(row) : '') || (arg && !looksLikeMint(arg) ? arg : arg ? `Unnamed token ${short(arg)}` : 'this token'));
+  const unnamed = $derived(!!tok && !tok.symbol && !tok.name);
+  /** every trade of it, whatever the period: shown when none is in the period */
+  const ever = $derived(tok?.ever ?? null);
   /** "JUP trades", or "trades of this token" before its name is known; "trades" when no token is asked for */
   const symTrades = $derived(named ? `${sym} trades` : arg ? 'trades of this token' : 'trades');
   const when = $derived(whenWords(sum?.range ?? null));
@@ -159,10 +167,12 @@
   const t = $derived(tok?.totals ?? null);
   const sgn = (v: number) => `${v > 0 ? '+' : v < 0 ? MINUS : ''}${num(Math.abs(v), solD(v))}`;
   const made = (v: number) => (v >= 0 ? 'made' : 'lost');
-  const gtHref = $derived(mint ? `https://www.geckoterminal.com/solana/tokens/${mint}` : '');
+  const theMint = $derived(tok?.mint ?? (mint && looksLikeMint(mint) ? mint : ''));
+  const gtHref = $derived(tok?.links.geckoterminal ?? (theMint ? `https://www.geckoterminal.com/solana/tokens/${theMint}` : ''));
+  const exHref = $derived(tok?.links.explorer ?? (theMint ? `https://solscan.io/token/${theMint}` : ''));
   const cgHref = $derived(pr?.coin_id ? `https://www.coingecko.com/en/coins/${encodeURIComponent(pr.coin_id)}` : '');
   let copied = $state(false);
-  function copyMint() { if (!mint) return; void navigator.clipboard?.writeText(mint).then(() => { copied = true; setTimeout(() => (copied = false), 1500); }); }
+  function copyMint() { if (!theMint) return; void navigator.clipboard?.writeText(theMint).then(() => { copied = true; setTimeout(() => (copied = false), 1500); }); }
 
   // ---- the table -----------------------------------------------------------------------------------------------
   const COLS = [
@@ -212,17 +222,18 @@
       <a class="crumb-desk" href="#/token">Trades</a><span class="crumb-desk crumb-sep" aria-hidden="true">›</span><span class="crumb-desk" aria-current="page">{sym}</span>
       <a class="crumb-hand" href="#/token"><Icon name="chevron-left" size={16} />All tokens</a>
     </nav>
-    {#if view !== 'empty'}
+    {#if view !== 'empty' || tok}
       <header class="tk-head">
         <TokenLogo src={pr?.image_url} {sym} size={48} />
         <div class="tk-id">
           <h1 class="tk-name"><span class="tk-sym">{sym}</span>{#if tok?.name && tok.name !== sym}<span class="tk-full">{tok.name}</span>{/if}</h1>
-          {#if mint}
+          {#if theMint}
             <p class="tk-links">
-              <span class="mono" title={mint}>{short(mint)}</span>
+              {#if !unnamed}<span class="mono" title={theMint}>{short(theMint)}</span>{/if}
               <button type="button" class="tk-copy" onclick={copyMint} aria-label="Copy the token address" title={copied ? 'Copied' : 'Copy the token address'}><Icon name={copied ? 'check' : 'link'} size={14} /></button>
               {#if cgHref}<a class="lnk" href={cgHref} target="_blank" rel="noopener noreferrer">CoinGecko ↗</a>{/if}
               <a class="lnk" href={gtHref} target="_blank" rel="noopener noreferrer">GeckoTerminal ↗</a>
+              <a class="lnk" href={exHref} target="_blank" rel="noopener noreferrer">Solscan ↗</a>
             </p>
           {/if}
         </div>
@@ -234,7 +245,7 @@
   {#snippet top()}
     {#if view === 'empty'}
       <section class="card card-pad none-card" aria-label="No trades">
-        <p>{you ? 'You' : 'This wallet'} made no trades of {sym} {when}.</p>
+        <p>{you ? 'You' : 'This wallet'} made no trades of {sym} {when}.{#if ever?.trades && ever.first_at && ever.last_at}{' '}{you ? 'Your' : 'Its'} {plural(ever.trades, 'trade')} of it: {spanDates(ever.first_at, ever.last_at)}. Pick a longer period to see {ever.trades === 1 ? 'it' : 'them'}.{/if}</p>
         <Button variant="primary" href="#/token">Back to all tokens</Button>
       </section>
     {:else if view === 'error'}

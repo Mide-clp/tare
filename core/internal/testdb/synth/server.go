@@ -176,7 +176,7 @@ func (w *World) cg(rw http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(rw, map[string]any{"data": data})
 	case len(parts) == 6 && parts[1] == "simple" && parts[4] == "token_price":
-		prices := map[string]string{}
+		prices, reserves := map[string]string{}, map[string]string{}
 		for _, m := range strings.Split(parts[5], ",") {
 			if m == WSOL {
 				prices[m] = fmt.Sprintf("%.6f", w.SOLUSD(Now))
@@ -184,10 +184,18 @@ func (w *World) cg(rw http.ResponseWriter, r *http.Request) {
 			}
 			if t := w.TokenByMint(m); t != nil {
 				prices[m] = fmt.Sprintf("%.12g", w.MarketSOL(t, Now)*w.SOLUSD(Now))
+				r := 0.0
+				for _, p := range w.tokenPools(m) {
+					r += p.DepthSOL * 2 * w.SOLUSD(Now)
+				}
+				reserves[m] = fmt.Sprintf("%.2f", r)
 			}
 		}
-		writeJSON(rw, map[string]any{"data": map[string]any{"id": "prices", "type": "simple_token_price",
-			"attributes": map[string]any{"token_prices": prices}}})
+		attrs := map[string]any{"token_prices": prices}
+		if q.Get("include_total_reserve_in_usd") == "true" {
+			attrs["total_reserve_in_usd"] = reserves
+		}
+		writeJSON(rw, map[string]any{"data": map[string]any{"id": "prices", "type": "simple_token_price", "attributes": attrs}})
 	case len(parts) == 6 && parts[3] == "wallets" && parts[5] == "trades":
 		// CoinGecko's own reading of the wallet: it misses the swaps it has
 		// no pool for, as a real index would.

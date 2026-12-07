@@ -166,3 +166,85 @@ func TestHandWorkedWallet(t *testing.T) {
 		t.Fatalf("week: total %v, %d days, %+v", w.Total, len(w.Days), w.Days)
 	}
 }
+
+// One transaction's SOL shared by two tokens goes to the one that is not dust
+// (a route's leftover), never to both; with no way to tell, to neither.
+func TestSharedSOLGoesToOneToken(t *testing.T) {
+	ev := []Event{
+		{At: at(1), Mint: "A", Kind: "buy", Qty: 20e6, SOL: f(5.87), Sig: "x", Shared: true},
+		{At: at(1), Mint: "D", Kind: "buy", Qty: 0.012, SOL: f(5.87), Sig: "x", Shared: true},
+		{At: at(2), Mint: "A", Kind: "sell", Qty: 20e6, SOL: f(4.24)},
+	}
+	marks := map[string]Mark{"D": {SOL: 0.01, ReserveUSD: 20000}, "A": {SOL: 3e-7, ReserveUSD: 20000}}
+	r := ComputeMarks(append([]Event(nil), ev...), d0, at(10), marks, 60)
+	a, d := find(r, "A"), find(r, "D")
+	if !near(a.BoughtSOL, 5.87) || !near(a.Realised, 4.24-5.87) || d.BoughtSOL != 0 || d.Unrealised == nil || *d.Unrealised < 0 {
+		t.Fatalf("A %+v\nD %+v", a, d)
+	}
+	if !near(r.BoughtSOL, 5.87) || r.Unsplit != 0 {
+		t.Fatalf("bought %v unsplit %d", r.BoughtSOL, r.Unsplit)
+	}
+	// A has no price now (sold out), D is dust at its own: A still gets the SOL
+	r = ComputeMarks(append([]Event(nil), ev...), d0, at(10), map[string]Mark{"D": marks["D"]}, 60)
+	if a = find(r, "A"); !near(a.BoughtSOL, 5.87) || r.Unsplit != 0 {
+		t.Fatalf("A without a price: %+v", a)
+	}
+	// neither has a price now: which one is dust is not known, so neither gets the SOL
+	r = ComputeMarks(append([]Event(nil), ev...), d0, at(10), map[string]Mark{}, 60)
+	a, d = find(r, "A"), find(r, "D")
+	if r.BoughtSOL != 0 || r.Unsplit != 2 || a.Realised != 0 || !near(a.ReceivedSoldSOL, 4.24) {
+		t.Fatalf("bought %v unsplit %d A %+v", r.BoughtSOL, r.Unsplit, a)
+	}
+}
+
+// A sale that leaves only a rounding remainder sells everything: the token
+// is not held, so it is not "held with no price".
+func TestRoundingRemainderIsNotHeld(t *testing.T) {
+	ev := []Event{
+		{At: at(1), Mint: "A", Kind: "buy", Qty: 0.1 + 0.2, SOL: f(1)},
+		{At: at(2), Mint: "A", Kind: "sell", Qty: 0.3, SOL: f(2)},
+		// a real wallet's trades: the sums leave 3.7e-9 in float
+		{At: at(1), Mint: "B", Kind: "buy", Qty: 28718728.369853, SOL: f(4.5)},
+		{At: at(2), Mint: "B", Kind: "sell", Qty: 3589841.046232, SOL: f(1)},
+		{At: at(3), Mint: "B", Kind: "sell", Qty: 10769523.138695, SOL: f(1)},
+		{At: at(4), Mint: "B", Kind: "sell", Qty: 14359364.184926, SOL: f(1)},
+	}
+	r := Compute(ev, d0, at(10), nil, 60)
+	for _, x := range r.Tokens {
+		if x.HeldQty != 0 || x.NoPrice {
+			t.Fatalf("%s held %v no price %v", x.Mint, x.HeldQty, x.NoPrice)
+		}
+	}
+	if r.NoPrice != 0 {
+		t.Fatalf("no price %d", r.NoPrice)
+	}
+}
+
+// A price now from pools with little money in them, or one the holding would
+// swamp, is no reliable price: what is held is left out of the total.
+func TestPriceNeedsMoneyInPools(t *testing.T) {
+	ev := []Event{
+		{At: at(1), Mint: "A", Kind: "buy", Qty: 100, SOL: f(1)},
+		{At: at(1), Mint: "B", Kind: "buy", Qty: 100, SOL: f(1)},
+		{At: at(1), Mint: "C", Kind: "buy", Qty: 100, SOL: f(1)},
+	}
+	marks := map[string]Mark{
+		"A": {SOL: 0.02, ReserveUSD: 50000}, // 2 SOL = $120 of $50,000: fine
+		"B": {SOL: 0.02, ReserveUSD: 400},   // a near-empty pool
+		"C": {SOL: 0.02, ReserveUSD: 1100},  // $120 is over a tenth of $1,100
+	}
+	r := ComputeMarks(ev, d0, at(10), marks, 60)
+	a, b, c := find(r, "A"), find(r, "B"), find(r, "C")
+	if a.Unrealised == nil || !near(*a.Unrealised, 1) || a.NoPrice {
+		t.Fatalf("A %+v", a)
+	}
+	if b.Unrealised != nil || !b.NoPrice || b.NoPriceWhy != NoPriceThin {
+		t.Fatalf("B %+v", b)
+	}
+	if c.Unrealised != nil || !c.NoPrice || c.NoPriceWhy != NoPriceLarge {
+		t.Fatalf("C %+v", c)
+	}
+	if r.NoPrice != 2 || !near(r.Unrealised, 1) || !near(r.Total, 1) {
+		t.Fatalf("no price %d unrealised %v total %v", r.NoPrice, r.Unrealised, r.Total)
+	}
+}

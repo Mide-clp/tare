@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mide-clp/tare/internal/basis"
+	"github.com/mide-clp/tare/internal/cg"
 )
 
 // Rebuild replays the wallet's cost-basis log into positions and marks
@@ -55,7 +56,7 @@ func (e *Engine) Rebuild(ctx context.Context, id int64) error {
 		}
 	}
 	sort.Strings(held) // a fixed order, so the same call has the same URL
-	marks := map[string]float64{}
+	marks := map[string]cg.Mark{}
 	var markedAt *time.Time
 	if len(held) > 0 {
 		for i := 0; i < len(held); i += 30 {
@@ -63,7 +64,7 @@ func (e *Engine) Rebuild(ctx context.Context, id int64) error {
 			if j > len(held) {
 				j = len(held)
 			}
-			got, err := e.CG.TokenPrices(ctx, held[i:j])
+			got, err := e.CG.TokenMarks(ctx, held[i:j])
 			if err != nil {
 				e.Logf("marks: %v", err)
 				break
@@ -90,10 +91,10 @@ func (e *Engine) Rebuild(ctx context.Context, id int64) error {
 		if q == nil || q.Sign() < 0 {
 			q = new(big.Int)
 		}
-		var mark *float64
+		var mark, reserve *float64
 		var at *time.Time
 		if v, ok := marks[m]; ok && p.Qty > basis.Epsilon {
-			mark, at = &v, markedAt
+			mark, reserve, at = &v.USD, &v.ReserveUSD, markedAt
 		}
 		// A complex position (a buy Tare could not price, booked at no cost) or
 		// a free one (some units arrived by transfer) has a diluted average
@@ -102,8 +103,8 @@ func (e *Engine) Rebuild(ctx context.Context, id int64) error {
 		if p.State != basis.Complex && p.State != basis.Free {
 			cost, realised = &p.CostUSD, &p.RealisedUSD
 		}
-		if _, err := tx.Exec(ctx, `insert into positions (wallet_id, mint, state, qty_raw, decimals, cost_usd, realised_usd, mark_usd, marked_at)
-			values ($1, $2, $3, $4::numeric, $5, $6, $7, $8, $9)`, id, m, string(p.State), q.String(), dec[m], cost, realised, mark, at); err != nil {
+		if _, err := tx.Exec(ctx, `insert into positions (wallet_id, mint, state, qty_raw, decimals, cost_usd, realised_usd, mark_usd, reserve_usd, marked_at)
+			values ($1, $2, $3, $4::numeric, $5, $6, $7, $8, $9, $10)`, id, m, string(p.State), q.String(), dec[m], cost, realised, mark, reserve, at); err != nil {
 			return err
 		}
 	}
@@ -148,17 +149,19 @@ func (e *Engine) MarkHeld(ctx context.Context, id int64, maxAge time.Duration) e
 	now := e.Cfg.Now()
 	for i := 0; i < len(held); i += 30 {
 		j := min(i+30, len(held))
-		got, err := e.CG.TokenPrices(ctx, held[i:j])
+		got, err := e.CG.TokenMarks(ctx, held[i:j])
 		if err != nil {
 			return err
 		}
 		for _, m := range held[i:j] {
-			// a token CoinGecko has no price for is marked as asked, so it is not asked again within maxAge
-			var v *float64
+			// a token CoinGecko has no price for now is marked as asked (so it is
+			// not asked again within maxAge) and loses its old price: a price
+			// from before is not a price now
+			var v, r *float64
 			if p, ok := got[m]; ok {
-				v = &p
+				v, r = &p.USD, &p.ReserveUSD
 			}
-			if _, err := e.DB.Exec(ctx, `update positions set mark_usd = coalesce($3, mark_usd), marked_at = $4 where wallet_id = $1 and mint = $2`, id, m, v, now); err != nil {
+			if _, err := e.DB.Exec(ctx, `update positions set mark_usd = $3, reserve_usd = $4, marked_at = $5 where wallet_id = $1 and mint = $2`, id, m, v, r, now); err != nil {
 				return err
 			}
 		}

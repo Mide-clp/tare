@@ -28,6 +28,14 @@ func TestWalletPnLAddsUp(t *testing.T) {
 		Days []struct {
 			Total float64 `json:"total_sol"`
 		} `json:"by_day"`
+		Counted struct {
+			Trades     int `json:"trades"`
+			NotChecked []struct {
+				Reason string `json:"reason"`
+				Count  int    `json:"count"`
+				Words  string `json:"words"`
+			} `json:"not_checked"`
+		} `json:"counted"`
 	}
 	p.get("/api/wallets/"+wl.Token+"/pnl", &out)
 	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-6 }
@@ -54,4 +62,22 @@ func TestWalletPnLAddsUp(t *testing.T) {
 	if n := len(out.Days); n == 0 || !near(out.Days[n-1].Total, out.Totals.Total) {
 		t.Fatalf("the line does not end on the headline")
 	}
+	// every trade of the period is in the result, none dropped: the ones not
+	// checked are counted with their reason, and still in the trades
+	if out.Counted.Trades != out.Totals.Trades {
+		t.Fatalf("%d trades in the period, %d in the result", out.Counted.Trades, out.Totals.Trades)
+	}
+	var left int
+	_ = e.engine.DB.QueryRow(t.Context(), `select count(*) from swaps s join wallets w on w.id = s.wallet_id where w.token = $1 and s.status = 'left_out'`, wl.Token).Scan(&left)
+	n := 0
+	for _, x := range out.Counted.NotChecked {
+		n += x.Count
+		if x.Words == "" {
+			t.Errorf("reason %s has no words", x.Reason)
+		}
+	}
+	if n != left {
+		t.Errorf("not checked %d, left out %d", n, left)
+	}
+	// the synthetic pools hold real money: every held token has a price now
 }
