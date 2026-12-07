@@ -210,6 +210,13 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 		if sources.Stopped(err) {
 			e.pause(ctx, id)
 		}
+		return
+	}
+	if err := e.ExitPaths(ctx, id); err != nil {
+		e.Logf("exit paths: %v", err)
+		if sources.Stopped(err) {
+			e.pause(ctx, id)
+		}
 	}
 }
 

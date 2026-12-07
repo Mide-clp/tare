@@ -10,7 +10,7 @@
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import Result from './Result.svelte';
   import CutTable from './CutTable.svelte';
-  import RuleWords from './RuleWords.svelte';
+  import { exitSentence, MIN_EXIT_BUYS, tooFewWords } from './exitwords';
   import AppsBlock from './AppsBlock.svelte';
   import { router } from '../../lib/router.svelte';
   import { fromTo, partWords } from '../../lib/format';
@@ -68,24 +68,18 @@
     {/if}
   </section>
   {#if trips.totals.closed}
-    <section class="card where" aria-label="Against a simple rule">
-      <h2 class="where-t">Against a simple rule<HelpMark label="Against a simple rule" kind="figure" /></h2>
-      {#if trips.rule.trades}
-        {@const r = trips.rule}
-        <p><RuleWords {r} hold={trips.rule_hold_h} {you} part="sentence" /></p>
-        <div class="rule-bars" aria-hidden="true">
-          {#each [[you ? 'You' : 'This wallet', r.actual_sol, 'ink'], ['The rule', r.rule_sol, 'faint']] as [w, v, k] (w)}
-            {@const m = Math.max(1e-9, Math.abs(r.actual_sol), Math.abs(r.rule_sol))}
-            <span class="rb-l">{w}</span><span class="rb-t"><i class="rb-b rb-{k}" class:neg={+v < 0} style:width="{(Math.abs(+v) / m) * 50}%"></i></span><span class="rb-v">{signed(+v, 2)}{THIN}SOL</span>
-          {/each}
-        </div>
-        <p class="note"><RuleWords {r} hold={trips.rule_hold_h} {you} part="note" total={trips.totals.closed} /> <a class="lnk" href="#/rule">How the rule works</a></p>
-      {:else}
-        <p>The simple rule sells every buy 2 hours after it. Tare has no prices 2 hours after these buys yet, so it cannot compare them with the rule.</p>
+    {@const er = trips.exit_report}
+    <section class="card where" aria-label="What exit would have suited {you ? 'you' : 'it'}">
+      <h2 class="where-t">What exit would have suited {you ? 'you' : 'it'}</h2>
+      {#if er && er.buys >= MIN_EXIT_BUYS}
+        <p>{exitSentence(er, you)}</p>
+        <p class="note"><a class="lnk" href="#/rule">Every exit, and {you ? 'your' : 'its'} habits</a></p>
+      {:else if er}
+        <p>{tooFewWords(er, you)}</p>
       {/if}
     </section>
   {/if}
-  <!-- the trading apps' fees sit under the simple rule -->
+  <!-- the trading apps' fees sit under the exits -->
   {#if trips.apps && trips.totals.closed}<AppsBlock apps={trips.apps} {you} />{/if}
   <!-- a cut table with every row too few to judge is not shown -->
   {#if trips.cuts.some((c) => c.cells.some((x) => !x.too_few))}<CutTable cuts={trips.cuts} min={trips.min_trades} tz={tzWords} total={trips.totals.closed} whose={you ? 'Your' : 'This wallet’s'} />{/if}
@@ -112,14 +106,6 @@
   .where-t { margin: 0 0 8px; font: 600 18px/1.3 var(--font-sans); }
   .where p { margin: 0 0 12px; }
   .where .cover { margin-top: -4px; font-size: var(--text-small); }
-  .rule-bars { display: grid; grid-template-columns: max-content 1fr max-content; gap: 6px 12px; align-items: center; margin: 4px 0 12px; font-size: var(--text-small); }
-  .rb-t { position: relative; height: 10px; }
-  .rb-t::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--border-strong); }
-  .rb-b { position: absolute; top: 0; bottom: 0; left: 50%; }
-  .rb-b.neg { left: auto; right: 50%; }
-  .rb-ink { background: var(--fg); }
-  .rb-faint { background: var(--fg-muted); opacity: 0.5; }
-  .rb-v { font-variant-numeric: tabular-nums; text-align: right; }
   .where-l { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
   .tok.mono { font-weight: 400; }
 </style>

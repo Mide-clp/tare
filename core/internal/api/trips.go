@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -87,6 +88,23 @@ func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool,
 		}
 		rr.Close()
 	}
+	// What exit would have suited you: each buy's price over the 24 hours after it
+	paths := map[int64]*review.Path{}
+	if pr, err := s.DB.Query(ctx, `select x.swap_id, x.start_at, x.step_s, x.ref_sol, x.hi, x.lo, x.cl from exit_paths x join swaps s on s.id = x.swap_id
+		where s.wallet_id = $1 and x.status = 'ok' and x.ref_sol > 0`, wl.ID); err == nil {
+		for pr.Next() {
+			var id int64
+			var p review.Path
+			var step int
+			var hi, lo, cl []*float64
+			if pr.Scan(&id, &p.Start, &step, &p.Ref, &hi, &lo, &cl) == nil {
+				p.Step = time.Duration(step) * time.Second
+				p.Hi, p.Lo, p.Cl = nanOf(hi), nanOf(lo), nanOf(cl)
+				paths[id] = &p
+			}
+		}
+		pr.Close()
+	}
 	// By token age: each token's first known pool
 	born := map[string]time.Time{}
 	if br, err := s.mkt(wl).Query(ctx, `select tp.mint, min(p.created_at) from token_pools tp join pools p on p.address = tp.pool_address
@@ -110,6 +128,9 @@ func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool,
 		f := fillOf(x)
 		if v, ok := rule[x.ID]; ok && x.Side == "buy" {
 			f.RulePrice = &v
+		}
+		if p, ok := paths[x.ID]; ok && x.Side == "buy" {
+			f.Path = p
 		}
 		if at, ok := born[x.Mint]; ok {
 			f.TokenBorn = &at
@@ -191,8 +212,53 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		ac = AppCompare{Apps: []AppUse{}}
 	}
-	ok(w, map[string]any{"range": s.shownRange(r.Context(), r, wl, rg), "trades": v.trades, "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
+	// What exit would have suited you: the buys opened in the period picked,
+	// and any of them still without a price path asked for in the background
+	var inPeriod []review.Trip
+	for _, t := range b.Closed {
+		if !t.Opened.Before(crg.From) && !t.Opened.After(crg.To) {
+			inPeriod = append(inPeriod, t)
+		}
+	}
+	er := review.ExitsOf(inPeriod)
+	if er.Waiting > 0 {
+		s.fillExits(wl.ID)
+	}
+	ok(w, map[string]any{"exit_report": er, "range": s.shownRange(r.Context(), r, wl, rg), "trades": v.trades, "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
 		"cuts": cuts, "min_trades": review.MinTrades, "tz_min": tz, "where": review.WhereItWent(cuts, 3),
 		"rule": review.AgainstRule(b.Closed), "rule_hold_h": 2, "money": review.MoneyOf(b.Closed), "apps": ac,
 		"note": "Each buy is matched to its sales, first in first out; a buy sold in full is in closed. result_sol is after slippage, fees and tips (SOL out less SOL in less fees and tips). cost_sol is missing when a trade in it could not be checked; such trades count in the result, not in the cost. Tokens sold with no buy in these dates, sold past what was bought, or traded against another token are left out (unknown)."})
+}
+
+// nanOf reads a price path's steps, NaN for a step with no trade.
+func nanOf(v []*float64) []float64 {
+	out := make([]float64, len(v))
+	for i, x := range v {
+		if x == nil {
+			out[i] = math.NaN()
+		} else {
+			out[i] = *x
+		}
+	}
+	return out
+}
+
+// fillExits asks, in the background and at most every 10 minutes a wallet,
+// for the price paths of the wallet's sold buys that have none yet.
+func (s *Server) fillExits(id int64) {
+	if s.Engine == nil {
+		return
+	}
+	now := time.Now()
+	if v, seen := s.exitsAt.Load(id); seen && now.Sub(v.(time.Time)) < 10*time.Minute {
+		return
+	}
+	s.exitsAt.Store(id, now)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		if err := s.Engine.ExitPaths(ctx, id); err != nil {
+			s.logf("exit paths for wallet %d: %v", id, err)
+		}
+	}()
 }

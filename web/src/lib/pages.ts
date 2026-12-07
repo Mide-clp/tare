@@ -20,7 +20,7 @@
  *   screen    the screen component, loaded when first opened
  *
  * The five places, rail and phone alike: Review, What it cost, Trades, Plan a trade, How it works. Then More:
- * Profit and loss, You against a simple rule, Your exits, Unexpected moves, Your limits,
+ * Profit and loss, What exit would have suited you, Your exits, Unexpected moves, Your limits,
  * Ready for bigger trades? and Where the data comes from; on the phone the fifth tab is More.
  */
 import { router } from './router.svelte';
@@ -64,7 +64,7 @@ export const PAGES: PageDef[] = [
   // More: a disclosure under the five on the rail, the fifth tab on the
   // phone. In this order; a page in More lights its own row and opens the group.
   { id: 'money', name: 'Profit and loss', icon: 'chart-line', place: 'more', wallet: true, period: true, keys: 'm', screen: () => import('../screens/Money.svelte') },
-  { id: 'rule', name: 'You against a simple rule', icon: 'git-compare', place: 'more', wallet: true, period: true, keys: 'u', screen: () => import('../screens/Rule.svelte') },
+  { id: 'rule', name: 'What exit would have suited you', icon: 'git-compare', place: 'more', wallet: true, period: true, keys: 'u', screen: () => import('../screens/Rule.svelte') },
   { id: 'exits', name: 'Your exits', icon: 'flag', place: 'more', wallet: true, period: true, keys: 'x', screen: () => import('../screens/Exits.svelte') },
   { id: 'moves', name: 'Unexpected moves', icon: 'trending-down', place: 'more', wallet: true, keys: 'v', period: true, screen: () => import('../screens/Moves.svelte') },
   { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'more', wallet: true, keys: 'l', period: true, screen: () => import('../screens/Limits.svelte') },

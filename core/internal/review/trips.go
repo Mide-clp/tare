@@ -42,6 +42,8 @@ type Fill struct {
 	// RulePrice is a buy's token price in SOL 2 hours after it, nil
 	// when not known.
 	RulePrice *float64
+	// Path is a buy's price over the 24 hours after it, nil when not known.
+	Path *Path
 	// TokenBorn is when the token's first known pool was made, nil when
 	// Tare holds no pool for it.
 	TokenBorn *time.Time
@@ -73,6 +75,12 @@ type Trip struct {
 	// buys (sell each 2 hours after it, same fees), nil when a buy has no
 	// price 2 hours later.
 	RuleSOL *float64 `json:"rule_sol"`
+	// Exits is what each exit (Exits) would have ended at on this buy,
+	// same costs, nil when the buy has no price path.
+	Exits map[string]float64 `json:"-"`
+	// PeakSOL is what the buy would have made, after the same costs, sold at
+	// its highest price in its first 24 hours before the sale; nil with no path.
+	PeakSOL *float64 `json:"-"`
 	// AgeSec is how old the token was at the buy, from its first known
 	// pool; nil when no pool is known.
 	AgeSec     *int64   `json:"token_age_s"`
@@ -176,6 +184,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 		t                    Trip
 		tokens, left         float64
 		ruleOut              float64
+		path                 *Path
 		costKnown, ruleKnown bool
 		why                  string
 		cost                 float64
@@ -190,7 +199,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 		switch f.Side {
 		case "buy":
 			l := &lot{t: Trip{Mint: f.Mint, Symbol: f.Symbol, Opened: f.At, Buys: 1, BoughtSOL: f.SOL, FeesSOL: f.FeesSOL,
-				Signatures: []string{f.Signature}, App: f.App, AgeSec: ageAt(f)}, tokens: f.Tokens, left: f.Tokens, costKnown: f.CostSOL != nil, ruleKnown: f.RulePrice != nil}
+				Signatures: []string{f.Signature}, App: f.App, AgeSec: ageAt(f)}, tokens: f.Tokens, left: f.Tokens, costKnown: f.CostSOL != nil, ruleKnown: f.RulePrice != nil, path: f.Path}
 			if f.CostSOL != nil {
 				l.cost = *f.CostSOL
 			} else {
@@ -256,6 +265,23 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 						}
 						r := round9(l.ruleOut*(1-haircut) - l.t.BoughtSOL - l.t.FeesSOL)
 						l.t.RuleSOL = &r
+					}
+					if l.path != nil {
+						// every exit sells with the same price cost as this
+						// buy's own sales and pays the same fees
+						haircut := 0.0
+						if l.sellSOL > 0 {
+							haircut = math.Min(1, l.sellCost/(l.sellSOL+l.sellCost))
+						}
+						end := func(price float64) float64 {
+							return round9(l.tokens*price*(1-haircut) - l.t.BoughtSOL - l.t.FeesSOL)
+						}
+						l.t.Exits = map[string]float64{}
+						for _, x := range Exits {
+							l.t.Exits[x.Key] = end(l.path.Price(x))
+						}
+						pk := end(l.path.Peak(f.At))
+						l.t.PeakSOL = &pk
 					}
 					out = append(out, l.t)
 					lots = lots[1:]

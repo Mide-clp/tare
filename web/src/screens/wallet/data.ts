@@ -32,7 +32,13 @@ export type CutCell = { key: string; label: string; trades: number; wins: number
 export type Cut = { key: string; label: string; cells: CutCell[] };
 export type Finding = { cut: string; cell: string; trades: number; wins: number; result_sol: number; others: number; others_wins: number; lead: string; sentence: string; compare: string };
 export type RuleCompare = { trades: number; left_out: number; actual_sol: number; rule_sol: number; diff_sol: number; lo_sol: number; hi_sol: number };
-export type Trips = { trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; rule: RuleCompare; rule_hold_h: number; money: Money; apps?: AppCompare; min_trades: number; tz_min: number;
+/** What exit would have suited you (GET .../trips, exit_report; review.ExitsOf): the wallet's sold buys replayed against simple exits. */
+export type ExitResult = { key: string; label: string; result_sol: number; diff_sol: number; lo_sol: number; hi_sol: number; sure: 'likely' | 'cant_tell' };
+export type ExitReport = {
+  buys: number; actual_sol: number; exits: ExitResult[]; best: string; waiting: number;
+  habits: { wins: number; losses: number; win_hold_s: number; loss_hold_s: number; up_then_loss: number; up_of: number; given_back: number | null };
+};
+export type Trips = { exit_report?: ExitReport; trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; rule: RuleCompare; rule_hold_h: number; money: Money; apps?: AppCompare; min_trades: number; tz_min: number;
   totals: { closed: number; wins: number; result_sol: number; cost_known: number; cost_sol: number; result_known: number; before_costs_sol: number; open: number; unknown: number; unknown_trades: number; unchecked?: Record<string, number> };
   closed: Trip[]; open: OpenTrip[]; unknown: { mint: string; symbol: string; reason: string; trades: number }[] };
 /** Each trading app's fee on the review's trades, against Jupiter's published rates (GET .../trips, apps). */

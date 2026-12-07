@@ -47,6 +47,8 @@ type Info struct {
 type Server struct {
 	// marking holds the wallets whose held tokens' prices are being refreshed
 	marking sync.Map
+	// exitsAt holds when each wallet's buys last had their price paths asked for
+	exitsAt sync.Map
 	DB      *pgxpool.Pool
 	// Jupiter is the quote API for Plan a trade's second source; nil: none
 	Jupiter *jupiter.Client
