@@ -169,7 +169,6 @@
   const made = (v: number) => (v >= 0 ? 'made' : 'lost');
   const theMint = $derived(tok?.mint ?? (mint && looksLikeMint(mint) ? mint : ''));
   const gtHref = $derived(tok?.links.geckoterminal ?? (theMint ? `https://www.geckoterminal.com/solana/tokens/${theMint}` : ''));
-  const exHref = $derived(tok?.links.explorer ?? (theMint ? `https://solscan.io/token/${theMint}` : ''));
   const cgHref = $derived(pr?.coin_id ? `https://www.coingecko.com/en/coins/${encodeURIComponent(pr.coin_id)}` : '');
   let copied = $state(false);
   function copyMint() { if (!theMint) return; void navigator.clipboard?.writeText(theMint).then(() => { copied = true; setTimeout(() => (copied = false), 1500); }); }
@@ -182,7 +181,24 @@
     { key: 'cost', label: 'Cost', align: 'right' as const, figure: true, width: '104px' },
     { key: 'pct', label: '% of trade', align: 'right' as const, figure: true, width: '92px' },
     { key: 'sure', label: 'How sure', width: '128px' },
+    { key: 'after', label: '2 hours later', align: 'right' as const, figure: true, width: '104px' },
   ];
+  // how the market price moved in the 2 hours after a trade: from the trade's market price (its own when there is
+  // none) to the pool's close in the hour that ends nearest 2 hours later. null when that hour is not known yet.
+  const hourly = $derived(new Map((tok?.series ?? []).map((p) => [+new Date(p.at), p.price_sol])));
+  const H = 3600e3;
+  function after2h(r: Swap): number | null {
+    if (r.price_unit !== 'SOL') return null;
+    const base = r.fair_price ?? r.swap_price;
+    if (!base || base <= 0) return null;
+    const t = +new Date(r.at) + 2 * H;
+    if (t > Date.now()) return null;
+    const h = Math.floor(t / H) * H;
+    const end = hourly.get(t - h >= H / 2 ? h : h - H);
+    return end && end > 0 ? (end - base) / base : null;
+  }
+  // a buy went its way when the price rose after it; a sell when it fell
+  const yourWay = (r: Swap, m: number) => (r.side === 'buy' ? m > 0 : m < 0);
 
   // ---- keys (in the tooltips, and in the keys sheet while this page is open) ----------------------------------
   $effect(() => addKeys('Your trades in one token', [
@@ -233,7 +249,6 @@
               <button type="button" class="tk-copy" onclick={copyMint} aria-label="Copy the token address" title={copied ? 'Copied' : 'Copy the token address'}><Icon name={copied ? 'check' : 'link'} size={14} /></button>
               {#if cgHref}<a class="lnk" href={cgHref} target="_blank" rel="noopener noreferrer">CoinGecko ↗</a>{/if}
               <a class="lnk" href={gtHref} target="_blank" rel="noopener noreferrer">GeckoTerminal ↗</a>
-              <a class="lnk" href={exHref} target="_blank" rel="noopener noreferrer">Solscan ↗</a>
             </p>
           {/if}
         </div>
@@ -288,6 +303,7 @@
   {/snippet}
 
   {#if view !== 'empty' && view !== 'error'}
+  <div class="st-h"><h2 class="st-t">{sym}’s price, with {you ? 'your' : 'its'} trades</h2><span class="st-m">Over the period, hour by hour</span></div>
   <Stage label="{sym}’s price, with {you ? 'your' : 'its'} trades" {tools}
     hint={view === 'ready' && !picked ? 'Click a dot to see that trade' : undefined}
     step={{ label: view !== 'ready' || !swaps.length ? null : sel ? `Trade ${swaps.length - swaps.indexOf(sel)} of ${swaps.length}` : plural(swaps.length, 'trade'), noun: 'trade', prev: () => step(1), next: () => step(-1) }}>
@@ -300,13 +316,13 @@
     {/snippet}
     {#snippet caption()}
       {#if view === 'loading'}{yw('Your trades show on the chart once they are checked.')}
-      {:else}Over the period, hour by hour. <span class="lg"><i class="is-buy"></i>{you ? 'Your buys' : 'Its buys'}<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>{you ? 'Your sells' : 'Its sells'}<HelpMark label="Your sells" kind="legend" /></span>{#if tok?.price_move}<span class="no-hand">{sym}’s price {tok.price_move.pct >= 0 ? 'rose' : 'fell'} {num(Math.abs(tok.price_move.pct), Math.abs(tok.price_move.pct) < 10 ? 1 : 0)}% from {you ? 'your' : 'its'} first to last trade.</span>{/if}{' '}<Credit />{/if}
+      {:else}<span class="lg"><i class="is-buy"></i>{you ? 'Your buys' : 'Its buys'}<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>{you ? 'Your sells' : 'Its sells'}<HelpMark label="Your sells" kind="legend" /></span>{#if tok?.price_move}<span class="no-hand">{sym}’s price {tok.price_move.pct >= 0 ? 'rose' : 'fell'} {num(Math.abs(tok.price_move.pct), Math.abs(tok.price_move.pct) < 10 ? 1 : 0)}% from {you ? 'your' : 'its'} first to last trade.</span>{/if}{' '}<Credit />{/if}
     {/snippet}
   </Stage>
 
   <ExactLine exact={exactCount} />
   <Table title="Every {sym} trade" help="Your token trades" meta={`Newest first, times in your time zone (${zoneName()})`} label="Every {sym} trade" columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
-    hideOnPhone={['size', 'cost', 'sure']} solana="Trades from Solana" attribution={view === 'ready'}
+    hideOnPhone={['size', 'cost', 'sure', 'after']} solana="Trades from Solana" attribution={view === 'ready'}
     empty={view === 'loading' ? 'Checking the trades.' : `No ${symTrades} ${when}.`}
     onselect={(r, via) => pick(r.signature, via)} onopen={(r) => { pick(r.signature); moment(); }}>
     {#snippet cell(c, r)}
@@ -315,14 +331,22 @@
       {:else if c.key === 'size'}{r.size_sol == null ? '' : `${num(r.size_sol, 2)} SOL`}
       {:else if c.key === 'cost'}{#if r.status !== 'priced'}<span class="muted">Could not be checked</span>{:else}<span class="is-tare">{num(r.cost_sol, solD(r.cost_sol))} SOL</span>{/if}
       {:else if c.key === 'pct'}{r.status === 'priced' && r.cost_bps != null ? pct(r.cost_bps) : ''}
-      {:else if c.key === 'sure'}{@const e = exactOf(r)}{#if e}<span title={EXACT[e].why}><StateChip tone={EXACT[e].tone} icon={EXACT[e].icon}>{EXACT[e].word}</StateChip></span>{/if}{/if}
+      {:else if c.key === 'sure'}{@const e = exactOf(r)}{#if e}<span title={EXACT[e].why}><StateChip tone={EXACT[e].tone} icon={EXACT[e].icon}>{EXACT[e].word}</StateChip></span>{/if}
+      {:else if c.key === 'after'}{@const m = after2h(r)}{#if m == null}<span class="muted">Not known</span>{:else}<span class="aft" class:is-way={yourWay(r, m)}><Icon name={m >= 0 ? 'trending-up' : 'trending-down'} size={12} />{m >= 0 ? '+' : MINUS}{num(Math.abs(m) * 100, Math.abs(m) < 0.1 ? 1 : 0)}%</span>{/if}{/if}
     {/snippet}
-    {#snippet foot()}{view === 'ready' ? 'Click a row to see that trade.' : ''}{/snippet}
+    {#snippet foot()}{view === 'ready' ? 'Click a row to see that trade. 2 hours later is how the market price moved after it.' : ''}{/snippet}
   </Table>
   {/if}
 </Page>
 
 <style>
+  .st-h { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; margin-bottom: -8px; }
+  .st-t { margin: 0; font: 600 var(--text-body)/1.3 var(--font-sans); }
+  .st-m { font-size: var(--text-small); color: var(--fg-muted); }
+  .aft { display: inline-flex; align-items: center; gap: 4px; }
+  .aft :global(.ic) { color: var(--fg-muted); }
+  .aft.is-way { color: var(--fg-ok, var(--ok)); }
+
   .crumb { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: var(--text-small); color: var(--fg-muted); }
   .crumb a { color: inherit; }
   .crumb-hand { display: none; }

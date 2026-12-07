@@ -110,21 +110,31 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 		move = map[string]any{"from": at0, "to": at1, "price_from_usd": *p0, "price_to_usd": *p1,
 			"pct": 100 * (*p1 - *p0) / *p0, "words": "The market price at your first and at your last trade of it."}
 	}
-	// the price over the period, hour by hour, in SOL: the last minute candle
-	// of each hour that Tare holds for the pool most of these trades were in
-	// (no call is made for it; an hour with no candle is left out)
+	// the price over the period, hour by hour, in SOL: each hour's close from
+	// the pool most of these trades were in, from its minute candles where Tare
+	// holds them, else its hourly candles (read pool by pool for the exits).
+	// SOL's price in that hour comes from sol_usd, else the SOL/USDC pool's
+	// hourly candles. No call is made for it; an hour with no candle is left out.
 	type point struct {
 		At       time.Time `json:"at"`
 		PriceSOL float64   `json:"price_sol"`
 	}
 	series := []point{}
+	solPool := ""
+	if s.Engine != nil {
+		solPool = s.Engine.Cfg.SOLUSDPool
+	}
 	if main := mainPool(rows); main != "" {
-		if pr, err := s.mkt(wl).Query(ctx, `with h as (select distinct on (date_trunc('hour', ts)) ts, close from cg_candles
-			where pool_address = $1 and timeframe = 'minute' and currency = 'usd' and close > 0 and ts between $2 and $3
-			order by date_trunc('hour', ts), ts desc)
-			select date_trunc('hour', h.ts), h.close / u.price from h
-			join lateral (select price from sol_usd where minute <= h.ts and minute > h.ts - interval '1 hour' and price > 0 order by minute desc limit 1) u on true
-			order by 1`, main, rg.From, rg.To); err == nil {
+		if pr, err := s.mkt(wl).Query(ctx, `with c as (select distinct on (date_trunc('hour', ts)) date_trunc('hour', ts) h,
+				case when timeframe = 'hour' then ts + interval '59 minutes' else ts end at_ts, close
+			from cg_candles where pool_address = $1 and timeframe in ('minute', 'hour') and currency = 'usd' and close > 0 and ts between $2 and $3
+			order by date_trunc('hour', ts), (timeframe = 'minute') desc, ts desc)
+			select c.h, c.close / coalesce(u.price, v.close) from c
+			left join lateral (select price from sol_usd where minute <= c.at_ts and minute > c.at_ts - interval '1 hour' and price > 0 order by minute desc limit 1) u on true
+			left join lateral (select close from cg_candles where pool_address = $4 and timeframe = 'hour' and currency = 'usd' and close > 0
+				and ts <= c.at_ts and ts > c.at_ts - interval '3 hours' order by ts desc limit 1) v on true
+			where coalesce(u.price, v.close) > 0
+			order by 1`, main, rg.From, rg.To, solPool); err == nil {
 			for pr.Next() {
 				var p point
 				if pr.Scan(&p.At, &p.PriceSOL) == nil {
