@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"math"
 	"net/http"
 	"time"
 
+	"github.com/mide-clp/tare/internal/callctx"
 	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/pnl"
 	"github.com/mide-clp/tare/internal/swaps"
@@ -83,6 +85,13 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 
+	// prices now: refreshed when older than an hour, within a few seconds;
+	// a failure leaves the last prices, and the page says which have none
+	mctx, cancel := context.WithTimeout(callctx.WithBackground(ctx), 8*time.Second)
+	if err := s.Engine.MarkHeld(mctx, wl.ID, time.Hour); err != nil {
+		s.logf("prices now for wallet %d: %v", wl.ID, err)
+	}
+	cancel()
 	// prices now: each held token's dollar price over SOL's
 	var solNow float64
 	var solAt *time.Time
