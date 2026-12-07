@@ -37,6 +37,9 @@ export function sureWords(e: ExitResult): string {
   return e.sure === 'likely' ? `That is likely: ${range}.` : `Tare can't tell yet: ${range}.`;
 }
 
+/** The range alone, for beside a How sure chip: "The range runs from 1.10 SOL better to 6.60 SOL better." */
+export const rangeWords = (e: ExitResult) => `The range runs from ${endWords(e.lo_sol)} to ${endWords(e.hi_sol)}.`;
+
 export const bestOf = (r: ExitReport) => r.exits.find((e) => e.key === r.best) ?? null;
 
 /**
@@ -86,12 +89,12 @@ export function holdWords(s: number): string {
  * The plan a held token starts from, from the exit that suited the wallet best: a plan is prices to sell at, so it
  * starts at +50% (sell it all at 1.5× what was paid), with why in one or two sentences.
  */
-export function planFrom(r: ExitReport | null, you: boolean): { steps: { at_multiple: number; sell: 'share' | 'stake'; share_pct: number | null }[]; words: string } {
+export function planFrom(r: ExitReport | null, you: boolean): { steps: { at_multiple: number; sell: 'share' | 'stake'; share_pct: number | null }[]; words: string; start: string } {
   const steps = [{ at_multiple: 1.5, sell: 'share' as const, share_pct: 100 }];
   const b = r && r.buys >= MIN_EXIT_BUYS ? bestOf(r) : null;
-  if (!b) return { steps: [{ at_multiple: 2, sell: 'share', share_pct: 50 }], words: 'A first target to start from: sell half at 2× what was paid.' };
-  if (b.key === 'tp50' || b.key === 'tp50sl30') return { steps, words: `${b.label} suited ${you ? 'you' : 'this wallet'} best, so the plan starts there: sell it all at 1.5× what was paid.` };
+  if (!b) return { steps: [{ at_multiple: 2, sell: 'share', share_pct: 50 }], words: 'A first target to start from: sell half at 2× what was paid.', start: '' };
+  if (b.key === 'tp50' || b.key === 'tp50sl30') return { steps, start: 'sell at +50%', words: `${b.label} suited ${you ? 'you' : 'this wallet'} best, so the plan starts there: sell it all at 1.5× what was paid.` };
   const tp = r!.exits.find((e) => e.key === 'tp50');
   const how = tp ? ` Selling at +50% did ${solWords(tp.diff_sol)} ${tp.diff_sol >= 0 ? 'better' : 'worse'} than what was done.` : '';
-  return { steps, words: `${b.label} suited ${you ? 'you' : 'this wallet'} best. A plan is prices, so it starts at +50%.${how}` };
+  return { steps, start: 'sell at +50%', words: `${b.label} suited ${you ? 'you' : 'this wallet'} best. A plan is prices, so it starts at +50%.${how}` };
 }

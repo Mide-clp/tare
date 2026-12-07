@@ -9,6 +9,7 @@
   Props: prefill (the steps a new plan starts from), prefillWords (why, in one sentence), you.
 -->
 <script lang="ts">
+  import HelpMark from '../../lib/components/HelpMark.svelte';
   import { untrack } from 'svelte';
   import { Button } from '@platform/ui/components';
   import Stage, { type StageTool } from '../../lib/components/Stage.svelte';
@@ -28,7 +29,7 @@
     type ExitList, type ExitOne, type ExitToken, type Plan, type Status, type Step, type StepResult,
   } from './data';
 
-  let { prefill, prefillWords = '', you = true }: { prefill: Step[]; prefillWords?: string; you?: boolean } = $props();
+  let { prefill, prefillWords = '', startWords = '', you = true }: { prefill: Step[]; prefillWords?: string; startWords?: string; you?: boolean } = $props();
   const your = $derived(you ? 'your' : 'its');
 
   // ---- the wallet's tokens and their plans -----------------------------------------------------------------------
@@ -115,8 +116,8 @@
 {#snippet chip(st: Status)}<StateChip tone={TONE[st]} icon={ICON[st]}>{WORD[st]}</StateChip>{/snippet}
 
 <section class="plan" aria-labelledby="plan-h">
-  <h2 class="plan-h" id="plan-h">Plan {your} next sells</h2>
-  <p class="note plan-p">Optional. A plan says at what price {you ? 'you will' : 'to'} sell, and how much. Tare never sells: it shows how each sale went against the plan.</p>
+  <h2 class="plan-h" id="plan-h">Plan {your} next sells<HelpMark label="Plan {your} next sells" kind="heading" /></h2>
+  <p class="note plan-p">Optional. For the tokens {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}.{#if startWords}{' '}A new plan starts from the exit that suited {you ? 'you' : 'it'} best: <b>{startWords}</b>.{/if} Tare never sells; it shows each sale against the plan.</p>
 
   {#if view === 'loading'}
     <p class="note">Reading the tokens {you ? 'you hold' : 'it holds'}.</p>
@@ -204,9 +205,9 @@
 </section>
 
 <style>
-  .plan { display: flex; flex-direction: column; gap: 20px; margin-top: 12px; padding-top: 24px; border-top: 1px solid var(--border-subtle); }
-  .plan-h { margin: 0; font: 600 var(--text-h2)/var(--text-h2-lh) var(--font-sans); }
-  .plan-p { margin: -14px 0 0; }
+  .plan { display: flex; flex-direction: column; gap: 20px; margin-top: 12px; padding-top: 20px; border-top: 1px solid var(--border-subtle); }
+  .plan-h { margin: 0; display: flex; align-items: center; gap: 4px; font: 600 var(--text-h2)/var(--text-h2-lh) var(--font-sans); }
+  .plan-p { margin: -14px 0 0; max-width: 72ch; }
   .first-t { margin: 0 0 6px; font: 600 18px/1.3 var(--font-sans); }
   .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; align-items: center; }
   .read { min-width: 0; }
