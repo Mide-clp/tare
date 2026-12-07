@@ -75,8 +75,14 @@ func (e *Engine) PlanTrades(ctx context.Context, mint string) (PlanData, error) 
 	if len(sol) == 0 {
 		return PlanData{}, ErrNoSOLPool
 	}
-	// CoinGecko's first SOL pool, its deepest
+	// the SOL pool holding the most money as last stored, else CoinGecko's
+	// first: its order is not by size, and a drained pool can come first
 	pool := sol[0]
+	var deepest string
+	if err := e.DB.QueryRow(ctx, `select address from pools where address = any($1) and reserve_usd > 0
+		order by reserve_usd desc limit 1`, sol).Scan(&deepest); err == nil && deepest != "" {
+		pool = deepest
+	}
 	now := e.Cfg.Now()
 	e.plans.mu.Lock()
 	if c, ok := e.plans.m[pool]; ok && now.Sub(c.at) < PlanTTL {
@@ -136,7 +142,7 @@ func (e *Engine) PlanKnown(ctx context.Context, mint string) (PlanHint, error) {
 	var vol *float64
 	err := e.DB.QueryRow(ctx, `select p.address, p.volume_24h_usd from token_pools tp join pools p on p.address = tp.pool_address
 		where tp.mint = $1 and ((p.base_mint = $1 and p.quote_mint = any($2)) or (p.quote_mint = $1 and p.base_mint = any($2)))
-		order by tp.rank limit 1`, mint, solMints()).Scan(&pool, &vol)
+		order by p.reserve_usd desc nulls last, tp.rank limit 1`, mint, solMints()).Scan(&pool, &vol)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return PlanHint{}, nil
 	}

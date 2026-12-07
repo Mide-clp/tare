@@ -338,3 +338,31 @@ func WithPool(m Model, reserveSOL, upTo float64) Model {
 
 // MinPoolSize is the smallest size the line from the pool's size starts at.
 const MinPoolSize = 0.01
+
+// MinReserveSOL is the least money a pool must hold to be weighed at all. A
+// pool that was drained still has an entry with its size near 0 (MARIE's
+// only SOL pool held $0.0000014 on 7 Dec), and x times y constant on that
+// reads 100% price impact for any trade: an empty pool, not a price.
+const MinReserveSOL = 1
+
+// Usable is true when a pool holds enough money to weigh a trade against.
+func Usable(reserveSOL float64) bool { return reserveSOL >= MinReserveSOL }
+
+// GapWords is why Jupiter's price impact (jupPct) and the largest single
+// pool's (poolPct) differ, "" when they are close enough: within 1 point, or
+// one under twice the other. multi is true when Jupiter uses more than one
+// pool, or a pool other than this one.
+func GapWords(jupPct, poolPct float64, multi bool) string {
+	lo, hi := math.Min(jupPct, poolPct), math.Max(jupPct, poolPct)
+	if hi-lo <= 1 || hi <= 2*lo {
+		return ""
+	}
+	switch {
+	case jupPct < poolPct && multi:
+		return "Jupiter splits the trade across several pools, so it moves the price less than the largest pool would alone."
+	case jupPct < poolPct:
+		return "Most of this pool's money sits near today's price, so it moves less than its size suggests."
+	default:
+		return "Much of this pool's money sits away from today's price, so the trade moves it more than its size suggests."
+	}
+}

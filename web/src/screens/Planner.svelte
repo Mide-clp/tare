@@ -31,7 +31,7 @@
   import PlanCard from './planner/PlanCard.svelte';
   import PlanControls from './planner/PlanControls.svelte';
   import CostCurve from './planner/CostCurve.svelte';
-  import { anyKept, estimate, largestUnder, looksLikeMint, planError, poolImpact, read, route, sizeWords, STEPS, unescape, type Plan, type PlanError, type Route, type Side, type TokenOption } from './planner/model';
+  import { anyKept, estimate, largestUnder, largestWords, looksLikeMint, planError, poolImpact, read, route, sizeWords, STEPS, unescape, type Plan, type PlanError, type Route, type Side, type TokenOption } from './planner/model';
   import { api, seg } from '../lib/api';
   import { getPlanPick, type PlanPick } from './planner/pick';
   import { checkSize, checkWords, laneLimits, overWords } from './planner/limits';
@@ -232,9 +232,6 @@
   const tooFew = $derived(!!plan && plan.mint === mint && plan.side === side && !plan.enough);
   const sym = $derived(labelOf(mint));
   const verb = $derived(side === 'buy' ? 'Buying' : 'Selling');
-  /** Splitting is worth offering only when it saves at least 1% of the cost (else: "Splitting would not make this cheaper."). */
-  const splitHelps = $derived(!!reading && reading.split.trades > 1 && reading.cost_sol > 0 && reading.split.saves_sol >= reading.cost_sol * 0.01);
-  const useSplit = $derived(split && splitHelps);
   const beyondWords = $derived(reading?.est.beyond_data ? plan?.beyond_words ?? null : null);
   /** Every size in the table is past the pool's largest recent trade: one sentence, no figure and no table. */
   const allBeyond = $derived(!!reading && reading.sizes.length > 0 && reading.sizes.every((e) => e.beyond_data));
@@ -246,9 +243,6 @@
   // largest sizes under 1% and 5% instead of no estimate.
   const reserve = $derived(plan && plan.mint === mint ? plan.pool_estimate?.reserve_sol ?? 0 : 0);
   const impact = $derived(poolImpact(reserve, shownSize));
-  const tooBig = $derived(reserve > 0 && impact > 5
-    ? `Too big for this pool: about ${pct(impact * 100)} price impact. The largest trade under 1% is ${sizeWords(largestUnder(reserve, 1))} SOL, under 5% ${sizeWords(largestUnder(reserve, 5))} SOL.`
-    : null);
   // The chart: the line up to a little past what matters here (the size, the recent trades, the largest size under 5%),
   // not out to the 100,000 SOL the pool's size answers for; the edge marks where the recent trades end.
   const chart = $derived.by(() => {
@@ -268,17 +262,54 @@
   $effect(() => {
     const k = jkey, p = plan;
     if (!k || !p || p.mint !== mint || p.side !== side) return;
-    if (Math.abs(p.size_sol - size) < 1e-9) { jr = { key: k, jupiter: p.jupiter, jupiter_words: p.jupiter_words }; return; }
+    if (Math.abs(p.size_sol - size) < 1e-9) { jr = { key: k, jupiter: p.jupiter, jupiter_words: p.jupiter_words, gap_words: p.gap_words }; return; }
     const c = new AbortController();
+    const own = untrack(() => read(p, size));
     const t = setTimeout(() => {
-      route(mint!, side, size, c.signal).then((r) => (jr = { key: k, ...r })).catch((e) => { if ((e as Error).name !== 'AbortError') jr = { key: k, jupiter_words: 'Jupiter did not answer just now.' }; });
+      route(mint!, side, size, own ? own.est.cost_bps / 100 : null, p.pool, c.signal).then((r) => (jr = { key: k, ...r }))
+        .catch((e) => { if ((e as Error).name !== 'AbortError') jr = { key: k, jupiter_words: 'Jupiter did not answer just now, so this estimate is from the largest single pool alone.' }; });
     }, 400);
     return () => { clearTimeout(t); c.abort(); };
   });
   const jup = $derived(jr && jr.key === jkey && live == null ? jr : null);
-  const jupLine = $derived(jup?.jupiter
-    ? `Jupiter, asked for this size: ${jup.jupiter.impact_pct < 0.01 ? 'under 0.01%' : pct(jup.jupiter.impact_pct * 100)} price impact${jup.jupiter.venues?.length ? `, through ${jup.jupiter.venues.slice(0, 3).join(', ')}` : ''}.`
-    : jup?.jupiter_words ?? null);
+
+  // ---- the headline: Jupiter's quote across all pools; the largest single pool alone only when Jupiter has none ----
+  type Head = { from: 'jupiter' | 'pool'; cost: number; bps: number; split: { trades: number; size_sol_each: number; cost_sol: number; bps: number; saves_sol: number } | null };
+  /** Jupiter could not quote this size (no way to make the trade, or no answer): the pool alone leads, labelled. */
+  const jFail = $derived(!!jup && !jup.jupiter);
+  const jNoWay = $derived(!!jup?.jupiter_words?.startsWith('Jupiter found no way'));
+  const head = $derived.by<Head | null>(() => {
+    const j = jup?.jupiter;
+    if (j) return { from: 'jupiter', cost: j.cost_sol, bps: j.impact_pct * 100,
+      split: j.split ? { trades: j.split.trades, size_sol_each: j.split.size_sol_each, cost_sol: j.split.cost_sol, bps: j.split.impact_pct * 100, saves_sol: j.split.saves_sol } : null };
+    if (jFail && reading && !allBeyond) return { from: 'pool', cost: reading.cost_sol, bps: reading.est.cost_bps,
+      split: { trades: reading.split.trades, size_sol_each: reading.split.size_sol_each, cost_sol: reading.split.cost_sol, bps: reading.split.cost_bps, saves_sol: reading.split.saves_sol } };
+    return null;
+  });
+  /** Waiting for Jupiter's quote of the size on screen (dragging, or asked and not answered yet). */
+  const jWait = $derived(!!mint && !!plan && plan.mint === mint && !err && !jup);
+  const fromJup = $derived(head?.from === 'jupiter');
+  /** Splitting is worth offering only when it saves at least 1% of the cost (else: "Splitting would not make this cheaper."). */
+  const splitHelps = $derived(!!head?.split && head.split.trades > 1 && head.cost > 0 && head.split.saves_sol >= head.cost * 0.01);
+  const useSplit = $derived(split && splitHelps);
+  const largest = $derived(plan && plan.mint === mint && plan.side === side ? plan.jupiter_largest ?? null : null);
+  const largestLine = $derived(largest
+    ? `The largest trade under 1% price impact is ${largestWords(largest.under_1pct_sol, largest.below_1pct_sol, largest.more_1pct)}, under 5% ${largestWords(largest.under_5pct_sol, largest.below_5pct_sol, largest.more_5pct)}.`
+    : null);
+  // Over 5%: Jupiter's sizes when it leads; the largest pool's own when it leads, labelled.
+  const tooBig = $derived(head && head.bps > 500
+    ? fromJup
+      ? `Too big for one trade: about ${pct(head.bps)} price impact, even across all pools.${largestLine ? ` ${largestLine}` : ''}`
+      : reserve > 0 && impact > 5
+        ? `Too big for the largest single pool: about ${pct(impact * 100)} price impact. The largest trade under 1% is ${sizeWords(largestUnder(reserve, 1))} SOL, under 5% ${sizeWords(largestUnder(reserve, 5))} SOL.`
+        : null
+    : null);
+  /** The largest single pool alone, a second line under Jupiter's quote. */
+  const poolLine = $derived(fromJup
+    ? reading && !allBeyond ? `In the largest single pool: ${pct(reading.est.cost_bps)}.` : plan?.pool_empty_words ? `In the largest single pool: nothing, it is nearly empty.` : null
+    : null);
+  const gapLine = $derived(fromJup && poolLine && reading ? jup?.gap_words ?? null : null);
+  const fromLine = $derived(head ? head.from === 'jupiter' ? `Jupiter's quote across all pools${jup?.jupiter?.venues?.length ? `, through ${jup.jupiter.venues.slice(0, 3).join(', ')}` : ''}.` : jup?.jupiter_words ?? null : null);
 
   let sheet = $state(false);
   let stageTab = $state('');
@@ -297,7 +328,7 @@
 
   // ---- the size against Your limits: each trade as it would be placed (one, or each of the smaller ones) --------
   const checks = $derived(limActive && lim && reading && !allBeyond
-    ? checkSize(lim.limits, useSplit ? reading.split.size_sol_each : shownSize, useSplit ? reading.split.cost_bps : reading.est.cost_bps, plan?.pool_reserve_sol)
+    ? checkSize(lim.limits, useSplit ? reading.split.size_sol_each : shownSize, head ? (useSplit && head.split ? head.split.bps : head.bps) : useSplit ? reading.split.cost_bps : reading.est.cost_bps, plan?.pool_reserve_sol)
     : []);
   const overLine = $derived(overWords(checks, mine));
   const lane = $derived(limActive && lim && plan?.bands ? laneLimits(lim.limits, plan.bands, plan.max_sol ?? 0, plan.pool_reserve_sol) : []);
@@ -385,24 +416,26 @@
 <Page>
   {#snippet lede()}
     <PlanTabs here="plan" mint={mint} />
-    <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', "Based on this pool's trades in the last 24 hours"]}
-      meta={reading ? 'An estimate only. Nothing is sent.' : undefined}>
-      {#if gaveUp && !reading}Tare could not estimate the first {plural(tried.size, 'token')} it tried. Pick another token above, or paste a token address.
+    <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', fromJup ? "From Jupiter's quote across all pools" : "Based on the largest pool's trades in the last 24 hours"]}
+      meta={head ? 'An estimate only. Nothing is sent.' : undefined}>
+      {#if gaveUp && !head}Tare could not estimate the first {plural(tried.size, 'token')} it tried. Pick another token above, or paste a token address.
       {:else if !mint && !inFlight}Pick a token to see what a trade of it would cost.
       {:else if badSize}Enter a size to see what this trade would cost.
       {:else if err && err.code === 'no_pool'}{err.words}
       {:else if err && err.code === 'rate_limited'}{@const at = err.retryAt ? atWords(afterSeconds(Math.max(0, (err.retryAt - Date.now()) / 1000))) : 'later'}{err.why === 'busy' ? `Tare has reached today’s limit for prices. Plans work again ${at}.` : askAgain(err.retryAt ? Math.max(0, (err.retryAt - Date.now()) / 1000) : null, 'plans')}
       {:else if err}There is no estimate for <span class:mono={monoOf(mint)}>{sym}</span> yet.
+      {:else if head && tooBig}
+        {tooBig}
+      {:else if head && head.cost <= 0}
+        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost you almost nothing{fromJup ? ': Jupiter quotes it at the market price.' : '. Recent trades this size got the market price or better.'}
+      {:else if head}
+        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost you {head.cost < 0.001 ? '' : 'about '}<Fig>{solFig(head.cost)}</Fig> in price impact{fromJup ? ', quoted by Jupiter across all pools' : ', in the largest single pool alone'}.
+        {#if head.cost < 0.001}A trade this small costs the same in one go or in parts.{:else if splitHelps && head.split}Split into {head.split.trades} smaller trades, it would cost {head.split.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(head.split.cost_sol)}</Fig>.{:else}Splitting would not make this cheaper.{/if}
+      {:else if jWait && !jFail}Asking Jupiter what <Fig>{sizeWords(shownSize)} SOL</Fig> of {sym || 'this token'} would cost.
+      {:else if jFail && (tooFew || plan?.pool_empty_words) && !reading}{jNoWay ? 'Jupiter found no way to make this trade' : 'Jupiter did not answer just now'}, and the largest pool that trades <span class:mono={monoOf(mint)}>{sym}</span> against SOL {plan?.pool_empty_words ? 'is nearly empty' : 'had too few recent trades'}. Tare cannot say what this trade would cost.
       {:else if tooFew && plan && plan.trades_read === 0}The <span class:mono={monoOf(mint)}>{sym}</span> pool had no recent trades, so Tare cannot say what a trade would cost.
       {:else if tooFew && plan}The <span class:mono={monoOf(mint)}>{sym}</span> pool had only <Fig>{num(plan.trades || plan.trades_read)}</Fig> recent {(plan.trades || plan.trades_read) === 1 ? 'trade' : 'trades'}, too few to say what a trade would cost.
       {:else if allBeyond}{allBeyondLine}
-      {:else if reading && reading.cost_sol <= 0}
-        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost you almost nothing. Recent trades this size got the market price or better.
-      {:else if reading && tooBig}
-        {tooBig}
-      {:else if reading}
-        {verb} <Fig>{sizeWords(shownSize)} SOL</Fig> of <span class:mono={monoOf(mint)}>{sym}</span> now would cost you {reading.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(reading.cost_sol)}</Fig> in slippage and fees.
-        {#if reading.cost_sol < 0.001}A trade this small costs the same in one go or in parts.{:else if splitHelps}Split into {reading.split.trades} smaller trades, it would cost {reading.split.cost_sol < 0.001 ? '' : 'about '}<Fig>{solFig(reading.split.cost_sol)}</Fig>.{:else}Splitting would not make this cheaper.{/if}
       {:else if inFlight}Working out what <Fig>{sizeWords(size)} SOL</Fig> of {sym || 'this token'} would cost.
       {:else}Pick a token to see what a trade of it would cost.{/if}
     </Lede>
@@ -412,34 +445,35 @@
     {#if err}
       {@render problem()}
     {:else}
-      {@const one = reading?.cost_sol ?? null}
-      {@const three = reading?.split.cost_sol ?? null}
-      {@const idle = !reading && !inFlight}
-      <PlanCard value={tooFew || allBeyond ? null : useSplit ? three : one} none={tooFew || allBeyond ? 'No estimate' : idle ? 'No token picked' : undefined} fmt={fig}
+      {@const idle = !mint && !inFlight}
+      {@const none = !head && !jWait}
+      <PlanCard value={head ? (useSplit && head.split ? head.split.cost_sol : head.cost) : null} none={none ? idle ? 'No token picked' : 'No estimate' : undefined} fmt={fig}
         subject={`${mint}|${side}|${shownSize}|${useSplit}`} warn={overLine}
-        sub={tooFew && plan ? [plan.words ?? ''] : allBeyond ? [] : reading
-          ? [...((useSplit ? reading.split.cost_bps : reading.est.cost_bps) > 0 ? [`${pct(useSplit ? reading.split.cost_bps : reading.est.cost_bps)} of what you would trade`] : []),
-            `likely ${range(reading.est.low_bps, reading.est.high_bps)}`,
-            useSplit ? `in ${reading.split.trades} trades of ${sizeWords(reading.split.size_sol_each)} SOL` : 'in one trade']
-          : []}
-        ways={idle ? [] : reading && !allBeyond ? [
-          { label: 'In one trade', value: reading.cost_sol, on: !useSplit },
-          { label: `In ${reading.split.trades} trades of ${sizeWords(reading.split.size_sol_each)} SOL`, value: reading.split.cost_sol, on: useSplit },
-        ] : tooFew || allBeyond ? [] : [{ label: 'In one trade', value: null, on: true }, { label: 'In 3 smaller trades', value: null, on: false }]}
-        saves={reading && splitHelps && !allBeyond ? { label: 'Splitting saves', value: Math.max(0, reading.split.saves_sol) } : null}>
+        sub={head
+          ? [...((useSplit && head.split ? head.split.bps : head.bps) > 0 ? [`${pct(useSplit && head.split ? head.split.bps : head.bps)} price impact`] : []),
+            ...(head.from === 'pool' && reading ? [`likely ${range(reading.est.low_bps, reading.est.high_bps)}`] : []),
+            useSplit && head.split ? `in ${head.split.trades} trades of ${sizeWords(head.split.size_sol_each)} SOL` : 'in one trade']
+          : none && tooFew && plan ? [plan.words ?? ''] : []}
+        ways={head && head.split ? [
+          { label: 'In one trade', value: head.cost, on: !useSplit },
+          { label: `In ${head.split.trades} trades of ${sizeWords(head.split.size_sol_each)} SOL`, value: head.split.cost_sol, on: useSplit },
+        ] : jWait ? [{ label: 'In one trade', value: null, on: true }, { label: 'In 3 smaller trades', value: null, on: false }] : []}
+        saves={head?.split && splitHelps ? { label: 'Splitting saves', value: Math.max(0, head.split.saves_sol) } : null}>
         {#snippet action()}
-          {#if reading && splitHelps && !allBeyond}
+          {#if head?.split && splitHelps}
             <Button variant={useSplit ? 'neutral' : 'primary'} glyph={useSplit ? undefined : 'columns-2'} onclick={toggleSplit} aria-keyshortcuts="x">
-              {useSplit ? 'Back to one trade' : `Split into ${reading.split.trades} trades`}
+              {useSplit ? 'Back to one trade' : `Split into ${head.split.trades} trades`}
             </Button>
           {/if}
         {/snippet}
         {#snippet notes()}
-          {#if reading?.est.beyond_data && !allBeyond && !fromPool(shownSize)}<p class="pl-note"><StateChip tone="warning">Bigger than any recent trade</StateChip><span>{beyondLine}</span></p>{/if}
-          {#if reading && !allBeyond && !splitHelps && reading.cost_sol > 0}<p class="pl-note"><span>Splitting would not make this cheaper.</span></p>{/if}
-          {#if reading && fromPool(shownSize)}<p class="pl-note"><StateChip tone="muted" icon="layers">From the pool's size</StateChip><span>{plan?.pool_words}</span></p>{/if}
-          {#if plan?.partial && plan.partial_words}<p class="pl-note"><StateChip tone="warning">Busy pool</StateChip><span>{plan.partial_words}</span></p>{/if}
-          {#if jupLine && mint}<p class="pl-note"><StateChip tone="muted" icon="git-compare">Second source</StateChip><span>{jupLine}</span></p>{/if}
+          {#if fromLine && mint}<p class="pl-note"><StateChip tone="muted" icon={fromJup ? 'git-compare' : 'layers'}>{fromJup ? 'Jupiter' : 'Largest single pool'}</StateChip><span>{fromLine}</span></p>{/if}
+          {#if head && !splitHelps && head.cost > 0}<p class="pl-note"><span>Splitting would not make this cheaper.</span></p>{/if}
+          {#if largestLine && fromJup && !tooBig}<p class="pl-note"><span>{largestLine}</span></p>{/if}
+          {#if poolLine}<p class="pl-note"><span>{poolLine}{gapLine ? ` ${gapLine}` : ''}</span></p>{/if}
+          {#if !fromJup && reading?.est.beyond_data && !allBeyond && !fromPool(shownSize)}<p class="pl-note"><StateChip tone="warning">Bigger than any recent trade</StateChip><span>{beyondLine}</span></p>{/if}
+          {#if !fromJup && reading && fromPool(shownSize)}<p class="pl-note"><StateChip tone="muted" icon="layers">From the pool's size</StateChip><span>{plan?.pool_words}</span></p>{/if}
+          {#if !fromJup && plan?.partial && plan.partial_words}<p class="pl-note"><StateChip tone="warning">Busy pool</StateChip><span>{plan.partial_words}</span></p>{/if}
         {/snippet}
       </PlanCard>
     {/if}
@@ -447,28 +481,28 @@
 
   {#if phone.current}<section class="card card-pad">{@render controls('pl-hand')}</section>{/if}
 
-  <Stage label="What each size of {sym || 'this token'} would cost" {tabs} bind:tab={stageTab} {tools}
+  <Stage label="What each size of {sym || 'this token'} would cost in the largest single pool" {tabs} bind:tab={stageTab} {tools}
     hint={reading && !router.route.query.get('size') ? 'Drag the weight to try another size' : undefined}
     step={{ label: `Size ${sizeWords(shownSize)} SOL`, prev: () => nudge(-1), next: () => nudge(1) }}>
     {#snippet children()}
       {#if reading && plan?.bands && !allBeyond}
         <CostCurve bands={chart.bands} max={chart.max} pastLabel={chart.past} size={shownSize} split={reading.split} showSplit={useSplit} hand={phone.current}
           limits={lane} lanePrefix={laneWho[0]} laneOne={laneWho[1]}
-          label="What each size of {sym} would cost, as a share of the trade. {sizeWords(shownSize)} SOL would cost {pct(reading.est.cost_bps)}."
+          label="What each size of {sym} would cost in the largest single pool, as a share of the trade. {sizeWords(shownSize)} SOL would cost {pct(reading.est.cost_bps)} there."
           onsize={(v) => (live = v)} oncommit={commit} />
       {:else}
         <p class="pl-empty">{loading ? 'Working out the cost line.' : tooFew || allBeyond ? (plan?.words ?? 'Too few people traded this pool lately to estimate a cost.') : err ? (err.code === 'source' || err.status === 0 ? 'Tare could not reach GeckoTerminal just now.' : 'Tare has no estimate to draw yet.') : inFlight ? 'Working out the cost line.' : 'Pick a token to draw its cost line.'}</p>
       {/if}
     {/snippet}
     {#snippet caption()}
-      {#if reading && !allBeyond}The line is what each size would cost; the shaded band is how far it may be off. {/if}<Credit />
+      {#if reading && !allBeyond}The line is what each size would cost in the largest single pool alone; the shaded band is how far it may be off. {/if}<Credit />
     {/snippet}
   </Stage>
 
   <!-- With no estimate (no pool, too few trades, every size past the pool's recent trades) the sentence above says
        so once; no empty table. -->
   {#if !allBeyond && !tooFew && !err}
-  <Table title="What each size would cost" meta={mint ? `${sym}, ${side}` : undefined} label="What each size would cost"
+  <Table title="In the largest single pool, by size" meta={mint ? `${sym}, ${side}` : undefined} label="What each size would cost in the largest single pool"
     rows={rows} rowKey={(r) => r.id} selected={rows.find((r) => r.at)?.id ?? null} attribution hideOnPhone={['range', 'data']}
     empty={loading || inFlight ? 'Working out each size.' : tooFew ? 'No sizes: the pool has too few trades to estimate a cost.' : 'No sizes to show yet.'}
     columns={[
@@ -496,18 +530,20 @@
       {#if !phone.current}<div class="blk">{@render controls('pl-desk')}</div>{/if}
       {#if allBeyond}
         <p class="note blk">{allBeyondLine}</p>
-      {:else if reading}
+      {:else if head}
         <dl class="rows blk">
-          <div class="rows-r"><dt>In one trade<HelpMark label="In one trade" kind="figure" /></dt><dd>{#if reading.est.cost_bps > 0}<span class="muted">{pct(reading.est.cost_bps)}</span>{/if}<span class="fig is-tare">{solFig(reading.cost_sol)}</span></dd></div>
-          <div class="rows-r"><dt>In {reading.split.trades} trades of {sizeWords(reading.split.size_sol_each)} SOL</dt><dd>{#if reading.split.cost_bps > 0}<span class="muted">{pct(reading.split.cost_bps)}</span>{/if}<span class="fig is-tare">{solFig(reading.split.cost_sol)}</span></dd></div>
-          {#if splitHelps}<div class="rows-r is-total"><dt>Splitting saves<HelpMark label="Splitting saves" kind="figure" /></dt><dd><span class="fig">{solFig(reading.split.saves_sol)}</span></dd></div>{/if}
+          <div class="rows-r"><dt>In one trade<HelpMark label="In one trade" kind="figure" /></dt><dd>{#if head.bps > 0}<span class="muted">{pct(head.bps)}</span>{/if}<span class="fig is-tare">{solFig(head.cost)}</span></dd></div>
+          {#if head.split}<div class="rows-r"><dt>In {head.split.trades} trades of {sizeWords(head.split.size_sol_each)} SOL</dt><dd>{#if head.split.bps > 0}<span class="muted">{pct(head.split.bps)}</span>{/if}<span class="fig is-tare">{solFig(head.split.cost_sol)}</span></dd></div>{/if}
+          {#if splitHelps && head.split}<div class="rows-r is-total"><dt>Splitting saves<HelpMark label="Splitting saves" kind="figure" /></dt><dd><span class="fig">{solFig(head.split.saves_sol)}</span></dd></div>{/if}
+          {#if fromJup && reading}<div class="rows-r"><dt>In the largest single pool</dt><dd><span class="muted">{pct(reading.est.cost_bps)}</span><span class="fig">{solFig(reading.cost_sol)}</span></dd></div>{/if}
         </dl>
-        {#if splitHelps}<div class="blk"><Tip>{splitLine}</Tip></div>{:else if reading.cost_sol > 0}<p class="note blk">Splitting would not make this cheaper.</p>{/if}
+        <p class="note blk">{fromLine}</p>
+        {#if splitHelps}<div class="blk"><Tip>{splitLine}</Tip></div>{:else if head.cost > 0}<p class="note blk">Splitting would not make this cheaper.</p>{/if}
       {:else if tooFew && plan && plan.trades_read > 0}
         <p class="note blk">{plan.words} Tare based this on {num(plan.trades)} of the pool's last {plural(plan.trades_read, 'trade')}.</p>
       {/if}
       {#if plan && !err}
-        <Disclosure summary="How sure is this?">
+        <Disclosure summary="About the largest single pool">
           <p class="note">{plan.note}</p>
           <dl class="rows">
             {#if reading && !allBeyond}<div class="rows-r"><dt>Likely range<HelpMark label="Likely range" kind="figure" /></dt><dd><span class="fig">{range(reading.est.low_bps, reading.est.high_bps)}</span></dd></div>{/if}

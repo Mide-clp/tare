@@ -34,17 +34,35 @@ export type Plan = {
   pool_words?: string; pool_from_sol?: number;
   /** Over 5% price impact: the size is too big for the pool, with the largest sizes that are not. */
   too_big_words?: string;
+  /** The largest pool paired with SOL is nearly empty: it is not weighed. */
+  pool_empty_words?: string;
+  jupiter_largest?: JupLargest;
 } & Route;
 
-/** Jupiter's route for a trade, a second source labelled apart, or why there is none. */
+/** The same size in 3 smaller trades, quoted by Jupiter. */
+export type JupSplit = { trades: number; size_sol_each: number; impact_pct: number; cost_sol: number; saves_sol: number };
+/** Jupiter's quote for a trade across all pools (the headline), or why there is none (then the largest pool alone).
+ *  gap_words: why Jupiter and the largest single pool differ, when they differ by much. */
 export type Route = {
-  jupiter?: { impact_pct: number; cost_sol: number; venues: string[] | null; at: string };
+  jupiter?: { impact_pct: number; cost_sol: number; venues: string[] | null; pools?: string[] | null; at: string; split?: JupSplit };
   jupiter_words?: string;
+  gap_words?: string;
 };
+/** The largest sizes Jupiter quotes under 1% and 5% price impact; more_*: no size asked reached it, so it is more. */
+export type JupLargest = { under_1pct_sol: number; under_5pct_sol: number; below_1pct_sol?: number; below_5pct_sol?: number; more_1pct?: boolean; more_5pct?: boolean };
 
-/** Jupiter's route alone for a size read off a plan already in hand (no plan spent). */
-export async function route(mint: string, side: Side, size: number, signal?: AbortSignal): Promise<Route & { size_sol: number }> {
-  return api.get(`/api/plan/jupiter?mint=${encodeURIComponent(mint)}&side=${side}&size_sol=${size}`, { signal });
+/** Jupiter's quote alone for a size read off a plan already in hand (no plan spent). poolPct is the largest single
+ *  pool's estimate for the size, so the answer can say why the two differ. */
+export async function route(mint: string, side: Side, size: number, poolPct: number | null, pool: string, signal?: AbortSignal): Promise<Route & { size_sol: number }> {
+  const extra = poolPct != null && poolPct >= 0 ? `&pool_pct=${poolPct}&pool=${encodeURIComponent(pool)}` : '';
+  return api.get(`/api/plan/jupiter?mint=${encodeURIComponent(mint)}&side=${side}&size_sol=${size}${extra}`, { signal });
+}
+
+/** A largest size under a price impact, as the page writes it (plan.go largestWords). */
+export function largestWords(under: number, below: number | undefined, more: boolean | undefined): string {
+  if (under > 0) return `${more ? 'more than' : 'about'} ${sizeWords(under)} SOL`;
+  if (below) return `under ${sizeWords(below)} SOL`;
+  return 'not known';
 }
 
 /** The price impact, in percent, of a trade of size in a pool holding reserve SOL in all (planner.PoolImpact). */

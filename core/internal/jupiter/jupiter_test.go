@@ -59,3 +59,36 @@ func TestImpact(t *testing.T) {
 		t.Fatalf("no pool: %v", err)
 	}
 }
+
+// The pool above: x times y constant with 1,000 SOL, so the largest buy
+// under 1% is about 10 SOL and under 5% about 52 SOL.
+func TestLargest(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(pool))
+	defer srv.Close()
+	c := New()
+	c.Base = srv.URL
+	ctx := context.Background()
+	q, err := c.Impact(ctx, "tok", false, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := c.Largest(ctx, "tok", false, 1, q.ImpactPct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Quotes > MaxSearch {
+		t.Fatalf("%d quotes, at most %d", l.Quotes, MaxSearch)
+	}
+	if l.Under1 < 7 || l.Under1 > 10.2 || l.Under5 < 37 || l.Under5 > 52.7 {
+		t.Fatalf("largest under 1%% %.2f SOL, under 5%% %.2f SOL", l.Under1, l.Under5)
+	}
+	// kept: a second ask spends no quote
+	again, _ := c.Largest(ctx, "tok", false, 1, q.ImpactPct)
+	if again.At != l.At {
+		t.Fatal("asked again within SearchTTL")
+	}
+	s, err := c.Largest(ctx, "tok", true, 0, 0)
+	if err != nil || s.Quotes > MaxSearch || s.Under1 <= 0 || s.Under5 <= s.Under1 {
+		t.Fatalf("sell %+v %v", s, err)
+	}
+}

@@ -195,28 +195,37 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 		out["venue"] = v
 	}
 	// The pool's money in SOL, so Plan a trade can weigh a size's share
-	// of the pool against Your limits (stored figures only, no call)
-	if v := s.poolReserveSOL(ctx, d.Pool); v > 0 {
-		out["pool_reserve_sol"] = v
+	// of the pool against Your limits (stored figures only, no call). A
+	// drained pool (under planner.MinReserveSOL) is not weighed: x times y
+	// on nothing reads 100% for any size.
+	reserve := s.poolReserveSOL(ctx, d.Pool)
+	if reserve > 0 && !planner.Usable(reserve) {
+		reserve = 0
+		out["pool_empty_words"] = "The largest pool that trades it against SOL is nearly empty."
+	}
+	if reserve > 0 {
+		out["pool_reserve_sol"] = reserve
 	}
 	if d.Partial {
 		out["partial_words"] = "A busy pool: only its newest trades were read, not the full 24 hours."
 	}
-	// the second source, labelled apart: Jupiter's route for this size
-	s.addJupiter(ctx, out, mint, side, body.SizeSOL)
 	// From the pool's recent trades where they reach, and past them (or with
 	// too few) from the pool's own size, so a pool with money in it always
-	// has an estimate.
-	reserve := s.poolReserveSOL(ctx, d.Pool)
+	// has an estimate. This is the largest single pool alone: the headline
+	// is Jupiter's quote across all pools (addJupiter), this a second line.
 	m, _ := planner.Fit(pts)
 	m = planner.WithPool(m, reserve, MaxPlanSOL)
+	poolPct := -1.0
+	if len(m.Bands) > 0 {
+		poolPct = m.At(body.SizeSOL).CostBps / 100
+	}
+	s.addJupiter(ctx, out, mint, side, body.SizeSOL, poolPct, d.Pool, true)
 	if reserve > 0 {
 		out["pool_estimate"] = map[string]any{"reserve_sol": reserve, "impact_pct": planner.PoolImpact(reserve, body.SizeSOL),
 			"under_1pct_sol": planner.LargestUnder(reserve, 1), "under_5pct_sol": planner.LargestUnder(reserve, 5)}
-		if impact := planner.PoolImpact(reserve, body.SizeSOL); impact > 5 {
-			out["too_big_words"] = fmt.Sprintf("Too big for this pool: about %s price impact. The largest trade under 1%% is %s SOL, under 5%% %s SOL.",
-				pctWords(impact), solWords(planner.LargestUnder(reserve, 1)), solWords(planner.LargestUnder(reserve, 5)))
-		}
+	}
+	if w := tooBigWords(out, reserve, body.SizeSOL); w != "" {
+		out["too_big_words"] = w
 	}
 	switch {
 	case m.PoolFrom > 0 && m.PoolFrom <= planner.MinPoolSize && d.Partial:
@@ -286,26 +295,96 @@ func (s *Server) planRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]any{"mint": mint, "side": side, "size_sol": size}
-	s.addJupiter(r.Context(), out, mint, side, size)
+	// the largest pool's own estimate for this size, from the plan the page
+	// already has, so the reason for a gap can be given; -1 when none
+	poolPct := -1.0
+	if v, err := strconv.ParseFloat(q.Get("pool_pct"), 64); err == nil && v >= 0 {
+		poolPct = v
+	}
+	s.addJupiter(r.Context(), out, mint, side, size, poolPct, q.Get("pool"), false)
 	ok(w, out)
 }
 
-// addJupiter adds Jupiter's route and price impact for the trade, measured
-// against a small trade on the same route, or the words for why there is none.
-func (s *Server) addJupiter(ctx context.Context, out map[string]any, mint string, side benchmark.Side, sizeSOL float64) {
+// tooBigWords says a size is too big when it moves the price over 5%:
+// Jupiter's quote across all pools when there is one, else the largest
+// single pool's, labelled as such.
+func tooBigWords(out map[string]any, reserve, size float64) string {
+	if j, found := out["jupiter"].(map[string]any); found {
+		impact, _ := j["impact_pct"].(float64)
+		l, have := out["jupiter_largest"].(jupiter.Largest)
+		if impact <= 5 || !have {
+			return ""
+		}
+		return fmt.Sprintf("Too big for one trade: about %s price impact, even across all pools. The largest trade under 1%% is %s, under 5%% %s.",
+			pctWords(impact), largestWords(l.Under1, l.Below1, l.More1), largestWords(l.Under5, l.Below5, l.More5))
+	}
+	if reserve <= 0 {
+		return ""
+	}
+	impact := planner.PoolImpact(reserve, size)
+	if impact <= 5 {
+		return ""
+	}
+	return fmt.Sprintf("Too big for the largest single pool: about %s price impact. The largest trade under 1%% is %s SOL, under 5%% %s SOL.",
+		pctWords(impact), solWords(planner.LargestUnder(reserve, 1)), solWords(planner.LargestUnder(reserve, 5)))
+}
+
+// largestWords is a largest size under a price impact: "about 12 SOL", or
+// "more than 2,500 SOL" when no size asked reached it, "under 0.05 SOL"
+// when even the smallest size asked was over.
+func largestWords(under, below float64, more bool) string {
+	if under > 0 && more {
+		return "more than " + solWords(under) + " SOL"
+	}
+	if under > 0 {
+		return "about " + solWords(under) + " SOL"
+	}
+	if below > 0 {
+		return "under " + solWords(below) + " SOL"
+	}
+	return "not known"
+}
+
+// addJupiter adds Jupiter's quote for the trade across all pools: its
+// price impact, measured against a small trade at the same moment, the same
+// size in 3 smaller trades, and with search the largest sizes under 1% and
+// 5%; or the words for why there is none. poolPct is the largest single
+// pool's estimate for the size (-1: none) and pool its address: when the two
+// differ by much, gap_words says why.
+func (s *Server) addJupiter(ctx context.Context, out map[string]any, mint string, side benchmark.Side, sizeSOL, poolPct float64, pool string, search bool) {
 	if s.Jupiter == nil {
 		return
 	}
 	jctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
-	q, err := s.Jupiter.Impact(jctx, mint, side == benchmark.Sell, sizeSOL)
+	sell := side == benchmark.Sell
+	q, err := s.Jupiter.Impact(jctx, mint, sell, sizeSOL)
 	switch {
 	case errors.Is(err, jupiter.ErrNoRoute):
-		out["jupiter_words"] = "Jupiter found no way to make this trade."
+		out["jupiter_words"] = "Jupiter found no way to make this trade, so this estimate is from the largest single pool alone."
+		return
 	case err != nil:
-		out["jupiter_words"] = "Jupiter did not answer just now."
-	default:
-		out["jupiter"] = map[string]any{"impact_pct": q.ImpactPct, "cost_sol": sizeSOL * q.ImpactPct / 100, "venues": q.Venues, "at": q.At}
+		out["jupiter_words"] = "Jupiter did not answer just now, so this estimate is from the largest single pool alone."
+		return
+	}
+	j := map[string]any{"impact_pct": q.ImpactPct, "cost_sol": sizeSOL * q.ImpactPct / 100, "venues": q.Venues, "pools": q.Pools, "at": q.At}
+	if each, err := s.Jupiter.Impact(jctx, mint, sell, sizeSOL/3); err == nil {
+		j["split"] = map[string]any{"trades": 3, "size_sol_each": sizeSOL / 3, "impact_pct": each.ImpactPct,
+			"cost_sol": sizeSOL * each.ImpactPct / 100, "saves_sol": sizeSOL * (q.ImpactPct - each.ImpactPct) / 100}
+	}
+	out["jupiter"] = j
+	if poolPct >= 0 {
+		multi := len(q.Pools) > 1 || (len(q.Pools) == 1 && q.Pools[0] != pool)
+		if w := planner.GapWords(q.ImpactPct, poolPct, multi); w != "" {
+			out["gap_words"] = w
+		}
+	}
+	if search {
+		sctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		defer cancel()
+		if l, err := s.Jupiter.Largest(sctx, mint, sell, sizeSOL, q.ImpactPct); err == nil {
+			out["jupiter_largest"] = l
+		}
 	}
 }
 

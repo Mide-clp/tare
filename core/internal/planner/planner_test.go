@@ -196,3 +196,34 @@ func TestWithPool(t *testing.T) {
 		t.Fatalf("past the trades: %+v from %v", w.At(100), w.PoolFrom)
 	}
 }
+
+// Real pools as Tare stored them on 7 Dec 2026, with SOL at $61.30.
+func TestPoolNumbersFromRealPools(t *testing.T) {
+	const sol = 61.29570618967133
+	marie := 1.38857680432842e-06 / sol // MARIE / SOL on Meteora DAMM v2, drained
+	jup := 1424313.4292 / sol           // JUP / SOL on Meteora, the largest
+	gt9b := 1633.7737 / sol             // Gt9b / SOL on Meteora, its largest SOL pool
+	if Usable(marie) {
+		t.Fatalf("a pool holding %.2g SOL was weighed: it reads %.1f%% for 1 SOL", marie, PoolImpact(marie, 1))
+	}
+	if !Usable(jup) || !Usable(gt9b) {
+		t.Fatal("a live pool was not weighed")
+	}
+	for _, c := range []struct {
+		reserve, size, lo, hi float64
+	}{
+		{jup, 1, 0.005, 0.012}, // Jupiter 7 Dec: under 0.01%
+		{jup, 1000, 7, 9},      // one pool alone; Jupiter, across pools: 0.61%
+		{gt9b, 3.5, 19, 22},    // one pool alone; Jupiter: 2.6%
+	} {
+		if got := PoolImpact(c.reserve, c.size); got < c.lo || got > c.hi {
+			t.Errorf("%.0f SOL pool, %.1f SOL: %.3f%%, want %.3f to %.3f", c.reserve, c.size, got, c.lo, c.hi)
+		}
+	}
+	if w := GapWords(0.61, PoolImpact(jup, 1000), true); w == "" {
+		t.Error("JUP 1,000 SOL: Jupiter 0.61% against one pool's 8% with no reason")
+	}
+	if w := GapWords(0.0086, PoolImpact(jup, 1), true); w != "" {
+		t.Errorf("JUP 1 SOL agrees, yet: %s", w)
+	}
+}
