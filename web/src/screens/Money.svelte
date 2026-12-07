@@ -119,11 +119,19 @@
 <svelte:window onkeydown={onkey} />
 
 {#snippet res(solV: number | null | undefined, usdV: number | null | undefined, word = true)}
-  {#if solV != null}<span class="res" class:up={solV > 1e-9} class:down={solV < -1e-9}><Icon name={solV < 0 ? 'trending-down' : 'trending-up'} size={word ? 16 : 14} />{money(solV, usdV, true)}{#if word}<span class="res-w">{made(solV)}</span>{/if}</span>{/if}
+  {#if solV != null}{@const z = Math.abs(solV) < 0.0005}<span class="res" class:up={!z && solV > 0} class:down={!z && solV < 0}>{#if !z}<Icon name={solV < 0 ? 'trending-down' : 'trending-up'} size={word ? 18 : 12} />{/if}{money(solV, usdV, true)}{#if word && !z}<span class="res-w">{made(solV)}</span>{/if}</span>{/if}
 {/snippet}
 
 {#snippet tokLink(x: Tok)}
-  <a class="tl-a" href={hrefOf(x)}><TokenLogo src={x.image_url} sym={name(x)} size={22} /><span class:mono={!x.symbol}>{name(x)}</span><Icon name="chevron-right" size={14} /></a>
+  <a class="tl-a" href={hrefOf(x)}><TokenLogo src={x.image_url} sym={name(x)} size={22} /><b class:mono={!x.symbol}>{name(x)}</b></a>
+{/snippet}
+
+{#snippet tile(k: string, x: Tok | null, none: string)}
+  {#if x}
+    <a class="card card-pad tile is-link" href={hrefOf(x)}><p class="k">{k}</p><p class="fig big">{@render res(x.total_sol, x.total_usd)}</p><p class="note tile-tok"><TokenLogo src={x.image_url} sym={name(x)} size={20} /><span class:mono={!x.symbol}>{name(x)}</span><Icon name="chevron-right" size={14} /></p></a>
+  {:else}
+    <div class="card card-pad tile"><p class="k">{k}</p><p class="big none">None</p><p class="note">{none}</p></div>
+  {/if}
 {/snippet}
 
 <Page>
@@ -151,27 +159,27 @@
           <div><dt>On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}</dt><dd class="fig">{@render res(t.unrealised_sol, t.unrealised_usd)}</dd><p class="note">At the price now, against what it cost</p></div>
           <div class="tot"><dt>Total</dt><dd class="fig">{@render res(t.total_sol, t.total_usd)}</dd><p class="note">{plural(t.tokens, 'token')}, {plural(t.trades, 'trade')}</p></div>
         </dl>
-        <p class="note">Fees and tips are included: <span class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</span> on these trades, in the cost of each buy and taken from each sale.
+        <p class="note fees">Fees and tips are included: <span class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</span> on these trades, in the cost of each buy and taken from each sale.
           {#if t.no_price}{' '}{plural(t.no_price, 'token')} still held {t.no_price === 1 ? 'has' : 'have'} no reliable price now: no price, or one from pools with too little money in them. What {t.no_price === 1 ? 'it is' : 'they are'} worth is left out of the total.{/if}</p>
         {#if data.counted}<p class="note">Every trade of the period counts here: {plural(data.counted.trades, 'trade')}.{#if notChecked}{' '}{notChecked}{/if}{#if (t.swapped ?? 0) + (t.unsplit ?? 0) > 0}{' '}{plural((t.swapped ?? 0) + (t.unsplit ?? 0), 'trade')} had no SOL value of {(t.swapped ?? 0) + (t.unsplit ?? 0) === 1 ? 'its' : 'their'} own: a token for a token, or one SOL amount for several tokens. Those tokens are kept apart below.{/if}</p>{/if}
       </section>
 
       <section class="strip" aria-label="Wins and losses">
-        <div class="card card-pad"><p class="k">Win rate</p><p class="fig big">{t.win_rate_pct == null ? 'None yet' : `${num(t.win_rate_pct, 0)}%`}</p><p class="note">{num(t.wins)} of {plural(t.wins + t.losses, 'token')} ahead</p></div>
-        <div class="card card-pad"><p class="k">Biggest winner</p>{#if best}<p class="fig big">{@render res(best.total_sol, best.total_usd)}</p><p class="note">{@render tokLink(best)}</p>{:else}<p class="fig big">None</p><p class="note">No token {you ? 'you' : 'it'} traded is ahead</p>{/if}</div>
-        <div class="card card-pad"><p class="k">Biggest loser</p>{#if worst}<p class="fig big">{@render res(worst.total_sol, worst.total_usd)}</p><p class="note">{@render tokLink(worst)}</p>{:else}<p class="fig big">None</p><p class="note">Every token {you ? 'you' : 'it'} traded is ahead</p>{/if}</div>
+        <div class="card card-pad tile"><p class="k">Win rate</p><p class="fig big">{t.win_rate_pct == null ? 'None yet' : `${num(t.win_rate_pct, 0)}%`}</p><p class="note">{num(t.wins)} of {plural(t.wins + t.losses, 'token')} ahead</p></div>
+        {@render tile('Biggest winner', best, `No token ${you ? 'you' : 'it'} traded is ahead`)}
+        {@render tile('Biggest loser', worst, `Every token ${you ? 'you' : 'it'} traded is ahead`)}
       </section>
 
       <section class="card card-pad" aria-label="Running profit and loss">
-        <h2 class="card-t">Day by day</h2>
-        <PnlLine days={data.by_day} {rate} />
+        <div class="card-h"><h2 class="card-t">Day by day</h2><span class="card-m">Running total</span></div>
+        <PnlLine days={data.by_day} {rate} who={you ? 'you' : 'it'} />
       </section>
 
       <Table title="By token" label="Profit and loss by token" meta="Largest total first. Average cost per token." columns={COLS} rows={data.tokens} rowKey={(r) => r.mint}
         hideOnPhone={['bought', 'sold', 'held', 'ret', 'n']} solana="Trades from Solana" attribution
         onselect={(r, via) => { if (via === 'pointer') router.go(hrefOf(r)); }} onopen={(r) => router.go(hrefOf(r))}>
         {#snippet cell(c, r)}
-          {#if c.key === 'token'}<a class="tl-a" href={hrefOf(r)} tabindex="-1"><TokenLogo src={r.image_url} sym={name(r)} size={22} /><span class:mono={!r.symbol}>{name(r)}</span></a>
+          {#if c.key === 'token'}<a class="tl-a" href={hrefOf(r)} tabindex="-1"><TokenLogo src={r.image_url} sym={name(r)} size={22} /><b class:mono={!r.symbol}>{name(r)}</b></a>
           {:else if c.key === 'bought'}{money(r.bought_sol, usdOf(r.bought_sol))}
           {:else if c.key === 'sold'}{money(r.sold_sol, usdOf(r.sold_sol))}
           {:else if c.key === 'held'}{#if r.held_qty > 1e-12}{#if r.no_price}<StateChip tone="muted">{r.no_price_why === 'none' ? 'No price now' : 'No reliable price'}</StateChip>{:else}{money(r.held_value_sol, usdOf(r.held_value_sol))}{/if}<span class="sub">{num(r.held_qty, r.held_qty >= 100 ? 0 : 2)} tokens</span>{:else}<span class="muted">None</span>{/if}
@@ -187,10 +195,10 @@
 
       {#if received.length || t.received_sold_sol > 1e-9}
         <section class="card card-pad" aria-label="Tokens sent to {you ? 'you' : 'it'}">
-          <h2 class="card-t">Tokens sent to {you ? 'you' : 'it'} <span class="card-m">Not counted as trading profit</span></h2>
-          <p class="note">Tare knows no cost in SOL for these tokens. Some arrived by transfer or airdrop, or in a trade for another token. Some were bought with dollars on a day with no SOL price. Some never arrived in the history Tare read: they were bought before it, or sent straight to the wallet's token account. What they sold for, and what is still held, is kept out of the numbers above.</p>
+          <div class="card-h"><h2 class="card-t">Tokens sent to {you ? 'you' : 'it'}</h2><span class="card-m">Not counted as trading profit</span></div>
+          <p class="note sent-w">Tare knows no cost in SOL for these tokens. Some arrived by transfer or airdrop, or in a trade for another token. Some were bought with dollars on a day with no SOL price. Some never arrived in the history Tare read: they were bought before it, or sent straight to the wallet's token account. What they sold for, and what is still held, is kept out of the numbers above.</p>
           <ul class="recv">
-            {#each received as r (r.mint)}<li>{@render tokLink(r)} {#if r.received_sold_sol > 1e-9}Sold for {money(r.received_sold_sol, usdOf(r.received_sold_sol))}{/if}{#if r.received_sold_sol > 1e-9 && (r.received_value_sol ?? 0) > 1e-9}, {/if}{#if (r.received_value_sol ?? 0) > 1e-9}{num(r.received_qty, r.received_qty >= 100 ? 0 : 2)} still held, worth {money(r.received_value_sol, usdOf(r.received_value_sol))} now{/if}</li>{/each}
+            {#each received as r (r.mint)}<li>{@render tokLink(r)}<span class="fig">{#if r.received_sold_sol > 1e-9}Sold for {money(r.received_sold_sol, usdOf(r.received_sold_sol))}{/if}{#if r.received_sold_sol > 1e-9 && (r.received_value_sol ?? 0) > 1e-9}, {/if}{#if (r.received_value_sol ?? 0) > 1e-9}{num(r.received_qty, r.received_qty >= 100 ? 0 : 2)} still held, worth {money(r.received_value_sol, usdOf(r.received_value_sol))} now{/if}</span></li>{/each}
           </ul>
         </section>
       {/if}
@@ -208,26 +216,47 @@
   .money { display: flex; flex-direction: column; gap: var(--space-gap, 16px); }
   .sum { position: relative; display: flex; flex-direction: column; gap: 12px; }
   .unit { position: absolute; top: 12px; right: 12px; }
-  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 4px 0 0; }
+  .three > div { padding: 4px 20px 4px 0; min-width: 0; }
+  .three > div + div { padding-left: 20px; border-left: 1px solid var(--border-subtle); }
   .three dt { font-size: var(--text-small); color: var(--fg-muted); }
-  .three dd { margin: 2px 0 0; font-size: 1.5rem; font-weight: 600; }
-  .three .note { margin: 2px 0 0; }
-  .tot dd { color: var(--fg); }
+  .three dd { margin: 4px 0; font-size: 24px; font-weight: 600; white-space: nowrap; }
+  .three .note { margin: 0; }
+  .tot dt { color: var(--fg); font-weight: 600; }
+  .tot dd { color: var(--fg); font-size: 30px; }
+  .fees { padding-top: 12px; border-top: 1px solid var(--border-subtle); }
   .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-gap, 16px); }
-  .strip .k { margin: 0; font-size: var(--text-small); color: var(--fg-muted); }
-  .strip .big { margin: 2px 0; font-size: 1.25rem; font-weight: 600; }
-  .strip .note { margin: 0; }
+  .tile { display: block; color: inherit; text-decoration: none; }
+  .tile.is-link:hover { border-color: var(--border); }
+  .tile .k { margin: 0 0 4px; font-size: var(--text-small); color: var(--fg-muted); }
+  .tile .big { margin: 0; min-height: 28px; display: flex; align-items: center; font-size: 20px; font-weight: 600; }
+  .tile .big.none { font-size: var(--text-body); font-weight: 500; color: var(--fg-muted); }
+  .tile .note { margin: 4px 0 0; }
+  .tile-tok { display: flex; align-items: center; gap: 6px; }
+  .tile-tok :global(svg:last-child) { margin-left: auto; color: var(--fg-faint, var(--fg-muted)); }
+  .tile.is-link:hover .tile-tok :global(svg:last-child) { color: var(--fg); }
   .sub { display: block; font-size: var(--text-caption); color: var(--fg-muted); }
-  .recv { margin: 8px 0 0; padding-left: 18px; font-size: var(--text-small); }
   .note { margin: 0; }
-  .res { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .res { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .three .res, .tile .res { gap: 6px; }
   .res.up { color: var(--fg-ok, var(--fg)); }
   .res.down { color: var(--fg-danger, var(--fg)); }
-  .res-w { font-size: var(--text-small); font-weight: 500; color: var(--fg-muted); }
+  .res-w { font-size: var(--text-small); font-weight: 400; color: var(--fg-muted); }
   .tl-a { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
-  .tl-a:hover span { text-decoration: underline; }
-  .card-m { margin-left: 8px; font-size: var(--text-small); font-weight: 400; color: var(--fg-muted); }
-  .recv { list-style: none; padding-left: 0; display: grid; gap: 6px; }
-  .tot dd { font-size: 30px; }
-  @media (max-width: 720px) { .three, .strip { grid-template-columns: 1fr; } .unit { position: static; align-self: flex-start; } }
+  .tl-a:hover b { text-decoration: underline; }
+  .card-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .card-h .card-t { margin: 0; }
+  .card-m { font-size: var(--text-small); font-weight: 400; color: var(--fg-muted); }
+  .sent-w { max-width: 72ch; margin-top: 4px; }
+  .recv { list-style: none; margin: 8px 0 0; padding: 0; display: grid; }
+  .recv li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: var(--text-small); }
+  .recv li + li { border-top: 1px solid var(--border-subtle); }
+  .recv .fig { font-weight: 600; text-align: right; }
+  @media (max-width: 900px) {
+    .three { grid-template-columns: 1fr; gap: 12px; }
+    .three > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--border-subtle); padding-top: 12px; }
+    .strip { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 720px) { .unit { position: static; align-self: flex-start; } }
+  @media (max-width: 600px) { .strip { grid-template-columns: 1fr; gap: 10px; } }
 </style>
