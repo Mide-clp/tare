@@ -537,6 +537,7 @@
   {/snippet}
 
   {#if !empty && !allSmall}
+  {#if costs}<ExactLine exact={costs.exact} />{/if}
   <!-- The hint is drawn by the field chart above the plot, clear of the size ticks (Stage's pill sits on them). -->
   <Stage label="Cost against size" tabs={TABS} bind:tab={() => tab, setTab} {tools} height={stageHeight}
     step={first || failed ? undefined : { label: stepLabel, prev: () => step(-1), next: () => step(1) }}>
@@ -624,7 +625,6 @@
         {#if sel}
           {#key sel.signature}<Trade swap={sel} {detail} error={detailErr} onclose={() => setClose(true)} canPlan={canPlan(sel.mint)} />{/key}
         {:else if costs && !empty && !isReading && t?.priced}
-          <ExactLine exact={costs.exact} />
           <Summary {you} {costs} csv={csvHref(costs.wallet.id, range)} {range} onshare={session.shared ? undefined : () => (shareOpen = true)} />
         {:else}
           <div class="rise">
