@@ -1,34 +1,40 @@
 <!--
-  Profit and loss (#/money; tab=run or a cut key; buy=its first signature). The Review's answer, gone into: the same sentence and card as Review,
-  from the same source (GET /api/wallets/{id}/trips, reviewOf on the server); the running total buy by buy with its
-  deepest fall shaded, or the buys split one way; the detail panel (one buy, one group, or how steady the whole is
-  and its deepest fall); and every buy since sold, newest sale first.
+  Profit and loss (#/money): the wallet's trading result for the period picked, at average cost per token. The
+  headline (on sales, on what is held, total, with fees and tips named), a strip of win rate and the biggest winner and
+  loser, the running result by day, and every token traded in the period. SOL or dollars. Tokens sent to the wallet
+  are apart. The buys-since-sold cuts are on Review, under Where it went.
+  Reads GET /api/wallets/{id}/pnl.
 -->
 <script lang="ts">
   import { shell } from '../lib/shell/shell.svelte';
   import Credit from '../lib/components/Credit.svelte';
-  import { untrack } from 'svelte';
   import { Button } from '@platform/ui/components';
-  import { ui } from '@platform/ui/context';
   import Page from '../lib/components/Page.svelte';
   import Lede from '../lib/components/Lede.svelte';
   import Fig from '../lib/components/Fig.svelte';
-  import CostCard from '../lib/components/CostCard.svelte';
-  import Stage from '../lib/components/Stage.svelte';
-  import Table from '../lib/components/Table.svelte';
-  import DetailPanel from '../lib/components/DetailPanel.svelte';
+  import Table, { type TableColumn } from '../lib/components/Table.svelte';
   import Disclosure from '../lib/components/Disclosure.svelte';
-  import RunChart from './wallet/RunChart.svelte';
-  import RowsChart, { type ChartRow } from './wallet/RowsChart.svelte';
-  import Result from './wallet/Result.svelte';
-  import { getWallet, type Wallet } from '../lib/api';
+  import StateChip from '../lib/components/StateChip.svelte';
+  import PnlLine from './money/PnlLine.svelte';
+  import { api, seg, getWallet, type Range, type Wallet } from '../lib/api';
   import { session } from '../lib/session.svelte';
-  import { router } from '../lib/router.svelte';
-  import { addKeys } from '../lib/keys.svelte';
-  import { fromTo, MINUS, dayMonth, num, plural, signed, solD, THIN, walletName } from '../lib/format';
-  import { getTrips, periodQuery, heldWords, localClock, resultSplit, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
+  import { fromTo, MINUS, num, plural, short, solD, THIN, usd, walletName } from '../lib/format';
+  import { periodQuery, stillReading } from './wallet/data';
 
-  // ---- data: the review's own source ----------------------------------------------------------------------------
+  type Tok = {
+    mint: string; symbol: string | null; name: string | null; bought_sol: number; sold_sol: number; fees_sol: number; trades: number;
+    held_qty: number; held_cost_sol: number; held_value_sol: number | null; realised_sol: number; unrealised_sol: number | null; total_sol: number;
+    return_pct: number | null; realised_usd: number; unrealised_usd: number | null; total_usd: number; no_price: boolean;
+    received_sold_sol: number; received_qty: number; received_value_sol: number | null; swapped: number;
+  };
+  type PnL = {
+    wallet: Wallet; range: Range;
+    totals: { realised_sol: number; unrealised_sol: number; total_sol: number; realised_usd: number; unrealised_usd: number; total_usd: number;
+      fees_sol: number; bought_sol: number; sold_sol: number; trades: number; tokens: number; wins: number; losses: number; win_rate_pct: number | null;
+      no_price: number; received_sold_sol: number };
+    tokens: Tok[]; by_day: { day: string; realised_sol: number; total_sol: number }[]; priced_at: string | null; sol_usd_now: number; words: string;
+  };
+
   let live = $state<Wallet | null>(null);
   const wallet = $derived(live && live.id === session.wallet?.id ? live : session.wallet);
   $effect(() => {
@@ -37,295 +43,147 @@
     if (!w || !stillReading(w)) return;
     const t = setInterval(async () => {
       try { const now = await getWallet(w.id); live = now; if (!stillReading(now)) { clearInterval(t); void session.refresh(); } } catch { /* the next tick asks again */ }
-    }, 3000);
+    }, 4000);
     return () => clearInterval(t);
   });
-  let trips = $state<Trips | null>(null);
+  let data = $state<PnL | null>(null);
   let failed = $state(false);
-  let reload = $state(0);
   $effect(() => {
-    // the buys of the period picked, with their sales
     const w = wallet, q = periodQuery(w, shell.period);
-    void reload;
-    trips = null; failed = false;
-    if (!w || stillReading(w)) return;
+    data = null; failed = false;
+    if (!w) return;
     const ac = new AbortController();
-    getTrips(w.id, q, ac.signal).then((t) => (trips = t)).catch((e) => { if ((e as Error).name !== 'AbortError') failed = true; });
+    api.get<PnL>(`/api/wallets/${seg(w.id)}/pnl${q ? `?${q}` : ''}`, { signal: ac.signal }).then((x) => (data = x))
+      .catch((e) => { if ((e as Error).name !== 'AbortError') failed = true; });
     return () => ac.abort();
   });
   const view = $derived<'ready' | 'loading' | 'empty' | 'error' | 'none'>(
-    session.loaded && !session.wallet ? 'none' : failed ? 'error' : !trips ? 'loading' : !trips.totals.closed ? 'empty' : 'ready');
-
+    session.loaded && !session.wallet ? 'none' : failed ? 'error' : !data ? 'loading' : !data.tokens.length ? 'empty' : 'ready');
   const you = $derived(!!wallet?.yours && !session.shared);
-  const W = $derived(you ? { S: 'You', s: 'you', poss: 'Your', has: 'you have' } : { S: 'This wallet', s: 'it', poss: 'Its', has: 'it has' });
-  const tt = $derived(trips?.totals ?? null);
-  const money = $derived(trips?.money ?? null);
-  const dates = $derived(trips ? `from ${fromTo(trips.range.from, trips.range.to)}` : '');
-  const d = $derived(tt ? Math.max(2, solD(tt.result_sol)) : 2);
-  const split = $derived(tt ? resultSplit(tt, you, d) : null);
-  const kicker = $derived([wallet ? walletName(wallet) : null, trips ? `${fromTo(trips.range.from, trips.range.to)}` : null]);
-  const wider = $derived(!!trips && !!wallet?.window_from && new Date(trips.range.from).getTime() < new Date(wallet.window_from).getTime() - 864e5);
-  const costButton = $derived(!wallet?.swaps_found ? 'See what it cost'
-    : wider ? `See what the ${num(wallet.swaps_found)} trades since ${dayMonth(wallet.window_from!)} cost` : `See what all ${num(wallet.swaps_found)} trades cost`);
+  const t = $derived(data?.totals ?? null);
+  const dates = $derived(data ? fromTo(data.range.from, data.range.to) : '');
+  const kicker = $derived([wallet ? walletName(wallet) : null, dates || null, 'Profit and loss']);
 
-  // ---- the buys since sold, in the order they were sold, with the running total after each -----------------------
-  type Row = Trip & { key: string; n: number; run: number; label: string; mono: boolean };
-  const rows = $derived.by<Row[]>(() => {
-    const xs = (trips?.closed ?? []).slice().sort((a, b) => +new Date(a.closed_at) - +new Date(b.closed_at));
-    let r = 0;
-    return xs.map((x, i) => ({ ...x, key: x.signatures[0], n: i + 1, run: (r += x.result_sol), label: x.symbol || x.mint.slice(0, 4), mono: !x.symbol }));
-  });
-  const newest = $derived(rows.slice().reverse());
+  // SOL or dollars; dollars use SOL's price at each sale for sales and now for what is held
+  let inUsd = $state(false);
+  const rate = $derived(inUsd && t && t.total_sol ? t.total_usd / t.total_sol : inUsd ? data?.sol_usd_now ?? null : null);
+  const money = (solV: number | null | undefined, usdV: number | null | undefined, signed = false) => {
+    const v = inUsd ? usdV : solV;
+    if (v == null) return '';
+    const sign = signed ? (v < -1e-9 ? MINUS : v > 1e-9 ? '+' : '') : v < 0 ? MINUS : '';
+    const a = Math.abs(v);
+    return inUsd ? `${sign}${usd(a)}` : `${sign}${num(a, solD(a))}${THIN}SOL`;
+  };
+  const usdOf = (solV: number | null) => (solV == null || !data?.sol_usd_now ? null : solV * data.sol_usd_now);
+  const name = (x: Tok) => x.symbol || short(x.mint);
+  const made = (v: number) => (v < 0 ? 'lost' : 'made');
 
-  // ---- the stage: the running total, or the buys split one way ---------------------------------------------------
-  const CUT_TAB: Record<string, string> = { hold: 'By how long held', size: 'By size', hour: 'By time of day', age: 'By token age', app: 'By trading app' };
-  const TABS = $derived([{ key: 'run', label: 'Buy by buy' }, ...(trips?.cuts ?? []).map((c) => ({ key: c.key, label: CUT_TAB[c.key] ?? c.label }))]);
-  const q0 = router.route.query;
-  let tab = $state(q0.get('tab') ?? 'run');
-  let pick = $state<string | null>(q0.get('buy'));
-  let cell = $state<string | null>(null);
-  let sheet = $state(false);
-  $effect(() => { const q = { tab: tab === 'run' ? null : tab, buy: pick }; untrack(() => router.setQuery(q)); });
-  const picked = $derived(pick ? rows.findIndex((r) => r.key === pick) : -1);
-  const pickedRow = $derived(picked >= 0 ? rows[picked] : null);
-  const cut = $derived(trips?.cuts.find((c) => c.key === tab) ?? null);
-  const pickedCell = $derived(cut?.cells.find((c) => c.key === cell) ?? null);
+  const best = $derived(data?.tokens.length ? data.tokens[0] : null);
+  const worst = $derived(data?.tokens.length ? data.tokens[data.tokens.length - 1] : null);
 
-  function setTab(k: string) { if (k !== tab) { tab = k; cell = null; } }
-  function pickBuy(i: number, via: 'pointer' | 'key' = 'pointer') {
-    if (!rows.length) return;
-    pick = rows[Math.max(0, Math.min(rows.length - 1, i))].key;
-    if (via === 'pointer') sheet = true;
-  }
-  function pickCell(k: string | null, via: 'pointer' | 'key' = 'pointer') { cell = k; if (k && via === 'pointer') sheet = true; }
-  function step(dd: number) {
-    if (view !== 'ready') return;
-    if (tab === 'run') return pickBuy(picked < 0 ? (dd > 0 ? 0 : rows.length - 1) : picked + dd, 'key');
-    const l = (cut?.cells ?? []).map((c) => c.key), i = cell ? l.indexOf(cell) : dd > 0 ? -1 : l.length;
-    if (l.length) pickCell(l[Math.max(0, Math.min(l.length - 1, i + dd))], 'key');
-  }
-  const stepLabel = $derived.by(() => {
-    if (view !== 'ready') return null;
-    if (tab === 'run') return picked >= 0 ? `Buy ${num(picked + 1)} of ${num(rows.length)}` : plural(rows.length, 'buy');
-    const l = cut?.cells ?? [], i = cell ? l.findIndex((c) => c.key === cell) : -1;
-    return i >= 0 ? `Group ${i + 1} of ${l.length}` : plural(l.length, 'group');
-  });
-
-  const cutRows = $derived<ChartRow[]>((cut?.cells ?? []).map((c) => ({
-    key: c.key, label: c.label,
-    bars: c.too_few ? [] : [{ a: 0, b: c.result_sol, cls: c.result_sol < 0 ? 'wl-lost' : 'wl-made' }],
-    text: c.too_few ? undefined : signed(c.result_sol, 2), at: c.too_few ? undefined : c.result_sol,
-    note: c.too_few ? `Too few to judge: ${plural(c.trades, 'buy')}` : undefined, noteShort: 'too few',
-    colA: num(c.trades), colB: c.too_few ? '' : `${num(c.wins)} of ${num(c.trades)}`,
-    title: c.too_few ? `${c.label}: ${plural(c.trades, 'buy')}, too few to judge` : `${c.label}: ${plural(c.trades, 'buy')}, ${c.result_sol < 0 ? 'lost' : 'made'} ${num(Math.abs(c.result_sol), 2)} SOL, ${num(c.wins)} made money`,
-  })));
-  const cutSpan = $derived.by(() => { const v = (cut?.cells ?? []).filter((c) => !c.too_few).map((c) => c.result_sol); return [Math.min(0, ...v), Math.max(0, ...v)]; });
-  const tick = (v: number) => (v > 0 ? '+' : v < 0 ? MINUS : '') + num(Math.abs(v), Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1);
-  const rowH = (n: number) => (n > 12 ? 26 : n > 8 ? 30 : 38);
-  const wellH = $derived(tab !== 'run' && view === 'ready' ? `${Math.max(300, 46 + rowH(cutRows.length) * cutRows.length)}px` : undefined);
-
-  // ---- the panel -------------------------------------------------------------------------------------------------
-  const panelKind = $derived(view !== 'ready' ? 'Profit and loss' : tab === 'run' ? (pickedRow ? `Buy ${pickedRow.n} of ${rows.length}` : 'All buys since sold') : (pickedCell ? (CUT_TAB[tab] ?? 'Group') : 'All buys since sold'));
-  const steadyWords = $derived.by(() => {
-    if (!money || money.closed < 2) return '';
-    const lo = money.typical_lo_sol, hi = money.typical_hi_sol, n = money.closed;
-    return (lo <= 0 && hi >= 0 ? `The range runs both sides of zero, so these ${n} buys cannot be told from breaking even.`
-      : lo > 0 ? `The whole range is above zero: over ${n} buys this made money.` : `The whole range is below zero: over ${n} buys this lost money.`)
-      + (n < 30 ? ' Fewer than 30 buys, so read it loosely.' : ' The range holds the typical buy 95 times in 100.');
-  });
-  const sgn = (v: number, dd = 2) => `${v > 0 ? '+' : v < 0 ? MINUS : ''}${num(Math.abs(v), dd)}`;
-
-  // ---- the table -------------------------------------------------------------------------------------------------
-  const COLS = [
-    { key: 'sold', label: 'Sold', width: '112px' },
-    { key: 'label', label: 'Token', width: '96px', phoneWidth: '76px' },
-    { key: 'held', label: 'Held for' },
-    { key: 'size', label: 'Size, SOL', align: 'right' as const, figure: true, width: '84px' },
-    { key: 'cost', label: 'Trading cost, SOL', align: 'right' as const, figure: true, width: '96px' },
-    { key: 'result', label: 'Made or lost', align: 'right' as const, figure: true, width: '150px', phoneWidth: '132px' },
-    { key: 'run', label: 'Running total, SOL', align: 'right' as const, figure: true, width: '104px' },
+  const COLS: TableColumn<Tok>[] = [
+    { key: 'token', label: 'Token', width: '120px' },
+    { key: 'bought', label: 'Bought', align: 'right', figure: true, sortable: true, sortValue: (r) => r.bought_sol },
+    { key: 'sold', label: 'Sold', align: 'right', figure: true, sortable: true, sortValue: (r) => r.sold_sol },
+    { key: 'held', label: 'Still held, value now', align: 'right', figure: true, sortable: true, sortValue: (r) => r.held_value_sol ?? -1 },
+    { key: 'real', label: 'On sales', align: 'right', figure: true, sortable: true, sortValue: (r) => r.realised_sol },
+    { key: 'unreal', label: 'On what is held', align: 'right', figure: true, sortable: true, sortValue: (r) => r.unrealised_sol ?? 0 },
+    { key: 'total', label: 'Total', align: 'right', figure: true, sortable: true, sortValue: (r) => r.total_sol },
+    { key: 'ret', label: 'Return', align: 'right', figure: true, sortable: true, sortValue: (r) => r.return_pct ?? 0 },
+    { key: 'n', label: 'Trades', align: 'right', figure: true, sortable: true, sortValue: (r) => r.trades },
   ];
-  const PAGE = 50;
-  let shown = $state(PAGE);
-  const tableRows = $derived.by(() => {
-    const need = pickedRow ? newest.indexOf(pickedRow) + 1 : 0;
-    return newest.slice(0, Math.max(shown, need));
-  });
-
-  $effect(() => addKeys('Profit and loss', [
-    { label: 'Next or previous buy, or group', keys: ['→', '←'] },
-    { label: 'Buy by buy, then each split', keys: ['1', '6'] },
-    { label: 'Open the picked buy in What it cost', keys: ['enter'] },
-    { label: 'Clear the pick', keys: ['esc'] },
-  ]));
-  function onkey(e: KeyboardEvent) {
-    if (!screenKey(e, ui.blocking) || view !== 'ready') return;
-    const k = e.key;
-    if (k === 'ArrowRight') { step(1); e.preventDefault(); }
-    else if (k === 'ArrowLeft') { step(-1); e.preventDefault(); }
-    else if (k >= '1' && k <= String(TABS.length)) setTab(TABS[+k - 1].key);
-    else if (k === 'Enter' && pickedRow && !(e.target as HTMLElement)?.closest('a, button, [role="button"], summary')) router.go(`#/costs?swap=${encodeURIComponent(pickedRow.key)}`);
-    else if (k === 'Escape') { if (cell) cell = null; else pick = null; sheet = false; }
-  }
+  const received = $derived((data?.tokens ?? []).filter((x) => x.received_sold_sol > 1e-9 || (x.received_value_sol ?? 0) > 1e-9));
 </script>
 
-<svelte:window onkeydown={onkey} />
-
-{#snippet panel()}
-  <DetailPanel kind={panelKind} bind:open={sheet} onclose={() => (sheet = false)}>
-    {#if view !== 'ready' || !tt || !money}
-      <p class="muted">{view === 'loading' ? 'Matching each sale to its buy.' : view === 'empty' ? 'A buy shows here once it is sold.' : view === 'error' ? 'Tare could not add up this wallet just now.' : 'No wallet is picked yet.'}</p>
-    {:else if tab === 'run' && pickedRow}
-      {@const r = pickedRow}
-      <h3 class="p-t">Sold {r.label}</h3>
-      <p class="muted p-s">{num(r.bought_sol, 2)}{THIN}SOL put in, held {heldWords(r.hold_s)}</p>
-      <dl class="rows">
-        <dt>Bought</dt><dd>{localClock(r.opened_at)} {zoneName()}</dd>
-        <dt>Sold</dt><dd>{localClock(r.closed_at)} {zoneName()}</dd>
-        {#if r.cost_sol != null}<dt>From the price change</dt><dd>{sgn(r.result_sol + r.cost_sol, 3)}{THIN}SOL</dd>
-          <dt>Slippage, fees and tips</dt><dd class="is-tare">{sgn(-r.cost_sol, 3)}{THIN}SOL</dd>{/if}
-        <dt class="tot">Made or lost on it</dt><dd class="tot"><Result value={r.result_sol} none="" /></dd>
-        <dt>Running total after it</dt><dd>{sgn(r.run)}{THIN}SOL</dd>
-      </dl>
-      {#if r.cost_sol == null}<p class="note">Tare could not check this buy’s price against other trades, so its slippage is not known. What it made or lost is from the SOL in and out.</p>{/if}
-      <div class="btns">
-        <Button variant="primary" glyph="arrow-right" href={`#/costs?swap=${encodeURIComponent(r.key)}`}>See what this buy cost</Button>
-        <Button variant="neutral" href={`#/token/${encodeURIComponent(r.mint)}`}>{r.label}</Button>
-      </div>
-    {:else if tab !== 'run' && pickedCell}
-      {@const c = pickedCell}
-      <h3 class="p-t">{c.label}</h3>
-      <p class="muted p-s">{plural(c.trades, 'buy')} since sold</p>
-      {#if c.too_few}<p>Too few to judge: Tare needs {trips?.min_trades} buys in a group before it says anything about it.</p>
-      {:else}
-        <dl class="rows">
-          <dt class="tot">Made or lost</dt><dd class="tot"><Result value={c.result_sol} none="" /></dd>
-          <dt>Made money</dt><dd>{num(c.wins)} of {num(c.trades)}</dd>
-          <dt>A typical buy</dt><dd>{sgn(c.avg_sol, 3)}{THIN}SOL</dd>
-          <dt>Trading costs, % of trade</dt><dd>{c.cost_share == null || c.cost_known < (trips?.min_trades ?? 10) ? (c.cost_known ? `${num(c.cost_known)} checked, too few` : 'none checked') : `${num(c.cost_share * 100, 1)}%, on ${num(c.cost_known)} checked`}</dd>
-        </dl>
-      {/if}
-    {:else}
-      <h3 class="p-t">Where it went</h3>
-      <p class="muted p-s">{plural(money.closed, 'buy')} since sold, {dates}</p>
-      <dl class="rows">
-        {#if split}
-          <dt>From the price change{split.rest ? `, ${num(tt.cost_known)} checked` : ''}</dt><dd>{sgn(split.before)}{THIN}SOL</dd>
-          <dt>Slippage, fees and tips</dt><dd class="is-tare">{sgn(-tt.cost_sol)}{THIN}SOL</dd>
-          {#if split.rest}<dt>{plural(split.rest, 'buy')} not checked</dt><dd>{sgn(split.restSol)}{THIN}SOL</dd>{/if}
-        {/if}
-        <dt class="tot">Made or lost</dt><dd class="tot"><Result value={money.net_sol} none="" /></dd>
-      </dl>
-      <p class="note">Pick a step on the line or a row in the list to see one buy.</p>
-      {#if money.closed > 1}
-        <Disclosure summary="How steady is this?">
-          <dl class="rows">
-            <dt>Buys that made money</dt><dd>{num(money.wins)} of {num(money.closed)}</dd>
-            <dt>A typical buy</dt><dd>{sgn(money.typical_sol, 3)}{THIN}SOL</dd>
-            <dt>Likely range of a typical buy</dt><dd>{sgn(money.typical_lo_sol, 3)} to {sgn(money.typical_hi_sol, 3)}{THIN}SOL</dd>
-          </dl>
-          <p class="note">{steadyWords}</p>
-        </Disclosure>
-      {/if}
-      <Disclosure summary="Deepest fall">
-        {#if money.fall_sol > 0}
-          <dl class="rows">
-            <dt>From a high to the low after it</dt><dd>{MINUS}{num(money.fall_sol, 2)}{THIN}SOL</dd>
-            <dt>From</dt><dd>{money.fall_from_n ? `after buy ${money.fall_from_n}` : 'the start'}{money.fall_from_at ? `, ${dayMonth(money.fall_from_at)}` : ''}</dd>
-            <dt>To</dt><dd>buy {money.fall_to_n}{money.fall_to_at ? `, ${dayMonth(money.fall_to_at)}` : ''}</dd>
-          </dl>
-          <p class="note">The shaded stretch on the line.</p>
-        {:else}<p class="note">The running total never fell below a high it had reached.</p>{/if}
-      </Disclosure>
-      <div class="btns"><Button variant="neutral" href="#/rule">Against a simple rule</Button></div>
-    {/if}
-  </DetailPanel>
-{/snippet}
-
-<Page aside={view === 'ready' ? panel : undefined}>
-  {#snippet lede()}
+<Page>
+  <div class="money">
     <Lede {kicker}>
-      {#if view === 'none'}No wallet is picked yet. Check a wallet on Review to see what it made.
-      {:else if view === 'loading'}Matching each sale to its buy.
-      {:else if view === 'error'}Tare could not add up this wallet just now. Try again in a minute.
-      {:else if view === 'empty'}No buy has been matched with a sale, {dates}, so there is nothing made or lost to show.
-      {:else if tt}{W.S} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)}{THIN}SOL</Fig> on the {plural(tt.closed, 'buy')} {W.has} since sold, {dates}.{/if}
+      {#if view === 'none'}No wallet is picked yet. Check a wallet on Review to see what it made or lost.
+      {:else if view === 'error'}Tare could not work out this wallet's profit and loss. Try again in a moment.
+      {:else if view === 'loading'}Working out {you ? 'your' : "this wallet's"} profit and loss.
+      {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no trades of a token for SOL from {dates}.
+      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd} ({usd(Math.abs(t.total_usd))}){/if} trading from {dates}.{/if}
     </Lede>
-  {/snippet}
 
-  {#snippet top()}
-    {#if view === 'ready' && tt && split}
-      <CostCard label="Made or lost on the buys since sold" value={Math.abs(tt.result_sol)} {d} parts={split.parts} subject={wallet?.id} help="wallet:Made"
-        sub={[`Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${W.has} since sold.`]}>
-        {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">{costButton}</Button>{/snippet}
-      </CostCard>
-    {:else if view === 'empty' || view === 'none'}
-      <div class="card pad"><Button variant="primary" href="#/review">{view === 'none' ? 'Check a wallet' : 'See the review'}</Button></div>
-    {:else if view === 'error'}
-      <div class="card pad"><Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button></div>
-    {/if}
-  {/snippet}
+    {#if view === 'none' || view === 'empty'}
+      <div class="card card-pad"><Button variant="primary" href="#/review">{view === 'none' ? 'Check a wallet' : 'See the review'}</Button></div>
+    {:else if view === 'ready' && t && data}
+      {#if wallet && stillReading(wallet)}<p class="note">Tare is still checking some of {you ? 'your' : 'its'} trades. These numbers grow as it does.</p>{/if}
+      <section class="card card-pad sum" aria-label="Made or lost on sales, on what is still held, and in total">
+        <div class="seg unit" role="group" aria-label="Show in">
+          <button type="button" aria-pressed={!inUsd} onclick={() => (inUsd = false)}>SOL</button>
+          <button type="button" aria-pressed={inUsd} onclick={() => (inUsd = true)}>USD</button>
+        </div>
+        <dl class="three">
+          <div><dt>On what {you ? 'you' : 'it'} sold</dt><dd class="fig">{money(t.realised_sol, t.realised_usd, true)}</dd><p class="note">Made or lost on sales</p></div>
+          <div><dt>On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}</dt><dd class="fig">{money(t.unrealised_sol, t.unrealised_usd, true)}</dd><p class="note">At the price now, against what it cost</p></div>
+          <div class="tot"><dt>Total</dt><dd class="fig">{money(t.total_sol, t.total_usd, true)}</dd><p class="note">{plural(t.tokens, 'token')}, {plural(t.trades, 'trade')}</p></div>
+        </dl>
+        <p class="note">Fees and tips are included: <span class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</span> on these trades, in the cost of each buy and taken from each sale.
+          {#if t.no_price}{' '}{plural(t.no_price, 'token')} {t.no_price === 1 ? 'you hold has' : 'held have'} no price now, so {t.no_price === 1 ? 'it counts' : 'they count'} at what {you ? 'you' : 'it'} paid.{/if}</p>
+      </section>
 
-  {#if view === 'ready' || view === 'loading'}
-  <Stage label="Profit and loss {dates}" tabs={TABS} bind:tab={() => tab, setTab} height={wellH}
-    hint={tab === 'run' && view === 'ready' && picked < 0 ? 'Click a step to see that buy' : undefined}
-    step={{ label: stepLabel, noun: tab === 'run' ? 'buy' : 'group', prev: () => step(-1), next: () => step(1) }}>
-    {#snippet children({ tab: t })}
-      {#if view === 'loading'}
-        <p class="wait">The line grows as each sale is matched to its buy.<span class="ring" role="img" aria-label="Still adding up"></span></p>
-      {:else if t === 'run'}
-        <RunChart lines={[{ key: 'you', label: 'Made or lost', values: rows.map((r) => r.result_sol) },
-          ...(split && !split.rest ? [{ key: 'gross', label: 'Price change alone', values: rows.map((r) => r.result_sol + (r.cost_sol ?? 0)), dashed: true }] : [])]} labels={rows.map((r) => `${r.label}, sold ${dayMonth(r.closed_at)}`)}
-          picked={picked} onpick={(i) => pickBuy(i)} fall={money && money.fall_sol > 0 ? { from: money.fall_from_n, to: money.fall_to_n } : null}
-          inkKey="money-run" aria="Running total of what was made or lost, buy by buy, in the order they were sold" />
-      {:else}
-        <RowsChart rows={cutRows} lo={cutSpan[0]} hi={cutSpan[1]} fmtTick={tick} head={cut?.label ?? ''} colA="Buys" colB="Made money" colBShort="Made money"
-          picked={cell} onpick={(k) => pickCell(k)} label="Made or lost, {CUT_TAB[t]?.toLowerCase() ?? ''}" inkKey="money-{t}" rh={rowH(cutRows.length)} empty="No buys since sold." />
+      <section class="strip" aria-label="Wins and losses">
+        <div class="card card-pad"><p class="k">Win rate</p><p class="fig big">{t.win_rate_pct == null ? 'None yet' : `${num(t.win_rate_pct, 0)}%`}</p><p class="note">{num(t.wins)} of {plural(t.wins + t.losses, 'token')} ahead</p></div>
+        {#if best && best.total_sol > 0}<div class="card card-pad"><p class="k">Biggest winner</p><p class="fig big">{money(best.total_sol, best.total_usd, true)}</p><p class="note">{name(best)}</p></div>{/if}
+        {#if worst && worst.total_sol < 0}<div class="card card-pad"><p class="k">Biggest loser</p><p class="fig big">{money(worst.total_sol, worst.total_usd, true)}</p><p class="note">{name(worst)}</p></div>{/if}
+      </section>
+
+      <section class="card card-pad" aria-label="Running profit and loss">
+        <h2 class="card-t">Day by day</h2>
+        <PnlLine days={data.by_day} {rate} />
+      </section>
+
+      <Table title="By token" label="Profit and loss by token" meta="Largest total first. Average cost per token." columns={COLS} rows={data.tokens} rowKey={(r) => r.mint}
+        hideOnPhone={['bought', 'sold', 'held', 'ret', 'n']} solana="Trades from Solana" attribution>
+        {#snippet cell(c, r)}
+          {#if c.key === 'token'}<span class:mono={!r.symbol}>{name(r)}</span>
+          {:else if c.key === 'bought'}{money(r.bought_sol, usdOf(r.bought_sol))}
+          {:else if c.key === 'sold'}{money(r.sold_sol, usdOf(r.sold_sol))}
+          {:else if c.key === 'held'}{#if r.held_qty > 1e-12}{#if r.no_price}<StateChip tone="muted">No price now</StateChip>{:else}{money(r.held_value_sol, usdOf(r.held_value_sol))}{/if}<span class="sub">{num(r.held_qty, r.held_qty >= 100 ? 0 : 2)} tokens</span>{:else}<span class="muted">None</span>{/if}
+          {:else if c.key === 'real'}{money(r.realised_sol, r.realised_usd, true)}
+          {:else if c.key === 'unreal'}{#if r.unrealised_sol != null}{money(r.unrealised_sol, r.unrealised_usd, true)}{/if}
+          {:else if c.key === 'total'}<b>{money(r.total_sol, r.total_usd, true)}</b>
+          {:else if c.key === 'ret'}{r.return_pct == null ? '' : `${r.return_pct < 0 ? MINUS : '+'}${num(Math.abs(r.return_pct), Math.abs(r.return_pct) >= 100 ? 0 : 1)}%`}
+          {:else if c.key === 'n'}{num(r.trades)}{/if}
+        {/snippet}
+        {#snippet foot()}Sales plus what is held make each token's total, and the token totals add up to the headline.{/snippet}
+      </Table>
+
+      {#if received.length || t.received_sold_sol > 1e-9}
+        <section class="card card-pad" aria-label="Tokens sent to this wallet">
+          <h2 class="card-t">Tokens sent to {you ? 'you' : 'this wallet'}</h2>
+          <p class="note">Tokens that arrived by transfer or airdrop, or in a trade for another token, had no cost Tare knows. What they sold for is not trading profit, so it is not in the numbers above.</p>
+          <ul class="recv">
+            {#each received as r (r.mint)}<li><span class:mono={!r.symbol}>{name(r)}</span>: {#if r.received_sold_sol > 1e-9}sold for {money(r.received_sold_sol, usdOf(r.received_sold_sol))}{/if}{#if r.received_sold_sol > 1e-9 && (r.received_value_sol ?? 0) > 1e-9}, {/if}{#if (r.received_value_sol ?? 0) > 1e-9}{num(r.received_qty, r.received_qty >= 100 ? 0 : 2)} still held, worth {money(r.received_value_sol, usdOf(r.received_value_sol))} now{/if}</li>{/each}
+          </ul>
+        </section>
       {/if}
-    {/snippet}
-    {#snippet caption()}
-      {#if view === 'loading'}The line grows as each sale is matched to its buy.
-      {:else if tab === 'run'}The running total, made or lost, one step per buy in the order it was sold, after slippage, fees and tips.{#if split && !split.rest}{" "}Dashed: the price change alone; the gap between the lines is what slippage, fees and tips took.{/if}{#if money && money.fall_sol > 0}{" "}Shaded: the deepest fall, <Fig>{MINUS}{num(money.fall_sol, 2)}{THIN}SOL</Fig>.{/if} <Credit />
-      {:else}What each group of buys made or lost, in SOL. A group under {trips?.min_trades} buys shows its count only. Click a row to see it.{/if}
-    {/snippet}
-  </Stage>
 
-  <Table title="{W.poss === 'Your' ? 'Your' : 'This wallet’s'} buys since sold" meta={view === 'ready' && tt ? `${num(tt.wins)} of ${plural(tt.closed, 'buy')} made money, newest sale first` : undefined}
-    label="Buys since sold" columns={COLS} rows={view === 'ready' ? tableRows : []} rowKey={(r) => r.key} selected={tab === 'run' ? pick : null}
-    hideOnPhone={['sold', 'held', 'size', 'cost', 'run']} solana="Trades from Solana" attribution={view === 'ready'}
-    empty={view === 'loading' ? 'Buys show here as each sale is matched.' : 'No buy has been matched with a sale yet.'}
-    onselect={(r, via) => { if (tab !== 'run') setTab('run'); pickBuy(r.n - 1, via === 'key' ? 'key' : 'pointer'); }}
-    onopen={(r) => router.go(`#/costs?swap=${encodeURIComponent(r.key)}`)}>
-    {#snippet cell(c, r)}
-      {#if c.key === 'label'}<b class="tok" class:mono={r.mono}>{r.label}</b>
-      {:else if c.key === 'sold'}<span class="muted">{localClock(r.closed_at)}</span>
-      {:else if c.key === 'held'}{heldWords(r.hold_s)}
-      {:else if c.key === 'size'}{num(r.bought_sol, 2)}
-      {:else if c.key === 'result'}<Result value={r.result_sol} none="" />
-      {:else if c.key === 'cost'}{#if r.cost_sol == null}<span class="muted">not known</span>{:else}<span class="is-tare">{num(r.cost_sol, 3)}</span>{/if}
-      {:else if c.key === 'run'}{sgn(r.run)}{/if}
-    {/snippet}
-    {#snippet foot()}
-      {#if newest.length > tableRows.length}<Button variant="neutral" onclick={() => (shown = tableRows.length + PAGE)}>Show {Math.min(PAGE, newest.length - tableRows.length)} more</Button> <span class="muted">{num(tableRows.length)} of {num(newest.length)} shown.</span>{/if}
-      Click a row to see that buy. Times are in your time zone.{#if tt && tt.cost_known < tt.closed}{' '}{plural(tt.closed - tt.cost_known, 'buy')} {tt.closed - tt.cost_known === 1 ? 'has' : 'have'} a price Tare could not check; {tt.closed - tt.cost_known === 1 ? 'it counts' : 'they count'} in what was made or lost, from the SOL in and out.{/if}
-    {/snippet}
-  </Table>
-  {/if}
+      <Disclosure summary="How this is worked out">
+        <p class="note">Each token's cost is the average of what was paid for it, with the fees and tips of its buys. A sale takes that average cost for the tokens sold, and the difference is made or lost on the sale. Tokens bought before {data.range.from ? fromTo(data.range.from, data.range.from).split(' to ')[0] : 'the period'} carry their cost in. What is still held is valued at CoinGecko's price now, less what it cost. The day-by-day line values what is held at {you ? 'your' : 'the wallet'}'s last trade price that day, and ends at the price now. Dollars use SOL's price at each sale, and the price now for what is held.</p>
+      </Disclosure>
+      <p class="note">By hold time, size, hour of day and trading app: see <a class="lnk" href="#/review">Where it went on Review</a>.</p>
+      <p class="note"><Credit /></p>
+    {/if}
+  </div>
 </Page>
 
 <style>
-  .wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 24px; text-align: center; font-size: var(--text-small); color: var(--fg-muted); }
-  .pad { padding: 20px 24px; }
-  .p-t { margin: 0; font: 600 18px/1.3 var(--font-sans); }
-  .p-s { margin: 2px 0 12px; font-size: var(--text-small); }
-  .rows { display: grid; grid-template-columns: 1fr max-content; gap: 6px 0; margin: 0 0 12px; font-size: var(--text-small); }
-  .rows dt { color: var(--fg-muted); }
-  .rows dd { margin: 0; padding-left: 16px; text-align: right; font-variant-numeric: tabular-nums; }
-  .rows .tot { color: var(--fg); font-weight: 600; border-top: 1px solid var(--border-subtle); padding-top: 6px; }
-  .note { margin: 0 0 12px; font-size: var(--text-small); color: var(--fg-muted); }
-  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .muted { color: var(--fg-muted); }
-  .tok { font-weight: 500; }
-  .tok.mono { font-weight: 400; }
-  .is-tare { color: var(--tare-ink, inherit); }
+  .money { display: flex; flex-direction: column; gap: var(--space-gap, 16px); }
+  .sum { position: relative; display: flex; flex-direction: column; gap: 12px; }
+  .unit { position: absolute; top: 12px; right: 12px; }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; }
+  .three dt { font-size: var(--text-small); color: var(--fg-muted); }
+  .three dd { margin: 2px 0 0; font-size: 1.5rem; font-weight: 600; }
+  .three .note { margin: 2px 0 0; }
+  .tot dd { color: var(--fg); }
+  .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-gap, 16px); }
+  .strip .k { margin: 0; font-size: var(--text-small); color: var(--fg-muted); }
+  .strip .big { margin: 2px 0; font-size: 1.25rem; font-weight: 600; }
+  .strip .note { margin: 0; }
+  .sub { display: block; font-size: var(--text-caption); color: var(--fg-muted); }
+  .recv { margin: 8px 0 0; padding-left: 18px; font-size: var(--text-small); }
+  .note { margin: 0; }
+  @media (max-width: 720px) { .three, .strip { grid-template-columns: 1fr; } .unit { position: static; align-self: flex-start; } }
 </style>

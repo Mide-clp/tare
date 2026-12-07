@@ -54,7 +54,7 @@
 </script>
 
 {#if trips}
-  <section class="card where" aria-label="Where it went">
+  <section class="card where" id="where-it-went" aria-label="Where it went">
     <h2 class="where-t">Where it went<HelpMark label="Where it went" kind="figure" /></h2>
     <!-- the review reaches back up to 180 days; it says the dates it covers -->
     <p class="muted cover">Buys from {fromTo(trips.range.from, trips.range.to)}, with their sales.</p>
