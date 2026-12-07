@@ -2,8 +2,10 @@
   Sidebar (desk, 1024 px and up): a floating card 12 px in from the window, radius 20, the raised
   shadow. Brand; the wallet switcher (the report wallet pages show, and its trades); search, which opens the command
   bar; the four places from the page config; More, which expands in place, in its three groups (pages.ts
-  MORE_GROUPS), and is open while the current page is inside it; at the foot the You group (you.ts: "You" with the short address or "Not signed in",
-  Account, Your wallets, Shared links, Your data, then Sign out or Sign in; the open place lit), then the CoinGecko line.
+  MORE_GROUPS), and is open while the current page is inside it. At the foot the You row ("You" with the short address or
+  "Not signed in"), a disclosure that opens upward to Account, Your wallets, Shared links, Your data, then Sign out or Sign in
+  (you.ts). It is open while an account page shows and remembers being opened. Then the CoinGecko line. The rows are sized so
+  the rail fits 1440 by 900 with More open; when the page list must scroll, its last 24 px fade.
 -->
 <script lang="ts">
   import Credit from '../components/Credit.svelte';
@@ -25,6 +27,28 @@
   let opened = $state<boolean | null>(null);
   const moreOpen = $derived(opened ?? inMore);
   const youHere = $derived(youOpen(router.route));
+  const YOU_KEY = 'tare.side-you';
+  let youKept = $state(typeof localStorage !== 'undefined' && localStorage.getItem(YOU_KEY) === '1');
+  const youShown = $derived(!!youHere || youKept);
+  function youToggle(e: Event) {
+    const open = (e.currentTarget as HTMLDetailsElement).open;
+    if (open === youShown) return;
+    youKept = open;
+    try { localStorage.setItem(YOU_KEY, open ? '1' : '0'); } catch { /* private mode */ }
+  }
+  // fade the list's foot only while there is more below
+  let navEl = $state<HTMLElement>();
+  let moreBelow = $state(false);
+  const measure = () => { if (navEl) moreBelow = navEl.scrollTop + navEl.clientHeight < navEl.scrollHeight - 1; };
+  $effect(() => {
+    if (!navEl) return;
+    void moreOpen;
+    const ro = new ResizeObserver(measure);
+    ro.observe(navEl);
+    for (const c of navEl.children) ro.observe(c);
+    measure();
+    return () => ro.disconnect();
+  });
   const tipOf = (p: PageDef) => (p.keys ? `${p.name} (G then ${p.keys.toUpperCase()})` : p.name);
 </script>
 
@@ -42,7 +66,7 @@
   <button class="side-search" type="button" onclick={() => (shell.search = true)} title="Find a page, a report or an action (/)">
     <Icon name="search" size={16} /><span>Find a page or a wallet</span>
   </button>
-  <div class="side-nav">
+  <div class="side-nav" class:fade={moreBelow} bind:this={navEl} onscroll={measure}>
     {#each main as p (p.id)}{@render item(p)}{/each}
     {#if more.length}
       <button class="nav-i" type="button" aria-expanded={moreOpen} aria-controls="nav-more" onclick={() => (opened = !moreOpen)}>
@@ -57,17 +81,19 @@
       {/if}
     {/if}
   </div>
-  <div class="side-you" role="group" aria-labelledby="side-you-h">
-    <p class="you-h"><span id="side-you-h">You</span><span class:mono={session.signedIn} class="you-who">{session.signedIn ? short(session.me?.address) : 'Not signed in'}</span></p>
-    {#each YOU as y (y.key)}
-      <a class="you-i" href={y.href} aria-current={youHere === y.key ? 'page' : undefined}><Icon name={y.icon} size={16} /><span>{y.name}</span></a>
-    {/each}
-    {#if session.signedIn}
-      <button class="you-i" type="button" onclick={() => void signOutNow()}><Icon name="arrow-right" size={16} /><span>Sign out</span></button>
-    {:else}
-      <button class="you-i is-in" type="button" onclick={() => (shell.signIn = true)}><Icon name="wallet" size={16} /><span>Sign in</span></button>
-    {/if}
-  </div>
+  <details class="side-you" open={youShown} ontoggle={youToggle}>
+    <summary class="you-h"><span>You</span><span class:mono={session.signedIn} class="you-who">{session.signedIn ? short(session.me?.address) : 'Not signed in'}</span><Icon name="chevron-down" size={14} class="chev" /></summary>
+    <div class="you-list">
+      {#each YOU as y (y.key)}
+        <a class="you-i" href={y.href} aria-current={youHere === y.key ? 'page' : undefined}><Icon name={y.icon} size={16} /><span>{y.name}</span></a>
+      {/each}
+      {#if session.signedIn}
+        <button class="you-i" type="button" onclick={() => void signOutNow()}><Icon name="arrow-right" size={16} /><span>Sign out</span></button>
+      {:else}
+        <button class="you-i is-in" type="button" onclick={() => (shell.signIn = true)}><Icon name="wallet" size={16} /><span>Sign in</span></button>
+      {/if}
+    </div>
+  </details>
   <div class="side-foot">
     <p class="side-data"><Credit words="powered" /></p>
   </div>
@@ -81,25 +107,31 @@
   .side-search { margin: 0 12px 8px; display: flex; align-items: center; gap: 8px; height: var(--control-md); padding: 0 10px; border-radius: var(--radius-md); background: var(--bg-sunk); color: var(--fg-muted); width: calc(100% - 24px); text-align: left; cursor: pointer; }
   .side-search:hover { background: var(--bg-hover); color: var(--fg); }
   .side-nav { flex: 1; overflow-y: auto; padding: 4px 12px 12px; scrollbar-width: none; }
-  .nav-i { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 7px 10px; line-height: 20px; border-radius: var(--radius-md); color: var(--fg-muted); text-decoration: none; font-weight: 500; width: 100%; text-align: left; cursor: pointer; }
+  .side-nav.fade { mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
+  .nav-i { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 5px 10px; line-height: 20px; border-radius: var(--radius-md); color: var(--fg-muted); text-decoration: none; font-weight: 500; width: 100%; text-align: left; cursor: pointer; }
   .nav-i:hover { background: var(--bg-hover); color: var(--fg); }
   .nav-i[aria-current="page"] { background: var(--bg-sunk); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border-subtle); }
   .nav-i[aria-current="page"] :global(.ic) { color: var(--tare); }
   /* a page outside the four lights its place, more quietly than the page itself */
   .nav-i[data-here] { color: var(--fg); }
   .nav-i[data-here] :global(.ic) { color: var(--tare); }
-  .nav-i :global(.chev) { margin-left: 2px; transition: transform var(--motion-base) var(--ease-in-place); }
+  .nav-i :global(.chev), .you-h :global(.chev) { margin-left: 2px; flex: none; transition: transform var(--motion-base) var(--ease-in-place); }
   .nav-i[aria-expanded="true"] :global(.chev) { transform: rotate(180deg); }
-  .nav-gh { margin: 8px 0 2px 12px; font-size: var(--text-caption); line-height: var(--text-caption-lh); color: var(--fg-muted); }
-  .nav-g:first-child .nav-gh { margin-top: 2px; }
-  .nav-more { padding-left: 18px; margin: 2px 0 4px 19px; border-left: 1px solid var(--border-subtle); }
+  .nav-gh { margin: 8px 0 2px 10px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .02em; color: var(--fg-muted); }
+  .nav-g:first-child .nav-gh { margin-top: 4px; }
+  .nav-more { padding-left: 14px; margin: 2px 0 4px 19px; border-left: 1px solid var(--border-subtle); }
   /* A row grows with its label: a two-line name never touches the next. */
-  .nav-more .nav-i { min-height: 34px; padding-block: 6px; font-weight: 400; margin-bottom: 2px; }
+  .nav-more .nav-i { min-height: 30px; padding-block: 5px; font-size: 13px; line-height: 18px; font-weight: 400; margin-bottom: 1px; }
   .nav-l { min-width: 0; }
-  .side-you { padding: 8px 12px; border-top: 1px solid var(--border-subtle); }
-  .you-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; padding: 2px 10px 4px; font-size: var(--text-caption); line-height: var(--text-caption-lh); font-weight: 600; color: var(--fg); }
-  .you-who { color: var(--fg-muted); font-weight: 400; white-space: nowrap; }
-  .you-i { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 6px 10px; border-radius: var(--radius-md); color: var(--fg-muted); text-decoration: none; font-size: var(--text-small); line-height: var(--text-small-lh); width: 100%; text-align: left; cursor: pointer; }
+  /* the You row opens upward: the list sits above its summary */
+  .side-you { display: flex; flex-direction: column-reverse; padding: 6px 12px; border-top: 1px solid var(--border-subtle); }
+  .you-h { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; border-radius: var(--radius-md); list-style: none; cursor: pointer; font-size: var(--text-caption); line-height: var(--text-caption-lh); font-weight: 600; color: var(--fg); }
+  .you-h::-webkit-details-marker { display: none; }
+  .you-h:hover { background: var(--bg-hover); }
+  .you-h :global(.chev) { color: var(--fg-muted); transform: rotate(180deg); }
+  .side-you[open] .you-h :global(.chev) { transform: none; }
+  .you-who { margin-left: auto; color: var(--fg-muted); font-weight: 400; white-space: nowrap; }
+  .you-i { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 5px 10px; border-radius: var(--radius-md); color: var(--fg-muted); text-decoration: none; font-size: var(--text-small); line-height: var(--text-small-lh); width: 100%; text-align: left; cursor: pointer; }
   .you-i:hover { background: var(--bg-hover); color: var(--fg); }
   .you-i[aria-current="page"] { background: var(--bg-sunk); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border-subtle); }
   .you-i[aria-current="page"] :global(.ic) { color: var(--tare); }
@@ -107,5 +139,5 @@
   .side-foot { padding: 12px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 6px; }
   .side-data { display: flex; gap: 4px; align-items: center; margin: 0 0 0 0; padding-left: 0; font-size: var(--text-caption); line-height: var(--text-caption-lh); color: var(--fg-muted); }
   .side-data :global([data-component="Attribution"] .link) { color: var(--fg); font-weight: 500; text-decoration: none; }
-  @media (prefers-reduced-motion: reduce) { .nav-i :global(.chev) { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .nav-i :global(.chev), .you-h :global(.chev) { transition: none; } }
 </style>

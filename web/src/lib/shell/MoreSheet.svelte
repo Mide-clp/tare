@@ -73,6 +73,6 @@
   .row :global(.ic) { color: var(--fg-muted); }
   .row :global(.go) { margin-left: auto; }
   .sep { height: 1px; background: var(--border-subtle); margin: 6px 4px; }
-  .lab { margin: 6px 10px 6px; font-size: var(--text-caption); line-height: var(--text-caption-lh); color: var(--fg-muted); }
+  .lab { margin: 8px 10px 4px; font-size: var(--text-small); line-height: var(--text-small-lh); font-weight: 600; color: var(--fg-muted); }
   .wallet { padding: 0 2px 4px; }
 </style>
