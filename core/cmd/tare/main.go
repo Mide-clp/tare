@@ -102,7 +102,7 @@ func loadConfig() (config, error) {
 		SOLUSDPool:  env(app.EnvPrefix+"SOLUSD_POOL", DefaultSOLUSDPool),
 	}
 	c.Public, _ = strconv.ParseBool(env(app.EnvPrefix+"PUBLIC_MODE", "false"))
-	c.MaxTxs, _ = strconv.Atoi(env(app.EnvPrefix+"MAX_TXS", "3000"))
+	c.MaxTxs, _ = strconv.Atoi(env(app.EnvPrefix+"MAX_TXS", "20000"))
 	c.SecureCookies, _ = strconv.ParseBool(env(app.EnvPrefix+"SECURE_COOKIES", "false"))
 	c.TrustProxy, _ = strconv.ParseBool(env(app.EnvPrefix+"TRUST_PROXY", "false"))
 	c.PublicURL = strings.TrimRight(env(app.EnvPrefix+"PUBLIC_URL", ""), "/")

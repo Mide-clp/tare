@@ -277,7 +277,7 @@ var (
 	// Per network address, above the per-visitor number: on one shared address
 	// (a home network, or everyone on localhost) several browsers fit.
 	IPLimits      = []accounts.Limit{{Kind: "report_day", N: 50, Window: 24 * time.Hour}}
-	VisitorMaxTxs = 5000
+	VisitorMaxTxs = 20000
 	UserMaxTxs    = 20000
 	// CoinGecko calls one read of a report may spend. The same for visitors
 	// and users: a report is never stopped part way

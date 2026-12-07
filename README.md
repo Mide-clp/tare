@@ -75,7 +75,7 @@ Tare reads the wallet's own record from a Solana mainnet node: `getSignaturesFor
 
 ## Periods
 
-Every wallet page follows one period: 7 days, 1 month (the default), 3 months, 6 months or 1 year. The choice is carried in the address (`period=7d|1m|3m|6m|1y`) and, signed in, kept with the account (Account, "Period when a page opens"). Tare reads the wallet's Solana history back to the start of the period once and stores it. Picking a longer period reads only the missing older part, and the page shows what is read so far with a line saying when the rest follows. Profit and loss come from the wallet's own SOL in and out, so they work at any age. A long read of a busy wallet that reaches the day's call limit for one wallet goes on by itself on the following days.
+Every wallet page follows one period: 7 days, 1 month (the default), 3 months, 6 months or 1 year. The choice is carried in the address (`period=7d|1m|3m|6m|1y`) and, signed in, kept with the account (Account, "Period when a page opens"). Tare reads the wallet's Solana history back to the start of the period once and stores it. One report reads at most `TARE_MAX_TXS` transactions (default 20,000), newest first; a very busy wallet's year stops there and the pages say which dates they cover. Picking a longer period reads only the missing older part, and the page shows what is read so far with a line saying when the rest follows. Profit and loss come from the wallet's own SOL in and out, so they work at any age. A long read of a busy wallet that reaches the day's call limit for one wallet goes on by itself on the following days.
 
 ## How sure the figures are
 
