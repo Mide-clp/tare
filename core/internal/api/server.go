@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mide-clp/tare/internal/accounts"
@@ -43,9 +44,11 @@ type Info struct {
 
 // Server holds what the handlers need.
 type Server struct {
-	DB     *pgxpool.Pool
-	Engine *pipeline.Engine
-	Info   Info
+	// marking holds the wallets whose held tokens' prices are being refreshed
+	marking sync.Map
+	DB      *pgxpool.Pool
+	Engine  *pipeline.Engine
+	Info    Info
 	// Wake is called after a write that queued work (add, refresh).
 	Wake func()
 	// Static serves the web build for every path outside /api; nil: 404.

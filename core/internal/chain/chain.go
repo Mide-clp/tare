@@ -27,11 +27,20 @@ type Call struct {
 	At     time.Time
 	Err    error
 	Wallet int64 // the report the call was made for (callctx), 0 when none
+	Items  int   // transactions asked for in one batch call (0: a single call)
+}
+
+// BatchCaller makes many calls of one method in one request (a JSON-RPC
+// batch): one result or error per params, in order. err is for the request
+// as a whole (the node refused it or did not answer).
+type BatchCaller interface {
+	CallBatch(ctx context.Context, method string, params []any) (results []json.RawMessage, errs []error, err error)
 }
 
 // Reader reads a wallet's history.
 type Reader struct {
 	rpc    Caller
+	batch  BatchCaller
 	OnCall func(Call)
 	// Allow, when set, is asked before every call; its error is returned without calling (a daily ceiling).
 	Allow func(ctx context.Context) error
@@ -119,6 +128,46 @@ func (r *Reader) Transaction(ctx context.Context, sig string) (json.RawMessage, 
 		return nil, nil
 	}
 	return raw, nil
+}
+
+// Transactions fetches many transactions, a batch of them a request when
+// the node takes batches, else one by one. Each gets its raw result (nil when
+// the node does not have it) or its own error.
+func (r *Reader) Transactions(ctx context.Context, sigs []string) ([]json.RawMessage, []error) {
+	raws, errs := make([]json.RawMessage, len(sigs)), make([]error, len(sigs))
+	if r.batch == nil {
+		for i, s := range sigs {
+			raws[i], errs[i] = r.Transaction(ctx, s)
+		}
+		return raws, errs
+	}
+	if r.Allow != nil {
+		if err := r.Allow(ctx); err != nil {
+			for i := range errs {
+				errs[i] = err
+			}
+			return raws, errs
+		}
+	}
+	params := make([]any, len(sigs))
+	for i, s := range sigs {
+		params[i] = []any{s, map[string]any{"encoding": "base64", "maxSupportedTransactionVersion": 1, "commitment": "confirmed"}}
+	}
+	res, perr, err := r.batch.CallBatch(ctx, "getTransaction", params)
+	if r.OnCall != nil {
+		r.OnCall(Call{Method: "getTransaction", At: time.Now().UTC(), Err: err, Wallet: callctx.Wallet(ctx), Items: len(sigs)})
+	}
+	for i := range sigs {
+		switch {
+		case err != nil:
+			errs[i] = err
+		case perr[i] != nil:
+			errs[i] = perr[i]
+		case len(res[i]) > 0 && string(res[i]) != "null":
+			raws[i] = res[i]
+		}
+	}
+	return raws, errs
 }
 
 // Account is one account as getMultipleAccounts returns it.

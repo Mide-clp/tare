@@ -47,7 +47,7 @@ func setup(t *testing.T) env {
 	hc.SetRate(fake.Listener.Addr().String(), time.Millisecond)
 	c := cg.NewLive(hc, secret.Static("test-key-not-real"))
 	c.SetBase(fake.URL)
-	r := chain.NewLiveURL(func() string { return fake.URL + "/rpc" }, 0)
+	r := chain.NewLiveURL(func() string { return fake.URL + "/rpc" }, 0, 1)
 	sources.Counter{DB: db}.Hook(c, r)
 	e := pipeline.New(db, c, r, store.Hasher{Salt: "test"}, pipeline.Config{SOLUSDPool: world.SOLPool.Address, Now: func() time.Time { return synth.Now }, Window: 31 * 24 * time.Hour})
 	e.Logf = t.Logf

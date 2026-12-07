@@ -118,6 +118,15 @@ func pow10(n int) float64 {
 	return f
 }
 
+// HeldStale reports whether a held token of the wallet has no price now
+// newer than maxAge.
+func (e *Engine) HeldStale(ctx context.Context, id int64, maxAge time.Duration) (bool, error) {
+	var stale bool
+	err := e.DB.QueryRow(ctx, `select exists (select 1 from positions where wallet_id = $1 and qty_raw > 0
+		and (marked_at is null or marked_at < $2))`, id, e.Cfg.Now().Add(-maxAge)).Scan(&stale)
+	return stale, err
+}
+
 // MarkHeld refreshes the price now of the tokens a report still holds, when
 // the last price is older than maxAge or missing, without replaying the
 // log. It spends one CoinGecko call per 30 tokens, counted as a page view

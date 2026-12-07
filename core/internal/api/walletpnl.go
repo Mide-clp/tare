@@ -84,13 +84,9 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 
-	// prices now: refreshed when older than an hour, within a few seconds;
-	// a failure leaves the last prices, and the page says which have none
-	mctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-	if err := s.Engine.MarkHeld(mctx, wl.ID, time.Hour); err != nil {
-		s.logf("prices now for wallet %d: %v", wl.ID, err)
-	}
-	cancel()
+	// prices now: refreshed in the background when older than an hour, so
+	// the page answers at once with the last prices and asks again after
+	marking := s.markHeld(ctx, wl.ID)
 	// prices now: each held token's dollar price over SOL's
 	var solNow float64
 	var solAt *time.Time
@@ -134,8 +130,30 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 			"fees_sol": res.FeesSOL, "bought_sol": res.BoughtSOL, "sold_sol": res.SoldSOL, "trades": res.Trades,
 			"tokens": len(res.Tokens), "wins": res.Wins, "losses": res.Losses, "win_rate_pct": winRate, "no_price": res.NoPrice,
 			"received_sold_sol": res.ReceivedSoldSOL},
-		"tokens": toks, "by_day": res.Days, "priced_at": markedAt, "sol_usd_now": solNow,
+		"tokens": toks, "by_day": res.Days, "priced_at": markedAt, "sol_usd_now": solNow, "pricing_now": marking,
 		"words": "Average cost per token. On sales: what sells in the period got, less the average cost of the units sold and the fees and tips of the period's trades. " +
 			"On what is held: tokens bought and still held, at the price now, less their cost. Tokens sent to the wallet are apart: what they sold for is not trading profit.",
 	})
+}
+
+// markHeld refreshes the prices now of a wallet's held tokens in the
+// background, one refresh a wallet at a time. It reports whether one runs.
+func (s *Server) markHeld(ctx context.Context, id int64) bool {
+	if _, busy := s.marking.LoadOrStore(id, true); busy {
+		return true
+	}
+	stale, err := s.Engine.HeldStale(ctx, id, time.Hour)
+	if err != nil || !stale {
+		s.marking.Delete(id)
+		return false
+	}
+	go func() {
+		defer s.marking.Delete(id)
+		mctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		if err := s.Engine.MarkHeld(mctx, id, time.Hour); err != nil {
+			s.logf("prices now for wallet %d: %v", id, err)
+		}
+	}()
+	return true
 }

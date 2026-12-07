@@ -74,3 +74,31 @@ func TestShareCardFollowsThePeriod(t *testing.T) {
 		t.Fatal("the card for part of the report is the same picture as the whole")
 	}
 }
+
+// A period the stored history already covers is a filter: the report's dates
+// move back at once and no read is queued.
+func TestReachWithinStoredHistoryIsAFilter(t *testing.T) {
+	e := setup(t)
+	p := e.person(t)
+	wl := p.add(e.world.Wallet)
+	var before Wallet
+	p.get("/api/wallets/"+wl.Token, &before)
+	if c := p.do("POST", "/api/wallets/"+wl.Token+"/reach", map[string]string{"period": "3m"}, nil); c != 200 {
+		t.Fatalf("reach: %d", c)
+	}
+	var after Wallet
+	p.get("/api/wallets/"+wl.Token, &after)
+	if after.Status == "queued" || after.Status == "reading" {
+		t.Fatalf("a period inside the stored history queued a read: %s", after.Status)
+	}
+	if after.WindowFrom == nil || before.WindowFrom == nil || !after.WindowFrom.Before(before.WindowFrom.AddDate(0, 0, -30)) {
+		t.Fatalf("the report's start did not move back: %v to %v", before.WindowFrom, after.WindowFrom)
+	}
+	var runs int
+	if err := e.engine.DB.QueryRow(context.Background(), `select count(*) from reader_runs where wallet_id = (select id from wallets where token = $1)`, wl.Token).Scan(&runs); err != nil {
+		t.Fatal(err)
+	}
+	if runs != 1 {
+		t.Fatalf("%d reads of the chain, want the first one only", runs)
+	}
+}

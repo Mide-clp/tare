@@ -35,15 +35,21 @@ func (c Counter) Hook(g *cg.Client, r *chain.Reader) {
 	}
 	if r != nil {
 		r.OnCall = func(call chain.Call) {
-			c.Add(Solana, call.Method, call.At, call.Err)
-			c.ForWallet(call.Wallet, Solana, call.At)
+			n := max(call.Items, 1)
+			c.AddN(Solana, call.Method, call.At, call.Err, n)
+			c.ForWalletN(call.Wallet, Solana, call.At, n)
 		}
 	}
 }
 
 // Add counts one call.
 func (c Counter) Add(source, endpoint string, at time.Time, err error) {
-	if c.DB == nil {
+	c.AddN(source, endpoint, at, err, 1)
+}
+
+// AddN counts n calls made in one request (a batch counts each it asks for).
+func (c Counter) AddN(source, endpoint string, at time.Time, err error, n int) {
+	if c.DB == nil || n <= 0 {
 		return
 	}
 	if at.IsZero() {
@@ -60,10 +66,10 @@ func (c Counter) Add(source, endpoint string, at time.Time, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_, _ = c.DB.Exec(ctx, `insert into source_calls (day, source, endpoint, calls, errors, last_at, last_error)
-		values ($1, $2, $3, 1, $4, $5, $6)
-		on conflict (day, source, endpoint) do update set calls = source_calls.calls + 1, errors = source_calls.errors + excluded.errors,
+		values ($1, $2, $3, $7, $4, $5, $6)
+		on conflict (day, source, endpoint) do update set calls = source_calls.calls + excluded.calls, errors = source_calls.errors + excluded.errors,
 		last_at = excluded.last_at, last_error = coalesce(excluded.last_error, source_calls.last_error)`,
-		at.Format("2006-01-02"), source, endpoint, nerr, at, msg)
+		at.Format("2006-01-02"), source, endpoint, nerr, at, msg, n)
 }
 
 // Words is a plain sentence for a failed call; it never carries a URL or key.
@@ -91,14 +97,17 @@ func SaveUsage(ctx context.Context, db *pgxpool.Pool, u *cg.Usage, at time.Time)
 }
 
 // ForWallet counts one call against the report it was made for.
-func (c Counter) ForWallet(id int64, source string, at time.Time) {
-	if c.DB == nil || id == 0 {
+func (c Counter) ForWallet(id int64, source string, at time.Time) { c.ForWalletN(id, source, at, 1) }
+
+// ForWalletN counts n calls against the report they were made for.
+func (c Counter) ForWalletN(id int64, source string, at time.Time, n int) {
+	if c.DB == nil || id == 0 || n <= 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_, _ = c.DB.Exec(ctx, `insert into wallet_calls (wallet_id, day, source, calls) values ($1, $2, $3, 1)
-		on conflict (wallet_id, day, source) do update set calls = wallet_calls.calls + 1`, id, at.UTC().Format("2006-01-02"), source)
+	_, _ = c.DB.Exec(ctx, `insert into wallet_calls (wallet_id, day, source, calls) values ($1, $2, $3, $4)
+		on conflict (wallet_id, day, source) do update set calls = wallet_calls.calls + excluded.calls`, id, at.UTC().Format("2006-01-02"), source, n)
 	if source == "coingecko" {
 		_, _ = c.DB.Exec(ctx, `update wallets set cg_calls_this_read = cg_calls_this_read + 1 where id = $1`, id)
 	}

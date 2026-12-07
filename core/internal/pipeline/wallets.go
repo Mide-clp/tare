@@ -64,40 +64,81 @@ func (e *Engine) AddWallet(ctx context.Context, address, label string, from, to 
 	return id, err
 }
 
-// Reach asks for a report that starts at want (a longer period was chosen):
-// the reader pages the wallet's history back from where it stops, within
-// maxTxs, and the trades gained are priced. It reports whether anything was
-// asked: a start the report already covers, or one already asked for, is not
-// (unless that read stopped short at a cap that has since been raised).
+// Reach asks for a longer period, back to want. The report's dates move
+// back at once and the trades already stored there are shown and priced; only
+// a period older than the stored history reads, and then only the missing
+// older part (from the oldest transaction back, within maxTxs). It reports
+// whether anything changed.
 func (e *Engine) Reach(ctx context.Context, id int64, want time.Time, maxTxs int) (bool, error) {
-	tag, err := e.DB.Exec(ctx, `update wallets set want_from = $2, max_txs = greatest(max_txs, $3), extending = true,
-		status = case when status in ('ready', 'error', 'reading', 'pricing') then 'queued' else status end,
-		status_note = null, resume_at = null, updated_at = now()
-		where id = $1 and (window_from is null or $2 < window_from - interval '1 day')
-		and (want_from is null or $2 < want_from - interval '1 day'
-			or (status = 'ready' and window_from > want_from + interval '1 day' and txs_read < greatest(max_txs, $3)))`, id, want, maxTxs)
-	if err != nil {
+	var from, reviewFrom *time.Time
+	var status string
+	var stored, cap int
+	var listing bool
+	if err := e.DB.QueryRow(ctx, `select window_from, review_from, status, txs_read, greatest(max_txs, $2), list_before is not null from wallets where id = $1`, id, maxTxs).
+		Scan(&from, &reviewFrom, &status, &stored, &cap, &listing); err != nil {
 		return false, err
 	}
-	if tag.RowsAffected() == 0 {
-		return false, nil
+	if from != nil && !want.Before(from.Add(-24*time.Hour)) {
+		return false, nil // the report covers it already
 	}
-	// The longer read starts with a fresh count of price calls, and trades an
-	// earlier read left unchecked at its cap wait again with the older ones.
-	if _, err := e.DB.Exec(ctx, `update wallets set cg_calls_this_read = 0 where id = $1`, id); err != nil {
+	// the stored history reaches the period, or nothing more may be read:
+	// a filter on what is stored
+	covered := reviewFrom != nil && !reviewFrom.After(want.Add(24*time.Hour))
+	spent := cap > 0 && stored >= cap
+	read := !covered && !spent && status != "queued" && !listing
+	if listing {
+		// the read under way lists back to the new start
+		if _, err := e.DB.Exec(ctx, `update wallets set list_stop = least(list_stop, $2) where id = $1`, id, want); err != nil {
+			return false, err
+		}
+	}
+	tag, err := e.DB.Exec(ctx, `update wallets set want_from = least(coalesce(want_from, $2::timestamptz), $2::timestamptz),
+		max_txs = greatest(max_txs, $3), extending = true, status_note = null, updated_at = now(),
+		status = case when $4 then 'queued' else status end, resume_at = case when $4 then null else resume_at end
+		where id = $1`, id, want, maxTxs, read)
+	if err != nil || tag.RowsAffected() == 0 {
+		return false, err
+	}
+	if err := e.widen(ctx, id, want); err != nil {
 		return true, err
+	}
+	if read {
+		// the longer read starts with a fresh count of price calls, and
+		// trades an earlier read left unchecked at its cap wait again
+		if err := e.retryCapped(ctx, id); err != nil {
+			return true, err
+		}
+	} else if status != "queued" && status != "reading" {
+		// what the stored part adds is priced in the background; the report
+		// shows it at once
+		if _, err := e.DB.Exec(ctx, `update wallets set status = 'pricing', resume_at = null, cg_calls_this_read = 0
+			where id = $1 and resume_at is null and exists (select 1 from swaps where wallet_id = $1 and status = 'pending')`, id); err != nil {
+			return true, err
+		}
+		// nothing to price: it is done as it is asked
+		if _, err := e.DB.Exec(ctx, `update wallets set extending = false where id = $1 and status = 'ready'
+			and not exists (select 1 from swaps where wallet_id = $1 and status = 'pending')`, id); err != nil {
+			return true, err
+		}
+	}
+	return true, nil
+}
+
+// retryCapped clears a wallet's count of price calls and queues again the
+// trades an earlier read's cap left unchecked.
+func (e *Engine) retryCapped(ctx context.Context, id int64) error {
+	if _, err := e.DB.Exec(ctx, `update wallets set cg_calls_this_read = 0 where id = $1`, id); err != nil {
+		return err
 	}
 	if _, err := e.DB.Exec(ctx, `delete from position_log p using swaps s where s.wallet_id = $1 and s.left_out_reason = 'call_budget'
 		and p.wallet_id = $1 and p.signature = s.signature and p.mint = s.mint`, id); err != nil {
-		return true, err
+		return err
 	}
 	if _, err := e.DB.Exec(ctx, `delete from benchmarks b using swaps s where s.wallet_id = $1 and s.left_out_reason = 'call_budget' and b.swap_id = s.id`, id); err != nil {
-		return true, err
+		return err
 	}
-	if _, err := e.DB.Exec(ctx, `update swaps set status = 'pending', left_out_reason = null where wallet_id = $1 and left_out_reason = 'call_budget'`, id); err != nil {
-		return true, err
-	}
-	return true, nil
+	_, err := e.DB.Exec(ctx, `update swaps set status = 'pending', left_out_reason = null where wallet_id = $1 and left_out_reason = 'call_budget'`, id)
+	return err
 }
 
 // Refresh queues a read of what is new.

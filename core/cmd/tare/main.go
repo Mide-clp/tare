@@ -205,7 +205,7 @@ func serve(ctx context.Context) error {
 	info := api.Info{Mode: "live", PublicMode: cfg.Public, Keys: keysPresent}
 	counter := sources.Counter{DB: db}
 	c := cg.NewLive(clients.New(""), cgKey.Get)
-	r := chain.NewLiveURL(rpcNow, rpcPace())
+	r := chain.NewLiveURL(rpcNow, rpcPace(), envInt(app.EnvPrefix+"RPC_BATCH", 100))
 	counter.Hook(c, r)
 	// Daily call ceilings across every visitor and job, kept from source_calls across restarts; reset at 00:00 UTC.
 	// One wallet's report uses at most a quarter of a day's CoinGecko calls, and goes on the next day by itself.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -53,10 +54,18 @@ type Wallet struct {
 	WantFrom *time.Time `json:"want_from"`
 	// Extending: older history is being read for a longer period; the report
 	// shows what is read so far. ReadBackTo is how far back that goes.
-	Extending  bool       `json:"extending"`
+	Extending bool `json:"extending"`
+	// ReadBackTo is how far back the stored transactions go; while the
+	// wallet is read, ReadTo is the date the read goes back to and EtaS
+	// about how many seconds it has left.
 	ReadBackTo *time.Time `json:"read_back_to"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	ReadTo     *time.Time `json:"read_to"`
+	EtaS       *int       `json:"eta_s"`
+	queued     int
+	listing    bool
+	fetchRate  *float64
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 
 	// Hidden is set on a report opened by a share link made without the
 	// address: the address is blanked and the page says "Shared report".
@@ -86,7 +95,10 @@ const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'too_small')::int,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'pending')::int, w.resume_at, w.max_txs,
 	w.window_from, w.window_to, w.want_from, w.extending,
-	case when w.extending then (select min(t.block_time) from txs t where t.wallet_id = w.id) end,
+	(select min(t.block_time) from txs t where t.wallet_id = w.id),
+	case when w.status in ('queued', 'reading') then coalesce(w.list_stop, w.want_from, w.window_from) end,
+	(select count(*) from sig_queue q where q.wallet_id = w.id)::int, w.list_before is not null,
+	(select r.items::float8 * 1000 / nullif(r.ms, 0) from read_steps r where r.wallet_id = w.id and r.step = 'fetch'),
 	w.created_at, w.updated_at
 	from wallets w `
 
@@ -96,7 +108,10 @@ func scanWallet(r scanner) (Wallet, error) {
 	var w Wallet
 	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.Saved, &w.CanPrivate,
 		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.SwapsUnchecked, &w.SwapsTooSmall, &w.SwapsWaiting, &w.ResumeAt, &w.MaxTxs,
-		&w.WindowFrom, &w.WindowTo, &w.WantFrom, &w.Extending, &w.ReadBackTo, &w.CreatedAt, &w.UpdatedAt)
+		&w.WindowFrom, &w.WindowTo, &w.WantFrom, &w.Extending, &w.ReadBackTo, &w.ReadTo, &w.queued, &w.listing, &w.fetchRate, &w.CreatedAt, &w.UpdatedAt)
+	if err == nil {
+		w.EtaS = readEta(w)
+	}
 	return w, err
 }
 
@@ -442,8 +457,16 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 			s.dbFail(w, err)
 			return
 		}
+		// signed in, the read goes on back a year in the background, newest
+		// first, so a longer period later is already read
+		var want *time.Time
+		if who.SignedIn() {
+			y := s.Engine.Cfg.Now().AddDate(-1, 0, 0)
+			want = &y
+		}
 		if _, err := s.DB.Exec(ctx, `update wallets set token = coalesce(token, $2), max_txs = $3, requested_by = coalesce(requested_by, $4),
-			max_cg_calls = $5, requested_ip = coalesce(requested_ip, nullif($6, '')) where id = $1`, id, accounts.NewToken(12), max, who.Owner(), calls, who.IPHash); err != nil {
+			max_cg_calls = $5, requested_ip = coalesce(requested_ip, nullif($6, '')), want_from = coalesce(want_from, $7) where id = $1`,
+			id, accounts.NewToken(12), max, who.Owner(), calls, who.IPHash, want); err != nil {
 			s.dbFail(w, err)
 			return
 		}
@@ -472,6 +495,10 @@ func (s *Server) addWallet(w http.ResponseWriter, r *http.Request) {
 		// a user following a report read for a visitor gets the user's depth on the next read
 		_, _ = s.DB.Exec(ctx, `update wallets set max_txs = greatest(max_txs, $2),
 			max_cg_calls = case when max_cg_calls = 0 then 0 else greatest(max_cg_calls, $3) end where id = $1`, id, UserMaxTxs, UserMaxCGCalls)
+		// and its year is read in the background too
+		if _, err := s.Engine.Reach(ctx, id, s.Engine.Cfg.Now().AddDate(-1, 0, 0), UserMaxTxs); err != nil {
+			s.logf("a year for wallet %d: %v", id, err)
+		}
 	}
 	if err := s.follow(ctx, who, id, pipeline.CleanLabel(body.Label), body.Save); err != nil {
 		s.dbFail(w, err)
@@ -780,3 +807,35 @@ func (s *Server) refreshWallet(w http.ResponseWriter, r *http.Request) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// DefaultFetchRate is the transactions a second a read is taken to fetch
+// before its own pace is known.
+const DefaultFetchRate = 8.0
+
+// readEta is about how many seconds a wallet's read has left: what is listed
+// and not fetched yet, and, while older pages are still to list, as many
+// again as the part read so far holds for each day left to go back, within
+// the cap; at the wallet's own pace of fetching. nil when it is not reading.
+func readEta(w Wallet) *int {
+	if (w.Status != "queued" && w.Status != "reading") || w.ReadTo == nil {
+		return nil
+	}
+	left := float64(w.queued)
+	if w.listing && w.ReadBackTo != nil && w.WindowTo != nil {
+		got := w.WindowTo.Sub(*w.ReadBackTo).Hours()
+		togo := w.ReadBackTo.Sub(*w.ReadTo).Hours()
+		if got > 1 && togo > 0 {
+			more := float64(w.TxsRead+w.queued) / got * togo
+			if w.MaxTxs > 0 {
+				more = math.Min(more, math.Max(0, float64(w.MaxTxs-w.TxsRead-w.queued)))
+			}
+			left += more
+		}
+	}
+	rate := DefaultFetchRate
+	if w.fetchRate != nil && *w.fetchRate > 0.5 {
+		rate = *w.fetchRate
+	}
+	s := int(math.Ceil(left / rate))
+	return &s
+}
