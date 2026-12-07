@@ -281,9 +281,9 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 			res.NoPrice++
 		}
 		switch {
-		case t.Total > 1e-9:
+		case t.Total >= 5e-4: // under 0.0005 SOL either way is neither a win nor a loss
 			res.Wins++
-		case t.Total < -1e-9:
+		case t.Total <= -5e-4:
 			res.Losses++
 		}
 		res.Tokens = append(res.Tokens, t)

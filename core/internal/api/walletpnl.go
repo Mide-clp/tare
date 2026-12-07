@@ -51,9 +51,10 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch {
-		case quote == swaps.WSOL:
+		// a trade for another token is stored with no SOL side: its value is not known
+		case quote == swaps.WSOL && q > 0:
 			e.SOL = &q
-		case (quote == swaps.USDC || quote == swaps.USDT) && e.SOLUSD > 0:
+		case (quote == swaps.USDC || quote == swaps.USDT) && q > 0 && e.SOLUSD > 0:
 			v := q / e.SOLUSD
 			e.SOL = &v
 		}

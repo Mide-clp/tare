@@ -72,7 +72,8 @@
     if (v == null) return '';
     const sign = signed ? (v < -1e-9 ? MINUS : v > 1e-9 ? '+' : '') : v < 0 ? MINUS : '';
     const a = Math.abs(v);
-    return inUsd ? `${sign}${usd(a)}` : `${sign}${num(a, solD(a))}${THIN}SOL`;
+    if (a < 1e-9) return inUsd ? '$0' : `0${THIN}SOL`;
+    return inUsd ? `${sign}${usd(a)}` : a < 0.001 ? `${sign}under 0.001${THIN}SOL` : `${sign}${num(a, solD(a))}${THIN}SOL`;
   };
   const usdOf = (solV: number | null) => (solV == null || !data?.sol_usd_now ? null : solV * data.sol_usd_now);
   const name = (x: Tok) => x.symbol || short(x.mint);
@@ -102,7 +103,7 @@
       {:else if view === 'error'}Tare could not work out this wallet's profit and loss. Try again in a moment.
       {:else if view === 'loading'}Working out {you ? 'your' : "this wallet's"} profit and loss.
       {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no trades of a token for SOL from {dates}.
-      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd} ({usd(Math.abs(t.total_usd))}){/if} trading from {dates}.{/if}
+      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}.{/if}
     </Lede>
 
     {#if view === 'none' || view === 'empty'}
@@ -125,8 +126,8 @@
 
       <section class="strip" aria-label="Wins and losses">
         <div class="card card-pad"><p class="k">Win rate</p><p class="fig big">{t.win_rate_pct == null ? 'None yet' : `${num(t.win_rate_pct, 0)}%`}</p><p class="note">{num(t.wins)} of {plural(t.wins + t.losses, 'token')} ahead</p></div>
-        {#if best && best.total_sol > 0}<div class="card card-pad"><p class="k">Biggest winner</p><p class="fig big">{money(best.total_sol, best.total_usd, true)}</p><p class="note">{name(best)}</p></div>{/if}
-        {#if worst && worst.total_sol < 0}<div class="card card-pad"><p class="k">Biggest loser</p><p class="fig big">{money(worst.total_sol, worst.total_usd, true)}</p><p class="note">{name(worst)}</p></div>{/if}
+        {#if best && best.total_sol >= 0.0005}<div class="card card-pad"><p class="k">Biggest winner</p><p class="fig big">{money(best.total_sol, best.total_usd, true)}</p><p class="note">{name(best)}</p></div>{/if}
+        {#if worst && worst.total_sol <= -0.0005}<div class="card card-pad"><p class="k">Biggest loser</p><p class="fig big">{money(worst.total_sol, worst.total_usd, true)}</p><p class="note">{name(worst)}</p></div>{/if}
       </section>
 
       <section class="card card-pad" aria-label="Running profit and loss">
