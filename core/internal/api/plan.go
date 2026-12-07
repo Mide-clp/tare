@@ -241,6 +241,9 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	if len(m.Bands) == 0 {
 		out["enough"] = false
 		out["words"] = "No estimate: this pool's size is not known and it had too few recent trades."
+		if w, empty := out["pool_empty_words"].(string); empty {
+			out["words"] = "No estimate: " + strings.ToLower(w[:1]) + w[1:]
+		}
 		out["trades"] = m.Trades
 		ok(w, out)
 		return
