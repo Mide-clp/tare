@@ -34,7 +34,7 @@
   {/if}
   <p class="foot"><Icon name="info" size={14} /><span>
     {#if rep}{rep.ran_words} {rep.not_yet_words}
-    {:else if busy}Tare reads the token's record on Solana and its pools on CoinGecko.
+    {:else if busy}Tare reads the token's record on Solana and its pools on GeckoTerminal.
     {:else}{hint ?? 'Nothing has been checked for this token.'} Nothing is shown as passed.{/if}
   </span></p>
 </section>

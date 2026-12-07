@@ -292,7 +292,7 @@
       {/snippet}
     </Stage>
 
-    <Table title="Targets in the plan" meta={token?.plan ? token.plan.sentence : undefined} label="Targets in the plan for {sym}" columns={COLS}
+    <Table attribution solana="Trades from Solana" title="Targets in the plan" meta={token?.plan ? token.plan.sentence : undefined} label="Targets in the plan for {sym}" columns={COLS}
       rows={view === 'ready' ? steps : []} rowKey={(r) => String(r.n)} selected={sel ? String(sel.n) : null}
       hideOnPhone={['sell', 'planned', 'got', 'cost']}
       empty={view === 'loading' ? 'Matching the sales.' : 'No targets. Without a plan, nothing tells you when to sell.'}
@@ -311,7 +311,7 @@
     </Table>
 
     {#if offPlan.length}
-      <Table title="Sales off the plan" meta="Sales that matched no target" label="Sales of {sym} that matched no target" columns={OFF_COLS}
+      <Table attribution solana="Trades from Solana" title="Sales off the plan" meta="Sales that matched no target" label="Sales of {sym} that matched no target" columns={OFF_COLS}
         rows={offPlan} rowKey={(r) => r.signature} hideOnPhone={['share', 'cost']}>
         {#snippet cell(col, r)}
           {#if col.key === 'when'}{clock(r.at)}

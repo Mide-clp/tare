@@ -310,7 +310,7 @@
       {/if}
     </section>
 
-    <Table title="Trades over a limit" meta={sel ? `${NAME[sel]} only, ${dates}` : dates || undefined} label="Trades over a limit" columns={COLS}
+    <Table attribution solana="Trades from Solana" title="Trades over a limit" meta={sel ? `${NAME[sel]} only, ${dates}` : dates || undefined} label="Trades over a limit" columns={COLS}
       rows={view === 'ready' ? tableRows : []} rowKey={(r) => r.id} selected={null} hideOnPhone={['when', 'cap']}
       empty={view === 'loading' ? 'Weighing each trade.' : sel ? `No trade ${dates} went over the ${NAME[sel].toLowerCase()} limit.` : `No trade ${dates} went over a limit.`}
       onselect={(r, via) => pick(r.key, via === 'key' ? 'key' : 'pointer')}

@@ -16,7 +16,7 @@ type crossRow struct {
 
 // crossWords are the plain words for a cross-check that did not run.
 var crossWords = map[string]string{
-	"unavailable": "CoinGecko's list of the wallet's trades could not be read for this report.",
+	"unavailable": "GeckoTerminal's list of the wallet's trades could not be read for this report.",
 	"":            "Compared once the report is finished.",
 }
 
@@ -39,7 +39,7 @@ func (s *Server) crossCheck(w http.ResponseWriter, r *http.Request) {
 		st = *status
 	}
 	out := map[string]any{"status": st, "checked_at": at, "data_source": dataCredit,
-		"note": "Matched by the Solana transaction each trade is in: CoinGecko lists a trade once per pool it crossed, Tare once per token bought or sold."}
+		"note": "Matched by the Solana transaction each trade is in: GeckoTerminal lists a trade once per pool it crossed, Tare once per token bought or sold."}
 	if st != "done" {
 		if st == "" {
 			out["status"] = "pending"
@@ -116,7 +116,7 @@ func (s *Server) crossCheck(w http.ResponseWriter, r *http.Request) {
 }
 
 // crossHeadline says both sides in one sentence, in trades: "All 56 trades
-// Tare found are in CoinGecko's list for this wallet, and CoinGecko lists 1
+// Tare found are in GeckoTerminal's list for this wallet, and GeckoTerminal lists 1
 // more."
 func crossHeadline(trades, matched, cgOnly int) string {
 	var b string
@@ -124,14 +124,14 @@ func crossHeadline(trades, matched, cgOnly int) string {
 	case trades == 0:
 		b = "Tare found no trades in this wallet"
 	case matched == trades && trades == 1:
-		b = "The 1 trade Tare found is in CoinGecko's list for this wallet"
+		b = "The 1 trade Tare found is in GeckoTerminal's list for this wallet"
 	case matched == trades:
-		b = fmt.Sprintf("All %s trades Tare found are in CoinGecko's list for this wallet", thousands(trades))
+		b = fmt.Sprintf("All %s trades Tare found are in GeckoTerminal's list for this wallet", thousands(trades))
 	default:
-		b = fmt.Sprintf("%s of the %s trades Tare found %s in CoinGecko's list for this wallet", thousands(matched), thousands(trades), isAre(matched))
+		b = fmt.Sprintf("%s of the %s trades Tare found %s in GeckoTerminal's list for this wallet", thousands(matched), thousands(trades), isAre(matched))
 	}
 	if cgOnly > 0 {
-		return b + fmt.Sprintf(", and CoinGecko lists %s more.", thousands(cgOnly))
+		return b + fmt.Sprintf(", and GeckoTerminal lists %s more.", thousands(cgOnly))
 	}
 	return b + "."
 }

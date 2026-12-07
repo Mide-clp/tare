@@ -188,7 +188,7 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 		"mint": mint, "symbol": s.symbolFor(ctx, mint), "side": side, "size_sol": body.SizeSOL, "pool": d.Pool,
 		"window_from": d.From, "window_to": d.To, "trades_read": len(d.Trades), "side_trades": sideTrades,
 		"partial": d.Partial, "pages": d.Pages,
-		"note":        "From this pool's CoinGecko trades: each trade's price against the trades around it. Nothing is sent.",
+		"note":        "From this pool's trades on GeckoTerminal: each trade's price against the trades around it. Nothing is sent.",
 		"data_source": dataCredit,
 	}
 	if v := s.poolVenue(ctx, d.Pool); v != "" {

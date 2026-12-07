@@ -147,14 +147,14 @@
           {#if crossDone && cross}
             {@const more = cross.only_coingecko_count ?? 0}
             <span class="hero-fig"><span class="fig-v">{num(cross.both)}</span></span>
-            <span class="hero-sub">Tare found {plural(cross.found_by_tare ?? 0, 'trade')} in this wallet. CoinGecko lists {cross.both === (cross.found_by_tare ?? 0) ? `all ${num(cross.both)}` : `${num(cross.both)} of them`}{more > 0 ? `, and ${num(more)} more that Tare did not find` : ''}.</span>
+            <span class="hero-sub">Tare found {plural(cross.found_by_tare ?? 0, 'trade')} in this wallet. GeckoTerminal lists {cross.both === (cross.found_by_tare ?? 0) ? `all ${num(cross.both)}` : `${num(cross.both)} of them`}{more > 0 ? `, and ${num(more)} more that Tare did not find` : ''}.</span>
             <span class="hero-cg"><Credit logo /></span>
           {:else if cross}
             <span class="hero-fig none">Not checked</span>
             <span class="hero-sub">{cross.words}</span>
           {:else if !walletId && session.loaded}
             <span class="hero-fig none">No report</span>
-            <span class="hero-sub">Check a wallet to compare its trades with CoinGecko's records.</span>
+            <span class="hero-sub">Check a wallet to compare its trades with GeckoTerminal's records.</span>
           {:else if checksErr}
             <span class="hero-fig none">Not known</span><span class="hero-sub">{checksErr}</span>
           {:else}
@@ -189,7 +189,7 @@
           {/each}
         {:else}
           <button type="button" class="blk-card" class:on={pick === 'check:trades'} aria-pressed={pick === 'check:trades'} onclick={() => choose(pick === 'check:trades' ? null : 'check:trades', true)}>
-            <span class="bc-q">Does CoinGecko see the same trades? <StateChip tone={crossTone}>{toneWord(crossTone)}</StateChip></span>
+            <span class="bc-q">Does GeckoTerminal see the same trades? <StateChip tone={crossTone}>{toneWord(crossTone)}</StateChip></span>
             {#if crossDone && cross}
               <span class="bc-big">{num(cross.both)} of {num(cross.found_by_tare)} trades</span>
               <CheckScale tare={cross.found_by_tare ?? 0} coingecko={cross.found_by_coingecko ?? 0} label="Trades found" />
@@ -226,13 +226,13 @@
         </dl>
         {#if picked.kind === 'coingecko'}<p class="note">{src?.cross_check.reason} {src?.pnl_check.reason}</p>{/if}
       {:else if pick === 'check:trades'}
-        <h2 class="slip-t">Does CoinGecko see the same trades?<HelpMark label="Does CoinGecko see the same trades?" kind="heading" /></h2>
+        <h2 class="slip-t">Does GeckoTerminal see the same trades?<HelpMark label="Does GeckoTerminal see the same trades?" kind="heading" /></h2>
         {#if cross}
           <p class="ink">{cross.words}</p>
           {#if crossDone}
             <dl class="rows">
               <div class="rows-r"><dt>Found by Tare<HelpMark label="Found by Tare" kind="figure" /></dt><dd class="fig">{num(cross.found_by_tare)}</dd></div>
-              <div class="rows-r"><dt>Found by CoinGecko<HelpMark label="Found by CoinGecko" kind="figure" /></dt><dd class="fig">{num(cross.found_by_coingecko)}</dd></div>
+              <div class="rows-r"><dt>Found by GeckoTerminal<HelpMark label="Found by GeckoTerminal" kind="figure" /></dt><dd class="fig">{num(cross.found_by_coingecko)}</dd></div>
               <div class="rows-r"><dt>In both<HelpMark label="In both" kind="figure" /></dt><dd class="fig">{num(cross.both)}</dd></div>
               <div class="rows-r is-total"><dt>Agree<HelpMark label="Agree" kind="figure" /></dt><dd class="fig">{num(cross.agree_pct, 1)}%</dd></div>
             </dl>
@@ -242,7 +242,7 @@
               </Disclosure>
             {/if}
             {#if cross.only_coingecko?.length}
-              <Disclosure summary="The {plural(cross.only_coingecko.length, 'trade')} only CoinGecko lists">
+              <Disclosure summary="The {plural(cross.only_coingecko.length, 'trade')} only GeckoTerminal lists">
                 <ul class="sigs">{#each cross.only_coingecko as r (r.signature)}<li><span class="mono" title={r.signature}>{short(r.signature)}</span><span class="muted">{dayMonth(r.at)}, {r.detail}</span></li>{/each}</ul>
               </Disclosure>
             {/if}

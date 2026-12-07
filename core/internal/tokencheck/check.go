@@ -56,7 +56,7 @@ var Groups = []Group{
 const (
 	fromMint    = "The token's record on Solana"
 	fromHolders = "Its largest accounts on Solana"
-	fromPools   = "CoinGecko's pool data"
+	fromPools   = "GeckoTerminal's pool data"
 )
 
 // Check is one check's answer.
@@ -549,8 +549,8 @@ func marketChecks(mint string, pools []cg.Pool, now time.Time, dex func(string) 
 		mk("burst", "Did its trading come in one burst?"), mk("traders", "Do many people trade it?")
 	if len(pools) == 0 {
 		liq.Result, liq.Says = Failed, "There is no pool listed for it on CoinGecko, so you may have nowhere to sell it."
-		liq.Found = "CoinGecko lists no pool that trades it."
-		why := "CoinGecko lists no pool that trades it, so there is no trading to read."
+		liq.Found = "GeckoTerminal lists no pool that trades it."
+		why := "GeckoTerminal lists no pool that trades it, so there is no trading to read."
 		out := []Check{liq}
 		for _, c := range []Check{vol, ag, fall, burst, trd} {
 			c.Result, c.Says, c.Found = NotKnown, why, why
@@ -583,7 +583,7 @@ func marketChecks(mint string, pools []cg.Pool, now time.Time, dex func(string) 
 
 	// liquidity: the money in its deepest pool
 	d := deepest.ReserveUSD
-	liq.Found = "Its largest pool" + on + " holds " + usd(d) + ". CoinGecko lists " + pl + " for it."
+	liq.Found = "Its largest pool" + on + " holds " + usd(d) + ". GeckoTerminal lists " + pl + " for it."
 	switch {
 	case d < 5000:
 		liq.Result, liq.Says = Failed, "Its largest pool holds only "+usd(d)+", so even a small sale would move the price a lot."

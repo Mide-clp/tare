@@ -170,7 +170,7 @@
     <PlanTabs here="check" mint={mint || null} />
     <Lede {kicker}>
       {#if view === 'ready' && rep}{rep.sentence}
-      {:else if view === 'loading'}Checking {sym} now: its record on Solana and its pools on CoinGecko.
+      {:else if view === 'loading'}Checking {sym} now: its record on Solana and its pools on GeckoTerminal.
       {:else if view === 'trouble' && trouble}{trouble.message}
       {:else if view === 'nosuch'}{`This wallet has no token called ${arg}. Paste the token's address to check it.`}
       {:else}Paste a token address to see what Tare can check about it before you buy.

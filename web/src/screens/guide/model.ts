@@ -6,7 +6,7 @@
  *
  * The Guide in short: paste a wallet, Tare reads its trades from Solana, compares each with other trades in the same
  * pool from CoinGecko, splits the slippage, shows the review, and the next trade is signed in your own wallet.
- * Seven parts, named from the user's side: your wallet, Solana, market trades from CoinGecko, Tare comparing, your
+ * Seven parts, named from the user's side: your wallet, Solana, market trades from GeckoTerminal, Tare comparing, your
  * review, your next-trade plan, and your signature. Each kind has one form, used every time: what you bring is a folded
  * wallet with your name tag; an outside source stands on its own dark plinth off the Tare plate, its emblem on its top
  * face; Tare working is an open machine whose gear turns; what you get is a sheet in a tray; what needs your approval
@@ -286,7 +286,7 @@ export const PARTS: Part[] = [
     live: (f) => [...(f.txsRead != null ? [['Transactions read', num(f.txsRead)] as [string, string]] : []), ...(f.days ? [['Days covered', num(f.days)] as [string, string]] : [])],
     ex: [-6, 0, 4], lab: [-62, 23, SOLF.top], labDir: [-0.3, -1], rest: [-62, 23, SOLF.top + 2.4],
     prims: SOLF.prims },
-  { n: 3, id: 'coingecko', kind: 'source', name: 'Market trades from CoinGecko', short: 'CoinGecko', at: 'CoinGecko',
+  { n: 3, id: 'coingecko', kind: 'source', name: 'Market trades from GeckoTerminal', short: 'GeckoTerminal', at: 'GeckoTerminal',
     does: 'What everyone else got in the same pool, second by second.',
     words: 'For each of your trades, Tare needs the trades other people made in the same pool at the same moment. On-chain data provided by GeckoTerminal.',
     use: { action: 'See where the data comes from', href: '#/sources', where: 'Where the data comes from' },
@@ -341,7 +341,7 @@ export type Step = {
 };
 type StepIn = Omit<Step, 'phase' | 'i' | 'n' | 't0' | 't1' | 'len' | 'words' | 'parts'> & { len?: number; parts?: string[]; words: string | ((f: Facts) => string) };
 const BUILD_IN: StepIn[] = [
-  { id: 'b-sources', part: 'wallet', parts: ['wallet', 'solana', 'coingecko'], short: 'Sources', name: 'Your wallet, Solana and CoinGecko', len: 1.8, words: 'You bring your wallet. Solana records every trade; CoinGecko shows what everyone else got.' },
+  { id: 'b-sources', part: 'wallet', parts: ['wallet', 'solana', 'coingecko'], short: 'Sources', name: 'Your wallet, Solana and GeckoTerminal', len: 1.8, words: 'You bring your wallet. Solana records every trade; GeckoTerminal shows what everyone else got.' },
   { id: 'b-compare', part: 'compare', short: 'Tare', name: 'Tare comparing', len: 0.8, words: 'Tare, comparing. Everything on the plate is Tare.' },
   { id: 'b-out', part: 'report', parts: ['report', 'plan'], short: 'You get', name: 'Your review and your next-trade plan', len: 1.3, words: 'Out come your review and the plan for your next trade.' },
   { id: 'b-sign', part: 'sign', short: 'Sign', name: 'Your signature, back with you', len: 1.0, words: 'The trade itself is yours to sign.' },
@@ -350,7 +350,7 @@ const LIFE_IN: StepIn[] = [
   { id: 'recorded', part: 'solana', short: 'Read', name: 'Paste your wallet; Tare reads its trades from Solana', len: 1.6, path: 'walletSol',
     words: (f) => (f.trade ? `One of them: a ${sideWord(f.trade.side)} of ${tradeName(f.trade)}.` : 'One of them: a trade your wallet made.') },
   { id: 'compared', part: 'compare', short: 'Compared', name: 'Compared with other trades in the same pool', len: 2.0, path: 'solTare', others: 'cgTare',
-    words: 'From CoinGecko: the trades just before it set the market price.' },
+    words: 'From GeckoTerminal: the trades just before it set the market price.' },
   { id: 'split', part: 'compare', short: 'Slippage', name: 'Slippage, then fees and tips', len: 1.8,
     words: (f) => (f.trade
       ? `Price impact ${pct(f.trade.impact_bps)} + delay ${pct(f.trade.timing_bps)}, then fees and tips ${pct(f.trade.fees_bps)}.`

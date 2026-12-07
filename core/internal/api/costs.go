@@ -19,7 +19,7 @@ import (
 // LeftOutWords are the plain words for each left-out reason.
 var LeftOutWords = map[string]string{
 	"token_to_token": "it swapped one token straight for another, so there was no SOL or dollar price to compare",
-	"pool_not_found": "CoinGecko does not list the pool it traded in",
+	"pool_not_found": "GeckoTerminal does not list the pool it traded in",
 	"no_benchmark":   "no other trade in its pool was close enough in time to compare with",
 	"failed_tx":      "the trade failed on Solana, so nothing was swapped",
 	"call_budget":    "it is still to check",

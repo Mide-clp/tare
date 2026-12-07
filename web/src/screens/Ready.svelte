@@ -262,7 +262,7 @@
       {/snippet}
     </Stage>
 
-    <Table title="All eight" meta={data ? `${data.met} of ${data.total} in place` : undefined} label="All eight checks" columns={COLS}
+    <Table attribution solana="Trades from Solana" title="All eight" meta={data ? `${data.met} of ${data.total} in place` : undefined} label="All eight checks" columns={COLS}
       rows={view === 'ready' ? rows : []} rowKey={(r) => r.id} selected={sel} hideOnPhone={['has', 'go']}
       rowClass={(r) => (r.met ? undefined : 'out')}
       empty={view === 'loading' ? 'They appear as each page answers.' : 'Not known: the record could not be checked.'}

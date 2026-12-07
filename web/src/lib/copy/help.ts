@@ -332,7 +332,7 @@ export const HELP = {
   'planner:Larger than any': ['Nobody traded this much lately, so the real cost may be higher than shown.', null],
   'planner:Trades used': ['Recent trades in this pool that the estimate is built on, of all the trades Tare read.', 'trade'],
   'sources:State': ['Whether the source answered the last time Tare asked.', null],
-  'sources:Does CoinGecko see the same trades?': ['Tare’s list of your trades beside CoinGecko’s record of the same pools.', 'trade'],
+  'sources:Does GeckoTerminal see the same trades?': ['Tare’s list of your trades beside GeckoTerminal’s record of the same pools.', 'trade'],
   'sources:Agree': ['How closely the two lists match.', null],
   'sources:Does CoinGecko get the same profit?': ['For each token sold, what Tare says was made or lost beside what CoinGecko says. A big gap is worth a look.', null],
   'sources:Tokens compared': ['Tokens that both Tare and CoinGecko have a number for.', null],

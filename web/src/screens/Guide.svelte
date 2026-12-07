@@ -469,7 +469,7 @@
 
     <div class="gd-mid">
       <div class="gd-sheet" bind:this={sheetEl} data-view={view} role="img" onpointerdown={ondown}
-        aria-label="A model of Tare as you use it. Your wallet, Solana, market trades from CoinGecko, Tare comparing, your review, your next-trade plan, and the stamp where you sign it in your own wallet. Paths join them and carry your trade">
+        aria-label="A model of Tare as you use it. Your wallet, Solana, market trades from GeckoTerminal, Tare comparing, your review, your next-trade plan, and the stamp where you sign it in your own wallet. Paths join them and carry your trade">
         <svg class="gd-svg" bind:this={svgEl} preserveAspectRatio="xMidYMid meet"></svg>
         <div class="gd-over" bind:this={overEl} aria-hidden="true"></div>
         <div class="gd-cap"><b>Tare, as you use it</b><span>{VIEWS[view].name} view</span></div>
