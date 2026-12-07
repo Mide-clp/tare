@@ -47,7 +47,7 @@ By default Postgres runs in Docker beside Tare, with its files in `DATA_DIR/post
 | Trades | Your buys and sells of one token at the price each got, and what each cost. |
 | Plan a trade | What a trade of a given size would cost now, from the pool's recent trades, and whether splitting it would cost less. Check the token beside it. Nothing is sent. |
 | How it works | Tare drawn part by part, then one of your trades followed through it, and every term it uses. |
-| More: Profit and loss | What each buy since sold made or lost after every cost, the running total, and the same split by hold time, size, hour, token age and trading app. |
+| More: Profit and loss | The wallet's trading result for the period, in SOL or dollars: made or lost on what it sold and on what it still holds (at the price now), at average cost per token with fees and tips included. Win rate, the biggest winner and loser, the result day by day, and a table of every token traded. Tokens with no known cost in SOL (sent to the wallet, got in a trade for another token, or bought with dollars on a day with no SOL price) are kept apart. The buys-since-sold groups by hold time, size, hour, token age and trading app are on Review. |
 | More: You against a simple rule | Each buy against one fixed rule (sell it all 2 hours later), and which did better. |
 | More: Your exits | A plan for when to sell a token, and how each sale went against it. |
 | More: Unexpected moves | Anything in the wallet that was not a trade: an approval, a send to a new address, an unknown program, tokens nobody asked for. |
