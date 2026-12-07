@@ -75,6 +75,12 @@ const readingBatch = 5
 
 func (e *Engine) priceWallet(ctx context.Context, id int64, batch int) (bool, error) {
 	ctx = callctx.WithWallet(ctx, id)
+	start, priced := time.Now(), 0
+	defer func() {
+		if priced > 0 {
+			e.timeStep(ctx, id, StepPricing, 0, priced, time.Since(start))
+		}
+	}()
 	rows, err := e.DB.Query(ctx, `select s.id, s.signature, s.mint, s.side, s.token_raw::text, s.token_decimals, s.quote_mint,
 		s.quote_raw::text, s.quote_decimals, s.slot, s.block_time, s.fee_base + s.fee_priority + s.tip + s.front_end_fee, s.multi_pool, t.raw
 		from swaps s join txs t on t.wallet_id = s.wallet_id and t.signature = s.signature
@@ -132,6 +138,7 @@ func (e *Engine) priceWallet(ctx context.Context, id int64, batch int) (bool, er
 			continue
 		}
 		failed = 0
+		priced++
 	}
 	// Left-out swaps (token-to-token) still get their size and their cost-basis row.
 	if err := e.sizeLeftOut(ctx, id); err != nil {

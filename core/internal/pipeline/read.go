@@ -67,28 +67,48 @@ func (e *Engine) Read(ctx context.Context, id int64) error {
 	}
 	rows.Close()
 
+	// fetch the batch, then parse and write it, each step timed
+	raws := make([]json.RawMessage, len(todo))
+	errs := make([]error, len(todo))
+	start := time.Now()
 	sem := make(chan struct{}, e.Cfg.InFlight)
 	var wg sync.WaitGroup
-	var mu sync.Mutex
-	var firstErr error
-	for _, q := range todo {
-		q := q
+	for i, q := range todo {
 		wg.Add(1)
 		sem <- struct{}{}
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			raw, err := e.Chain.Transaction(ctx, q.sig)
+			raws[i], errs[i] = e.Chain.Transaction(ctx, q.sig)
+		}()
+	}
+	wg.Wait()
+	if len(todo) > 0 {
+		e.timeStep(ctx, id, StepFetch, len(todo), len(todo), time.Since(start))
+	}
+
+	var mu sync.Mutex
+	var firstErr error
+	var parseT, writeT time.Duration
+	sem = make(chan struct{}, e.Cfg.InFlight)
+	for i, q := range todo {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			raw, err := raws[i], errs[i]
 			if err == nil && raw == nil {
 				err = fmt.Errorf("transaction not found")
 			}
+			var pt, wt time.Duration
 			if err == nil {
 				s := chain.Sig{Signature: q.sig, Slot: q.slot}
 				if q.at != nil {
 					bt := q.at.Unix()
 					s.BlockTime = &bt
 				}
-				err = e.storeTx(ctx, id, addr, s, raw)
+				pt, wt, err = e.storeTx(ctx, id, addr, s, raw)
 			}
 			if errors.Is(err, errUndecodable) {
 				// one transaction Tare cannot read is left out and counted,
@@ -99,16 +119,20 @@ func (e *Engine) Read(ctx context.Context, id int64) error {
 			if err == nil {
 				_, err = e.DB.Exec(ctx, `delete from sig_queue where wallet_id = $1 and signature = $2`, id, q.sig)
 			}
-			if err != nil {
-				mu.Lock()
-				if firstErr == nil {
-					firstErr = err
-				}
-				mu.Unlock()
+			mu.Lock()
+			parseT += pt
+			writeT += wt
+			if err != nil && firstErr == nil {
+				firstErr = err
 			}
+			mu.Unlock()
 		}()
 	}
 	wg.Wait()
+	if len(todo) > 0 {
+		e.timeStep(ctx, id, StepParse, 0, len(todo), parseT)
+		e.timeStep(ctx, id, StepWrite, 0, len(todo), writeT)
+	}
 	if firstErr != nil {
 		return firstErr
 	}
@@ -182,7 +206,9 @@ func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, curs
 	list := func(before, until string, stopAt time.Time, limit int) ([]chain.Sig, bool, error) {
 		var out []chain.Sig
 		for page := 0; page < 50; page++ {
+			start := time.Now()
 			ps, err := e.Chain.Signatures(ctx, addr, before, until, chain.PageSize)
+			e.timeStep(ctx, id, StepSignatures, 1, len(ps), time.Since(start))
 			if err != nil {
 				return nil, false, err
 			}
@@ -347,11 +373,21 @@ func (e *Engine) endRun(ctx context.Context, runID int64, n int, err error) {
 
 // storeTx derives one transaction and stores it with its ledger rows and
 // swaps, in one database transaction.
-func (e *Engine) storeTx(ctx context.Context, id int64, addr string, s chain.Sig, raw json.RawMessage) error {
+func (e *Engine) storeTx(ctx context.Context, id int64, addr string, s chain.Sig, raw json.RawMessage) (parse, write time.Duration, err error) {
+	start := time.Now()
 	f, err := swaps.Derive(raw, addr, e.Labels)
+	parse = time.Since(start)
 	if err != nil {
-		return fmt.Errorf("%w: %v", errUndecodable, err)
+		return parse, 0, fmt.Errorf("%w: %v", errUndecodable, err)
 	}
+	start = time.Now()
+	err = e.writeTx(ctx, id, s, raw, f)
+	return parse, time.Since(start), err
+}
+
+// writeTx stores one derived transaction with its ledger rows and swaps, in
+// one database transaction.
+func (e *Engine) writeTx(ctx context.Context, id int64, s chain.Sig, raw json.RawMessage, f *swaps.Facts) error {
 	if f.BlockTime.IsZero() {
 		f.BlockTime = s.At()
 	}

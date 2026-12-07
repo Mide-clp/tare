@@ -39,6 +39,7 @@ type Call struct {
 	At       time.Time
 	Err      error
 	Wallet   int64 // the report the call was made for (callctx), 0 when none
+	Took     time.Duration
 }
 
 // Client is the CoinGecko onchain client.
@@ -109,8 +110,9 @@ func (c *Client) do(ctx context.Context, endpoint, path string, q url.Values, ou
 			return nil, err
 		}
 	}
+	start := time.Now()
 	r, err := c.get.GetJSON(clients.Fresh(ctx), u, c.headers(), out)
-	call := Call{Endpoint: endpoint, URL: clients.SafeURL(u), At: time.Now().UTC(), Err: err, Wallet: callctx.Wallet(ctx)}
+	call := Call{Endpoint: endpoint, URL: clients.SafeURL(u), At: time.Now().UTC(), Err: err, Wallet: callctx.Wallet(ctx), Took: time.Since(start)}
 	if r != nil {
 		call.Hash = r.Hash
 		if r.Status == 401 || r.Status == 403 {

@@ -217,6 +217,14 @@ func serve(ctx context.Context) error {
 	info.RPCHost = clients.HostOnly(rpcNow())
 	e := pipeline.New(db, c, r, store.Hasher{Salt: salt}, pipeline.Config{SOLUSDPool: cfg.SOLUSDPool, MaxTxs: cfg.MaxTxs})
 	log.Printf("live: CoinGecko and the node at %s", info.RPCHost)
+	// each CoinGecko call made for a wallet is timed in its read steps
+	count := c.OnCall
+	c.OnCall = func(call cg.Call) {
+		count(call)
+		if call.Wallet != 0 {
+			e.TimePriceCall(call.Wallet, call.Took)
+		}
+	}
 	loops.Go(ctx, "cg-usage", func(ctx context.Context) {
 		for {
 			if u, err := c.KeyUsage(callctx.WithBackground(ctx)); err == nil {
