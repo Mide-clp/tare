@@ -67,13 +67,15 @@ func (e *Engine) AddWallet(ctx context.Context, address, label string, from, to 
 // Reach asks for a report that starts at want (a longer period was chosen):
 // the reader pages the wallet's history back from where it stops, within
 // maxTxs, and the trades gained are priced. It reports whether anything was
-// asked: a start the report already covers, or one already asked for, is not.
+// asked: a start the report already covers, or one already asked for, is not
+// (unless that read stopped short at a cap that has since been raised).
 func (e *Engine) Reach(ctx context.Context, id int64, want time.Time, maxTxs int) (bool, error) {
 	tag, err := e.DB.Exec(ctx, `update wallets set want_from = $2, max_txs = greatest(max_txs, $3), extending = true,
 		status = case when status in ('ready', 'error', 'reading', 'pricing') then 'queued' else status end,
 		status_note = null, resume_at = null, updated_at = now()
 		where id = $1 and (window_from is null or $2 < window_from - interval '1 day')
-		and (want_from is null or $2 < want_from - interval '1 day')`, id, want, maxTxs)
+		and (want_from is null or $2 < want_from - interval '1 day'
+			or (status = 'ready' and window_from > want_from + interval '1 day' and txs_read < greatest(max_txs, $3)))`, id, want, maxTxs)
 	if err != nil {
 		return false, err
 	}
