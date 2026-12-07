@@ -236,7 +236,7 @@
         <p class="ans-k"><span>{walletName(wallet)}</span>{#if dates}<span class="muted">{dates}</span>{/if}</p>
         {#if paused(wallet)}<p class="ans-part" role="status"><Icon name="clock" size={14} /><span>{partlyWords(wallet, you)} <span class="muted">{countParts(wallet).slice(1).join(' · ')}</span></span></p>{/if}
         {#if !tt.closed}
-          {@const ns = noSaleWords(trips, you, dates)}
+          {@const ns = noSaleWords(trips, you, dates, wallet?.swaps_waiting ?? 0)}
           <div class="card ans">
             <p class="ans-s">{ns.head}</p>
             <p>{ns.body}</p>

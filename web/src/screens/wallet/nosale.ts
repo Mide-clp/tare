@@ -6,12 +6,13 @@ import { num, plural } from '../../lib/format';
 
 type T = { open?: { buys: number }[] | null; totals: { unknown: number; unknown_trades: number } };
 
-export function noSaleWords(trips: T | null | undefined, you: boolean, dates = ''): { head: string; body: string } {
+/** waiting: trades whose prices Tare is still checking; with any, the body says so in place of "ready now". */
+export function noSaleWords(trips: T | null | undefined, you: boolean, dates = '', waiting = 0): { head: string; body: string } {
   const nb = (trips?.open ?? []).reduce((a, o) => a + o.buys, 0);
   const when = dates ? `, ${dates}` : '';
   if (nb > 0) return {
     head: `Nothing sold yet${when}.`,
-    body: `${you ? 'You' : 'This wallet'} bought ${nb === 1 ? 'once' : `${num(nb)} times`} and ${you ? 'have' : 'has'} not sold any of it yet, so there is nothing made or lost to show. What those buys cost is ready now.`,
+    body: `${you ? 'You' : 'This wallet'} bought ${nb === 1 ? 'once' : `${num(nb)} times`} and ${you ? 'have' : 'has'} not sold any of it yet, so there is nothing made or lost to show. ${waiting > 0 ? `Tare is still checking ${plural(waiting, 'trade')}.` : 'What those buys cost is ready now.'}`,
   };
   const u = trips?.totals.unknown ?? 0, ut = trips?.totals.unknown_trades ?? 0;
   if (u > 0) return {
