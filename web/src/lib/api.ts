@@ -168,9 +168,13 @@ export type Wallet = {
   window_to: string | null;
   /** the start of the longest period asked for; window_from is later when the stored history is shorter */
   want_from?: string | null;
-  /** older history is being read for a longer period; read_back_to is how far back it has got */
+  /** older history is being read for a longer period */
   extending?: boolean;
+  /** how far back the stored transactions go */
   read_back_to?: string | null;
+  /** while the wallet is read: the date the read goes back to, and about how many seconds it has left */
+  read_to?: string | null;
+  eta_s?: number | null;
   created_at: string;
   updated_at: string;
 };

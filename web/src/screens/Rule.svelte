@@ -21,6 +21,7 @@
   import Result from './wallet/Result.svelte';
   import { getWallet, type Wallet } from '../lib/api';
   import { session } from '../lib/session.svelte';
+  import { firstRead } from '../lib/period';
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { fromTo, MINUS, dayMonth, num, plural, THIN, walletName } from '../lib/format';
@@ -42,14 +43,19 @@
   let trips = $state<Trips | null>(null);
   let failed = $state(false);
   let reload = $state(0);
+  const blank = $derived(!!wallet && firstRead(wallet));
+  const wid = $derived(wallet?.id ?? null);
+  const q = $derived(periodQuery(wallet, shell.period));
+  let shownFor = '';
   $effect(() => {
-    // the buys of the period picked, with their sales
-    const w = wallet, q = periodQuery(w, shell.period);
+    // the buys of the period picked, with their sales; while the rest is read they fill in where they are
+    const id = wid, qq = q, key = `${id}:${shell.period}`;
     void reload;
-    trips = null; failed = false;
-    if (!w || stillReading(w)) return;
+    if (key !== shownFor) { trips = null; shownFor = key; }
+    failed = false;
+    if (!id || blank) return;
     const ac = new AbortController();
-    getTrips(w.id, q, ac.signal).then((t) => (trips = t)).catch((e) => { if ((e as Error).name !== 'AbortError') failed = true; });
+    getTrips(id, qq, ac.signal).then((t) => (trips = t)).catch((e) => { if ((e as Error).name !== 'AbortError') failed = true; });
     return () => ac.abort();
   });
   const r = $derived(trips?.rule ?? null);

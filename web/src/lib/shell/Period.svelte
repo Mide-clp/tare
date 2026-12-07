@@ -12,14 +12,15 @@
   import Icon from '../components/Icon.svelte';
   import { shell } from './shell.svelte';
   import { session } from '../session.svelte';
-  import { PERIODS, coveredSpan, periodDates, shortOf, type Period } from '../period';
+  import { PERIODS, coveredSpan, periodDates, periodSpan, type Period } from '../period';
   import { dayMonthLong } from '../format';
   import { restWords } from '../history';
 
   let { form = 'bar' }: { form?: 'bar' | 'page' } = $props();
   const w = $derived(session.wallet);
   let open = $state(false);
-  const reading = (p: Period) => !!w?.extending && shortOf(w, p);
+  // a period the read has not reached yet
+  const reading = (p: Period) => !!w && (w.status === 'queued' || w.status === 'reading') && coveredSpan(w, p).from.getTime() - periodSpan(w, p).from.getTime() > 864e5;
   const back = $derived(w ? dayMonthLong(coveredSpan(w, shell.period).from.toISOString()) : '');
   function pick(p: Period) { open = false; if (p !== shell.period) shell.period = p; }
 </script>

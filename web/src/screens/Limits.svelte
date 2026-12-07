@@ -41,10 +41,12 @@
   let err = $state<string | null>(null);
   let reload = $state(0);
   const q = $derived(periodQuery(wallet, shell.period));
+  let shownFor = '';
   $effect(() => {
-    const w = session.wallet, qq = q;
+    const w = session.wallet, qq = q, key = `${w?.id}:${shell.period}`;
     void reload;
-    data = null; err = null;
+    if (key !== shownFor) { data = null; shownFor = key; }
+    err = null;
     if (!w) return;
     const ac = new AbortController();
     getLimits(w.id, qq, ac.signal).then((x) => { data = x; untrack(() => reset(x)); })

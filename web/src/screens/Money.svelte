@@ -32,7 +32,7 @@
     totals: { realised_sol: number; unrealised_sol: number; total_sol: number; realised_usd: number; unrealised_usd: number; total_usd: number;
       fees_sol: number; bought_sol: number; sold_sol: number; trades: number; tokens: number; wins: number; losses: number; win_rate_pct: number | null;
       no_price: number; received_sold_sol: number };
-    tokens: Tok[]; by_day: { day: string; realised_sol: number; total_sol: number }[]; priced_at: string | null; sol_usd_now: number; words: string;
+    tokens: Tok[]; by_day: { day: string; realised_sol: number; total_sol: number }[]; priced_at: string | null; sol_usd_now: number; words: string; pricing_now?: boolean;
   };
 
   let live = $state<Wallet | null>(null);
@@ -48,14 +48,24 @@
   });
   let data = $state<PnL | null>(null);
   let failed = $state(false);
+  const wid = $derived(wallet?.id ?? null);
+  const q = $derived(periodQuery(wallet, shell.period));
+  let shownFor = '', again = $state(0);
   $effect(() => {
-    const w = wallet, q = periodQuery(w, shell.period);
-    data = null; failed = false;
-    if (!w) return;
+    // the numbers of the period picked; while the wallet is read they fill in where they are
+    const id = wid, qq = q, key = `${id}:${shell.period}`;
+    void again;
+    if (key !== shownFor) { data = null; shownFor = key; }
+    failed = false;
+    if (!id) return;
     const ac = new AbortController();
-    api.get<PnL>(`/api/wallets/${seg(w.id)}/pnl${q ? `?${q}` : ''}`, { signal: ac.signal }).then((x) => (data = x))
-      .catch((e) => { if ((e as Error).name !== 'AbortError') failed = true; });
-    return () => ac.abort();
+    let t: ReturnType<typeof setTimeout> | undefined;
+    api.get<PnL>(`/api/wallets/${seg(id)}/pnl${qq ? `?${qq}` : ''}`, { signal: ac.signal }).then((x) => {
+      data = x;
+      // the prices now of what is held are being refreshed: asked once more when they are in
+      if (x.pricing_now) t = setTimeout(() => again++, 6000);
+    }).catch((e) => { if ((e as Error).name !== 'AbortError') failed = true; });
+    return () => { ac.abort(); clearTimeout(t); };
   });
   const view = $derived<'ready' | 'loading' | 'empty' | 'error' | 'none'>(
     session.loaded && !session.wallet ? 'none' : failed ? 'error' : !data ? 'loading' : !data.tokens.length ? 'empty' : 'ready');

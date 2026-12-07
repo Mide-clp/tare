@@ -27,24 +27,32 @@ export const periodDays = (p: Period) => BY.get(p)!.days;
 /** "in the last 3 months": one phrase per period, the same on every page. */
 export const periodWords = (p: Period) => BY.get(p)!.last;
 
-type W = Pick<Wallet, 'window_from' | 'window_to'> & Partial<Pick<Wallet, 'want_from' | 'extending' | 'read_back_to' | 'swaps_priced'>>;
+type W = Pick<Wallet, 'window_from' | 'window_to'> & Partial<Pick<Wallet, 'want_from' | 'extending' | 'read_back_to' | 'swaps_found' | 'swaps_priced' | 'status' | 'txs_read'>>;
 /** The period's own first day and last moment: it ends at the report's last read (now, before one). */
 export function periodSpan(w: W | null, p: Period): { from: Date; to: Date } {
   const to = w?.window_to ? new Date(w.window_to) : new Date();
   return { from: new Date(to.getTime() - periodDays(p) * 864e5), to };
 }
-/** The dates the report covers inside the period: from its own start when that is later. */
+/** The dates the report covers inside the period: from its own start when that is later, and while it is read,
+ *  from how far back the stored transactions go. */
 export function coveredSpan(w: W | null, p: Period): { from: Date; to: Date } {
   const s = periodSpan(w, p);
-  const start = w?.window_from ? new Date(w.window_from) : null;
+  let start = w?.window_from ? new Date(w.window_from) : null;
+  if (w && reading(w) && w.read_back_to) {
+    const back = new Date(w.read_back_to);
+    if (!start || back > start) start = back;
+  }
   return start && start > s.from ? { from: start, to: s.to } : s;
 }
+const reading = (w: W) => w.status === 'queued' || w.status === 'reading';
 /** from= and to= for a request about the period. */
 export function periodQuery(w: W | null, p: Period): string {
   if (!w || !w.window_to) return '';
   const s = coveredSpan(w, p);
-  // while older history fills in, the request changes as trades are checked, so the page asks again
-  return `from=${encodeURIComponent(s.from.toISOString())}&to=${encodeURIComponent(s.to.toISOString())}${w.extending ? `&n=${w.swaps_priced ?? 0}` : ''}`;
+  // while the wallet is read or checked, the request changes as trades are found and checked (and as the stored
+  // history reaches back), so the page asks again and its numbers fill in where they are
+  const live = w.status !== 'ready' || w.extending;
+  return `from=${encodeURIComponent(s.from.toISOString())}&to=${encodeURIComponent(s.to.toISOString())}${live ? `&n=${w.swaps_found ?? 0}.${w.swaps_priced ?? 0}` : ''}`;
 }
 /** The report stops short of the period's first day (by more than a day): older history is still to read, or there is none. */
 export function shortOf(w: W | null, p: Period): boolean {
@@ -54,5 +62,5 @@ export function shortOf(w: W | null, p: Period): boolean {
 /** "1 Jun to 30 Nov": the period's dates, for the picker. */
 export const periodDates = (w: W | null, p: Period) => { const s = periodSpan(w, p); return spanDates(s.from.toISOString(), s.to.toISOString()); };
 
-/** A report's first read is still running and has nothing checked yet: there is no period to pick from. */
-export const firstRead = (w: Pick<Wallet, 'status' | 'extending' | 'swaps_priced'> | null) => !!w && w.status !== 'ready' && !w.extending && (w.swaps_priced ?? 0) === 0;
+/** A report's first read is still running and has found no trade yet: there is no period to pick from. */
+export const firstRead = (w: Pick<Wallet, 'status' | 'extending' | 'swaps_found'> | null) => !!w && w.status !== 'ready' && !w.extending && (w.swaps_found ?? 0) === 0;

@@ -17,6 +17,7 @@
   import { api, ApiError, getWallet, seg, type Wallet } from '../lib/api';
   import { toast } from '../lib/toast.svelte';
   import { session } from '../lib/session.svelte';
+  import { firstRead } from '../lib/period';
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import Hero from './start/Hero.svelte';
@@ -131,13 +132,19 @@
   });
   let trips = $state<Trips | null>(null);
   let tripsErr = $state(false);
+  // the review shows as soon as a trade is found; while the rest is read its numbers fill in where they are
+  const blank = $derived(!!wallet && firstRead(wallet));
+  const wid = $derived(wallet?.id ?? null);
+  const q = $derived(periodQuery(wallet, shell.period));
+  let shownFor = '';
   $effect(() => {
     // the buys of the period picked, with their sales
-    const w = wallet, q = periodQuery(w, shell.period);
-    trips = null; tripsErr = false;
-    if (!w || stillReading(w)) return;
+    const id = wid, qq = q, key = `${id}:${shell.period}`;
+    if (key !== shownFor) { trips = null; shownFor = key; }
+    tripsErr = false;
+    if (!id || blank) return;
     const ac = new AbortController();
-    getTrips(w.id, q, ac.signal).then((t) => (trips = t)).catch((e) => { if ((e as Error).name !== 'AbortError') tripsErr = true; });
+    getTrips(id, qq, ac.signal).then((t) => (trips = t)).catch((e) => { if ((e as Error).name !== 'AbortError') tripsErr = true; });
     return () => ac.abort();
   });
   // "You" for a wallet the person pasted or saved; "this wallet" on a share link.
@@ -221,7 +228,7 @@
     {#if mine.length && (refused || (!reportId && !wallet))}<YourWallets wallets={mine} note={refused ? 'Every wallet already checked still opens.' : ''} />{/if}
     {#if reportId}
       <ReportProgress id={reportId} initial={made} onclose={another} onchange={(w) => (current = w)} />
-    {:else if wallet && stillReading(wallet)}
+    {:else if wallet && blank}
       <section class="card ans" aria-label="The review">
         <p class="ans-s">Tare is reading this wallet</p>
         <p class="muted">Reading {num(wallet.txs_read)}{wallet.txs_total ? ` of ${num(wallet.txs_total)}` : ''} transactions. {etaWords(wallet)} You can leave this page.</p>

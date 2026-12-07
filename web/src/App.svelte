@@ -13,7 +13,7 @@
   import TopBar from './lib/shell/TopBar.svelte';
   import Notice from './lib/shell/Notice.svelte';
   import Period from './lib/shell/Period.svelte';
-  import HistoryBand from './lib/shell/HistoryBand.svelte';
+  import ReadStatus from './lib/shell/ReadStatus.svelte';
   import { firstRead, periodOf, shortOf, periodSpan } from './lib/period';
   import { reachWallet, setMyPeriod } from './lib/api';
   import TabBar from './lib/shell/TabBar.svelte';
@@ -79,11 +79,12 @@
     asked.add(key);
     untrack(() => void reachWallet(w.id, p).then((r) => { if (r.asked) void session.refresh(); }).catch(() => asked.delete(key)));
   });
-  // While older history is read, the report is asked again every few seconds so the pages fill in.
+  // While the wallet is read or checked, it is asked again every few seconds: the status moves on, and the pages'
+  // numbers fill in where they are (their requests change as it does, lib/period periodQuery).
   $effect(() => {
     const w = session.wallet;
-    if (!w?.extending || w.status === 'ready') return;
-    const t = setInterval(() => void session.refresh(), 8000);
+    if (!w || session.shared || (w.status === 'ready' && !w.extending) || w.status === 'error') return;
+    const t = setInterval(() => void session.refresh(), w.status === 'pricing' || w.status === 'ready' ? 8000 : 3000);
     return () => clearInterval(t);
   });
 
@@ -169,7 +170,7 @@
       {:else if page?.wallet && page.id !== 'review' && session.none}
         <NoWallet page={page.id} />
       {:else if Screen}
-        {#if page?.period && session.wallet && !firstRead(session.wallet)}<div class="ph-period"><Period form="page" /></div><HistoryBand />{/if}
+        {#if page?.period && session.wallet && !firstRead(session.wallet)}<div class="ph-period"><Period form="page" /></div>{/if}{#if page?.period && session.wallet && !session.none}<ReadStatus />{/if}
         {#key shown}<Screen />{/key}
       {/if}
     </main>
