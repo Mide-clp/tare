@@ -56,7 +56,7 @@ curl -X POST -H "Authorization: Bearer $T" -d '{"address":"<wallet>","blocked":t
 | Review | The home page. Paste an address and the first trades show in under a minute (a busy wallet takes longer, and the page says how long): what the buys since sold made or lost, and how much of that was slippage, fees and tips. Where it went: the groups of buys that made or lost the most. Against a simple rule: what selling every buy 2 hours later would have done. Visitors can check a few new wallets a day; signing in with a Solana wallet gives more. Looking at a wallet does not keep it: signed in, Save this wallet keeps it in your account. A busy wallet that uses its share of the day opens with the trades checked so far, says how many follow, and goes on by itself the next day. |
 | What it cost | What every trade cost, in SOL, dollars and percent of what you traded: slippage (price impact, delay, and not sure which) plus fees and tips. Every trade, with its trading app, how exact its market price is and the other trades it was compared with. Download as CSV. |
 | Trades | Your buys and sells of one token at the price each got, and what each cost. |
-| Plan a trade | What a trade of a given size would cost now, from the pool's recent trades, and whether splitting it would cost less. Check the token beside it. Nothing is sent. |
+| Plan a trade | What a trade of a given size would cost now, from the pool's recent trades and, past them, from the pool's own size, and whether splitting it would cost less. A size too big for the pool says so, with the largest sizes under 1% and 5% price impact. Jupiter's quote for the same size is shown beside it as a second source. Check the token beside it. Nothing is sent. |
 | How it works | Tare drawn part by part, then one of your trades followed through it, and every term it uses. |
 | More: Profit and loss | The wallet's trading result for the period, in SOL or dollars: made or lost on what it sold and on what it still holds (at the price now), at average cost per token with fees and tips included. Win rate, the biggest winner and loser, the result day by day, and a table of every token traded. Tokens with no known cost in SOL (sent to the wallet, got in a trade for another token, or bought with dollars on a day with no SOL price) are kept apart. The buys-since-sold groups by hold time, size, hour, token age and trading app are on Review. |
 | More: You against a simple rule | Each buy against one fixed rule (sell it all 2 hours later), and which did better. |
@@ -79,6 +79,10 @@ Every price comes from CoinGecko's onchain API (Solana network):
 - `/onchain/networks/solana/wallets/{address}/trades` and `/onchain/wallets/{address}/pnl`: CoinGecko's own list of the wallet's trades and its results, to check Tare's reading against.
 
 Calls are cached and capped per report, and a report that reaches its share says so rather than guessing. Wherever this data shows, the page credits it in the words of CoinGecko's attribution guide: "On-chain data provided by GeckoTerminal", linked to GeckoTerminal. What Tare reads from Solana itself (the wallet's trades, a token's record) is credited to Solana.
+
+## How Jupiter is used
+
+Plan a trade asks Jupiter's free quote API (`lite-api.jup.ag/swap/v1/quote`, no key) for the size being planned and for a 0.05 SOL trade on the same token, and shows the price impact between the two with the exchanges the quote goes through. It is a quote only: nothing is signed or sent. Answers are kept for a minute and calls are spaced a quarter of a second apart.
 
 ## How Solana is used
 
