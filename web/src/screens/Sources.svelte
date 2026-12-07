@@ -288,7 +288,7 @@
           </dl>
         </Disclosure>
       {/if}
-      <p class="note attr"><Credit /></p>
+      <p class="note attr"><Credit logo /></p>
     </DetailPanel>
   {/snippet}
 </Page>
