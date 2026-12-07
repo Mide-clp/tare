@@ -33,9 +33,16 @@ export type TokenResult = {
   marked_at?: string | null;
 };
 
+/** The period's one set of numbers, the same on every page (core/internal/api/walletpnl.go, Figures). */
+export type Figures = {
+  trades: number; bought_sol: number; sold_sol: number; fees_sol: number;
+  realised_sol: number; unrealised_sol: number; total_sol: number; total_usd: number; received_sold_sol: number; no_price: number; words: string;
+};
+
 /** GET /api/wallets/{id}/summary */
 export type Summary = {
   wallet: Wallet;
+  figures?: Figures | null;
   range: Range;
   totals: {
     sol_in: number; sol_out: number; transfers_in_sol: number; transfers_out_sol: number; fees_sol: number; tips_sol: number;
@@ -85,6 +92,8 @@ export type Exact = 'second' | 'minute' | 'hour' | 'day';
 
 export type Costs = {
   wallet: Wallet;
+  /** the period's one set of numbers; null when filtered to one token */
+  figures?: Figures | null;
   range: Range;
   priced_back_to: string | null;
   totals: CostTotals;

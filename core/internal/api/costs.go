@@ -606,8 +606,16 @@ func (s *Server) costs(w http.ResponseWriter, r *http.Request) {
 	if oldest != nil {
 		back = oldest.Format("2006-01-02")
 	}
+	// the period's one set of numbers (Profit and loss's): what was traded,
+	// in all, is what was bought plus what was sold there
+	var figs *Figures
+	if r.URL.Query().Get("mint") == "" {
+		if figs = s.figuresOf(r.Context(), wl, rg); figs != nil {
+			t.VolumeSOL = figs.BoughtSOL + figs.SoldSOL
+		}
+	}
 	ok(w, map[string]any{
-		"wallet": wl, "range": s.shownRange(r.Context(), r, wl, rg), "priced_back_to": back, "totals": t, "left_out_by_reason": left,
+		"wallet": wl, "range": s.shownRange(r.Context(), r, wl, rg), "priced_back_to": back, "totals": t, "left_out_by_reason": left, "figures": figs,
 		"grades": grades, "exact": exact, "by_size": bands, "scatter": scatter, "groups": groups,
 	})
 }

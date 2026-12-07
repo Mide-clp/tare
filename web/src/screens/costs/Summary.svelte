@@ -4,6 +4,7 @@
   Reads costs.totals, grades, left_out_by_reason and priced_back_to.
 -->
 <script lang="ts">
+  import PeriodFigures from '../../lib/components/PeriodFigures.svelte';
   import Credit from '../../lib/components/Credit.svelte';
   import { listD, partsAt, partWords, solD, solIn, THIN } from '../../lib/format';
   import { zoneName } from '../wallet/data';
@@ -76,6 +77,7 @@
     <div class="gtn-r gtn-t"><span class="gtn-l">Trading cost<HelpMark label="Trading cost" kind="figure" /></span><Fig value={t.cost_sol} {d} unit="SOL" /></div>
     <div class="gtn-r gtn-n"><span class="gtn-l">Trades checked<HelpMark label="Trades checked" kind="figure" /></span><span class="fig">{num(t.priced)} of {num(t.swaps)}</span></div>
   </div>
+  {#if costs.figures}<PeriodFigures f={costs.figures} you={!!costs.wallet.yours} />{/if}
   {#if tip}<div class="tipw"><Tip>{tip}</Tip></div>{/if}
   <p class="note">Pick a dot or a row to see one trade.</p>
   <Disclosure summary="How sure are these numbers?">

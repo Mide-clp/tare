@@ -33,6 +33,8 @@
   import Fig from '../lib/components/Fig.svelte';
   import ShareDialog from '../lib/components/ShareDialog.svelte';
   import ReviewBlocks from './wallet/ReviewBlocks.svelte';
+  import PeriodFigures from '../lib/components/PeriodFigures.svelte';
+  import type { Figures } from '../lib/api';
   import { noSaleWords } from './wallet/nosale';
   import { getTrips, periodQuery, resultSplit, stillReading, type Trips } from './wallet/data';
   import { fromTo, dayMonth, num, plural, short, sol, solD, walletName } from '../lib/format';
@@ -258,6 +260,9 @@
             sub={[tt.cost_known ? `Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.` : `${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`, ...(restWhy ? [restWhy] : [])]}>
             {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">{costButton}</Button>{/snippet}
           </CostCard>
+          {#if (trips as Trips & { figures?: Figures | null })?.figures}{@const f = (trips as Trips & { figures: Figures }).figures}
+            <PeriodFigures {f} {you} part={{ sol: tt.result_sol, words: 'the buys since sold, each matched to its own sales, first in, first out', rest: 'on what is still held, and from the period counting each sale against the average cost of all the buys before it' }} />
+          {/if}
           {#if readCapped && trips}<p class="muted cap">This review starts on {longDay(trips.range.from)}. Trades before that are not in it.</p>{/if}
           <p class="ans-acts">
             <Button variant="neutral" glyph="arrow-right" href="#/planner">Plan the next trade</Button>

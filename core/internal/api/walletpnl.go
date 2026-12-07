@@ -41,89 +41,15 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rg := rangeOf(r, wl)
 
-	var events []pnl.Event
-	rows, err := s.DB.Query(ctx, `select s.block_time, s.mint, s.side, s.token_raw::float8 / power(10, s.token_decimals),
-		s.quote_mint, s.quote_raw::float8 / power(10, s.quote_decimals),
-		(s.fee_base + s.fee_priority + s.tip + s.front_end_fee)::float8 / 1e9,
-		coalesce(b.sol_usd,
-			(select u.price from sol_usd u where u.minute between s.block_time - interval '1 day' and s.block_time order by u.minute desc limit 1),
-			(select c.close from cg_candles c where c.pool_address = $3 and c.currency = 'usd' and c.timeframe in ('hour', 'day') and c.close > 0
-				and c.ts between s.block_time - interval '1 day' and s.block_time order by c.ts desc limit 1), 0),
-		s.signature, coalesce(s.left_out_reason = 'token_to_token' and (s.tx_quote_raw is null or s.quote_raw = 0), false)
-		from swaps s left join benchmarks b on b.swap_id = s.id
-		where s.wallet_id = $1 and s.block_time <= $2`, wl.ID, rg.To, s.Engine.Cfg.SOLUSDPool)
-	if err != nil {
-		s.dbFail(w, err)
-		return
-	}
-	for rows.Next() {
-		var e pnl.Event
-		var quote string
-		var q float64
-		if err := rows.Scan(&e.At, &e.Mint, &e.Kind, &e.Qty, &quote, &q, &e.Fees, &e.SOLUSD, &e.Sig, &e.Shared); err != nil {
-			rows.Close()
-			s.dbFail(w, err)
-			return
-		}
-		switch {
-		// a trade for another token is stored with no SOL side: its value is not known
-		case quote == swaps.WSOL && q > 0:
-			e.SOL = &q
-		case (quote == swaps.USDC || quote == swaps.USDT) && q > 0 && e.SOLUSD > 0:
-			v := q / e.SOLUSD
-			e.SOL = &v
-		}
-		events = append(events, e)
-	}
-	rows.Close()
-	rows, err = s.DB.Query(ctx, `select at, mint, kind, abs(amount_raw)::float8 / power(10, decimals) from ledger
-		where wallet_id = $1 and mint <> '' and kind in ('transfer_in', 'transfer_out') and at <= $2`, wl.ID, rg.To)
-	if err != nil {
-		s.dbFail(w, err)
-		return
-	}
-	for rows.Next() {
-		var e pnl.Event
-		var kind string
-		if err := rows.Scan(&e.At, &e.Mint, &kind, &e.Qty); err != nil {
-			rows.Close()
-			s.dbFail(w, err)
-			return
-		}
-		e.Kind = map[string]string{"transfer_in": "in", "transfer_out": "out"}[kind]
-		events = append(events, e)
-	}
-	rows.Close()
-
 	// prices now: refreshed in the background when older than an hour, so
 	// the page answers at once with the last prices and asks again after
 	marking := s.markHeld(ctx, wl.ID)
-	// prices now: each held token's dollar price over SOL's, with the money
-	// in its pools (a price read before that was kept has none: not reliable)
-	var solNow float64
-	var solAt *time.Time
-	_ = s.DB.QueryRow(ctx, `select price, minute from sol_usd order by minute desc limit 1`).Scan(&solNow, &solAt)
-	marks := map[string]pnl.Mark{}
-	var markedAt *time.Time
-	if solNow > 0 {
-		rows, err = s.DB.Query(ctx, `select mint, mark_usd, coalesce(reserve_usd, 0), marked_at from positions where wallet_id = $1 and mark_usd > 0`, wl.ID)
-		if err == nil {
-			for rows.Next() {
-				var m string
-				var v, rsv float64
-				var at *time.Time
-				if rows.Scan(&m, &v, &rsv, &at) == nil {
-					marks[m] = pnl.Mark{SOL: v / solNow, ReserveUSD: rsv}
-					if at != nil && (markedAt == nil || at.After(*markedAt)) {
-						markedAt = at
-					}
-				}
-			}
-			rows.Close()
-		}
+	bk, err := s.book(ctx, wl, rg)
+	if err != nil {
+		s.dbFail(w, err)
+		return
 	}
-
-	res := pnl.ComputeMarks(events, rg.From, rg.To, marks, solNow)
+	res, solNow, markedAt := bk.Res, bk.SOLNow, bk.MarkedAt
 	// every trade of the period is in the result: how many, and how many of
 	// them Tare could not check the cost of, by reason (they still count here)
 	counted := map[string]any{"trades": 0, "not_checked": []map[string]any{}}
@@ -200,11 +126,140 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 			"tokens": len(res.Tokens), "wins": res.Wins, "losses": res.Losses, "win_rate_pct": winRate, "no_price": res.NoPrice,
 			"received_sold_sol": res.ReceivedSoldSOL, "swapped": res.Swapped, "unsplit": res.Unsplit},
 		"counted": counted,
-		"tokens": toks, "by_day": res.Days, "priced_at": markedAt, "sol_usd_now": solNow, "pricing_now": marking,
+		"figures": bk.figures(),
+		"tokens":  toks, "by_day": res.Days, "priced_at": markedAt, "sol_usd_now": solNow, "pricing_now": marking,
 		"words": "Average cost per token. On sales: what sells in the period got, less the average cost of the units sold and the fees and tips of the period's trades. " +
 			"On what is held: tokens bought and still held, at the price now, less their cost. A price now counts only from pools with real money in them; a token with no reliable price is left out of the total. " +
 			"Tokens sent to the wallet are apart: what they sold for is not trading profit.",
 	})
+}
+
+// walletBook is the one reckoning of a report's trades over a period: every
+// page that prints what was bought, sold, paid in fees or made reads it.
+type walletBook struct {
+	Res      pnl.Result
+	SOLNow   float64
+	MarkedAt *time.Time
+}
+
+// Figures are the period's one set of numbers: what every page shows as
+// bought, sold, fees and result.
+type Figures struct {
+	Trades     int     `json:"trades"`
+	BoughtSOL  float64 `json:"bought_sol"`
+	SoldSOL    float64 `json:"sold_sol"`
+	FeesSOL    float64 `json:"fees_sol"`
+	Realised   float64 `json:"realised_sol"`
+	Unrealised float64 `json:"unrealised_sol"`
+	Total      float64 `json:"total_sol"`
+	TotalUSD   float64 `json:"total_usd"`
+	// ReceivedSoldSOL is what tokens of unknown cost sold for: in SoldSOL,
+	// never in the result.
+	ReceivedSoldSOL float64 `json:"received_sold_sol"`
+	NoPrice         int     `json:"no_price"`
+	Words           string  `json:"words"`
+}
+
+// FiguresWords says what the figures are, once, for every page.
+const FiguresWords = "Every trade of the period, at average cost per token. Bought and sold: the SOL paid and received (a trade in dollars at SOL's price then). " +
+	"The result: on sales, what they got less the average cost of what was sold and the fees; on what is still held, its value at a reliable price now less its cost. " +
+	"Tokens whose cost Tare does not know (sent to the wallet, or bought before the history read) are in sold, never in the result."
+
+func (b *walletBook) figures() Figures {
+	r := b.Res
+	return Figures{Trades: r.Trades, BoughtSOL: r.BoughtSOL, SoldSOL: r.SoldSOL, FeesSOL: r.FeesSOL, Realised: r.Realised, Unrealised: r.Unrealised,
+		Total: r.Total, TotalUSD: r.TotalUSD, ReceivedSoldSOL: r.ReceivedSoldSOL, NoPrice: r.NoPrice, Words: FiguresWords}
+}
+
+// figuresOf is the report's figures for the period, nil when they cannot be read.
+func (s *Server) figuresOf(ctx context.Context, wl Wallet, rg Range) *Figures {
+	b, err := s.book(ctx, wl, rg)
+	if err != nil {
+		return nil
+	}
+	f := b.figures()
+	return &f
+}
+
+// book replays every trade and token transfer of the report up to the
+// period's end and reckons the period: the one function every total reads.
+func (s *Server) book(ctx context.Context, wl Wallet, rg Range) (*walletBook, error) {
+	var events []pnl.Event
+	rows, err := s.DB.Query(ctx, `select s.block_time, s.mint, s.side, s.token_raw::float8 / power(10, s.token_decimals),
+		s.quote_mint, s.quote_raw::float8 / power(10, s.quote_decimals),
+		(s.fee_base + s.fee_priority + s.tip + s.front_end_fee)::float8 / 1e9,
+		coalesce(b.sol_usd,
+			(select u.price from sol_usd u where u.minute between s.block_time - interval '1 day' and s.block_time order by u.minute desc limit 1),
+			(select c.close from cg_candles c where c.pool_address = $3 and c.currency = 'usd' and c.timeframe in ('hour', 'day') and c.close > 0
+				and c.ts between s.block_time - interval '1 day' and s.block_time order by c.ts desc limit 1), 0),
+		s.signature, coalesce(s.left_out_reason = 'token_to_token' and (s.tx_quote_raw is null or s.quote_raw = 0), false)
+		from swaps s left join benchmarks b on b.swap_id = s.id
+		where s.wallet_id = $1 and s.block_time <= $2`, wl.ID, rg.To, s.Engine.Cfg.SOLUSDPool)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var e pnl.Event
+		var quote string
+		var q float64
+		if err := rows.Scan(&e.At, &e.Mint, &e.Kind, &e.Qty, &quote, &q, &e.Fees, &e.SOLUSD, &e.Sig, &e.Shared); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		switch {
+		// a trade for another token is stored with no SOL side: its value is not known
+		case quote == swaps.WSOL && q > 0:
+			e.SOL = &q
+		case (quote == swaps.USDC || quote == swaps.USDT) && q > 0 && e.SOLUSD > 0:
+			v := q / e.SOLUSD
+			e.SOL = &v
+		}
+		events = append(events, e)
+	}
+	rows.Close()
+	rows, err = s.DB.Query(ctx, `select at, mint, kind, abs(amount_raw)::float8 / power(10, decimals) from ledger
+		where wallet_id = $1 and mint <> '' and kind in ('transfer_in', 'transfer_out') and at <= $2`, wl.ID, rg.To)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var e pnl.Event
+		var kind string
+		if err := rows.Scan(&e.At, &e.Mint, &kind, &e.Qty); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		e.Kind = map[string]string{"transfer_in": "in", "transfer_out": "out"}[kind]
+		events = append(events, e)
+	}
+	rows.Close()
+
+	// prices now: each held token's dollar price over SOL's, with the money
+	// in its pools (a price read before that was kept has none: not reliable)
+	var solNow float64
+	_ = s.DB.QueryRow(ctx, `select price from sol_usd order by minute desc limit 1`).Scan(&solNow)
+	marks := map[string]pnl.Mark{}
+	var markedAt *time.Time
+	if solNow > 0 {
+		rows, err = s.DB.Query(ctx, `select mint, mark_usd, coalesce(reserve_usd, 0), marked_at from positions where wallet_id = $1 and mark_usd > 0`, wl.ID)
+		if err == nil {
+			for rows.Next() {
+				var m string
+				var v, rsv float64
+				var at *time.Time
+				if rows.Scan(&m, &v, &rsv, &at) == nil {
+					marks[m] = pnl.Mark{SOL: v / solNow, ReserveUSD: rsv}
+					if at != nil && (markedAt == nil || at.After(*markedAt)) {
+						markedAt = at
+					}
+				}
+			}
+			rows.Close()
+		}
+	}
+
+	res := pnl.ComputeMarks(events, rg.From, rg.To, marks, solNow)
+	return &walletBook{Res: res, SOLNow: solNow, MarkedAt: markedAt}, nil
 }
 
 // markHeld refreshes the prices now of a wallet's held tokens in the

@@ -274,6 +274,18 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			pricedByMint[x.Mint]++
 		}
 	}
+	// the period's one set of numbers (Profit and loss's): bought, sold, fees
+	// and result, in all and for each token; a token sold in full has its
+	// result from it too, so the part on those tokens is a part of the one result
+	var figs *Figures
+	booked := map[string]*pnlpkg.Token{}
+	if bk, err := s.book(ctx, wl, rg); err == nil {
+		f := bk.figures()
+		figs = &f
+		for _, x := range bk.Res.Tokens {
+			booked[x.Mint] = x
+		}
+	}
 	counted := map[string]bool{}
 	pnl := []map[string]any{}
 	missing := []string{}
@@ -301,6 +313,12 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			}
 			sym, name = pipeline.CleanSymbolPtr(sym), pipeline.CleanSymbolPtr(name)
 			result := sold - bought - fees
+			if figs != nil {
+				bought, sold, fees, result = 0, 0, 0, 0
+				if x := booked[mint]; x != nil {
+					bought, sold, fees, result = x.BoughtSOL, x.SoldSOL, x.FeesSOL, x.Total
+				}
+			}
 			counted[mint] = true
 			tc := costByMint[mint]
 			// a token that arrived by transfer was never bought: its sales
@@ -454,8 +472,12 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 		rows.Close()
 	}
 
+	// the money figures are the period's one set of numbers (Profit and loss's)
+	if figs != nil {
+		money.BoughtSOL, money.SoldSOL, money.FeesSOL, money.NetSOL = figs.BoughtSOL, figs.SoldSOL, figs.FeesSOL, figs.Total
+	}
 	ok(w, map[string]any{
-		"wallet": wl, "range": s.shownRange(r.Context(), r, wl, rg),
+		"wallet": wl, "range": s.shownRange(r.Context(), r, wl, rg), "figures": figs,
 		"totals": map[string]any{"sol_in": t.SOLIn, "sol_out": t.SOLOut, "transfers_in_sol": t.TransfersIn, "transfers_out_sol": t.TransfersOut,
 			"fees_sol": t.FeesSOL, "tips_sol": t.TipsSOL, "net_sol": t.NetSOL, "txs": t.Txs, "swaps": t.Swaps,
 			"cost_sol": t.CostSOL, "cost_sol_all": t.CostSOL, "cost_sol_closed": costClosed, "cost_usd": t.CostUSD, "cost_bps": t.CostBps, "priced": t.Priced, "left_out": t.LeftOut,
@@ -464,8 +486,8 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 			"fees_sol": money.FeesSOL, "cost_sol_all": t.CostSOL, "cost_sol_closed": costClosed, "failed_sol": ct.FailedSOL},
 			"closed": map[string]any{"net_sol": closedNet, "cost_sol": costClosed, "before_costs_sol": closedNet + costClosed,
 				"trades": closedTrades, "tokens": closedTokens},
-			"words": "Your result: SOL from sells less SOL into buys and those trades' fees. Tokens you still hold are not valued in it, " +
-				"and tokens that arrived by transfer are left out. cost_sol_all is the full cost: every token's cost plus failed_sol, the fees of failed transactions, which belong to no token; cost_sol_closed only tokens you have fully sold."},
+			"words": "all is the period's figures (as on Profit and loss). closed is the part of the result on tokens bought and sold in full in the period, at average cost; " +
+				"the rest of the result is on tokens still held, part sold, or of unknown cost. cost_sol_all is the full cost: every token's cost plus failed_sol, the fees of failed transactions, which belong to no token; cost_sol_closed only tokens you have fully sold."},
 		"by_day": byDay, "balance": balance, "pnl_by_token": pnl, "by_kind": byKind, "by_venue": byVenue,
 		"by_counterparty": byCp, "fees": fees, "largest": largest, "missing": missing,
 	})
