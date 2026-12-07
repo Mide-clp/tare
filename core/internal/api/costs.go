@@ -202,6 +202,12 @@ func (x *SwapRow) finish() {
 		v := *x.CostUSD / sol
 		x.CostSOL = &v
 	}
+	// With no dollar price for SOL at that time, a trade made for SOL still
+	// has its cost in SOL: its share of the SOL traded.
+	if x.CostSOL == nil && x.CostBps != nil && x.SizeSOL != nil && isSOL(x.quoteMint) {
+		v := *x.SizeSOL * *x.CostBps / 1e4
+		x.CostSOL = &v
+	}
 	if x.Grade != nil && *x.Grade == "none" {
 		x.CostBps, x.CostBpsLo, x.CostBpsHi, x.CostUSD, x.CostSOL = nil, nil, nil, nil, nil
 	}
