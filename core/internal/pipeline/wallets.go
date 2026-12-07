@@ -77,7 +77,25 @@ func (e *Engine) Reach(ctx context.Context, id int64, want time.Time, maxTxs int
 	if err != nil {
 		return false, err
 	}
-	return tag.RowsAffected() > 0, nil
+	if tag.RowsAffected() == 0 {
+		return false, nil
+	}
+	// The longer read starts with a fresh count of price calls, and trades an
+	// earlier read left unchecked at its cap wait again with the older ones.
+	if _, err := e.DB.Exec(ctx, `update wallets set cg_calls_this_read = 0 where id = $1`, id); err != nil {
+		return true, err
+	}
+	if _, err := e.DB.Exec(ctx, `delete from position_log p using swaps s where s.wallet_id = $1 and s.left_out_reason = 'call_budget'
+		and p.wallet_id = $1 and p.signature = s.signature and p.mint = s.mint`, id); err != nil {
+		return true, err
+	}
+	if _, err := e.DB.Exec(ctx, `delete from benchmarks b using swaps s where s.wallet_id = $1 and s.left_out_reason = 'call_budget' and b.swap_id = s.id`, id); err != nil {
+		return true, err
+	}
+	if _, err := e.DB.Exec(ctx, `update swaps set status = 'pending', left_out_reason = null where wallet_id = $1 and left_out_reason = 'call_budget'`, id); err != nil {
+		return true, err
+	}
+	return true, nil
 }
 
 // Refresh queues a read of what is new.

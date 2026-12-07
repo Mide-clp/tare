@@ -112,8 +112,9 @@ func (e *Engine) release(id int64) {
 // whether anything was done.
 func (e *Engine) Step(ctx context.Context) (bool, error) {
 	did := false
-	// A report that stopped at a day's limit goes on once its time has come.
-	if _, err := e.DB.Exec(ctx, `update wallets set status = 'pricing', resume_at = null, updated_at = now()
+	// A report that stopped at a day's limit goes on once its time has come,
+	// with a fresh count of price calls: a long history finishes over the days it takes.
+	if _, err := e.DB.Exec(ctx, `update wallets set status = 'pricing', resume_at = null, cg_calls_this_read = 0, updated_at = now()
 		where resume_at <= $1 and status = 'ready'`, e.Cfg.Now()); err != nil {
 		return false, err
 	}
