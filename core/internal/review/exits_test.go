@@ -85,3 +85,67 @@ func TestExitsReplayHandWorked(t *testing.T) {
 		}
 	}
 }
+
+// A path known to the hour prices the exits of 2 hours and over at the hour
+// nearest the time, leaves out the hour that began before the buy, and
+// prices the 15-minute and 1-hour exits only with a 5-minute first hour.
+func TestExitPricesToTheHour(t *testing.T) {
+	start := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
+	at := start.Add(40 * time.Minute)
+	n := 26
+	p := Path{Start: start, Step: time.Hour, At: at, Ref: 1, Hi: make([]float64, n), Lo: make([]float64, n), Cl: make([]float64, n)}
+	for i := range p.Cl {
+		p.Hi[i], p.Lo[i], p.Cl[i] = 1, 1, 1
+	}
+	// the buy's own hour spiked before the buy; 2 h 20 after, the price is 1.3
+	p.Hi[0], p.Lo[0] = 2, 0.5
+	p.Cl[2] = 1.3 // ends 13:00, nearest to 12:40
+	if !p.ToHour() || p.Has(Exits[0]) || p.Has(Exits[1]) || !p.Has(Exits[2]) || !p.Has(Exits[5]) {
+		t.Fatalf("to the hour: ToHour %v, 15m %v, 1h %v, 2h %v, tp50 %v", p.ToHour(), p.Has(Exits[0]), p.Has(Exits[1]), p.Has(Exits[2]), p.Has(Exits[5]))
+	}
+	if got := p.Price(Exits[2]); got != 1.3 {
+		t.Errorf("2h: %.2f, want 1.3", got)
+	}
+	if got := p.Price(Exits[7]); got != 1 {
+		t.Errorf("+50%% or -30%%: %.2f, want the 24-hour price 1 (the spike was before the buy)", got)
+	}
+	head := make([]float64, 13)
+	for i := range head {
+		head[i] = math.NaN()
+	}
+	head[2], head[11] = 1.1, 0.9 // end 15 min and 1 h after the buy
+	p.HeadStart, p.Head = at, head
+	if p.ToHour() || !p.Has(Exits[0]) || !p.Has(Exits[1]) {
+		t.Fatal("a 5-minute first hour prices the short exits")
+	}
+	if a, b := p.Price(Exits[0]), p.Price(Exits[1]); a != 1.1 || b != 0.9 {
+		t.Errorf("15m %.2f, 1h %.2f; want 1.1 and 0.9", a, b)
+	}
+}
+
+// Exits that cover fewer buys are compared on those buys only.
+func TestExitsOnTheirOwnBuys(t *testing.T) {
+	trips := []Trip{
+		{ResultSOL: 1, Exits: map[string]float64{"2h": 2, "15m": 0}},
+		{ResultSOL: -1, Exits: map[string]float64{"2h": 0}, ToHour: true},
+	}
+	r := ExitsOf(trips)
+	if r.Buys != 2 || r.ToHour != 1 {
+		t.Fatalf("buys %d, to the hour %d", r.Buys, r.ToHour)
+	}
+	for _, e := range r.Exits {
+		switch e.Key {
+		case "15m":
+			if e.Buys != 1 || e.ActualSOL != 1 || e.DiffSOL != -1 {
+				t.Errorf("15m %+v", e)
+			}
+		case "2h":
+			if e.Buys != 2 || e.ActualSOL != 0 || e.DiffSOL != 2 {
+				t.Errorf("2h %+v", e)
+			}
+		}
+	}
+	if r.Best != "2h" {
+		t.Errorf("best %s", r.Best)
+	}
+}

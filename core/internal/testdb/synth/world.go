@@ -350,11 +350,29 @@ type Candle struct {
 // quote (or in USD when usd is true), for minutes in [from, to). A minute
 // with no trade has no candle, as on CoinGecko.
 func (w *World) Candles(p *Pool, from, to time.Time, usd bool) []Candle {
-	ts := w.Trades(p, from.Truncate(time.Minute), to)
+	return w.FrameCandles(p, time.Minute, from, to, usd)
+}
+
+// FrameCandles are the pool's candles of length unit (a minute, an hour or
+// a day) over [from, to).
+func (w *World) FrameCandles(p *Pool, unit time.Duration, from, to time.Time, usd bool) []Candle {
+	if unit > time.Minute {
+		// the world trades around its month: longer candles need no hours far outside it
+		if lo := Start.Add(-48 * time.Hour); from.Before(lo) {
+			from = lo
+		}
+		if hi := End.Add(48 * time.Hour); to.After(hi) {
+			to = hi
+		}
+		if !from.Before(to) {
+			return nil
+		}
+	}
+	ts := w.Trades(p, from.Truncate(unit), to)
 	var out []Candle
 	var cur *Candle
 	for _, t := range ts {
-		m := t.At.Truncate(time.Minute)
+		m := t.At.Truncate(unit)
 		px := t.Price()
 		vol := t.QuoteAmt * w.QuoteUSD(p, t.At)
 		if usd {

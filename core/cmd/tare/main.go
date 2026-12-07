@@ -296,7 +296,7 @@ func serve(ctx context.Context) error {
 	}
 	s := &api.Server{DB: db, Engine: e, Jupiter: jupiter.New(), Info: info, Wake: poke, Static: static(cfg.WebDir), Accounts: acc, AdminToken: adminToken.Get,
 		Cards: cards, PublicURL: cfg.PublicURL, Ceiling: func() bool { return cgCeil.Reached() || rpcCeil.Reached() },
-		ReadsFull: func() bool { return cgCeil.ReadsReached() || rpcCeil.ReadsReached() }}
+		ReadsFull: func() bool { return cgCeil.ReadsReached() || rpcCeil.ReadsReached() }, CallsCap: cgCeil.PerWallet}
 	return listen(ctx, cfg.Addr, s.Handler())
 }
 

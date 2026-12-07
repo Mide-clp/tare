@@ -67,6 +67,17 @@ type Wallet struct {
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
 
+	// BuyPrices is how far the price after each buy has come (What exit
+	// would have suited you): buys whose 24 hours have passed, how many are
+	// priced, and whether they are being priced now.
+	BuyPrices pipeline.ExitProgress `json:"buy_prices"`
+	// PausedWhy is why a report with ResumeAt stopped for the day: "wallet"
+	// (its own share of the day's calls, CallsCap) or "day" (the day's calls
+	// for every report); PausedCalls is the CoinGecko calls it had made that day.
+	PausedWhy   *string `json:"paused_why"`
+	PausedCalls *int    `json:"paused_calls"`
+	CallsCap    int     `json:"calls_cap"`
+
 	// Hidden is set on a report opened by a share link made without the
 	// address: the address is blanked and the page says "Shared report".
 	Hidden bool `json:"address_hidden,omitempty"`
@@ -99,8 +110,13 @@ const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	case when w.status in ('queued', 'reading') then coalesce(w.list_stop, w.want_from, w.window_from) end,
 	(select count(*) from sig_queue q where q.wallet_id = w.id)::int, w.list_before is not null,
 	(select r.items::float8 * 1000 / nullif(r.ms, 0) from read_steps r where r.wallet_id = w.id and r.step = 'fetch'),
-	w.created_at, w.updated_at
-	from wallets w `
+	w.created_at, w.updated_at, bp.total, bp.done, w.paused_why, w.paused_calls
+	from wallets w
+	left join lateral (select count(*)::int total, count(*) filter (where x.swap_id is not null and (x.status <> 'ok' or x.step_s < 3600
+		or x.head_at is not null or s.block_time <= now() - interval '175 days'))::int done
+		from swaps s left join exit_paths x on x.swap_id = s.id
+		where s.wallet_id = w.id and s.side = 'buy' and s.quote_mint = 'So11111111111111111111111111111111111111112' and s.pool_address is not null
+		and s.block_time + interval '24 hours' < now() and coalesce(s.left_out_reason, '') <> 'early') bp on true `
 
 type scanner interface{ Scan(...any) error }
 
@@ -108,7 +124,8 @@ func scanWallet(r scanner) (Wallet, error) {
 	var w Wallet
 	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.Saved, &w.CanPrivate,
 		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.SwapsUnchecked, &w.SwapsTooSmall, &w.SwapsWaiting, &w.ResumeAt, &w.MaxTxs,
-		&w.WindowFrom, &w.WindowTo, &w.WantFrom, &w.Extending, &w.ReadBackTo, &w.ReadTo, &w.queued, &w.listing, &w.fetchRate, &w.CreatedAt, &w.UpdatedAt)
+		&w.WindowFrom, &w.WindowTo, &w.WantFrom, &w.Extending, &w.ReadBackTo, &w.ReadTo, &w.queued, &w.listing, &w.fetchRate, &w.CreatedAt, &w.UpdatedAt,
+		&w.BuyPrices.Total, &w.BuyPrices.Done, &w.PausedWhy, &w.PausedCalls)
 	if err == nil {
 		w.EtaS = readEta(w)
 	}
@@ -119,9 +136,22 @@ func (s *Server) walletByID(ctx context.Context, who accounts.Who, id int64) (Wa
 	return s.labelled(scanWallet(s.DB.QueryRow(ctx, walletSQL+`where w.id = $3`, who.UserID, who.VisitorHash, id)))
 }
 
-// labelled passes a scanned report on (kept as the one place a report is
-// finished before it is served).
-func (s *Server) labelled(w Wallet, err error) (Wallet, error) { return w, err }
+// labelled finishes a scanned report before it is served: whether its buys
+// are being priced now (and, when some wait and the day's limit has not
+// stopped it, a start to pricing them), and its daily share of calls.
+func (s *Server) labelled(w Wallet, err error) (Wallet, error) {
+	if err != nil {
+		return w, err
+	}
+	w.CallsCap = s.CallsCap
+	if w.BuyPrices.Done < w.BuyPrices.Total && w.ResumeAt == nil && w.Status == "ready" {
+		s.fillExits(w.ID)
+	}
+	if s.Engine != nil {
+		w.BuyPrices.Running = s.Engine.ExitsRunning(w.ID)
+	}
+	return w, nil
+}
 
 // canRead: a public report, a report nobody made private, its private
 // owner, or someone holding a live share link.

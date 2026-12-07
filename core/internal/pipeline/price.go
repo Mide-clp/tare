@@ -161,8 +161,22 @@ func short(s string) string {
 	return s[:4] + "…" + s[len(s)-4:]
 }
 
+// Older reports how long ago a trade is "older": past the first window of
+// a report. An older trade is compared with its pool's hourly prices (then
+// daily), read pool by pool and shared by every trade in the pool over
+// about six weeks, so a year's history is checked within a wallet's daily
+// share of calls. Newer trades are compared with the trades around them.
+func (e *Engine) older(t time.Time) bool {
+	return e.Cfg.Window > 0 && e.Cfg.Now().Sub(t) > e.Cfg.Window
+}
+
 func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) error {
-	solUSD, err := e.SOLUSD(ctx, p.At)
+	older := e.older(p.At)
+	sol := e.SOLUSD
+	if older {
+		sol = e.SOLUSDHour
+	}
+	solUSD, err := sol(ctx, p.At)
 	if err != nil {
 		// a day's limit stops the read with the trade still waiting; any
 		// other failure leaves the trade without dollar figures
@@ -214,6 +228,9 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 	}
 	pool := m.Pool.Address
 	multi := p.Multi || m.Multi
+	if older {
+		return e.priceOlder(ctx, walletID, p, pool, m, multi, leg, sizeUSD, solUSD, quoteUSD)
+	}
 
 	// The pool's trades around the swap. A busy pool trades thousands
 	// of times an hour, and its whole hours cost CoinGecko 20 or more pages a
@@ -274,6 +291,49 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 		others = e.otherPools(ctx, p, refs, pool, res, sw)
 	}
 	return e.saveBenchmark(ctx, walletID, p, pool, m.Source, multi, sizeUSD, solUSD, res, cgts, others)
+}
+
+// priceOlder compares an older trade with its pool's hourly price (or the
+// day's), with no trade-by-trade read and no other pools.
+func (e *Engine) priceOlder(ctx context.Context, walletID int64, p pendingSwap, pool string, m swaps.Match, multi bool, leg swaps.Leg,
+	sizeUSD, solUSD, quoteUSD float64) error {
+	native := m.Pool.BaseMint == p.QuoteMint || m.Pool.QuoteMint == p.QuoteMint
+	candle, err := e.candleIn(ctx, pool, p.Mint, p.At, native, []string{"hour", "day"})
+	if err != nil {
+		if sources.Stopped(err) || errors.Is(err, cg.ErrNoAnalyst) {
+			return err
+		}
+		e.Logf("candle %s: %v", short(pool), err)
+	}
+	sw := benchmark.Swap{Signature: p.Sig, Slot: p.Slot, At: p.At, Side: benchmark.Side(p.Side), TokenAmt: leg.TokenAmount(),
+		QuoteAmt: leg.QuoteAmount(), QuoteIsSOL: leg.QuoteIsSOL(), SizeUSD: sizeUSD, FeesLamports: p.Fees, SolUSD: solUSD,
+		QuoteUSD: quoteUSD, MultiPool: multi}
+	res := benchmark.Price(sw, nil, candle, benchmark.DefaultParams)
+	if res.Grade == benchmark.GradeNone && res.LeftOut == benchmark.LeftNoBenchmark {
+		res.GradeReason = "Could not be checked: no trade in this pool in that hour or on that day."
+	}
+	return e.saveBenchmark(ctx, walletID, p, pool, m.Source, multi, sizeUSD, solUSD, res, nil, nil)
+}
+
+// SOLUSDHour is SOL's dollar price in the hour of t, from the SOL/USDC
+// pool's hourly candles (one call covers about six weeks), else the day's.
+func (e *Engine) SOLUSDHour(ctx context.Context, t time.Time) (float64, error) {
+	if e.Cfg.SOLUSDPool == "" {
+		return 0, fmt.Errorf("no SOL/USDC pool set")
+	}
+	for _, f := range []string{"hour", "day"} {
+		at := t.UTC().Truncate(frameUnit(f))
+		if err := e.ensureFrame(ctx, e.Cfg.SOLUSDPool, f, "usd", "", frameBlockEnd(at, f)); err != nil {
+			return 0, err
+		}
+		var v float64
+		if err := e.DB.QueryRow(ctx, `select close from cg_candles where pool_address = $1 and timeframe = $2 and currency = 'usd'
+			and ts <= $3 and ts > $3 - $4::interval and close > 0 order by ts desc limit 1`,
+			e.Cfg.SOLUSDPool, f, at, fmt.Sprintf("%d seconds", int(3*frameUnit(f)/time.Second))).Scan(&v); err == nil {
+			return v, nil
+		}
+	}
+	return 0, fmt.Errorf("no SOL price near %s", t.Format(time.RFC3339))
 }
 
 type otherPool struct {
@@ -718,16 +778,26 @@ func (e *Engine) ensureCandles(ctx context.Context, pool, currency, token string
 
 // ensureFrame fetches one block of a pool's candles of that length, once.
 func (e *Engine) ensureFrame(ctx context.Context, pool, frame, currency, token string, before time.Time) error {
+	_, err := e.fetchFrame(ctx, pool, frame, currency, token, before)
+	return err
+}
+
+// fetchFrame is ensureFrame, reporting whether a call was made.
+func (e *Engine) fetchFrame(ctx context.Context, pool, frame, currency, token string, before time.Time) (bool, error) {
 	var n int
 	err := e.DB.QueryRow(ctx, `select bars from candle_windows where pool_address = $1 and timeframe = $4 and currency = $2 and before_ts = $3`,
 		pool, currency, before, frame).Scan(&n)
 	if err == nil {
-		return nil
+		return false, nil
 	}
 	o, err := e.CG.Candles(ctx, pool, frame, before, 1000, currency, token)
 	if err != nil {
-		return err
+		return !sources.Stopped(err), err
 	}
+	return true, e.storeFrame(ctx, pool, frame, currency, before, o)
+}
+
+func (e *Engine) storeFrame(ctx context.Context, pool, frame, currency string, before time.Time, o cg.OHLCV) error {
 	tx, err := e.DB.Begin(ctx)
 	if err != nil {
 		return err
@@ -764,6 +834,11 @@ func (e *Engine) Candle(ctx context.Context, pool, mint string, t time.Time, nat
 	if e.Cfg.Now().Sub(t) > MinuteReach {
 		frames = frames[1:]
 	}
+	return e.candleIn(ctx, pool, mint, t, native, frames)
+}
+
+// candleIn is Candle over the given lengths, in order.
+func (e *Engine) candleIn(ctx context.Context, pool, mint string, t time.Time, native bool, frames []string) (*benchmark.Candle, error) {
 	var firstErr error
 	for _, f := range frames {
 		c, err := e.frameCandle(ctx, pool, mint, t, native, f)

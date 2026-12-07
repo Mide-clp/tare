@@ -81,6 +81,8 @@ type Trip struct {
 	// PeakSOL is what the buy would have made, after the same costs, sold at
 	// its highest price in its first 24 hours before the sale; nil with no path.
 	PeakSOL *float64 `json:"-"`
+	// ToHour: the path is known only to the hour.
+	ToHour bool `json:"-"`
 	// AgeSec is how old the token was at the buy, from its first known
 	// pool; nil when no pool is known.
 	AgeSec     *int64   `json:"token_age_s"`
@@ -278,8 +280,11 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 						}
 						l.t.Exits = map[string]float64{}
 						for _, x := range Exits {
-							l.t.Exits[x.Key] = end(l.path.Price(x))
+							if l.path.Has(x) {
+								l.t.Exits[x.Key] = end(l.path.Price(x))
+							}
 						}
+						l.t.ToHour = l.path.ToHour()
 						pk := end(l.path.Peak(f.At))
 						l.t.PeakSOL = &pk
 					}

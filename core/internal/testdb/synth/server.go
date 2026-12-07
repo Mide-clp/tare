@@ -149,9 +149,13 @@ func (w *World) cg(rw http.ResponseWriter, r *http.Request) {
 		if limit <= 0 || limit > 1000 {
 			limit = 100
 		}
+		unit := map[string]time.Duration{"hour": time.Hour, "day": 24 * time.Hour}[parts[6]]
+		if unit == 0 {
+			unit = time.Minute
+		}
 		to := time.Unix(before, 0).UTC()
-		from := to.Add(-time.Duration(limit) * time.Minute)
-		cs := w.Candles(p, from, to, q.Get("currency") == "usd")
+		from := to.Add(-time.Duration(limit) * unit)
+		cs := w.FrameCandles(p, unit, from, to, q.Get("currency") == "usd")
 		list := [][]any{}
 		for i := len(cs) - 1; i >= 0; i-- { // newest first, as CoinGecko answers
 			c := cs[i]

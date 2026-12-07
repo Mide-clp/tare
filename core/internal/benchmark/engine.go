@@ -278,7 +278,7 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 		switch candle.Frame {
 		case "hour":
 			r.Exact = "hour"
-			r.GradeReason = "Exact to the hour: this trade is older than minute prices go, so it is compared with the prices paid in that hour. The slippage is a guide."
+			r.GradeReason = "Exact to the hour: an older trade is compared with the prices paid in that hour. The slippage is a guide."
 		case "day":
 			r.Exact = "day"
 			r.GradeReason = "Exact to the day: this trade is older than hourly prices go, so it is compared with the prices paid on that day. The slippage is a guide."

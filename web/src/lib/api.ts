@@ -173,6 +173,13 @@ export type Wallet = {
   /** while the wallet is read: the date the read goes back to, and about how many seconds it has left */
   read_to?: string | null;
   eta_s?: number | null;
+  /** the price after each buy (What exit would have suited you): buys whose 24 hours have passed, how many are priced, and whether they are being priced now */
+  buy_prices?: { total: number; done: number; running: boolean };
+  /** why a report with resume_at stopped for the day: its own share of calls, or the day's calls for every report; and its calls that day */
+  paused_why?: 'wallet' | 'day' | 'retry' | null;
+  paused_calls?: number | null;
+  /** one wallet's price calls a day */
+  calls_cap?: number;
   created_at: string;
   updated_at: string;
 };

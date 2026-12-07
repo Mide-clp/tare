@@ -39,6 +39,15 @@ export function sureWords(e: ExitResult): string {
 
 export const bestOf = (r: ExitReport) => r.exits.find((e) => e.key === r.best) ?? null;
 
+/**
+ * What all the buys would have made with this exit where it could be priced, and as sold where not (the short exits
+ * need 5-minute prices): comparable with what was done on every buy.
+ */
+export const exitTotal = (r: ExitReport, e: ExitResult) => r.actual_sol + e.diff_sol;
+
+/** "on 40 of 133 buys" for an exit priced on fewer than all, else "". */
+export const partWords = (r: ExitReport, e: ExitResult) => (e.buys < r.buys ? `on ${num(e.buys)} of ${num(r.buys)} buys` : '');
+
 /** The headline: what was done, then the best exit and its difference, then how sure. */
 export function exitSentence(r: ExitReport, you: boolean): string {
   const who = you ? 'You' : 'This wallet';
@@ -46,15 +55,24 @@ export function exitSentence(r: ExitReport, you: boolean): string {
   const b = bestOf(r);
   if (!b) return lead;
   if (b.diff_sol <= 0) {
-    return `${lead} None of these exits would have done better than ${you ? 'the way you sold' : 'the way it sold'}. The closest, ${EXIT_PHRASE[b.key].replace(/,$/, '').replace(/^Selling/, 'selling')}, would have ${madeLost(b.result_sol)} ${solWords(b.result_sol)}.`;
+    return `${lead} None of these exits would have done better than ${you ? 'the way you sold' : 'the way it sold'}. The closest, ${EXIT_PHRASE[b.key].replace(/,$/, '').replace(/^Selling/, 'selling')}, would have ${madeLost(exitTotal(r, b))} ${solWords(exitTotal(r, b))}.`;
   }
-  return `${lead} ${EXIT_PHRASE[b.key]} would have ${madeLost(b.result_sol)} ${solWords(b.result_sol)}, about ${solWords(b.diff_sol)} better. ${sureWords(b)}`;
+  const t = exitTotal(r, b);
+  return `${lead} ${EXIT_PHRASE[b.key]} would have ${madeLost(t)} ${solWords(t)}, about ${solWords(b.diff_sol)} better. ${sureWords(b)}`;
 }
 
-/** Too few to compare: the count, plainly. */
+/** Too few to compare: the count, plainly. How far the pricing has come is the status line's, said once. */
 export function tooFewWords(r: ExitReport, you: boolean): string {
-  const have = r.buys === 0 ? 'none' : `only ${r.buys}`;
-  return `Tare compares exits once ${MIN_EXIT_BUYS} sold buys have prices for the 24 hours after them. ${you ? 'You have' : 'This wallet has'} ${have}${r.waiting ? `; ${plural(r.waiting, 'more buy')} ${r.waiting === 1 ? 'is' : 'are'} waiting for theirs` : ''}.`;
+  const have = r.buys === 0 ? 'none yet' : `only ${r.buys} so far`;
+  const of = r.waiting ? `, of ${num(r.buys + r.waiting)} sold buys in these dates` : '';
+  return `Tare compares exits once ${MIN_EXIT_BUYS} sold buys have prices for the 24 hours after them. ${you ? 'You have' : 'This wallet has'} ${have}${of}.`;
+}
+
+/** The buys priced only to the hour, for a note: "" when none. */
+export function toHourWords(r: ExitReport): string {
+  if (!r.to_hour) return '';
+  const all = r.to_hour === r.buys;
+  return `${all ? `All ${num(r.buys)} buys are` : `${num(r.to_hour)} of ${num(r.buys)} buys are`} known only to the hour, so the 15-minute and 1-hour exits leave ${all ? 'them' : 'those'} out.`;
 }
 
 /** A hold in plain words: "40 minutes", "3.5 hours", "2 days". */
@@ -63,3 +81,4 @@ export function holdWords(s: number): string {
   if (s < 86400) return `${num(s / 3600, s < 36000 ? 1 : 0)} hours`;
   return `${num(s / 86400, 1)} days`;
 }
+

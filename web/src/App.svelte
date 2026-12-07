@@ -83,7 +83,8 @@
   // numbers fill in where they are (their requests change as it does, lib/period periodQuery).
   $effect(() => {
     const w = session.wallet;
-    if (!w || session.shared || (w.status === 'ready' && !w.extending) || w.status === 'error') return;
+    const pricing = w && w.status === 'ready' && !w.resume_at && (w.buy_prices?.done ?? 0) < (w.buy_prices?.total ?? 0);
+    if (!w || session.shared || (w.status === 'ready' && !w.extending && !pricing) || w.status === 'error') return;
     const t = setInterval(() => void session.refresh(), w.status === 'pricing' || w.status === 'ready' ? 8000 : 3000);
     return () => clearInterval(t);
   });

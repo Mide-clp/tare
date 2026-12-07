@@ -90,16 +90,24 @@ func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool,
 	}
 	// What exit would have suited you: each buy's price over the 24 hours after it
 	paths := map[int64]*review.Path{}
-	if pr, err := s.DB.Query(ctx, `select x.swap_id, x.start_at, x.step_s, x.ref_sol, x.hi, x.lo, x.cl from exit_paths x join swaps s on s.id = x.swap_id
+	if pr, err := s.DB.Query(ctx, `select x.swap_id, x.start_at, x.step_s, s.block_time, x.ref_sol, x.hi, x.lo, x.cl, x.head_start, x.head_cl
+		from exit_paths x join swaps s on s.id = x.swap_id
 		where s.wallet_id = $1 and x.status = 'ok' and x.ref_sol > 0`, wl.ID); err == nil {
 		for pr.Next() {
 			var id int64
 			var p review.Path
 			var step int
-			var hi, lo, cl []*float64
-			if pr.Scan(&id, &p.Start, &step, &p.Ref, &hi, &lo, &cl) == nil {
+			var hi, lo, cl, head []*float64
+			var headStart *time.Time
+			if pr.Scan(&id, &p.Start, &step, &p.At, &p.Ref, &hi, &lo, &cl, &headStart, &head) == nil {
 				p.Step = time.Duration(step) * time.Second
+				if p.Step < time.Hour {
+					p.At = time.Time{} // a 5-minute path starts at the buy's minute
+				}
 				p.Hi, p.Lo, p.Cl = nanOf(hi), nanOf(lo), nanOf(cl)
+				if headStart != nil && len(head) > 0 {
+					p.HeadStart, p.Head = *headStart, nanOf(head)
+				}
 				paths[id] = &p
 			}
 		}
@@ -224,7 +232,7 @@ func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	if er.Waiting > 0 {
 		s.fillExits(wl.ID)
 	}
-	ok(w, map[string]any{"exit_report": er, "range": s.shownRange(r.Context(), r, wl, rg), "trades": v.trades, "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
+	ok(w, map[string]any{"exit_report": er, "range": s.shownRange(r.Context(), r, wl, rg), "trades": v.trades, "figures": s.figuresOf(r.Context(), wl, crg), "totals": b.Sum(), "closed": b.Closed, "open": b.Open, "unknown": b.Unknown,
 		"cuts": cuts, "min_trades": review.MinTrades, "tz_min": tz, "where": review.WhereItWent(cuts, 3),
 		"rule": review.AgainstRule(b.Closed), "rule_hold_h": 2, "money": review.MoneyOf(b.Closed), "apps": ac,
 		"note": "Each buy is matched to its sales, first in first out; a buy sold in full is in closed. result_sol is after slippage, fees and tips (SOL out less SOL in less fees and tips). cost_sol is missing when a trade in it could not be checked; such trades count in the result, not in the cost. Tokens sold with no buy in these dates, sold past what was bought, or traded against another token are left out (unknown)."})

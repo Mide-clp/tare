@@ -4,7 +4,9 @@
   pool's prices over the 24 hours after each buy (GET /api/wallets/{id}/trips, exit_report; review.ExitsOf). Leads with
   what the wallet did, then the best exit and its difference, and how sure in words; then the wallet's own habits; a
   small chart of each exit against what was done; and the table of exits. A wallet with too few priced buys says so,
-  with the count.
+  with the count. Buys are priced pool by pool and show as they come: a buy priced only to the hour counts for every
+  exit but the 15-minute and 1-hour ones, which are compared on the buys they could be priced on (the others as sold).
+  How far the pricing has come is the one status line above the page (lib/readstate).
 -->
 <script lang="ts">
   import { shell } from '../lib/shell/shell.svelte';
@@ -22,7 +24,7 @@
   import { router } from '../lib/router.svelte';
   import { fromTo, MINUS, num, pct, plural, THIN, walletName } from '../lib/format';
   import { getTrips, periodQuery, stillReading, type ExitResult, type Trips } from './wallet/data';
-  import { bestOf, EXIT_PHRASE, exitSentence, holdWords, MIN_EXIT_BUYS, solWords, sureWords, tooFewWords } from './wallet/exitwords';
+  import { bestOf, EXIT_PHRASE, exitSentence, exitTotal, holdWords, MIN_EXIT_BUYS, partWords, solWords, sureWords, toHourWords, tooFewWords } from './wallet/exitwords';
 
   // ---- data: the review's own source ----------------------------------------------------------------------------
   let live = $state<Wallet | null>(null);
@@ -53,11 +55,13 @@
     getTrips(id, qq, ac.signal).then((t) => (trips = t)).catch((e) => { if ((e as Error).name !== 'AbortError') failed = true; });
     return () => ac.abort();
   });
-  // prices for buys still waiting are fetched in the background: look again in a minute
+  // buys still waiting are priced in the background, pool by pool: look again every few seconds while that runs,
+  // every minute otherwise, and not at all once the day's limit stopped it
+  const pricing = $derived(!!session.wallet?.buy_prices?.running);
   $effect(() => {
     const r = trips?.exit_report;
-    if (!r?.waiting) return;
-    const t = setTimeout(() => (reload += 1), 60000);
+    if (!r?.waiting || session.wallet?.resume_at) return;
+    const t = setTimeout(() => (reload += 1), pricing ? 8000 : 60000);
     return () => clearTimeout(t);
   });
 
@@ -73,7 +77,8 @@
 
   // ---- the chart: each exit against what was done ---------------------------------------------------------------
   type Bar = { key: string; label: string; v: number; done?: boolean };
-  const bars = $derived<Bar[]>(r ? [{ key: 'done', label: you ? 'What you did' : 'What it did', v: r.actual_sol, done: true }, ...r.exits.map((e) => ({ key: e.key, label: e.label, v: e.result_sol }))] : []);
+  // an exit priced on fewer buys counts the rest as sold, so every bar is over the same buys
+  const bars = $derived<Bar[]>(r ? [{ key: 'done', label: you ? 'What you did' : 'What it did', v: r.actual_sol, done: true }, ...r.exits.map((e) => ({ key: e.key, label: e.label, v: exitTotal(r, e) }))] : []);
   const span = $derived(Math.max(1e-9, ...bars.map((b) => Math.abs(b.v))));
 
   // ---- the picked exit ------------------------------------------------------------------------------------------
@@ -93,7 +98,8 @@
 
 {#snippet how()}
   <Disclosure summary="How the exits are worked out">
-    <p class="note">Each exit sells the same tokens at that pool’s price at the exit. It pays the slippage, fees and tips of the real sale. A price exit sells at its price the first time the pool reached it, else after 24 hours. When one step reached both +50% and -30%, the stop is taken. Only buys with prices for the 24 hours after them count. Prices from CoinGecko.</p>
+    <p class="note">Each exit sells the same tokens at that pool’s price at the exit. It pays the slippage, fees and tips of the real sale. A price exit sells at its price the first time the pool reached it, else after 24 hours. When one step reached both +50% and -30%, the stop is taken. Only buys with prices for the 24 hours after them count.</p>
+    <p class="note">Prices are the pool’s hourly prices, and its 5-minute prices for the first hour where CoinGecko still has them. A buy with prices only to the hour counts for every exit but the 15-minute and 1-hour ones. There, it counts as sold. Prices from CoinGecko.</p>
   </Disclosure>
 {/snippet}
 
@@ -103,10 +109,10 @@
       <h3 class="p-t">{picked.label}</h3>
       <dl class="rows">
         <dt>{YOU} {r.actual_sol >= 0 ? 'made' : 'lost'}</dt><dd>{sgn(r.actual_sol)}{THIN}SOL</dd>
-        <dt>This exit would have {picked.result_sol >= 0 ? 'made' : 'lost'}</dt><dd>{sgn(picked.result_sol)}{THIN}SOL</dd>
+        <dt>This exit would have {exitTotal(r, picked) >= 0 ? 'made' : 'lost'}</dt><dd>{sgn(exitTotal(r, picked))}{THIN}SOL</dd>
         <dt class="tot">{picked.diff_sol >= 0 ? 'Better by' : 'Worse by'}</dt><dd class="tot">{num(Math.abs(picked.diff_sol), 2)}{THIN}SOL</dd>
       </dl>
-      <p class="note">{sureWords(picked)} On {plural(r.buys, 'sold buy')} {dates}.</p>
+      <p class="note">{sureWords(picked)} On {plural(r.buys, 'sold buy')} {dates}.{#if picked.buys < r.buys}{' '}It covers {num(picked.buys)} of them, the ones with prices to 5 minutes; the rest count as sold.{/if}</p>
       {@render how()}
       <div class="btns"><Button variant="primary" glyph="arrow-right" href="#/exits">Plan when to sell</Button></div>
     {:else}
@@ -140,7 +146,7 @@
             </button>
           {/each}
         </div>
-        <p class="note">The result of {plural(r.buys, 'sold buy')} {dates}, after slippage, fees and tips. <Credit /></p>
+        <p class="note">The result of {plural(r.buys, 'sold buy')} {dates}, after slippage, fees and tips.{#if toHourWords(r)}{' '}{toHourWords(r)} There, they count as sold.{/if} <Credit /></p>
       </section>
       <section class="card habits" aria-label="{you ? 'Your' : 'Its'} habits">
         <h2 class="h-t">{you ? 'Your' : 'Its'} habits, from {you ? 'your' : 'its'} own trades</h2>
@@ -151,7 +157,7 @@
         </dl>
       </section>
     {:else if view === 'few'}
-      <div class="card pad"><p class="pad-p">{r?.waiting ? 'Tare is looking up prices for the 24 hours after each sold buy. This page fills in as they arrive.' : 'Each buy is compared once it is sold and its 24 hours have passed.'}</p><Button variant="primary" glyph="arrow-right" href="#/costs">See what {you ? 'your' : 'its'} trades cost</Button></div>
+      <div class="card pad"><p class="pad-p">{!r?.waiting ? 'Each buy is compared once it is sold and its 24 hours have passed.' : session.wallet?.resume_at ? 'The prices for the rest come once the day’s limit resets, as the status above says.' : 'Prices come in pool by pool. This page fills in as they arrive.'}</p><Button variant="primary" glyph="arrow-right" href="#/costs">See what {you ? 'your' : 'its'} trades cost</Button></div>
     {:else if view === 'error'}
       <div class="card pad"><Button variant="neutral" glyph="rotate-cw" onclick={() => (reload += 1)}>Try again</Button></div>
     {:else if view === 'none'}
@@ -164,12 +170,12 @@
       rows={r.exits} rowKey={(e) => e.key} selected={picked?.key ?? null} hideOnPhone={['sure']} attribution
       onselect={(e) => choose(e.key)}>
       {#snippet cell(c, e)}
-        {#if c.key === 'label'}{e.label}
-        {:else if c.key === 'res'}{sgn(e.result_sol)}
+        {#if c.key === 'label'}{e.label}{#if partWords(r, e)}<span class="muted part"> {partWords(r, e)}</span>{/if}
+        {:else if c.key === 'res'}{sgn(exitTotal(r, e))}
         {:else if c.key === 'diff'}{e.diff_sol >= 0 ? `${solWords(e.diff_sol)} better` : `${solWords(e.diff_sol)} worse`}
         {:else if c.key === 'sure'}<span class="muted">{e.sure === 'likely' ? 'likely' : `can't tell yet`}</span>{/if}
       {/snippet}
-      {#snippet foot()}Click an exit to see it beside what was done.{#if r.waiting}{' '}{plural(r.waiting, 'more sold buy')} {r.waiting === 1 ? 'is' : 'are'} not counted yet: {r.waiting === 1 ? 'its' : 'their'} prices are still to come.{/if}{/snippet}
+      {#snippet foot()}Click an exit to see it beside what was done.{#if r.waiting}{' '}{plural(r.waiting, 'more sold buy')} {r.waiting === 1 ? 'is' : 'are'} not counted yet: {r.waiting === 1 ? 'its' : 'their'} prices are still to come.{/if}{#if toHourWords(r)}{' '}{toHourWords(r)}{/if}{/snippet}
     </Table>
   {/if}
 </Page>
@@ -208,4 +214,5 @@
   .hab .note { margin: 0; }
   .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .muted { color: var(--fg-muted); }
+  .part { font-size: 12px; }
 </style>

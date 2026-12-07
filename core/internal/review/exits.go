@@ -8,11 +8,45 @@ import (
 
 // Path is a buy's token price in SOL over the 24 hours after it, in steps:
 // each step's highest, lowest and last price, NaN for a step with no trade.
+// The steps are 5 minutes, or an hour for a buy priced only to the hour; an
+// hourly path may carry Head, the last price of each 5 minutes from
+// HeadStart over the first hour or so, for the short exits.
 type Path struct {
 	Start      time.Time
 	Step       time.Duration
-	Ref        float64 // the price in the minute of the buy
+	At         time.Time // the buy; zero: Start
+	Ref        float64   // the price in the minute of the buy
 	Hi, Lo, Cl []float64
+	HeadStart  time.Time
+	Head       []float64
+}
+
+// HeadStep is the step of a path's Head.
+const HeadStep = 5 * time.Minute
+
+func (p Path) at() time.Time {
+	if p.At.IsZero() {
+		return p.Start
+	}
+	return p.At
+}
+
+// ToHour reports whether the path is known only to the hour (no Head).
+func (p Path) ToHour() bool { return p.Step >= time.Hour && len(p.Head) == 0 }
+
+// Has reports whether the path can price x: a time exit shorter than two
+// steps needs 5-minute prices (the steps' own or Head's).
+func (p Path) Has(x Exit) bool {
+	if x.After == 0 || x.After >= 2*p.Step || p.Step <= HeadStep {
+		return true
+	}
+	return len(p.Head) > 0 && x.After <= time.Duration(len(p.Head))*HeadStep
+}
+
+// counts reports whether step i counts: an hourly step that began before the
+// buy holds prices from before it, and is left out.
+func (p Path) counts(i int) bool {
+	return p.Step <= HeadStep || !p.Start.Add(time.Duration(i)*p.Step).Before(p.at())
 }
 
 // An Exit is one way the buy could have been sold.
@@ -41,7 +75,20 @@ var Exits = []Exit{
 // priceAt is the price at d after the buy: the last price at or before it,
 // else the price at the buy.
 func (p Path) priceAt(d time.Duration) float64 {
-	i := int(d/p.Step) - 1
+	t := p.at().Add(d)
+	if len(p.Head) > 0 && p.Step > HeadStep && d <= time.Duration(len(p.Head))*HeadStep {
+		for i := int(t.Sub(p.HeadStart)/HeadStep) - 1; i >= 0; i-- {
+			if i < len(p.Head) && !math.IsNaN(p.Head[i]) {
+				return p.Head[i]
+			}
+		}
+		return p.Ref
+	}
+	// to the hour: the step that ends nearest the time
+	i := int(t.Sub(p.Start)/p.Step) - 1
+	if p.Step > HeadStep {
+		i = int((t.Sub(p.Start)+p.Step/2)/p.Step) - 1
+	}
 	if i >= len(p.Cl) {
 		i = len(p.Cl) - 1
 	}
@@ -61,6 +108,9 @@ func (p Path) Price(x Exit) float64 {
 		return p.priceAt(x.After)
 	}
 	for i := range p.Cl {
+		if !p.counts(i) {
+			continue
+		}
 		if x.Down > 0 && !math.IsNaN(p.Lo[i]) && p.Lo[i] <= p.Ref*(1-x.Down) {
 			return p.Ref * (1 - x.Down)
 		}
@@ -75,6 +125,9 @@ func (p Path) Price(x Exit) float64 {
 func (p Path) Peak(until time.Time) float64 {
 	best := p.Ref
 	for i, h := range p.Hi {
+		if !p.counts(i) {
+			continue
+		}
 		if p.Start.Add(time.Duration(i+1) * p.Step).After(until) {
 			break
 		}
@@ -85,12 +138,16 @@ func (p Path) Peak(until time.Time) float64 {
 	return best
 }
 
-// ExitResult is one exit replayed over the same buys as what was done.
+// ExitResult is one exit replayed over the buys whose path can price it.
 type ExitResult struct {
-	Key     string  `json:"key"`
-	Label   string  `json:"label"`
-	SOL     float64 `json:"result_sol"` // the exit's result on those buys, after the same costs
-	DiffSOL float64 `json:"diff_sol"`   // SOL - what was done: above zero, the exit did better
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	// Buys is how many buys it was replayed on (the short exits need prices
+	// closer than the hour), ActualSOL what those buys made as sold.
+	Buys      int     `json:"buys"`
+	ActualSOL float64 `json:"actual_sol"`
+	SOL       float64 `json:"result_sol"` // the exit's result on those buys, after the same costs
+	DiffSOL   float64 `json:"diff_sol"`   // SOL - ActualSOL: above zero, the exit did better
 	// Lo and Hi are the likely range of DiffSOL (95%), from how much the
 	// difference varied from buy to buy.
 	Lo float64 `json:"lo_sol"`
@@ -126,8 +183,10 @@ type ExitReport struct {
 	// Waiting is sold buys without a price path yet (their 24 hours are not
 	// over, their prices are still to be fetched, or their pool had no trade
 	// to price them).
-	Waiting int    `json:"waiting"`
-	Habits  Habits `json:"habits"`
+	Waiting int `json:"waiting"`
+	// ToHour is how many of Buys are priced only to the hour.
+	ToHour int    `json:"to_hour"`
+	Habits Habits `json:"habits"`
 }
 
 // MinExitBuys is the fewest sold buys with a price path for the exits to
@@ -148,25 +207,36 @@ func ExitsOf(trips []Trip) ExitReport {
 	r.Buys = len(with)
 	for _, t := range with {
 		r.ActualSOL += t.ResultSOL
+		if t.ToHour {
+			r.ToHour++
+		}
 	}
-	bestV := math.Inf(-1)
+	bestV, bestN := math.Inf(-1), 0
 	for _, x := range Exits {
 		e := ExitResult{Key: x.Key, Label: x.Label}
 		d := make([]float64, 0, len(with))
 		for _, t := range with {
-			v := t.Exits[x.Key]
+			v, ok := t.Exits[x.Key]
+			if !ok {
+				continue
+			}
+			e.Buys++
 			e.SOL += v
+			e.ActualSOL += t.ResultSOL
 			d = append(d, v-t.ResultSOL)
 		}
-		e.DiffSOL = e.SOL - r.ActualSOL
+		e.DiffSOL = e.SOL - e.ActualSOL
 		e.Lo, e.Hi = sumRange(d)
 		e.Sure = "cant_tell"
 		if len(d) >= MinExitBuys && (e.Lo > 0 || e.Hi < 0) {
 			e.Sure = "likely"
 		}
-		e.SOL, e.DiffSOL, e.Lo, e.Hi = round9(e.SOL), round9(e.DiffSOL), round9(e.Lo), round9(e.Hi)
-		if len(with) > 0 && e.SOL > bestV {
-			bestV, r.Best = e.SOL, x.Key
+		e.SOL, e.ActualSOL, e.DiffSOL, e.Lo, e.Hi = round9(e.SOL), round9(e.ActualSOL), round9(e.DiffSOL), round9(e.Lo), round9(e.Hi)
+		// the best: the most gained over what was done, among the exits
+		// replayed on enough buys (on any, when none is)
+		enough := min(e.Buys, MinExitBuys)
+		if e.Buys > 0 && (enough > bestN || enough == bestN && e.DiffSOL > bestV) {
+			bestV, bestN, r.Best = e.DiffSOL, enough, x.Key
 		}
 		r.Exits = append(r.Exits, e)
 	}

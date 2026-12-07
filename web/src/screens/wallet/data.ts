@@ -33,9 +33,10 @@ export type Cut = { key: string; label: string; cells: CutCell[] };
 export type Finding = { cut: string; cell: string; trades: number; wins: number; result_sol: number; others: number; others_wins: number; lead: string; sentence: string; compare: string };
 export type RuleCompare = { trades: number; left_out: number; actual_sol: number; rule_sol: number; diff_sol: number; lo_sol: number; hi_sol: number };
 /** What exit would have suited you (GET .../trips, exit_report; review.ExitsOf): the wallet's sold buys replayed against simple exits. */
-export type ExitResult = { key: string; label: string; result_sol: number; diff_sol: number; lo_sol: number; hi_sol: number; sure: 'likely' | 'cant_tell' };
+/** One exit: buys it could be priced on (the 15-minute and 1-hour exits need 5-minute prices) and what those made as sold. */
+export type ExitResult = { key: string; label: string; buys: number; actual_sol: number; result_sol: number; diff_sol: number; lo_sol: number; hi_sol: number; sure: 'likely' | 'cant_tell' };
 export type ExitReport = {
-  buys: number; actual_sol: number; exits: ExitResult[]; best: string; waiting: number;
+  buys: number; actual_sol: number; exits: ExitResult[]; best: string; waiting: number; to_hour: number;
   habits: { wins: number; losses: number; win_hold_s: number; loss_hold_s: number; up_then_loss: number; up_of: number; given_back: number | null };
 };
 export type Trips = { exit_report?: ExitReport; trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; rule: RuleCompare; rule_hold_h: number; money: Money; apps?: AppCompare; min_trades: number; tz_min: number;

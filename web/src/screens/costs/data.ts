@@ -48,7 +48,7 @@ export const SURE: Record<Grade, { word: string; tone: 'ok' | 'muted' | 'warning
 export const EXACT: Record<Exact, { word: string; tone: 'ok' | 'muted' | 'warning'; icon: 'check' | 'minus' | 'triangle-alert'; why: string }> = {
   second: { word: 'To the second', tone: 'ok', icon: 'check', why: 'Exact to the second: the market price is another trade in the same pool, seconds before yours.' },
   minute: { word: 'To the minute', tone: 'muted', icon: 'minus', why: "Exact to the minute: the market price is the pool's average price in the minute of your trade." },
-  hour: { word: 'To the hour', tone: 'warning', icon: 'triangle-alert', why: "Exact to the hour: this trade is older than minute prices go, so the market price is the pool's range in that hour. The slippage is a guide." },
+  hour: { word: 'To the hour', tone: 'warning', icon: 'triangle-alert', why: "Exact to the hour: an older trade is compared with the pool's range in that hour. The slippage is a guide." },
   day: { word: 'To the day', tone: 'warning', icon: 'triangle-alert', why: "Exact to the day: this trade is older than hourly prices go, so the market price is the pool's range on that day. The slippage is a guide." },
 };
 export const EXACTS = ['second', 'minute', 'hour', 'day'] as const;

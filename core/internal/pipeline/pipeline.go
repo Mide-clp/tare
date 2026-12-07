@@ -6,6 +6,7 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/mide-clp/tare/internal/callctx"
 	"log"
@@ -55,6 +56,8 @@ type Engine struct {
 
 	mu   sync.Mutex
 	busy map[int64]bool
+	// exitBusy holds the wallets whose exit paths are being read
+	exitBusy sync.Map
 
 	plans planCache
 }
@@ -165,9 +168,18 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 					e.finish(ctx, x.id)
 				}
 			case "pricing":
+				// the exit paths go on beside the trade prices, a few calls a round
+				if _, err := e.exitPaths(ctx, x.id, ExitStepCalls); err != nil {
+					if sources.Stopped(err) {
+						e.pause(ctx, x.id, err)
+						did = true
+						return
+					}
+					e.Logf("wallet %d: exit paths: %v", x.id, err)
+				}
 				ready, err := e.PriceWallet(ctx, x.id)
 				if sources.Stopped(err) {
-					e.pause(ctx, x.id)
+					e.pause(ctx, x.id, err)
 					did = true
 					return
 				}
@@ -204,27 +216,30 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 			e.Logf("pools of the early buys: %v", err)
 		}
 	}
-	if err := e.RulePrices(ctx, id); err != nil {
-		e.Logf("simple rule prices: %v", err)
-		// at a day's limit the rule's prices are not lost: the report goes on with them the next day
-		if sources.Stopped(err) {
-			e.pause(ctx, id)
-		}
-		return
-	}
+	// the price after each buy: the 2-hour exit of the exit paths took the
+	// place of the simple rule's own prices
 	if err := e.ExitPaths(ctx, id); err != nil {
 		e.Logf("exit paths: %v", err)
 		if sources.Stopped(err) {
-			e.pause(ctx, id)
+			e.pause(ctx, id, err)
 		}
 	}
 }
 
-// pause stops a report at a day's limit (the whole day's calls, or this
+// pause stops a report at a day's limit (err: the whole day's calls, or this
 // wallet's share of them) with what it has: the trades checked so far open as
-// a report, the rest wait, and Step takes it up again after 00:00 UTC.
-func (e *Engine) pause(ctx context.Context, id int64) {
+// a report, the rest wait, and Step takes it up again after 00:00 UTC. Which
+// limit it was and the wallet's calls that day are kept for the words.
+func (e *Engine) pause(ctx context.Context, id int64, err error) {
 	now := e.Cfg.Now()
+	why := "day"
+	if errors.Is(err, sources.ErrWalletDay) {
+		why = "wallet"
+	}
+	if _, err := e.DB.Exec(ctx, `update wallets set paused_why = $2, paused_calls = (select coalesce(sum(calls), 0) from wallet_calls
+		where wallet_id = $1 and day = $3::date and source = $4) where id = $1`, id, why, now.UTC().Format("2006-01-02"), sources.CoinGecko); err != nil {
+		e.Logf("wallet %d: pause: %v", id, err)
+	}
 	e.pauseUntil(ctx, id, now.Add(sources.UntilReset(now)).Add(time.Minute))
 }
 
@@ -262,6 +277,9 @@ func (e *Engine) failPricing(ctx context.Context, id int64, err error) {
 	if priced > 0 {
 		// a report with trades checked is never a failure: it stays open and the rest are tried again soon
 		e.Logf("wallet %d: %v", id, err)
+		if _, err := e.DB.Exec(ctx, `update wallets set paused_why = 'retry', paused_calls = null where id = $1`, id); err != nil {
+			e.Logf("wallet %d: pause: %v", id, err)
+		}
 		e.pauseUntil(ctx, id, e.Cfg.Now().Add(RetryAfter))
 		return
 	}

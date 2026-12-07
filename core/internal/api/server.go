@@ -78,6 +78,8 @@ type Server struct {
 	// ReadsFull reports that wallet reads have used their share of today (nil: Ceiling decides). New wallets then
 	// wait for 00:00 UTC, while plans and token checks go on from the part kept for them.
 	ReadsFull func() bool
+	// CallsCap is one wallet's CoinGecko calls a day (0: no cap).
+	CallsCap int
 }
 
 // readsFull reports whether a new wallet could not be read today.
