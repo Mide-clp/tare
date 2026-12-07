@@ -249,6 +249,15 @@
   const tooBig = $derived(reserve > 0 && impact > 5
     ? `Too big for this pool: about ${pct(impact * 100)} price impact. The largest trade under 1% is ${sizeWords(largestUnder(reserve, 1))} SOL, under 5% ${sizeWords(largestUnder(reserve, 5))} SOL.`
     : null);
+  // The chart: the line up to a little past what matters here (the size, the recent trades, the largest size under 5%),
+  // not out to the 100,000 SOL the pool's size answers for; the edge marks where the recent trades end.
+  const chart = $derived.by(() => {
+    const bs = plan?.bands ?? [];
+    const tradeEnd = plan?.pool_from_sol ? plan.pool_from_sol / 1.5 : plan?.pool_words ? 0 : plan?.max_sol ?? 0;
+    const cap = Math.max(size, tradeEnd, plan?.pool_estimate?.under_5pct_sol ?? 0) * 1.5;
+    const i = bs.findIndex((b) => b.size_sol >= cap);
+    return { bands: i < 0 ? bs : bs.slice(0, i + 1), max: tradeEnd, past: plan?.pool_from_sol ? "From the pool's size" : 'Bigger than any recent trade' };
+  });
   /** Where the line comes from the pool's size at the size on screen: every size with too few trades, else past pool_from_sol. */
   const fromPool = (s: number) => !!plan?.pool_words && (plan.pool_from_sol == null || s > plan.pool_from_sol);
 
@@ -443,7 +452,7 @@
     step={{ label: `Size ${sizeWords(shownSize)} SOL`, prev: () => nudge(-1), next: () => nudge(1) }}>
     {#snippet children()}
       {#if reading && plan?.bands && !allBeyond}
-        <CostCurve bands={plan.bands} max={plan.max_sol} size={shownSize} split={reading.split} showSplit={useSplit} hand={phone.current}
+        <CostCurve bands={chart.bands} max={chart.max} pastLabel={chart.past} size={shownSize} split={reading.split} showSplit={useSplit} hand={phone.current}
           limits={lane} lanePrefix={laneWho[0]} laneOne={laneWho[1]}
           label="What each size of {sym} would cost, as a share of the trade. {sizeWords(shownSize)} SOL would cost {pct(reading.est.cost_bps)}."
           onsize={(v) => (live = v)} oncommit={commit} />

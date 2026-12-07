@@ -16,7 +16,7 @@
   import ChartMark from '../../lib/components/ChartMark.svelte';
   import { reducedMotion } from '../../lib/theme.svelte';
 
-  let { bands, max = 0, size, split, showSplit = false, label, onsize, oncommit, hand = false, limits = [], lanePrefix = 'Your limits', laneOne = 'Your limit' }: {
+  let { bands, max = 0, pastLabel = 'Bigger than any recent trade', size, split, showSplit = false, label, onsize, oncommit, hand = false, limits = [], lanePrefix = 'Your limits', laneOne = 'Your limit' }: {
     /** Your limits on the size line (planner/limits.ts laneLimits); none: no lane. */
     limits?: LaneLimit[];
     /** the lane's lead words for several limits and for one: "Your limits", "Example limits" */
@@ -24,6 +24,8 @@
     bands: Band[];
     /** The largest recent trade (Plan.max_sol): past it a size is bigger than any recent trade. */
     max?: number;
+    /** The words at the edge where the recent trades end: past it the line comes from the pool's size when known. */
+    pastLabel?: string;
     size: number; split: Split | null; showSplit?: boolean; label: string;
     /** The size while dragging (live) */
     onsize: (v: number) => void;
@@ -54,10 +56,10 @@
   });
 
   // Where the pool's recent trades end: the largest of them, or the last band's size when it is not known.
-  const lastBand = $derived(Math.max(bands[bands.length - 1]?.size_sol ?? 1, max));
+  const lastBand = $derived(max > 0 ? max : bands[bands.length - 1]?.size_sol ?? 1);
   // The beam runs from a quarter of the smallest of (the first band, the size) to four times the largest.
   const X0 = $derived(Math.max(0.001, Math.min(bands[0]?.size_sol ?? 0.1, size) / 2));
-  const X1 = $derived(Math.max(lastBand, size) * 4);
+  const X1 = $derived(Math.max(Math.max(lastBand, size) * 4, bands[bands.length - 1]?.size_sol ?? 0));
   const mx = $derived({ l: hand ? 44 : 60, r: hand ? 16 : 24 });
   const lx0 = $derived(Math.log(X0)), lx1 = $derived(Math.log(X1));
   // the size line's x, which the limits lane needs before the plot's top is known
@@ -92,7 +94,7 @@
   const line = $derived(curveOf(bands, X1, 48, max).filter((e) => e.size_sol >= X0));
   const yTop = $derived.by(() => {
     const hi = Math.max(...line.map((e) => e.high_bps), at(bands, size).cost_bps, 1);
-    const step = hi > 1200 ? 400 : hi > 600 ? 200 : hi > 200 ? 100 : hi > 80 ? 50 : 25;
+    const step = hi > 4000 ? 2000 : hi > 2000 ? 1000 : hi > 1200 ? 400 : hi > 600 ? 200 : hi > 200 ? 100 : hi > 80 ? 50 : 25;
     return Math.ceil((hi * 1.08) / step) * step;
   });
   const yBottom = $derived(Math.min(0, Math.floor(Math.min(...line.map((e) => e.low_bps), 0) / 25) * 25));
@@ -105,7 +107,7 @@
   });
   const px = (v: number) => Math.round(v) + 0.5;
   const path = (pts: [number, number][]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
-  const known = $derived(line.filter((e) => !e.beyond_data || e.size_sol <= lastBand * 1.0001));
+  const known = $derived(line.filter((e) => e.size_sol <= lastBand * 1.0001));
   const past = $derived([at(bands, lastBand), ...line.filter((e) => e.size_sol > lastBand * 1.0001)]);
   const bandPath = $derived(path([...line.map((e) => [x(e.size_sol), y(e.high_bps)] as [number, number]), ...line.slice().reverse().map((e) => [x(e.size_sol), y(e.low_bps)] as [number, number])]) + 'Z');
 
@@ -183,9 +185,9 @@
         <path class="ln-tare" class:trace={!traced} pathLength="1" d={path(known.map((e) => [x(e.size_sol), y(e.cost_bps)]))} />
         {#if past.length > 1}<path class="ln-tare beyond" d={path(past.map((e) => [x(e.size_sol), y(e.cost_bps)]))} />{/if}
       </g>
-      {#if lastBand < X1 && x(lastBand) < box.x + box.w - 40}
+      {#if max > 0 && lastBand < X1 && x(lastBand) < box.x + box.w - 40}
         <line class="cc-edge" x1={px(x(lastBand))} x2={px(x(lastBand))} y1={box.y} y2={by - 10} />
-        {#if !hand}{@const nearEnd = x(lastBand) > box.x + box.w - 180}<text class="lbl-m" x={x(lastBand) + (nearEnd ? -8 : 8)} y={box.y + 12} text-anchor={nearEnd ? 'end' : 'start'}>Bigger than any recent trade</text>{/if}
+        {#if !hand}{@const nearEnd = x(lastBand) > box.x + box.w - 180}<text class="lbl-m" x={x(lastBand) + (nearEnd ? -8 : 8)} y={box.y + 12} text-anchor={nearEnd ? 'end' : 'start'}>{pastLabel}</text>{/if}
       {/if}
       <!-- the reading: two soft guides to the point, its value at the axis -->
       <line class="cc-guide" x1={px(pX)} x2={px(pX)} y1={pY + 8} y2={by - 10} />
