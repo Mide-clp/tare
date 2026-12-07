@@ -8,7 +8,7 @@
 <script lang="ts">
   import Credit from '../lib/components/Credit.svelte';
   import ExactLine from '../lib/components/ExactLine.svelte';
-  import { pct, solD, walletName } from '../lib/format';
+  import { fromTo, pct, solD, walletName } from '../lib/format';
   import { untrack } from 'svelte';
   import { Button } from '@platform/ui/components';
   import { ui } from '@platform/ui/context';
@@ -225,7 +225,7 @@
       {#if view === 'loading'}{yw(`Checking your ${symTrades}.`)}{#if swaps.length}{' '}<span class="plain"><Fig value={swaps.length} d={0} /></span> are found; their costs are still being worked out.{/if}
       {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no {arg || named ? symTrades : 'trades of a token for SOL'} {periodWords(shell.period)}.
       {:else if view === 'error'}{err ?? sumErr}
-      {:else if t}Trading {sym} cost {you ? 'you' : 'this wallet'} <Fig>{num(t.cost_sol, solD(t.cost_sol))} SOL</Fig> on {plural(t.swaps, 'trade')}{#if t.cost_bps != null}, {pct(t.cost_bps, true)} of the SOL {you ? 'you' : 'it'} traded{/if}.{#if tok?.price_move}{' '}{sym}’s price {tok.price_move.pct >= 0 ? 'rose' : 'fell'} {num(Math.abs(tok.price_move.pct), Math.abs(tok.price_move.pct) < 10 ? 1 : 0)}% {dayMonth(tok.price_move.from) === dayMonth(tok.price_move.to) ? `on ${dayMonth(tok.price_move.from)}` : `from ${dayMonth(tok.price_move.from)} to ${dayMonth(tok.price_move.to)}`}.{/if}
+      {:else if t}Trading {sym} cost {you ? 'you' : 'this wallet'} <Fig>{num(t.cost_sol, solD(t.cost_sol))} SOL</Fig> on {plural(t.swaps, 'trade')}{#if t.cost_bps != null}, {pct(t.cost_bps, true)} of the SOL {you ? 'you' : 'it'} traded{/if}.{#if tok?.price_move}{' '}{sym}’s price {tok.price_move.pct >= 0 ? 'rose' : 'fell'} {num(Math.abs(tok.price_move.pct), Math.abs(tok.price_move.pct) < 10 ? 1 : 0)}% {dayMonth(tok.price_move.from) === dayMonth(tok.price_move.to) ? `on ${dayMonth(tok.price_move.from)}` : `from ${fromTo(tok.price_move.from, tok.price_move.to)}`}.{/if}
       {/if}
     </Lede>
   {/snippet}

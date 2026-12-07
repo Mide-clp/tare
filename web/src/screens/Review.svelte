@@ -34,7 +34,7 @@
   import ReviewBlocks from './wallet/ReviewBlocks.svelte';
   import { noSaleWords } from './wallet/nosale';
   import { getTrips, periodQuery, resultSplit, stillReading, type Trips } from './wallet/data';
-  import { dayMonth, num, plural, short, sol, solD, walletName } from '../lib/format';
+  import { fromTo, dayMonth, num, plural, short, sol, solD, walletName } from '../lib/format';
 
   const desk = new MediaQuery('(width >= 1024px)', true);
   // #/review?paste=<address> (from Find a page): the address sits in the field, ready to check
@@ -143,7 +143,7 @@
   // "You" for a wallet the person pasted or saved; "this wallet" on a share link.
   const you = $derived(!!wallet?.yours && !session.shared);
   const tt = $derived(trips?.totals ?? null);
-  const dates = $derived(trips ? `from ${dayMonth(trips.range.from)} to ${dayMonth(trips.range.to)}` : '');
+  const dates = $derived(trips ? `from ${fromTo(trips.range.from, trips.range.to)}` : '');
   // Read from its latest transactions only: the sentence and a line under the bar say so.
   const readCapped = $derived(!!wallet && wallet.max_txs > 0 && wallet.txs_read >= wallet.max_txs);
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

@@ -28,7 +28,7 @@
   import { session } from '../lib/session.svelte';
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
-  import { dayMonth, num, walletName } from '../lib/format';
+  import { fromTo, dayMonth, num, walletName } from '../lib/format';
   import { screenKey } from './wallet/data';
   import FirstOn from '../lib/components/FirstOn.svelte';
   import { getReady, HELP_OF, type Check, type CheckKey, type Ready } from './ready/data';
@@ -69,7 +69,7 @@
     const since = new Date(to.getTime() - (days - 1) * 864e5).toISOString();
     return { days, on, since };
   });
-  const dates = $derived(data ? `${dayMonth(data.range.from)} to ${dayMonth(data.range.to)}` : '');
+  const dates = $derived(data ? `${fromTo(data.range.from, data.range.to)}` : '');
   const cheaper = $derived([...SIZES].reverse().find((s) => s < shown) ?? SIZES[0]);
 
   // ---- the picked check: ?check=<key> ------------------------------------------------------------------------------

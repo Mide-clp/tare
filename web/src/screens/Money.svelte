@@ -25,7 +25,7 @@
   import { session } from '../lib/session.svelte';
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
-  import { MINUS, dayMonth, num, plural, signed, solD, THIN, walletName } from '../lib/format';
+  import { fromTo, MINUS, dayMonth, num, plural, signed, solD, THIN, walletName } from '../lib/format';
   import { getTrips, periodQuery, heldWords, localClock, resultSplit, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
 
   // ---- data: the review's own source ----------------------------------------------------------------------------
@@ -60,10 +60,10 @@
   const W = $derived(you ? { S: 'You', s: 'you', poss: 'Your', has: 'you have' } : { S: 'This wallet', s: 'it', poss: 'Its', has: 'it has' });
   const tt = $derived(trips?.totals ?? null);
   const money = $derived(trips?.money ?? null);
-  const dates = $derived(trips ? `from ${dayMonth(trips.range.from)} to ${dayMonth(trips.range.to)}` : '');
+  const dates = $derived(trips ? `from ${fromTo(trips.range.from, trips.range.to)}` : '');
   const d = $derived(tt ? Math.max(2, solD(tt.result_sol)) : 2);
   const split = $derived(tt ? resultSplit(tt, you, d) : null);
-  const kicker = $derived([wallet ? walletName(wallet) : null, trips ? `${dayMonth(trips.range.from)} to ${dayMonth(trips.range.to)}` : null]);
+  const kicker = $derived([wallet ? walletName(wallet) : null, trips ? `${fromTo(trips.range.from, trips.range.to)}` : null]);
   const wider = $derived(!!trips && !!wallet?.window_from && new Date(trips.range.from).getTime() < new Date(wallet.window_from).getTime() - 864e5);
   const costButton = $derived(!wallet?.swaps_found ? 'See what it cost'
     : wider ? `See what the ${num(wallet.swaps_found)} trades since ${dayMonth(wallet.window_from!)} cost` : `See what all ${num(wallet.swaps_found)} trades cost`);

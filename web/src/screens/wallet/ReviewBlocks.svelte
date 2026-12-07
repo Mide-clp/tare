@@ -13,7 +13,7 @@
   import RuleWords from './RuleWords.svelte';
   import AppsBlock from './AppsBlock.svelte';
   import { router } from '../../lib/router.svelte';
-  import { partWords } from '../../lib/format';
+  import { fromTo, partWords } from '../../lib/format';
   import { noSaleWords } from './nosale';
   import { dayMonth, num, plural, short, signed, THIN } from '../../lib/format';
   import { heldWords, localClock, type Trips } from './data';
@@ -57,7 +57,7 @@
   <section class="card where" aria-label="Where it went">
     <h2 class="where-t">Where it went<HelpMark label="Where it went" kind="figure" /></h2>
     <!-- the review reaches back up to 180 days; it says the dates it covers -->
-    <p class="muted cover">Buys from {dayMonth(trips.range.from)} to {dayMonth(trips.range.to)}, with their sales.</p>
+    <p class="muted cover">Buys from {fromTo(trips.range.from, trips.range.to)}, with their sales.</p>
     {#if trips.where?.length}
       <ul class="where-l">{#each trips.where as f (f.cut + f.cell)}<li><b>{f.lead}</b>{f.sentence.slice(f.lead.length)} <span class="muted">{f.compare}</span></li>{/each}</ul>
     {:else if !trips.totals.closed}

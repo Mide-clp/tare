@@ -10,7 +10,7 @@
   import Fig from '../../lib/components/Fig.svelte';
   import HelpMark from '../../lib/components/HelpMark.svelte';
   import Disclosure from '../../lib/components/Disclosure.svelte';
-  import { dayMonth, num, plural, THIN } from '../../lib/format';
+  import { fromTo, dayMonth, num, plural, THIN } from '../../lib/format';
   import type { AppCompare } from './data';
 
   let { apps, you = false }: { apps: AppCompare; you?: boolean } = $props();
@@ -29,7 +29,7 @@
 {#if top}
   <section class="card apps" aria-label="What the trading apps charged" bind:clientWidth={w}>
     <h2 class="apps-t">What the trading apps charged<HelpMark label="What the trading apps charged" kind="heading" /></h2>
-    <p class="muted cover">Trades from {dayMonth(apps.range.from)} to {dayMonth(apps.range.to)}, the same trades as What it cost.</p>
+    <p class="muted cover">Trades from {fromTo(apps.range.from, apps.range.to)}, the same trades as What it cost.</p>
     <p>{you ? 'Your' : 'This wallet’s'} {plural(top.trades, 'trade')} through the {top.app} paid it <Fig>{num(top.fee_sol, 2)}{THIN}SOL</Fig>{#if top.fee_pct != null}, {pct(top.fee_pct)} of the SOL traded{/if}.
       {#if top.saved_sol > 0}Through {r.name}’s own swap, the same trades would have paid about <Fig>{num(top.route_sol, 2)}{THIN}SOL</Fig>: <b><Fig>{num(top.saved_sol, 2)}{THIN}SOL</Fig> less</b>.
       {:else}{r.name}’s own swap would not have been cheaper for these trades.{/if}</p>

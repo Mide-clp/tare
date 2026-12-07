@@ -28,7 +28,7 @@
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { toast } from '../lib/toast.svelte';
-  import { dateLong, dayMonth, num, plural, sol, walletName } from '../lib/format';
+  import { fromTo, dateLong, dayMonth, num, plural, sol, walletName } from '../lib/format';
   import { clock, periodQuery, screenKey, symOf } from './wallet/data';
   import {
     capWords, FIELD, getLimits, KEYS, NAME, nudge, putLimits, SAYS, UNIT, valWords,
@@ -55,7 +55,7 @@
   // "you" on a wallet the reader added; "this wallet" on a share link
   const you = $derived(!!wallet?.yours && !session.shared);
   const your = $derived(you ? 'your' : 'its');
-  const dates = $derived(data ? `from ${dayMonth(data.range.from)} to ${dayMonth(data.range.to)}` : '');
+  const dates = $derived(data ? `from ${fromTo(data.range.from, data.range.to)}` : '');
   const canEdit = $derived(!!data?.can_edit);
 
   // ---- the draft: changes wait for Save; Undo walks them back -------------------------------------------------------
@@ -130,7 +130,7 @@
   const kicker = $derived([
     wallet ? walletName(wallet) : null,
     !data ? null : data.saved && data.limits.created_at ? `Saved ${dateLong(data.limits.created_at)}` : 'Not saved yet',
-    data ? `${dayMonth(data.range.from)} to ${dayMonth(data.range.to)}` : null,
+    data ? `${fromTo(data.range.from, data.range.to)}` : null,
   ]);
 
   // ---- the table ---------------------------------------------------------------------------------------------------

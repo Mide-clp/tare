@@ -31,7 +31,7 @@
   import { router } from '../lib/router.svelte';
   import { shell } from '../lib/shell/shell.svelte';
   import { reducedMotion } from '../lib/theme.svelte';
-  import { dayMonth, num } from '../lib/format';
+  import { fromTo, dayMonth, num } from '../lib/format';
   import * as G from './guide/model';
   import { pct, sureWord, type Facts, type Four, type Trade } from './guide/model';
   import { getTrips } from './wallet/data';
@@ -86,12 +86,12 @@
       .then((c) => {
         const x = c.totals;
         costSol = x?.cost_sol ?? null;
-        costDates = c.range ? `${dayMonth(c.range.from)} to ${dayMonth(c.range.to)}` : '';
+        costDates = c.range ? `${fromTo(c.range.from, c.range.to)}` : '';
         // fees and tips: the rest of the trading cost once the slippage parts are taken out, as What it cost counts them
         walletParts = x ? [x.impact_sol, x.timing_sol, x.impact_timing_joined_sol, Math.max(0, x.cost_sol - x.impact_sol - x.timing_sol - x.impact_timing_joined_sol)].map((v) => Math.max(0, v || 0)) as Four : null;
       }).catch(() => {});
     getTrips(id, '', ctl.signal)
-      .then((r) => { reviewSol = r.totals.closed > 0 ? r.totals.result_sol : null; reviewDates = `${dayMonth(r.range.from)} to ${dayMonth(r.range.to)}`; }).catch(() => {});
+      .then((r) => { reviewSol = r.totals.closed > 0 ? r.totals.result_sol : null; reviewDates = `${fromTo(r.range.from, r.range.to)}`; }).catch(() => {});
     return () => ctl.abort();
   });
   /** The trade traced through: one whose three parts are all costs, very sure if any is, a sell if any is, the largest. */

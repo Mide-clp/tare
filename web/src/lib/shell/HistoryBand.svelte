@@ -31,12 +31,12 @@
       <StateChip tone="warning" icon="minus">Part of {periodLabel(shell.period)}</StateChip></p>
     <p class="hist-p">
       {#if whole}Tare has read back to {dayMonthLong(span.from.toISOString())} and is still checking the older trades' prices.
-      {:else}These numbers cover {dayMonthLong(back.toISOString())} to {dayMonthLong(span.to.toISOString())} so far, not the whole {periodLabel(shell.period)}.{/if}
+      {:else}These numbers cover {dayMonthLong(back.toISOString())} to {dayMonthLong(span.to.toISOString())} so far, not the whole {shell.period === '1y' ? 'year' : periodLabel(shell.period)}.{/if}
       {#if overDays(w)}{' '}This wallet has a long history, so Tare reads a part of it each day.{/if}
       {' '}{restWords(w)} You can leave this page; the numbers fill in on their own.
     </p>
     <div class="hist-bar" aria-hidden="true"><span class="todo" style:width="{(1 - frac) * 100}%"></span><span class="done" style:width="{frac * 100}%"></span></div>
-    <p class="hist-l" aria-hidden="true"><span>{dayMonth(span.from.toISOString())}</span>{#if !whole}<span>Read back to {dayMonthLong(back.toISOString())}</span>{/if}<span>Today</span></p>
+    <p class="hist-l" aria-hidden="true"><span>{dayMonth(span.from.toISOString())}{span.from.getUTCFullYear() !== span.to.getUTCFullYear() ? ` ${span.from.getUTCFullYear()}` : ''}</span>{#if !whole}<span>Read back to {dayMonthLong(back.toISOString())}</span>{/if}<span>Today</span></p>
   </section>
 {/if}
 

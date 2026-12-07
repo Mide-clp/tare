@@ -132,6 +132,11 @@ export function spanDates(from: string, to: string): string {
   if (a.getUTCFullYear() !== b.getUTCFullYear()) return `${dayMonth(from)} ${a.getUTCFullYear()} to ${dayMonth(to)} ${b.getUTCFullYear()}`;
   return dayMonth(from) === dayMonth(to) ? dayMonth(from) : `${dayMonth(from)} to ${dayMonth(to)}`;
 }
+/** Always "X to Y", with the years when the span crosses a new year. */
+export function fromTo(from: string, to: string): string {
+  const a = new Date(from), b = new Date(to);
+  return a.getUTCFullYear() !== b.getUTCFullYear() ? `${dayMonth(from)} ${a.getUTCFullYear()} to ${dayMonth(to)} ${b.getUTCFullYear()}` : `${dayMonth(from)} to ${dayMonth(to)}`;
+}
 export const dayMonthLong = (iso: string) => { const d = new Date(iso); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
 export const dateLong = (iso: string) => { const d = new Date(iso); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 

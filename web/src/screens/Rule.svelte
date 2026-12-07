@@ -23,7 +23,7 @@
   import { session } from '../lib/session.svelte';
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
-  import { MINUS, dayMonth, num, plural, THIN, walletName } from '../lib/format';
+  import { fromTo, MINUS, dayMonth, num, plural, THIN, walletName } from '../lib/format';
   import { restWhen } from '../lib/partial';
   import { getTrips, periodQuery, heldWords, localClock, screenKey, stillReading, zoneName, type Trip, type Trips } from './wallet/data';
 
@@ -72,8 +72,8 @@
   const you = $derived(!!wallet?.yours && !session.shared);
   const YOU = $derived(you ? 'You' : 'This wallet');
   const hold = $derived(trips?.rule_hold_h ?? 2);
-  const dates = $derived(trips ? `from ${dayMonth(trips.range.from)} to ${dayMonth(trips.range.to)}` : '');
-  const kicker = $derived([wallet ? walletName(wallet) : null, trips ? `${dayMonth(trips.range.from)} to ${dayMonth(trips.range.to)}` : null]);
+  const dates = $derived(trips ? `from ${fromTo(trips.range.from, trips.range.to)}` : '');
+  const kicker = $derived([wallet ? walletName(wallet) : null, trips ? `${fromTo(trips.range.from, trips.range.to)}` : null]);
   const unsure = $derived(!!r && r.lo_sol <= 0 && r.hi_sol >= 0);
   const ahead = $derived(!!r && r.diff_sol >= 0);
 
