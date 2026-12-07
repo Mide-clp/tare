@@ -1,5 +1,5 @@
 <!--
-  Your exits, the chart: one token's plan as lines at each target's price, and the wallet's
+  Exits, the plan's chart: one token's plan as lines at each target's price, and the wallet's
   own sells as dots at the price each got, on a time axis from the buy. The price is a multiple of the average buy
   price (1× is what was paid, a dashed line). A sell matched to a target is ink; one off the plan is a hollow ring.
   The picked target is drawn thicker and its sell ringed. Click a target's line to pick it.

@@ -174,7 +174,7 @@
         <p class="note">Advice from {yours} own record. It blocks nothing: Tare cannot place trades, and every trade is signed in your own wallet.</p>
       </Disclosure>
       <Disclosure summary="What it is worked out from">
-        <p class="note">{you ? 'Your' : 'This wallet’s'} trades from {dates}, with the prices Tare checked, and what is saved on Your limits, Your exits and Unexpected moves. Tare asks no other service for these checks.</p>
+        <p class="note">{you ? 'Your' : 'This wallet’s'} trades from {dates}, with the prices Tare checked, and what is saved on Your limits, Exits and Unexpected moves. Tare asks no other service for these checks.</p>
       </Disclosure>
     {/if}
   </DetailPanel>

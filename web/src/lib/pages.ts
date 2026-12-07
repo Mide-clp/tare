@@ -20,7 +20,7 @@
  *   screen    the screen component, loaded when first opened
  *
  * The four places, rail and phone alike: Review, What it cost, Trades, Plan a trade. Then More, in three groups
- * (group): Your results (Profit and loss, What exit would have suited you, Your exits); Before you trade bigger
+ * (group): Your results (Profit and loss, Exits); Before you trade bigger
  * (Unexpected moves, Your limits, Ready for bigger trades?); About Tare (How it works, Where the data comes from).
  * On the phone the fifth tab is More.
  */
@@ -66,13 +66,15 @@ export const PAGES: PageDef[] = [
   // More: a disclosure under the four on the rail, the fifth tab on the
   // phone. In groups, in this order; a page in More lights its own row and opens the disclosure.
   { id: 'money', name: 'Profit and loss', icon: 'chart-line', place: 'more', group: 'results', wallet: true, period: true, keys: 'm', screen: () => import('../screens/Money.svelte') },
-  { id: 'rule', name: 'What exit would have suited you', icon: 'git-compare', place: 'more', group: 'results', wallet: true, period: true, keys: 'u', screen: () => import('../screens/Rule.svelte') },
-  { id: 'exits', name: 'Your exits', icon: 'flag', place: 'more', group: 'results', wallet: true, period: true, keys: 'x', screen: () => import('../screens/Exits.svelte') },
+  // Exits: which exit would have suited the wallet, then, optional, a plan for its next sells
+  { id: 'exits', name: 'Exits', icon: 'flag', place: 'more', group: 'results', wallet: true, period: true, keys: 'x', screen: () => import('../screens/Exits.svelte') },
   { id: 'moves', name: 'Unexpected moves', icon: 'trending-down', place: 'more', group: 'bigger', wallet: true, keys: 'v', period: true, screen: () => import('../screens/Moves.svelte') },
   { id: 'limits', name: 'Your limits', icon: 'sliders-horizontal', place: 'more', group: 'bigger', wallet: true, keys: 'l', period: true, screen: () => import('../screens/Limits.svelte') },
   { id: 'ready', name: 'Ready for bigger trades?', icon: 'circle-check', place: 'more', group: 'bigger', wallet: true, period: true, keys: 'b', screen: () => import('../screens/Ready.svelte') },
   { id: 'guide', name: 'How it works', icon: 'drafting-compass', place: 'more', group: 'about', keys: 'h', screen: () => import('../screens/Guide.svelte') },
   { id: 'sources', name: 'Where the data comes from', icon: 'database', place: 'more', group: 'about', keys: 'd', screen: () => import('../screens/Sources.svelte') },
+  // What exit would have suited you became the top of Exits: #/rule opens Exits (App.svelte), keeping its ?exit.
+  { id: 'rule', name: 'Exits', icon: 'flag', place: 'none', under: 'exits', wallet: true, period: true, moved: true, screen: () => import('../screens/Exits.svelte') },
   // The old Check a wallet: #/review opens Review (App.svelte), keeping its ?report.
   { id: 'start', name: 'Review', icon: 'plus', place: 'none', under: 'review', moved: true, screen: () => import('../screens/Review.svelte') },
 ];

@@ -100,6 +100,12 @@
   });
   // The old Check a wallet and Your wallet addresses open Review, keeping what they carried
   // (?report=…, the wallet and period); Your wallet's own tab and day mean nothing on Review.
+  // What exit would have suited you is the top of Exits now: #/rule opens it, keeping the exit picked.
+  $effect(() => {
+    if (router.route.id !== 'rule') return;
+    const s = new URLSearchParams(router.route.query).toString();
+    router.replace('#/exits' + (s ? '?' + s : ''));
+  });
   $effect(() => {
     const id = router.route.id;
     if (id !== 'start' && id !== 'wallet') return;

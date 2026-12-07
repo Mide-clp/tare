@@ -1,5 +1,5 @@
 /**
- * Your exits: the API shapes (core/internal/api/exits.go, core/internal/exits) and the words the page shares. Every
+ * Exits, Plan your next sells: the API shapes (core/internal/api/exits.go, core/internal/exits) and the words the page shares. Every
  * price is the wallet's own (each trade's SOL over its tokens); the page asks CoinGecko for nothing.
  */
 import { api, seg } from '../../lib/api';

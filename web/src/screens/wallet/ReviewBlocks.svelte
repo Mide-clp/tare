@@ -73,7 +73,7 @@
       <h2 class="where-t">What exit would have suited {you ? 'you' : 'it'}</h2>
       {#if er && er.buys >= MIN_EXIT_BUYS}
         <p>{exitSentence(er, you)}</p>
-        <p class="note"><a class="lnk" href="#/rule">Every exit, and {you ? 'your' : 'its'} habits</a></p>
+        <p class="note"><a class="lnk" href="#/exits">Every exit, and {you ? 'your' : 'its'} habits</a></p>
       {:else if er}
         <p>{tooFewWords(er, you)}</p>
       {/if}

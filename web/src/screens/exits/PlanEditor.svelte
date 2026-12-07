@@ -1,5 +1,5 @@
 <!--
-  Your exits, writing a plan: up to 8 targets, each a price as a multiple of the average buy price
+  Exits, writing a plan (a new one may start from suggested steps, fresh): up to 8 targets, each a price as a multiple of the average buy price
   and how much to sell there (a share of what was bought, or enough to take the stake back). The sum of the shares
   is shown as it is typed; over 100% the save is refused here and by the server, with the sum. Saving makes a new
   version; the one before is kept. Cancel, or Escape, leaves the plan as it was.
@@ -11,8 +11,8 @@
   import { num } from '../../lib/format';
   import { plannedPct, putExit, share, times, type ExitOne, type Step } from './data';
 
-  let { walletId, mint, sym, steps, max = 8, onsaved, oncancel }: {
-    walletId: string; mint: string; sym: string; steps: Step[]; max?: number; onsaved: (x: ExitOne) => void; oncancel: () => void;
+  let { walletId, mint, sym, steps, fresh = false, max = 8, onsaved, oncancel }: {
+    walletId: string; mint: string; sym: string; steps: Step[]; fresh?: boolean; max?: number; onsaved: (x: ExitOne) => void; oncancel: () => void;
   } = $props();
 
   type Row = { at: string; sell: 'share' | 'stake'; pct: string };
@@ -57,7 +57,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="card card-pad ed" aria-labelledby="{id}-t" onkeydown={(e) => { if (e.key === 'Escape') oncancel(); }}>
-  <h2 class="card-t" id="{id}-t">{steps.length ? 'Edit the plan for' : 'Write a plan for'} {sym}</h2>
+  <h2 class="card-t" id="{id}-t">{steps.length && !fresh ? 'Edit the plan for' : 'Write a plan for'} {sym}</h2>
   <p class="note">Each target is a price, as times what you paid on average, and how much to sell there. Tare never sells for you. Earlier versions are kept.</p>
   <ol class="steps">
     {#each rows as r, i (i)}

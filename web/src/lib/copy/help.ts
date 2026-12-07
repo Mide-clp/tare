@@ -157,7 +157,7 @@ export const HELP = {
   'Buys left out': ['Buys Tare could not price, so they are not compared.', 'could not be checked'],
   'Likely range of the difference': ['Where the true difference most likely lies. If it crosses zero, the rule might be as good.', null],
 
-  /* ---- Your exits ---- */
+  /* ---- Exits, Plan your next sells ---- */
   'Targets in the plan': ['The steps of your exit plan for this token. Tare checks them; it never sells for you.', 'exit plan'],
   'Targets': ['The steps of your exit plan.', 'exit plan'],
   'Exit step': ['One step of your plan: sell this much when the price reaches this multiple of your average buy price.', 'exit plan'],
