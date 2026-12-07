@@ -26,7 +26,7 @@ export function knownOf(c: Costs): Known {
 /** "92 follow tomorrow, 5 too small to check, 39 could not be checked": the trades without a known cost. */
 function restParts(k: Pick<Known, 'waiting' | 'tooSmall' | 'notChecked'>, waitWords: string): string[] {
   const out: string[] = [];
-  if (k.waiting) out.push(`${num(k.waiting)} ${waitWords}`);
+  if (k.waiting) out.push(`${num(k.waiting)} ${k.waiting === 1 ? waitWords.replace(/^follow /, 'follows ') : waitWords}`);
   if (k.tooSmall) out.push(`${num(k.tooSmall)} too small to check`);
   if (k.notChecked) out.push(`${num(k.notChecked)} could not be checked`);
   return out;
