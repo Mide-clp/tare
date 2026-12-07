@@ -77,7 +77,23 @@ func (s *Server) planPick(w http.ResponseWriter, r *http.Request) {
 	for _, m := range order {
 		tokens = append(tokens, map[string]any{"mint": m, "can_plan": can[m]})
 	}
-	ok(w, map[string]any{"range": rg, "pick": pick, "tokens": tokens})
+	// the wallet's usual buy in the period: the size the page opens on
+	var buys []float64
+	for _, x := range rows {
+		if x.Side == "buy" && x.SizeSOL != nil && *x.SizeSOL > 0 {
+			buys = append(buys, *x.SizeSOL)
+		}
+	}
+	median := 0.0
+	if n := len(buys); n > 0 {
+		sort.Float64s(buys)
+		median = buys[n/2]
+		if n%2 == 0 {
+			median = (buys[n/2-1] + buys[n/2]) / 2
+		}
+		median = roundSig(median, 2)
+	}
+	ok(w, map[string]any{"range": rg, "pick": pick, "tokens": tokens, "median_buy_sol": median})
 }
 
 // planReader answers whether a trade can be estimated, reading each token

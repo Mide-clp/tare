@@ -12,7 +12,7 @@
 
   Props
     label                 the region's name ("Cost of every trade")
-    tabs: { key, label, n? }[] and tab (bindable); tabs take no help mark (a control in a control)
+    tabs: { key, label, n?, title? }[] and tab (bindable); tabs take no help mark (a control in a control)
     tools: { key, label, icon or text, keys?, pressed?, disabled?, onclick }[]   (a { sep: true } entry spaces a group;
                           text is a short face in place of a glyph, as "1 d", "7 d", "30 d"; label stays the name)
     hint                  the pill's words ("Click a dot to see that trade")
@@ -44,7 +44,7 @@
   import type { HelpKey } from '../copy/help';
 
   let { label, tabs = [], tab = $bindable(tabs[0]?.key ?? ''), tools = [], hint, step, caption, legend = [], height, children }: {
-    label: string; tabs?: { key: string; label: string; n?: number }[];
+    label: string; tabs?: { key: string; label: string; n?: number; title?: string }[];
     legend?: { label: string; help?: HelpKey; swatch?: string }[]; tab?: string; tools?: StageTool[]; hint?: string;
     step?: { label?: string | null; noun?: string; prev: () => void; next: () => void }; caption?: Snippet | string; height?: string;
     children: Snippet<[{ tab: string; dir: number }]>;
@@ -78,7 +78,7 @@
     <!-- svelte-ignore a11y_interactive_supports_focus -->
     <div class="tabs" role="tablist" aria-label={label} tabindex="-1" onkeydown={tabKey}>
       {#each tabs as t (t.key)}
-        <button class="tab" role="tab" type="button" aria-selected={t.key === tab} tabindex={t.key === tab ? 0 : -1} onclick={() => choose(t.key)}>
+        <button class="tab" role="tab" type="button" aria-selected={t.key === tab} tabindex={t.key === tab ? 0 : -1} title={t.title} onclick={() => choose(t.key)}>
           <span>{t.label}</span>{#if t.n != null}<span class="tab-n">{t.n}</span>{/if}
         </button>
       {/each}

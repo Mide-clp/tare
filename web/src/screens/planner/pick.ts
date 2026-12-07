@@ -11,6 +11,8 @@ import { api, seg } from '../../lib/api';
 export type PlanPick = {
   pick: { mint: string; symbol: string | null; side: 'buy' | 'sell'; size_sol: number; cost_sol: number; signature: string } | null;
   tokens: { mint: string; can_plan: boolean }[];
+  /** The wallet's median buy in the period, in SOL (0 with no buys): the size Plan a trade opens on. */
+  median_buy_sol: number;
 };
 
 /** `range` is the same query the cost page sends (costs/data.ts rangeQuery), so the pick is from the period on screen. */

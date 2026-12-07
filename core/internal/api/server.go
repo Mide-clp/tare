@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/mide-clp/tare/internal/jupiter"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -47,6 +48,8 @@ type Server struct {
 	// marking holds the wallets whose held tokens' prices are being refreshed
 	marking sync.Map
 	DB      *pgxpool.Pool
+	// Jupiter is the quote API for Plan a trade's second source; nil: none
+	Jupiter *jupiter.Client
 	Engine  *pipeline.Engine
 	Info    Info
 	// Wake is called after a write that queued work (add, refresh).
@@ -117,6 +120,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/admin/block", s.admin(s.adminBlock))
 
 	m.HandleFunc("POST /api/plan/estimate", s.planEstimate)
+	m.HandleFunc("GET /api/plan/jupiter", s.planRoute)
 	m.HandleFunc("GET /api/token-check/{mint}", s.tokenCheck)
 	m.HandleFunc("GET /api/wallets", s.listWallets)
 	m.HandleFunc("POST /api/wallets", s.addWallet)

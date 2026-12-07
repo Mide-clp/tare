@@ -156,3 +156,43 @@ func TestBeyondIsPastTheLargestTrade(t *testing.T) {
 		t.Error("AllBeyond wrong")
 	}
 }
+
+// A pool of 2,000 SOL (1,000 on the SOL side): 10 SOL costs 10/1010, about
+// 0.99%; the largest size under 1% is 1000/99 and under 5% 1000/19, and
+// each of those is at its limit.
+func TestPoolImpact(t *testing.T) {
+	if v := PoolImpact(2000, 10); math.Abs(v-100*10.0/1010) > 1e-9 {
+		t.Fatalf("10 SOL: %v", v)
+	}
+	for _, pct := range []float64{1, 5} {
+		x := LargestUnder(2000, pct)
+		if math.Abs(PoolImpact(2000, x)-pct) > 1e-9 {
+			t.Fatalf("under %v%%: %v SOL has %v%%", pct, x, PoolImpact(2000, x))
+		}
+	}
+	if PoolImpact(0, 1) != 0 || LargestUnder(0, 1) != 0 {
+		t.Fatal("no pool money: no estimate")
+	}
+}
+
+// Past the recent trades, and with none at all, every size has a figure from
+// the pool's size, never below the last band's.
+func TestWithPool(t *testing.T) {
+	m := WithPool(Model{}, 2000, 1000)
+	if len(m.Bands) == 0 || m.PoolFrom != MinPoolSize || m.MaxSOL != 1000 {
+		t.Fatalf("no trades: %+v", m)
+	}
+	if e := m.At(10); e.Beyond || math.Abs(e.CostBps-100*PoolImpact(2000, 10)) > 60 {
+		t.Fatalf("10 SOL from the pool's size: %+v", e)
+	}
+	thin := Model{Bands: []Band{{SizeSOL: 0.5, CostBps: 300}}, MaxSOL: 1}
+	w := WithPool(thin, 2000, 100)
+	for _, b := range w.Bands {
+		if b.CostBps < 300 {
+			t.Fatalf("below the last band: %+v", b)
+		}
+	}
+	if w.At(100).Beyond || w.PoolFrom != 1.5 {
+		t.Fatalf("past the trades: %+v from %v", w.At(100), w.PoolFrom)
+	}
+}

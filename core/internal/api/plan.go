@@ -4,14 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mide-clp/tare/internal/accounts"
 	"github.com/mide-clp/tare/internal/benchmark"
 	"github.com/mide-clp/tare/internal/cg"
+	"github.com/mide-clp/tare/internal/jupiter"
 	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/planner"
 )
@@ -198,13 +202,36 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	if d.Partial {
 		out["partial_words"] = "A busy pool: only its newest trades were read, not the full 24 hours."
 	}
-	m, err := planner.Fit(pts)
-	if errors.Is(err, planner.ErrTooFew) {
-		out["enough"] = false
-		out["words"] = "Too few trades to estimate."
-		if len(d.Trades) == 0 {
-			out["words"] = "No recent trades to estimate from."
+	// the second source, labelled apart: Jupiter's route for this size
+	s.addJupiter(ctx, out, mint, side, body.SizeSOL)
+	// From the pool's recent trades where they reach, and past them (or with
+	// too few) from the pool's own size, so a pool with money in it always
+	// has an estimate.
+	reserve := s.poolReserveSOL(ctx, d.Pool)
+	m, _ := planner.Fit(pts)
+	m = planner.WithPool(m, reserve, MaxPlanSOL)
+	if reserve > 0 {
+		out["pool_estimate"] = map[string]any{"reserve_sol": reserve, "impact_pct": planner.PoolImpact(reserve, body.SizeSOL),
+			"under_1pct_sol": planner.LargestUnder(reserve, 1), "under_5pct_sol": planner.LargestUnder(reserve, 5)}
+		if impact := planner.PoolImpact(reserve, body.SizeSOL); impact > 5 {
+			out["too_big_words"] = fmt.Sprintf("Too big for this pool: about %s price impact. The largest trade under 1%% is %s SOL, under 5%% %s SOL.",
+				pctWords(impact), solWords(planner.LargestUnder(reserve, 1)), solWords(planner.LargestUnder(reserve, 5)))
 		}
+	}
+	switch {
+	case m.PoolFrom > 0 && m.PoolFrom <= planner.MinPoolSize && d.Partial:
+		// a busy pool read in part: one sentence, not two that disagree
+		delete(out, "partial_words")
+		out["pool_words"] = "Only this busy pool's newest trades were read, so the estimate comes from the pool's size."
+	case m.PoolFrom > 0 && m.PoolFrom <= planner.MinPoolSize:
+		out["pool_words"] = "Too few recent trades in this pool, so the estimate comes from the pool's size."
+	case m.PoolFrom > 0:
+		out["pool_words"] = fmt.Sprintf("Past %s SOL, bigger than any recent trade, the estimate comes from the pool's size.", solWords(m.PoolFrom))
+		out["pool_from_sol"] = m.PoolFrom
+	}
+	if len(m.Bands) == 0 {
+		out["enough"] = false
+		out["words"] = "No estimate: this pool's size is not known and it had too few recent trades."
 		out["trades"] = m.Trades
 		ok(w, out)
 		return
@@ -237,4 +264,62 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 		out["beyond_words"] = "Bigger than any recent trade in this pool, so the real cost is likely higher than this."
 	}
 	ok(w, out)
+}
+
+// planRoute is Jupiter's route and price impact alone, for a size the page
+// reads off a plan it already has: no CoinGecko call and no plan spent.
+func (s *Server) planRoute(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	mint, err := pipeline.CleanAddress(q.Get("mint"))
+	if err != nil {
+		fail(w, http.StatusBadRequest, "bad_mint", "That is not a token address.")
+		return
+	}
+	side := benchmark.Side(q.Get("side"))
+	if side != benchmark.Buy && side != benchmark.Sell {
+		fail(w, http.StatusBadRequest, "bad_side", "Choose buy or sell.")
+		return
+	}
+	size, _ := strconv.ParseFloat(q.Get("size_sol"), 64)
+	if !(size > 0 && size <= MaxPlanSOL) {
+		fail(w, http.StatusBadRequest, "bad_size", "Choose a size above 0 and up to 100,000 SOL.")
+		return
+	}
+	out := map[string]any{"mint": mint, "side": side, "size_sol": size}
+	s.addJupiter(r.Context(), out, mint, side, size)
+	ok(w, out)
+}
+
+// addJupiter adds Jupiter's route and price impact for the trade, measured
+// against a small trade on the same route, or the words for why there is none.
+func (s *Server) addJupiter(ctx context.Context, out map[string]any, mint string, side benchmark.Side, sizeSOL float64) {
+	if s.Jupiter == nil {
+		return
+	}
+	jctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	q, err := s.Jupiter.Impact(jctx, mint, side == benchmark.Sell, sizeSOL)
+	switch {
+	case errors.Is(err, jupiter.ErrNoRoute):
+		out["jupiter_words"] = "Jupiter found no way to make this trade."
+	case err != nil:
+		out["jupiter_words"] = "Jupiter did not answer just now."
+	default:
+		out["jupiter"] = map[string]any{"impact_pct": q.ImpactPct, "cost_sol": sizeSOL * q.ImpactPct / 100, "venues": q.Venues, "at": q.At}
+	}
+}
+
+// solWords is a size in SOL as the page writes it: "0.25", "12", "1,250".
+func solWords(v float64) string {
+	switch {
+	case v >= 1000:
+		n := int64(math.Round(v))
+		return fmt.Sprintf("%d,%03d", n/1000, n%1000)
+	case v >= 10:
+		return fmt.Sprintf("%.0f", v)
+	case v >= 1:
+		return fmt.Sprintf("%.1f", v)
+	default:
+		return fmt.Sprintf("%.2f", v)
+	}
 }

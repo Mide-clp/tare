@@ -99,6 +99,9 @@ type Model struct {
 	// than any recent trade. Past the last band's median the figure is held
 	// at that band's, but only past MaxSOL is it beyond the data.
 	MaxSOL float64
+	// PoolFrom is the size from which the line comes from the pool's size
+	// (WithPool), 0 when it all comes from recent trades.
+	PoolFrom float64
 }
 
 // Fit bands the points and makes each band's figures never fall with size.
@@ -275,3 +278,63 @@ func isotonic(y, w []float64) []float64 {
 	}
 	return out
 }
+
+// PoolImpact is the price impact, in percent, of a trade of sizeSOL in a
+// pool holding reserveSOL in all, as if its money were spread evenly (half
+// on the SOL side, x times y constant): the trade's average price is
+// size / (SOL side + size) away from the price before it. It needs no recent
+// trade, so it answers for any size; a concentrated pool (CLMM, DLMM) is
+// usually cheaper near the price and dearer far from it.
+func PoolImpact(reserveSOL, sizeSOL float64) float64 {
+	side := reserveSOL / 2
+	if side <= 0 || sizeSOL <= 0 {
+		return 0
+	}
+	return 100 * sizeSOL / (side + sizeSOL)
+}
+
+// LargestUnder is the largest size, in SOL, whose PoolImpact stays under pct.
+func LargestUnder(reserveSOL, pct float64) float64 {
+	p := pct / 100
+	if reserveSOL <= 0 || p <= 0 || p >= 1 {
+		return 0
+	}
+	return reserveSOL / 2 * p / (1 - p)
+}
+
+// WithPool carries a model past its pool's recent trades with the estimate
+// from the pool's size (PoolImpact), never below the last band's cost, so
+// every size up to upTo has a figure. With no bands at all (too few recent
+// trades) the whole line comes from the pool's size. The range around a
+// figure from the pool's size is wide: half to twice it. PoolFrom says where
+// that part starts; 0 when the pool's money is not known.
+func WithPool(m Model, reserveSOL, upTo float64) Model {
+	if reserveSOL <= 0 || upTo <= 0 {
+		return m
+	}
+	start, floor := MinPoolSize, 0.0
+	if n := len(m.Bands); n > 0 {
+		start = math.Max(m.MaxSOL, m.Bands[n-1].SizeSOL) * 1.5
+		floor = m.Bands[n-1].CostBps
+	}
+	if start >= upTo {
+		return m
+	}
+	m.PoolFrom = start
+	for x := start; ; x *= 2 {
+		if x > upTo {
+			x = upTo
+		}
+		c := math.Max(100*PoolImpact(reserveSOL, x), floor)
+		floor = c
+		m.Bands = append(m.Bands, Band{SizeSOL: x, CostBps: c, LowBps: c / 2, HighBps: math.Min(c*2, 1e4)})
+		if x >= upTo {
+			break
+		}
+	}
+	m.MaxSOL = upTo
+	return m
+}
+
+// MinPoolSize is the smallest size the line from the pool's size starts at.
+const MinPoolSize = 0.01

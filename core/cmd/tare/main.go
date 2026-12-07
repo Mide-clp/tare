@@ -37,6 +37,7 @@ import (
 	"github.com/mide-clp/tare/internal/callctx"
 	"github.com/mide-clp/tare/internal/cg"
 	"github.com/mide-clp/tare/internal/chain"
+	"github.com/mide-clp/tare/internal/jupiter"
 	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/secret"
 	"github.com/mide-clp/tare/internal/sources"
@@ -293,7 +294,7 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("share cards: %w", err)
 	}
-	s := &api.Server{DB: db, Engine: e, Info: info, Wake: poke, Static: static(cfg.WebDir), Accounts: acc, AdminToken: adminToken.Get, AdminWallets: api.AdminWalletsFrom(os.Getenv("TARE_ADMIN_WALLETS")),
+	s := &api.Server{DB: db, Engine: e, Jupiter: jupiter.New(), Info: info, Wake: poke, Static: static(cfg.WebDir), Accounts: acc, AdminToken: adminToken.Get, AdminWallets: api.AdminWalletsFrom(os.Getenv("TARE_ADMIN_WALLETS")),
 		Cards: cards, PublicURL: cfg.PublicURL, Ceiling: func() bool { return cgCeil.Reached() || rpcCeil.Reached() },
 		ReadsFull: func() bool { return cgCeil.ReadsReached() || rpcCeil.ReadsReached() }}
 	return listen(ctx, cfg.Addr, s.Handler())

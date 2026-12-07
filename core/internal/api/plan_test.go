@@ -234,7 +234,8 @@ func TestPlanNoPoolWords(t *testing.T) {
 	}
 }
 
-// A pool with no recent trades says so in its own words, not "only 0".
+// A pool with no recent trades and no known size says why there is no
+// estimate; with its size known it has one at every size.
 func TestPlanNoRecentTradesWords(t *testing.T) {
 	e := setup(t)
 	p := e.person(t)
@@ -258,16 +259,43 @@ func TestPlanNoRecentTradesWords(t *testing.T) {
 			continue
 		}
 		if out.Enough {
-			t.Fatalf("a quiet pool has an estimate: %+v", out)
+			t.Fatalf("a quiet pool of unknown size has an estimate: %+v", out)
+		}
+		if out.Words != "No estimate: this pool's size is not known and it had too few recent trades." {
+			t.Fatalf("%+v", out)
 		}
 		if out.TradesRead > 0 {
-			if out.Words != "Too few trades to estimate." {
-				t.Fatalf("%+v", out)
-			}
 			continue
 		}
-		if out.Words != "No recent trades to estimate from." {
-			t.Fatalf("%+v", out)
+		// once the pool's size is known, every size has an estimate from it,
+		// and a size too big for it says so with the sizes it takes
+		ctx := context.Background()
+		if _, err := e.engine.DB.Exec(ctx, `update pools set reserve_usd = 200000 where base_mint = $1 or quote_mint = $1`, pl.Token.Mint); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.engine.DB.Exec(ctx, `insert into sol_usd (minute, price) values (now(), 100) on conflict do nothing`); err != nil {
+			t.Fatal(err)
+		}
+		var sized struct {
+			Enough    bool    `json:"enough"`
+			CostSOL   float64 `json:"cost_sol"`
+			PoolWords string  `json:"pool_words"`
+			TooBig    string  `json:"too_big_words"`
+			Pool      struct {
+				Under1 float64 `json:"under_1pct_sol"`
+				Under5 float64 `json:"under_5pct_sol"`
+			} `json:"pool_estimate"`
+		}
+		for _, size := range []float64{0.1, 1, 10, 100, 1000} {
+			if c := p.do("POST", "/api/plan/estimate", map[string]any{"mint": pl.Token.Mint, "side": "buy", "size_sol": size}, &sized); c != http.StatusOK || !sized.Enough || !(sized.CostSOL > 0) || sized.PoolWords == "" {
+				t.Fatalf("%v SOL in a pool of 2,000 SOL: %d %+v", size, c, sized)
+			}
+			if (size >= 100) != (sized.TooBig != "") {
+				t.Fatalf("%v SOL: too big words %q", size, sized.TooBig)
+			}
+		}
+		if sized.Pool.Under1 < 10 || sized.Pool.Under1 > 10.2 || sized.Pool.Under5 < 52 || sized.Pool.Under5 > 53 {
+			t.Fatalf("largest sizes: %+v", sized.Pool)
 		}
 		return
 	}

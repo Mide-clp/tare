@@ -28,7 +28,29 @@ export type Plan = {
   pool_reserve_sol?: number;
   /** Every size the API was asked about is past the largest recent trade; the words say so instead of a table. */
   all_beyond?: boolean; all_beyond_words?: string;
+  /** The pool's own size answers where recent trades do not: the impact at this size and the largest sizes under 1% and 5%. */
+  pool_estimate?: { reserve_sol: number; impact_pct: number; under_1pct_sol: number; under_5pct_sol: number };
+  /** Where the line comes from the pool's size (from pool_from_sol up), in words. */
+  pool_words?: string; pool_from_sol?: number;
+  /** Over 5% price impact: the size is too big for the pool, with the largest sizes that are not. */
+  too_big_words?: string;
+} & Route;
+
+/** Jupiter's route for a trade, a second source labelled apart, or why there is none. */
+export type Route = {
+  jupiter?: { impact_pct: number; cost_sol: number; venues: string[] | null; at: string };
+  jupiter_words?: string;
 };
+
+/** Jupiter's route alone for a size read off a plan already in hand (no plan spent). */
+export async function route(mint: string, side: Side, size: number, signal?: AbortSignal): Promise<Route & { size_sol: number }> {
+  return api.get(`/api/plan/jupiter?mint=${encodeURIComponent(mint)}&side=${side}&size_sol=${size}`, { signal });
+}
+
+/** The price impact, in percent, of a trade of size in a pool holding reserve SOL in all (planner.PoolImpact). */
+export const poolImpact = (reserve: number, size: number) => (reserve > 0 && size > 0 ? (100 * size) / (reserve / 2 + size) : 0);
+/** The largest size whose pool impact stays under pct (planner.LargestUnder). */
+export const largestUnder = (reserve: number, pct: number) => (reserve > 0 && pct > 0 && pct < 100 ? ((reserve / 2) * pct) / (100 - pct) : 0);
 
 /** What the screen shows for one size: the API's answer when it was for this size, else read from its model. */
 export type Reading = { size: number; est: Est; cost_sol: number; split: Split; sizes: Est[]; curve: Est[]; fromApi: boolean };
