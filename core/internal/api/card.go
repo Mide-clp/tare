@@ -113,48 +113,65 @@ func (s *Server) cardFor(ctx context.Context, r *http.Request, wl Wallet, showAd
 		return cardView{}, &refusal{"not_checked", fmt.Sprintf("Tare is still checking %s in this report, so a card would show only part of the picture. The card can be made once every trade is checked.",
 			plural(wl.SwapsWaiting, "trade"))}, nil
 	}
-	// The card carries the review: what this
-	// wallet made or lost on the buys it has since sold, the split whose two
-	// numbers make it, and where it went. Its subject is always this wallet,
-	// and it never carries an address.
+	// The card carries the period's one result, the same headline as
+	// Review, Profit and loss and Overview: sold plus still held, at today's
+	// prices (figures). Under it, as a part, what the buys it has since sold
+	// made or lost, the split whose two numbers make that part, and where it
+	// went. Its subject is always this wallet, and it never carries an address.
 	// The dates are the period asked for (from, to), else the whole report.
-	v, err := s.reviewOf(ctx, wl, rangeOf(r, wl), r.URL.Query().Get("from") != "", time.UTC)
+	crg := rangeOf(r, wl)
+	v, err := s.reviewOf(ctx, wl, crg, r.URL.Query().Get("from") != "", time.UTC)
 	if err != nil {
 		return cardView{}, nil, err
+	}
+	figs := s.figuresOf(ctx, wl, crg)
+	if figs == nil {
+		return cardView{}, nil, fmt.Errorf("card: no figures for report %d", wl.ID)
 	}
 	t := v.b.Sum()
 	if t.Closed == 0 {
 		return cardView{}, &refusal{"nothing_sold", "This wallet has not sold any of its buys yet, so there is nothing made or lost to put on a card."}, nil
 	}
 	who := "This wallet"
-	when := windowWords(v.rg.From, v.rg.To)
-	dates := "from " + dayMonth(v.rg.From) + " to " + dayMonth(v.rg.To)
-	count := fmt.Sprintf("%d of %s checked", t.CostKnown, plural(t.Closed, "buy"))
+	when := windowWords(crg.From, crg.To)
+	dates := "from " + dayMonth(crg.From) + " to " + dayMonth(crg.To)
+	count := plural(figs.Trades, "trade")
 
+	total := figs.Total
 	res, cost := t.ResultSOL, t.CostSOL
 	before := res + cost
-	d := solDecimals(math.Abs(res))
+	d := solDecimals(math.Max(math.Abs(total), math.Abs(res)))
 	if d < 2 {
 		d = 2
 	}
 	fig := func(x float64) string { return numAt(math.Abs(x), d) }
+	signed := func(x float64) string {
+		switch {
+		case x < 0:
+			return "\u2212" + fig(x)
+		case x > 0:
+			return "+" + fig(x)
+		}
+		return fig(x)
+	}
 	verb, trend := "made", "up"
-	if res < 0 {
+	if total < 0 {
 		verb, trend = "lost", "down"
 	}
 	c := sharecard.Card{Layout: sharecard.Result, Promise: cardPromise, Kicker: joinWords(" · ", who, when, count), Link: link, Source: cardSource,
-		Figure: strings.ToUpper(verb[:1]) + verb[1:] + " " + fig(res), Unit: "SOL", Trend: trend,
-		Headline: "This wallet " + verb + " " + fig(res) + " SOL on the buys it has since sold, " + dates + "."}
+		Figure: strings.ToUpper(verb[:1]) + verb[1:] + " " + fig(total), Unit: "SOL", Trend: trend,
+		Headline: "This wallet " + verb + " " + fig(total) + " SOL " + dates + ", on what it sold and what it still holds at today's prices."}
+	part := "Of which, buys it has since sold: " + signed(res) + " SOL. "
 	fees := sharecard.Part{Name: "Slippage, fees and tips", Value: fig(cost), Unit: "SOL", Weight: math.Max(cost, 1e-12), Tone: 1}
 	switch {
 	case res >= 0:
-		c.Sub = fig(before) + " SOL because the tokens rose in price, less " + fig(cost) + " SOL on slippage, fees and tips."
-		c.Parts = []sharecard.Part{{Name: "This wallet kept", Value: fig(res), Unit: "SOL", Weight: math.Max(res, 1e-12), Ink: true}, fees}
+		c.Sub = part + "On them, " + fig(before) + " SOL because the tokens rose in price, less " + fig(cost) + " SOL on slippage, fees and tips."
+		c.Parts = []sharecard.Part{{Name: "Sold buys kept", Value: fig(res), Unit: "SOL", Weight: math.Max(res, 1e-12), Ink: true}, fees}
 	case before > 0:
-		c.Sub = "The tokens rose " + fig(before) + " SOL in price, but slippage, fees and tips took " + fig(cost) + " SOL."
+		c.Sub = part + "On them, the tokens rose " + fig(before) + " SOL in price, but slippage, fees and tips took " + fig(cost) + " SOL."
 		c.Parts = []sharecard.Part{{Name: "Tokens rose in price", Value: fig(before), Unit: "SOL", Weight: before, Ink: true}, fees}
 	default:
-		c.Sub = fig(before) + " SOL because the tokens fell in price, and " + fig(cost) + " SOL on slippage, fees and tips."
+		c.Sub = part + "On them, " + fig(before) + " SOL because the tokens fell in price, and " + fig(cost) + " SOL on slippage, fees and tips."
 		c.Parts = []sharecard.Part{{Name: "Tokens fell in price", Value: fig(before), Unit: "SOL", Weight: math.Max(-before, 1e-12), Ink: true}, fees}
 	}
 	f := &sharecard.Findings{Title: "Where it went", Empty: "Too few buys to find a pattern yet."}
@@ -168,7 +185,7 @@ func (s *Server) cardFor(ctx context.Context, r *http.Request, wl Wallet, showAd
 	}
 	c.Findings = f
 	c.Alt = "Share card: " + strings.TrimSuffix(c.Headline, ".") + ". " + c.Sub
-	title := "This wallet " + verb + " " + fig(res) + " SOL on the buys it has since sold"
+	title := "This wallet " + verb + " " + fig(total) + " SOL " + dates
 	desc := joinWords(". ", c.Kicker, strings.TrimSuffix(c.Sub, ".")) + ". See where it went on Tare."
 	return cardView{card: c, title: title, desc: desc}, nil, nil
 }
