@@ -24,6 +24,7 @@ const (
 	EpWalletTrade = "/onchain/networks/solana/wallets/{address}/trades"
 	EpWalletPnL   = "/onchain/wallets/{address}/pnl"
 	EpTokensMulti = "/onchain/networks/solana/tokens/multi/{addresses}"
+	EpCoinChart   = "/coins/{id}/market_chart/range"
 )
 
 // Query parameter names of the trades/range call, as the platform's
@@ -240,6 +241,45 @@ func (c *Client) Candles(ctx context.Context, pool, timeframe string, before tim
 		o.Candles = append(o.Candles, Candle{At: time.Unix(ts, 0).UTC(), Open: f(1), High: f(2), Low: f(3), Close: f(4), Volume: f(5)})
 	}
 	return o, nil
+}
+
+// CoinPoint is one coin's dollar price at a moment.
+type CoinPoint struct {
+	At    time.Time
+	Price float64
+}
+
+// CoinChart reads a coin's dollar prices from from to to: every hour when the
+// range is 2 to 90 days, every day when it is longer. It reaches back years,
+// where a pool's candles reach back about 180 days.
+func (c *Client) CoinChart(ctx context.Context, id string, from, to time.Time) ([]CoinPoint, string, error) {
+	q := url.Values{}
+	q.Set("vs_currency", "usd")
+	q.Set("from", strconv.FormatInt(from.Unix(), 10))
+	q.Set("to", strconv.FormatInt(to.Unix(), 10))
+	var out struct {
+		Prices [][]json.Number `json:"prices"`
+	}
+	r, err := c.do(ctx, EpCoinChart, "/coins/"+url.PathEscape(id)+"/market_chart/range", q, &out)
+	if err != nil {
+		return nil, "", err
+	}
+	var ps []CoinPoint
+	for _, row := range out.Prices {
+		if len(row) < 2 {
+			continue
+		}
+		ms, _ := row[0].Int64()
+		v, _ := row[1].Float64()
+		if v > 0 {
+			ps = append(ps, CoinPoint{At: time.UnixMilli(ms).UTC(), Price: v})
+		}
+	}
+	hash := ""
+	if r != nil {
+		hash = r.Hash
+	}
+	return ps, hash, nil
 }
 
 // Pool is one pool's facts.

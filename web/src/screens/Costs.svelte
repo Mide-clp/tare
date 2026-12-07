@@ -41,6 +41,8 @@
   import Table, { type TableColumn } from '../lib/components/Table.svelte';
   import CostBar from '../lib/components/CostBar.svelte';
   import Summary from './costs/Summary.svelte';
+  import { changeLine, knownLine, knownOf, type Known } from './costs/periods';
+  import type { Period } from '../lib/period';
   import ShareDialog from '../lib/components/ShareDialog.svelte';
   import Trade from './costs/Trade.svelte';
   import NoTrades from './start/NoTrades.svelte';
@@ -59,6 +61,11 @@
   let busy = $state(true);
   let nonce = $state(0);
   let progress = $state<Wallet | null>(null);
+  // The period the shown costs are for, and the last answer of another period for the same wallet: switching
+  // period says what changed.
+  let costsPeriod = $state<Period | null>(null);
+  let seen: { id: string; period: Period; k: Known } | null = null;
+  let changeFrom = $state<{ period: Period; k: Known } | null>(null);
 
   // ---- the route: the picked trade, the close look, the view ------------------------------------------------------
   const q = $derived(router.route.query);
@@ -87,13 +94,19 @@
 
 
   $effect(() => {
-    const id = wid, r = range;
+    const id = wid, r = range, p = shell.period;
     void nonce;
     if (!id) return;
     const ac = new AbortController();
     busy = true;
     Promise.all([getCosts(id, 'all', r, ac.signal), getAllSwaps(id, r, ac.signal)])
-      .then(([c, s]) => { costs = c; swaps = s.rows; loadErr = null; busy = false; })
+      .then(([c, s]) => {
+        const k = knownOf(c);
+        if (seen?.id !== id) changeFrom = null;
+        else if (seen.period !== p) changeFrom = { period: seen.period, k: seen.k };
+        seen = { id, period: p, k };
+        costs = c; costsPeriod = p; swaps = s.rows; loadErr = null; busy = false;
+      })
       .catch((e: unknown) => {
         if ((e as Error).name === 'AbortError') return;
         loadErr = e instanceof ApiError ? e.message : 'Tare did not answer. Check your connection, then try again.';
@@ -170,22 +183,16 @@
     .concat(t?.lines && !t.lines.some((l) => l.key === 'bot') ? [{ key: 'bot', label: LINE_WORDS.bot, value: 0, none: true, source: NONE_WORDS.bot }] : [])
     .concat(t?.lines && !t.lines.some((l) => l.key === 'failed') ? [{ key: 'failed', label: LINE_WORDS.failed, value: 0, none: true, source: NONE_WORDS.failed }] : [])
     .sort((a, b) => FEE_LINES.indexOf(a.key as never) - FEE_LINES.indexOf(b.key as never)));
-  // The count names what it counts: "Your 147 trades" only when every trade was measured; a failed
-  // transaction is never a trade.
-  /** What the figure rests on, said once under the number: "7 of 12 trades checked", "5 too small to
-   *  check", "1 failed transaction", "fees counted on all of them". */
+  /** What the card adds under the number: the failed transactions (the trades' counts are under the headline). */
   function countParts(x: NonNullable<typeof t>): string[] {
-    const small = outOf('too_small'), later = outOf('call_budget'), other = Math.max(0, x.left_out - small - later);
-    const out = [x.priced < x.swaps ? `${num(x.priced)} of ${plural(x.swaps, 'trade')} checked` : `${plural(x.swaps, 'trade')} checked`];
-    if (small) out.push(`${num(small)} too small to check`);
-    if (other) out.push(`${num(other)} could not be checked`);
-    if (later) out.push(`${num(later)} still to check`);
-    if (x.pending) out.push(paused(wallet) && wallet ? `${num(x.pending)} follow ${restWhen(wallet)}` : `${num(x.pending)} still being checked`);
-    if (x.failed_n) out.push(plural(x.failed_n, 'failed transaction'));
-    if (x.priced < x.swaps) out.push('fees counted on all of them');
-    return out;
+    return x.failed_n ? [plural(x.failed_n, 'failed transaction')] : [];
   }
   const feesAll = $derived(feeLines.reduce((a, l) => a + l.value, 0));
+  // Under the headline: how many trades the total has a known cost for, and what the last switch of period changed.
+  const waitWords = $derived(paused(wallet) && wallet ? `follow ${restWhen(wallet)}` : 'still being checked');
+  const known = $derived(costs ? knownOf(costs) : null);
+  const knownWords = $derived(known ? knownLine(known, waitWords) : '');
+  const changeWords = $derived(known && changeFrom && costsPeriod ? changeLine(changeFrom, { period: costsPeriod, k: known }, waitWords) : null);
   const noPrices = $derived(!!t && !isReading && t.pending > 0);           // a ready wallet whose prices did not arrive
   const failed = $derived(!!loadErr && !costs);
   const gone = $derived(loadStatus === 404 || loadStatus === 403);
@@ -477,9 +484,11 @@
   {/if}
 {/snippet}
 
+{#snippet ledeMeta()}{knownWords}{#if changeWords}<span class="period-change" role="status">{changeWords}</span>{/if}{/snippet}
+
 <Page aside={empty ? undefined : panel}>
   {#snippet lede()}
-    <Lede {kicker}>
+    <Lede {kicker} meta={knownWords && t && !empty && !failed && !first && !(close && sel) ? ledeMeta : undefined}>
       {#if failed && gone}This report is not available in this browser.
       {:else if failed}Tare could not add up this wallet's costs.
       {:else if wallet?.status === 'error' && t && !t.priced}{wallet.status_note || 'Tare could not get prices for this wallet just now.'}
@@ -487,7 +496,7 @@
       {:else if isReading && live && t}Tare is still reading {you ? 'your' : 'this'} wallet. It has checked <Fig>{num(t.priced)}</Fig> of {you ? 'your' : 'its'} <Fig>{num(t.swaps)}</Fig> trades so far.{#if live.extending && t.priced && t.cost_sol != null}{' '}On those {num(t.priced)}, trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig>.{/if}
       {:else if empty}No trades {periodWords(shell.period)}.
       {:else if close && sel}This {sel.side} of {symbolOf(sel)} cost you <Fig>{sol(sel.cost_sol, solD(sel.cost_sol))}</Fig>, {pct(sel.cost_bps, true)} of the trade.
-      {:else if noPrices && t && paused(wallet) && wallet}Tare checked <Fig>{num(t.priced)}</Fig> of {you ? 'your' : "this wallet's"} <Fig>{num(t.swaps)}</Fig> trades so far; the rest follow {restWhen(wallet)}. On those {num(t.priced)}, trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig>.
+      {:else if noPrices && t && paused(wallet) && wallet}Tare checked <Fig>{num(t.priced)}</Fig> of {you ? 'your' : "this wallet's"} <Fig>{num(t.swaps)}</Fig> trades so far; {num(t.pending)} more follow {restWhen(wallet)}. On those {num(t.priced)}, trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig>.
       {:else if noPrices && t}Tare could not get prices for <Fig>{num(t.pending)}</Fig> trades just now. The <Fig>{num(t.priced)}</Fig> it checked are below. Try again in a few minutes.
       {:else if t && !t.priced && tooSmall && tooSmall === t.left_out}{you ? 'Your' : 'This wallet\'s'} {plural(tooSmall, 'trade')} {tooSmall === 1 ? 'is' : 'are all'} under 0.01 SOL, too small to check prices on.{#if t.cost_sol > 0}{' '}{you ? 'You' : 'It'} paid <Fig>{sol(t.cost_sol)}</Fig> in fees and tips.{/if}
       {:else if t && ledeSums?.slippage && ledeSums.fees && ledeSums.totalLine}Trading cost {you ? 'you' : 'this wallet'} <Fig>{sol(t.cost_sol, card?.d)}</Fig> on {plural(t.swaps, 'trade')}{#if t.failed_n}{` and ${plural(t.failed_n, 'failed transaction')}`}{/if}{#if costs}, {ledeDates(costs.range.from, costs.range.to)}{/if}: <Fig>{ledeSums.slippage}{THIN}SOL</Fig> slippage plus <Fig>{ledeSums.fees}{THIN}SOL</Fig> fees and tips.{#if leadWords && pctSane(t.cost_bps)}{' '}{leadWords}{/if}
@@ -642,6 +651,8 @@
 {#if wallet}<ShareDialog walletId={wallet.id} {range} bind:open={shareOpen} canShowAddress={!!wallet.yours} />{/if}
 
 <style>
+  /* the switch of period, said on its own line under the count */
+  .period-change { display: block; margin-top: 4px; color: var(--fg); }
   .fill { position: absolute; inset: 0; }
   .well-msg { position: absolute; inset: 0; padding: 24px 60px 0 44px; }
   .well-msg.center { display: grid; place-items: center; padding: 0; }

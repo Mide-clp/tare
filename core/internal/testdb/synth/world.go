@@ -107,6 +107,8 @@ type World struct {
 	extraRPC map[string]func(params []json.RawMessage) (any, error)
 	// Mints are the tokens' own accounts on Solana (Check a token).
 	Mints map[string]*MintSpec
+	// NoCoinChart makes CoinGecko's SOL price history answer not found.
+	NoCoinChart bool
 }
 
 // Trade is one trade in a pool, as CoinGecko would report it.

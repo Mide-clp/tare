@@ -25,6 +25,7 @@ var LeftOutWords = map[string]string{
 	"call_budget":    "it is still to check",
 	"no_prices":      "prices for its pool were not available",
 	"too_small":      "it was under 0.01 SOL, too small to measure",
+	"no_sol_price":   "SOL's dollar price at the time of the trade was not available",
 }
 
 // SwapRow is one swap as the blotter shows it.
@@ -353,8 +354,13 @@ func f0(p *float64) float64 {
 
 // priced is a swap with a cost.
 func (x SwapRow) priced() bool {
-	return x.Status == "priced" && x.CostUSD != nil && x.SolUSD != nil && *x.SolUSD > 0 && x.notionalUSD != nil
+	return x.Status == "priced" && x.CostUSD != nil && x.SolUSD != nil && *x.SolUSD > 0 && x.notionalUSD != nil && *x.notionalUSD > 0
 }
+
+// noSOLPrice is a trade marked checked whose cost cannot be said: it was
+// stored without SOL's dollar price, so its dollars are zero. It is counted
+// as left out for that reason, never at zero and never dropped unsaid.
+func (x SwapRow) noSOLPrice() bool { return x.Status == "priced" && !x.priced() }
 
 // totals adds up the swaps (the full cost). The price parts (size,
 // waiting, or the two joined) come from the priced swaps; the fees come
@@ -376,6 +382,9 @@ func totalsWith(rows []SwapRow, split map[string]int64) costTotals {
 			t.LeftOut++
 		case "pending":
 			t.Pending++
+		}
+		if x.noSOLPrice() {
+			t.LeftOut++
 		}
 		if x.SizeSOL != nil {
 			t.VolumeSOL += *x.SizeSOL
@@ -517,11 +526,14 @@ func (s *Server) costs(w http.ResponseWriter, r *http.Request) {
 	for _, x := range rows {
 		if x.LeftOutReason != nil {
 			reasons[*x.LeftOutReason]++
+		} else if x.noSOLPrice() {
+			reasons["no_sol_price"]++
 		}
-		if x.Exact != nil {
+		// how exact the market price is, for the trades in the total only
+		if x.Exact != nil && x.priced() {
 			exact[*x.Exact]++
 		}
-		if x.Grade != nil {
+		if x.Grade != nil && (x.priced() || x.Status == "left_out") {
 			grades[*x.Grade]++
 		} else if x.Status == "left_out" {
 			grades["none"]++

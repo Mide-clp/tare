@@ -125,6 +125,19 @@ func (w *World) cg(rw http.ResponseWriter, r *http.Request) {
 			data = append(data, w.tradeJSON(t))
 		}
 		writeJSON(rw, map[string]any{"data": data, "meta": map[string]any{"next_cursor": next}})
+	case len(parts) == 4 && parts[0] == "coins" && parts[1] == "solana" && parts[2] == "market_chart" && parts[3] == "range":
+		// SOL's dollar price every hour, as CoinGecko answers a range of 2 to 90 days
+		if w.NoCoinChart {
+			http.NotFound(rw, r)
+			return
+		}
+		from, _ := strconv.ParseInt(q.Get("from"), 10, 64)
+		to, _ := strconv.ParseInt(q.Get("to"), 10, 64)
+		prices := [][]any{}
+		for t := time.Unix(from, 0).UTC().Truncate(time.Hour).Add(time.Hour); !t.After(time.Unix(to, 0)); t = t.Add(time.Hour) {
+			prices = append(prices, []any{t.UnixMilli(), w.SOLUSD(t)})
+		}
+		writeJSON(rw, map[string]any{"prices": prices, "market_caps": [][]any{}, "total_volumes": [][]any{}})
 	case len(parts) == 7 && parts[3] == "pools" && parts[5] == "ohlcv":
 		p := w.PoolByAddress(parts[4])
 		if p == nil {

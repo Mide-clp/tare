@@ -171,6 +171,11 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 		}
 		e.Logf("wallet %d: SOL price for %s: %v", walletID, short(p.Sig), err)
 	}
+	// Without SOL's dollar price a trade's cost cannot be said in SOL or in
+	// dollars: it is left out with its reason, never counted at zero.
+	if solUSD <= 0 {
+		return e.leaveOut(ctx, walletID, p, "no_sol_price", 0, 0, "Could not be checked: SOL's dollar price at the time of this trade was not available.")
+	}
 	quoteUSD := 0.0
 	switch p.QuoteMint {
 	case swaps.WSOL, decode.Token2022NativeMint:
@@ -611,7 +616,10 @@ func (e *Engine) SOLUSD(ctx context.Context, t time.Time) (float64, error) {
 	for _, f := range []string{"hour", "day"} {
 		at := t.UTC().Truncate(frameUnit(f))
 		if err := e.ensureFrame(ctx, e.Cfg.SOLUSDPool, f, "usd", "", frameBlockEnd(at, f)); err != nil {
-			return 0, err
+			if sources.Stopped(err) || ctx.Err() != nil {
+				return 0, err
+			}
+			continue
 		}
 		var v float64
 		if err := e.DB.QueryRow(ctx, `select close from cg_candles where pool_address = $1 and timeframe = $2 and currency = 'usd' and ts = $3 and close > 0`,
@@ -619,7 +627,82 @@ func (e *Engine) SOLUSD(ctx context.Context, t time.Time) (float64, error) {
 			return v, nil
 		}
 	}
+	// older than the pool's candles go (about 180 days for the SOL/USDC
+	// pool): SOL's own hourly price from CoinGecko, which reaches back years
+	if v, err := e.coinSOL(ctx, t); err != nil {
+		return 0, err
+	} else if v > 0 {
+		return v, nil
+	}
 	return 0, fmt.Errorf("no SOL price near %s", m.Format(time.RFC3339))
+}
+
+// SOLCoin is where coinSOL keeps SOL's coin prices among the candles: a name
+// no pool address can have.
+const SOLCoin = "coin:solana"
+
+// coinBlock is the length of one read of SOL's coin prices: under 90 days,
+// so CoinGecko answers with a price every hour.
+const coinBlock = 80 * 24 * time.Hour
+
+// coinSOL is SOL's dollar price nearest t (within 90 minutes) from
+// CoinGecko's SOL prices, read once per 80-day block; 0 when there is none.
+func (e *Engine) coinSOL(ctx context.Context, t time.Time) (float64, error) {
+	b := int64(coinBlock / time.Second)
+	end := time.Unix((t.Unix()/b+1)*b, 0).UTC()
+	var n int
+	if err := e.DB.QueryRow(ctx, `select bars from candle_windows where pool_address = $1 and timeframe = 'hour' and currency = 'usd' and before_ts = $2`,
+		SOLCoin, end).Scan(&n); err != nil {
+		to := end
+		if now := e.Cfg.Now(); to.After(now) {
+			to = now
+		}
+		ps, hash, err := e.CG.CoinChart(ctx, "solana", end.Add(-coinBlock), to)
+		if err != nil {
+			if sources.Stopped(err) || ctx.Err() != nil {
+				return 0, err
+			}
+			e.Logf("SOL coin prices to %s: %v", end.Format(time.DateOnly), err)
+			return 0, nil
+		}
+		tx, err := e.DB.Begin(ctx)
+		if err != nil {
+			return 0, err
+		}
+		defer tx.Rollback(ctx)
+		bt := &pgx.Batch{}
+		for _, p := range ps {
+			bt.Queue(`insert into cg_candles (pool_address, timeframe, currency, ts, open, high, low, close, volume, snapshot_hash)
+				values ($1, 'hour', 'usd', $2, $3, $3, $3, $3, 0, $4) on conflict do nothing`, SOLCoin, p.At, p.Price, hash)
+		}
+		if err := tx.SendBatch(ctx, bt).Close(); err != nil {
+			return 0, err
+		}
+		// a block that is not over yet is read again next time
+		if !end.After(e.Cfg.Now()) {
+			if _, err := tx.Exec(ctx, `insert into candle_windows (pool_address, timeframe, currency, before_ts, bars) values ($1, 'hour', 'usd', $2, $3)
+				on conflict do nothing`, SOLCoin, end, len(ps)); err != nil {
+				return 0, err
+			}
+		}
+		if hash != "" {
+			if _, err := tx.Exec(ctx, `insert into snapshots (hash, url, endpoint, fetched_at, source) values ($1, $2, $3, now(), $4) on conflict do nothing`,
+				hash, "/coins/solana/market_chart/range", cg.EpCoinChart, e.source()); err != nil {
+				return 0, err
+			}
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return 0, err
+		}
+	}
+	var v float64
+	err := e.DB.QueryRow(ctx, `select close from cg_candles where pool_address = $1 and timeframe = 'hour' and currency = 'usd'
+		and ts between $2 and $3 and close > 0 order by abs(extract(epoch from ts - $4)) limit 1`,
+		SOLCoin, t.Add(-90*time.Minute), t.Add(90*time.Minute), t).Scan(&v)
+	if err != nil {
+		return 0, nil
+	}
+	return v, nil
 }
 
 func (e *Engine) nearestSOL(ctx context.Context, m time.Time) (float64, bool) {
