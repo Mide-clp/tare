@@ -44,6 +44,9 @@ type Fill struct {
 	RulePrice *float64
 	// Path is a buy's price over the 24 hours after it, nil when not known.
 	Path *Path
+	// NoPrices: Tare looked and the buy's token has no prices to compare
+	// (no SOL pool, or no trade in its 24 hours); it is not waiting.
+	NoPrices bool
 	// TokenBorn is when the token's first known pool was made, nil when
 	// Tare holds no pool for it.
 	TokenBorn *time.Time
@@ -85,6 +88,8 @@ type Trip struct {
 	ToHour bool `json:"-"`
 	// ToDay: the path is known only to the day.
 	ToDay bool `json:"-"`
+	// NoPrices: the buy has no prices to compare, and never will.
+	NoPrices bool `json:"-"`
 	// AgeSec is how old the token was at the buy, from its first known
 	// pool; nil when no pool is known.
 	AgeSec     *int64   `json:"token_age_s"`
@@ -189,6 +194,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 		tokens, left         float64
 		ruleOut              float64
 		path                 *Path
+		noPrices             bool
 		costKnown, ruleKnown bool
 		why                  string
 		cost                 float64
@@ -203,7 +209,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 		switch f.Side {
 		case "buy":
 			l := &lot{t: Trip{Mint: f.Mint, Symbol: f.Symbol, Opened: f.At, Buys: 1, BoughtSOL: f.SOL, FeesSOL: f.FeesSOL,
-				Signatures: []string{f.Signature}, App: f.App, AgeSec: ageAt(f)}, tokens: f.Tokens, left: f.Tokens, costKnown: f.CostSOL != nil, ruleKnown: f.RulePrice != nil, path: f.Path}
+				Signatures: []string{f.Signature}, App: f.App, AgeSec: ageAt(f)}, tokens: f.Tokens, left: f.Tokens, costKnown: f.CostSOL != nil, ruleKnown: f.RulePrice != nil, path: f.Path, noPrices: f.NoPrices}
 			if f.CostSOL != nil {
 				l.cost = *f.CostSOL
 			} else {
@@ -270,6 +276,7 @@ func walk(fs []Fill) ([]Trip, *Open, string) {
 						r := round9(l.ruleOut*(1-haircut) - l.t.BoughtSOL - l.t.FeesSOL)
 						l.t.RuleSOL = &r
 					}
+					l.t.NoPrices = l.path == nil && l.noPrices
 					if l.path != nil {
 						// every exit sells with the same price cost as this
 						// buy's own sales and pays the same fees

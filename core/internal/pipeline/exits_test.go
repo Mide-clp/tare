@@ -34,14 +34,14 @@ func TestExitPathsSynthetic(t *testing.T) {
 	}
 	var due, ok, bad, short, inverted, heads, badHeads, pools int
 	_ = e.DB.QueryRow(ctx, `select count(*) from swaps where wallet_id = $1 and side = 'buy' and quote_mint = 'So11111111111111111111111111111111111111112'
-		and pool_address is not null and block_time + interval '24 hours' < $2 and `+NotEarly, id, synth.Now).Scan(&due)
+		and block_time + interval '24 hours' < $2 and `+NotEarly, id, synth.Now).Scan(&due)
 	_ = e.DB.QueryRow(ctx, `select count(*) filter (where x.status = 'ok' and x.ref_sol > 0),
 		count(*) filter (where x.status = 'ok' and x.ref_sol is null),
 		count(*) filter (where cardinality(x.cl) <> 26 or x.step_s <> 3600),
 		count(*) filter (where exists (select 1 from generate_subscripts(x.hi, 1) i where x.hi[i] < x.lo[i]))
 		from exit_paths x join swaps s on s.id = x.swap_id where s.wallet_id = $1`, id).Scan(&ok, &bad, &short, &inverted)
 	_ = e.DB.QueryRow(ctx, `select count(*) filter (where x.head_cl is not null), count(*) filter (where x.head_cl is not null and cardinality(x.head_cl) <> 13),
-		count(distinct s.pool_address) from exit_paths x join swaps s on s.id = x.swap_id where s.wallet_id = $1`, id).Scan(&heads, &badHeads, &pools)
+		count(distinct coalesce(x.pool_address, s.pool_address)) from exit_paths x join swaps s on s.id = x.swap_id where s.wallet_id = $1`, id).Scan(&heads, &badHeads, &pools)
 	t.Logf("buys due %d, paths ok %d, with 5-minute first hours %d, pools %d, calls %d", due, ok, heads, pools, calls)
 	if heads == 0 || badHeads != 0 {
 		t.Fatalf("first hours: %d, %d not 13 steps", heads, badHeads)

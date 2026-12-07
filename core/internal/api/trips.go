@@ -113,6 +113,18 @@ func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool,
 		}
 		pr.Close()
 	}
+	// buys Tare looked up and found no prices for
+	noPrices := map[int64]bool{}
+	if nr, err := s.DB.Query(ctx, `select x.swap_id from exit_paths x join swaps s on s.id = x.swap_id
+		where s.wallet_id = $1 and (x.status = 'no_price' or (x.status = 'ok' and coalesce(x.ref_sol, 0) <= 0))`, wl.ID); err == nil {
+		for nr.Next() {
+			var id int64
+			if nr.Scan(&id) == nil {
+				noPrices[id] = true
+			}
+		}
+		nr.Close()
+	}
 	// By token age: each token's first known pool
 	born := map[string]time.Time{}
 	if br, err := s.mkt(wl).Query(ctx, `select tp.mint, min(p.created_at) from token_pools tp join pools p on p.address = tp.pool_address
@@ -140,6 +152,7 @@ func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool,
 		if p, ok := paths[x.ID]; ok && x.Side == "buy" {
 			f.Path = p
 		}
+		f.NoPrices = noPrices[x.ID]
 		if at, ok := born[x.Mint]; ok {
 			f.TokenBorn = &at
 		}

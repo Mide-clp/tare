@@ -116,7 +116,7 @@ const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	left join lateral (select count(*)::int total, count(*) filter (where x.swap_id is not null and (x.status <> 'ok' or x.step_s < 3600
 		or x.head_at is not null or s.block_time <= now() - interval '175 days'))::int done
 		from swaps s left join exit_paths x on x.swap_id = s.id
-		where s.wallet_id = w.id and s.side = 'buy' and s.quote_mint = 'So11111111111111111111111111111111111111112' and s.pool_address is not null
+		where s.wallet_id = w.id and s.side = 'buy' and s.quote_mint = 'So11111111111111111111111111111111111111112'
 		and s.block_time + interval '24 hours' < now() and coalesce(s.left_out_reason, '') <> 'early') bp on true `
 
 type scanner interface{ Scan(...any) error }

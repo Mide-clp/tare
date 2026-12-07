@@ -59,9 +59,9 @@ func (e *Engine) exitPaths(ctx context.Context, id int64, max int) (int, error) 
 			err = r.stopped
 		}
 	}
-	if hours+heads > 0 || r.calls > 0 {
-		e.Logf("exit paths for wallet %d: %d buys (%d from stored prices, %d after hourly calls, %d to the day), %d first hours in 5 minutes, %d calls, %s",
-			id, hours, r.fromStore, r.fromHourly, r.fromDaily, heads, r.calls, time.Since(began).Round(time.Second))
+	if hours+heads+r.noPool > 0 || r.calls > 0 {
+		e.Logf("exit paths for wallet %d: %d buys (%d from stored prices, %d after hourly calls, %d to the day, %d with no SOL pool), %d first hours in 5 minutes, %d calls, %s",
+			id, hours, r.fromStore, r.fromHourly, r.fromDaily, r.noPool, heads, r.calls, time.Since(began).Round(time.Second))
 	}
 	return r.calls, err
 }
@@ -76,6 +76,57 @@ type exitRun struct {
 	stopped error
 	// how the paths were made: from stored data alone, after hourly calls, to the day
 	fromStore, fromHourly, fromDaily int
+	// buys of a token with no SOL pool
+	noPool int
+	// pools found for buys with none of their own, by token
+	pools map[string]string
+}
+
+// poolFor is the pool a buy with none of its own is compared in: the pool
+// of the wallet's nearest trade of the token with SOL, else the token's
+// first SOL pool (its pool list read when not stored, one call). "" when
+// the token has no SOL pool.
+func (r *exitRun) poolFor(ctx context.Context, id int64, b exitBuy) (string, error) {
+	e := r.e
+	var pool string
+	err := e.DB.QueryRow(ctx, `select pool_address from swaps where wallet_id = $1 and mint = $2 and quote_mint = $3 and pool_address is not null
+		order by abs(extract(epoch from block_time - $4)) limit 1`, id, b.mint, swaps.WSOL, b.at).Scan(&pool)
+	if err == nil {
+		return pool, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	if p, ok := r.pools[b.mint]; ok {
+		return p, nil
+	}
+	var listed bool
+	if err := e.DB.QueryRow(ctx, `select exists (select 1 from token_pools_read where mint = $1)`, b.mint).Scan(&listed); err != nil {
+		return "", err
+	}
+	if !listed {
+		if r.stopped != nil || r.full() {
+			return "", errNotStored
+		}
+		r.calls++
+		if _, err := e.TokenPools(ctx, b.mint); err != nil {
+			if sources.Stopped(err) {
+				r.stopped = err
+				return "", errNotStored
+			}
+			return "", err
+		}
+	}
+	err = e.DB.QueryRow(ctx, `select tp.pool_address from token_pools tp join pools p on p.address = tp.pool_address
+		where tp.mint = $1 and (p.quote_mint = $2 or p.base_mint = $2) order by tp.rank limit 1`, b.mint, swaps.WSOL).Scan(&pool)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	if r.pools == nil {
+		r.pools = map[string]string{}
+	}
+	r.pools[b.mint] = pool
+	return pool, nil
 }
 
 func (r *exitRun) full() bool { return r.max > 0 && r.calls >= r.max }
@@ -155,24 +206,56 @@ func (r *exitRun) buys(ctx context.Context, q string, args ...any) ([]exitBuy, e
 func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 	e := r.e
 	now := e.Cfg.Now()
-	bs, err := r.buys(ctx, `select s.id, s.mint, s.block_time, s.pool_address from swaps s
+	all, err := r.buys(ctx, `select s.id, s.mint, s.block_time, coalesce(s.pool_address, '') from swaps s
 		left join exit_paths x on x.swap_id = s.id
-		where s.wallet_id = $1 and s.side = 'buy' and s.quote_mint = $2 and s.pool_address is not null
+		where s.wallet_id = $1 and s.side = 'buy' and s.quote_mint = $2
 		and s.block_time + interval '24 hours' < $3
 		and (x.swap_id is null or (x.status = 'failed' and x.fetched_at < $3 - interval '1 hour'))
 		and `+NotEarly+` order by s.block_time`, id, swaps.WSOL, now)
-	if err != nil || len(bs) == 0 {
+	if err != nil || len(all) == 0 {
 		return 0, err
 	}
 	stored := 0
+	// a buy made across several pools, or whose pool was not found, takes
+	// the token's pool: the wallet's nearest trade of it in a pool, else the
+	// token's first SOL pool. A token with no SOL pool has no prices to compare.
+	var bs []exitBuy
+	for _, b := range all {
+		if b.pool == "" {
+			pool, err := r.poolFor(ctx, id, b)
+			if errors.Is(err, errNotStored) {
+				continue // its pools are read once there are calls again
+			}
+			if err != nil {
+				if ctx.Err() != nil {
+					return stored, err
+				}
+				e.Logf("exit paths, pools of %s: %v", short(b.mint), err)
+				continue
+			}
+			if pool == "" {
+				if _, err := e.DB.Exec(ctx, `insert into exit_paths (swap_id, start_at, step_s, status) values ($1, $2, 3600, 'no_price')
+					on conflict (swap_id) do update set status = 'no_price', fetched_at = now()`, b.id, b.at.UTC().Truncate(time.Hour)); err != nil {
+					return stored, err
+				}
+				r.noPool++
+				continue
+			}
+			b.pool = pool
+		}
+		bs = append(bs, b)
+	}
+	if len(bs) == 0 {
+		return 0, r.stopped
+	}
 	save := func(b exitBuy, start time.Time, step time.Duration, ref *float64, hiP, loP, clP []*float64) error {
 		status := "ok"
 		if ref == nil {
 			status = "no_price"
 		}
-		if _, err := e.DB.Exec(ctx, `insert into exit_paths (swap_id, start_at, step_s, ref_sol, hi, lo, cl, status) values ($1, $2, $3, $4, $5, $6, $7, $8)
+		if _, err := e.DB.Exec(ctx, `insert into exit_paths (swap_id, start_at, step_s, ref_sol, hi, lo, cl, status, pool_address) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 			on conflict (swap_id) do update set start_at = excluded.start_at, step_s = excluded.step_s, ref_sol = excluded.ref_sol, hi = excluded.hi, lo = excluded.lo,
-			cl = excluded.cl, status = excluded.status, fetched_at = now()`, b.id, start, int(step/time.Second), ref, hiP, loP, clP, status); err != nil {
+			cl = excluded.cl, status = excluded.status, pool_address = excluded.pool_address, fetched_at = now()`, b.id, start, int(step/time.Second), ref, hiP, loP, clP, status, b.pool); err != nil {
 			return err
 		}
 		stored++
@@ -339,8 +422,9 @@ func (r *exitRun) daily(ctx context.Context, bs []exitBuy, save func(exitBuy, ti
 func (r *exitRun) heads(ctx context.Context, id int64) (int, error) {
 	e := r.e
 	now := e.Cfg.Now()
-	bs, err := r.buys(ctx, `select s.id, s.mint, s.block_time, s.pool_address from swaps s join exit_paths x on x.swap_id = s.id
+	bs, err := r.buys(ctx, `select s.id, s.mint, s.block_time, coalesce(x.pool_address, s.pool_address) from swaps s join exit_paths x on x.swap_id = s.id
 		where s.wallet_id = $1 and x.status = 'ok' and x.step_s = 3600 and x.head_at is null and s.block_time > $2
+		and coalesce(x.pool_address, s.pool_address) is not null
 		order by s.block_time`, id, now.Add(-MinuteReach))
 	if err != nil || len(bs) == 0 {
 		return 0, err
@@ -552,7 +636,7 @@ func (e *Engine) ExitsProgress(ctx context.Context, id int64) (ExitProgress, err
 	err := e.DB.QueryRow(ctx, `select count(*)::int, count(*) filter (where x.swap_id is not null and (x.status <> 'ok' or x.step_s < 3600
 			or x.head_at is not null or s.block_time <= $4))::int
 		from swaps s left join exit_paths x on x.swap_id = s.id
-		where s.wallet_id = $1 and s.side = 'buy' and s.quote_mint = $2 and s.pool_address is not null
+		where s.wallet_id = $1 and s.side = 'buy' and s.quote_mint = $2
 		and s.block_time + interval '24 hours' < $3 and `+NotEarly, id, swaps.WSOL, now, now.Add(-MinuteReach)).Scan(&p.Total, &p.Done)
 	if err == pgx.ErrNoRows {
 		err = nil

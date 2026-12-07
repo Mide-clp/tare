@@ -29,7 +29,7 @@
   import { router } from '../lib/router.svelte';
   import { fromTo, MINUS, num, pct, plural, THIN, walletName } from '../lib/format';
   import { getTrips, periodQuery, stillReading, type ExitResult, type Trips } from './wallet/data';
-  import { bestOf, exitSentence, exitTotal, holdWords, MIN_EXIT_BUYS, partWords, planFrom, solWords, rangeWords, soFarWords, toDayWords, toHourWords, tooFewWords } from './wallet/exitwords';
+  import { bestOf, exitSentence, exitTotal, holdWords, MIN_EXIT_BUYS, partWords, planFrom, solWords, rangeWords, noPricesWords, soFarWords, toDayWords, toHourWords, tooFewWords } from './wallet/exitwords';
   import PlanSection from './exits/PlanSection.svelte';
 
   // ---- data: the review's own source ----------------------------------------------------------------------------
@@ -171,7 +171,7 @@
               </button>
             {/each}
           </div>
-          <p class="note key"><span class="key-k"><span class="key-d" aria-hidden="true"></span>{you ? 'What you did' : 'What it did'}</span>{' '}The result of {plural(r.buys, 'sold buy')} {dates}, after slippage, fees and tips. Click an exit to see it beside what {you ? 'you' : 'it'} did.{#if toHourWords(r)}{' '}{toHourWords(r)} There, they count as sold.{/if}{#if toDayWords(r)}{' '}{toDayWords(r)}{/if} <Credit /></p>
+          <p class="note key"><span class="key-k"><span class="key-d" aria-hidden="true"></span>{you ? 'What you did' : 'What it did'}</span>{' '}The result of {plural(r.buys, 'sold buy')} {dates}, after slippage, fees and tips. Click an exit to see it beside what {you ? 'you' : 'it'} did.{#if toHourWords(r)}{' '}{toHourWords(r)} There, they count as sold.{/if}{#if toDayWords(r)}{' '}{toDayWords(r)}{/if}{#if noPricesWords(r)}{' '}{noPricesWords(r)}{/if} <Credit /></p>
         </div>
         {#if picked}
           <aside class="one" id="one-exit" aria-label="One exit">

@@ -169,8 +169,11 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 				}
 			case "pricing":
 				// the exit paths come first: stored prices, then one hourly
-				// call per pool block, before any trade is priced by the minute
-				if _, err := e.exitPaths(ctx, x.id, 0); err != nil {
+				// call per pool block, before any trade is priced by the minute,
+				// within a report's own call cap when it has one
+				if left := e.capLeft(ctx, x.id); left < 0 {
+					// the cap is spent: the trade prices leave the rest out
+				} else if _, err := e.exitPaths(ctx, x.id, left); err != nil {
 					if sources.Stopped(err) {
 						e.pause(ctx, x.id, err)
 						did = true
@@ -219,12 +222,25 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 	}
 	// the price after each buy: the 2-hour exit of the exit paths took the
 	// place of the simple rule's own prices
-	if err := e.ExitPaths(ctx, id); err != nil {
-		e.Logf("exit paths: %v", err)
-		if sources.Stopped(err) {
-			e.pause(ctx, id, err)
+	if left := e.capLeft(ctx, id); left >= 0 {
+		if _, err := e.exitPaths(ctx, id, left); err != nil {
+			e.Logf("exit paths: %v", err)
+			if sources.Stopped(err) {
+				e.pause(ctx, id, err)
+			}
 		}
 	}
+}
+
+// capLeft is the calls left under a report's own call cap: 0 with no cap,
+// -1 once it is spent.
+func (e *Engine) capLeft(ctx context.Context, id int64) int {
+	left := 0
+	if err := e.DB.QueryRow(ctx, `select case when max_cg_calls > 0 then case when max_cg_calls > cg_calls_this_read
+		then max_cg_calls - cg_calls_this_read else -1 end else 0 end from wallets where id = $1`, id).Scan(&left); err != nil {
+		e.Logf("wallet %d: call cap: %v", id, err)
+	}
+	return left
 }
 
 // pause stops a report at a day's limit (err: the whole day's calls, or this

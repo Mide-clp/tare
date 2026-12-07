@@ -86,6 +86,13 @@ export function toDayWords(r: ExitReport): string {
   return `${n === r.buys ? `All ${num(n)} buys are` : `${num(n)} of ${num(r.buys)} buys are`} known only to the day, because their pool has only daily prices. Only the price exits count ${n === 1 ? 'it' : 'them'}.`;
 }
 
+/** Sold buys left out because their token has no prices to compare, for a note: "" when none. */
+export function noPricesWords(r: ExitReport): string {
+  const n = r.no_prices ?? 0;
+  if (!n) return '';
+  return `${plural(n, 'more sold buy')} ${n === 1 ? 'is' : 'are'} left out: ${n === 1 ? 'its token has' : 'their tokens have'} no SOL pool prices for the 24 hours after.`;
+}
+
 /** How many sold buys have their prices so far, and when the rest arrive: the reset time when the day's limit
  *  stopped them, else the time the current pace reaches the last one, else no time yet. */
 export function soFarWords(r: ExitReport, you: boolean, resume: Date | null, eta: Date | null): string {

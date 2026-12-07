@@ -193,6 +193,9 @@ type ExitReport struct {
 	Waiting int `json:"waiting"`
 	// ToHour is how many of Buys are priced only to the hour.
 	ToHour int `json:"to_hour"`
+	// NoPrices is sold buys whose token has no prices to compare (no SOL
+	// pool, or no trade in their 24 hours): left out, not waiting.
+	NoPrices int `json:"no_prices"`
 	// ToDay is how many of Buys are priced only to the day.
 	ToDay  int    `json:"to_day"`
 	Habits Habits `json:"habits"`
@@ -207,9 +210,12 @@ func ExitsOf(trips []Trip) ExitReport {
 	var r ExitReport
 	var with []Trip
 	for _, t := range trips {
-		if t.Exits != nil {
+		switch {
+		case t.Exits != nil:
 			with = append(with, t)
-		} else {
+		case t.NoPrices:
+			r.NoPrices++
+		default:
 			r.Waiting++
 		}
 	}
