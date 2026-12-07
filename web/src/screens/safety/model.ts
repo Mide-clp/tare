@@ -31,7 +31,7 @@ export function troubleOf(e: unknown): Trouble {
   if (!(e instanceof ApiError)) return { kind: 'error', message: 'Tare could not check this token just now. Try again later.' };
   const kind: Trouble['kind'] = e.status === 429 ? 'limit'
     : e.code === 'no_token' || e.code === 'not_token' ? 'unknown' : e.status === 400 ? 'bad' : 'error';
-  return { kind, message: kind === 'limit' ? askAgain(e.retryAfter) : e.message };
+  return { kind, message: kind === 'limit' ? askAgain(e.retryAfter, 'token checks') : e.message };
 }
 
 export const looksLikeMint = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);

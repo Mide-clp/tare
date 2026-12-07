@@ -34,18 +34,18 @@ export function upTo(at: string | null | undefined, now = new Date()): string {
 const n = (v: number) => v.toLocaleString('en-GB');
 
 /**
- * Why the prices stopped for today, with the calls: "Stopped for today: this wallet used its 1,000 price calls. It
- * goes on at 01:01." Only a report the day's limit really stopped has resume_at.
+ * Why the prices stopped for today, as the product's own daily limit (never about what this wallet did): "You've
+ * reached today's limit of 1,000 price calls for a wallet. More at 01:01." Only a report the day's limit really
+ * stopped has resume_at.
  */
 export function pausedWords(w: W, now = new Date()): string {
-  const at = `It goes on at ${upTo(w.resume_at, now)}.`;
+  const at = `More at ${upTo(w.resume_at, now)}.`;
   if (w.paused_why === 'retry') return `Prices did not come just now. Tare tries again at ${upTo(w.resume_at, now)}.`;
-  const calls = w.paused_calls ?? w.calls_cap ?? null;
-  if (w.paused_why === 'day') {
-    return `Stopped for today: Tare used its price calls for every wallet${calls ? `, ${n(calls)} of them for this one` : ''}. ${at}`;
-  }
-  return `Stopped for today: this wallet used its ${calls ? `${n(calls)} ` : ''}price calls. ${at}`;
+  if (w.paused_why === 'day') return `Tare has reached today’s limit of price calls for all wallets. ${at}`;
+  const cap = w.calls_cap ?? w.paused_calls ?? null;
+  return `You’ve reached today’s limit of ${cap ? `${n(cap)} ` : ''}price calls for a wallet. ${at}`;
 }
+
 
 /** "about 2 minutes left", "under a minute left", "about 3 hours left". */
 export function leftWords(s: number | null | undefined): string | null {

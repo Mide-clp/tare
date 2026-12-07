@@ -41,7 +41,7 @@
   import { addCommands } from '../lib/commands.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { dayMonth, num, plural, short } from '../lib/format';
-  import { afterSeconds, atWords } from '../lib/when';
+  import { afterSeconds, askAgain, atWords } from '../lib/when';
 
   const phone = new MediaQuery('(width < 1024px)', false);
 
@@ -370,7 +370,7 @@
   {#if err && err.code !== 'rate_limited'}
     <div class="err" role="alert">
       {#if err.code !== 'no_pool'}
-        <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? (err.retryAt ? `You can ask again ${atWords(afterSeconds(Math.max(0, (err.retryAt - Date.now()) / 1000)))}.` : 'Try again later.') : err.code === 'source' || err.status === 0 ? 'Tare could not get prices just now.' : 'Tare has no estimate for this yet'}</p>
+        <p class="err-t"><Icon name="circle-alert" size={16} />{err.code === 'rate_limited' ? askAgain(err.retryAt ? Math.max(0, (err.retryAt - Date.now()) / 1000) : null, 'plans') : err.code === 'source' || err.status === 0 ? 'Tare could not get prices just now.' : 'Tare has no estimate for this yet'}</p>
         <p>{err.words}</p>
       {/if}
       {#if err.code === 'no_pool'}
@@ -391,7 +391,7 @@
       {:else if !mint && !inFlight}Pick a token to see what a trade of it would cost.
       {:else if badSize}Enter a size to see what this trade would cost.
       {:else if err && err.code === 'no_pool'}{err.words}
-      {:else if err && err.code === 'rate_limited'}{@const at = err.retryAt ? atWords(afterSeconds(Math.max(0, (err.retryAt - Date.now()) / 1000))) : 'later'}{err.why === 'busy' ? `Tare has used up its price lookups for today. Plans work again ${at}.` : `You have asked for a lot of plans. You can ask again ${at}.`}
+      {:else if err && err.code === 'rate_limited'}{@const at = err.retryAt ? atWords(afterSeconds(Math.max(0, (err.retryAt - Date.now()) / 1000))) : 'later'}{err.why === 'busy' ? `Tare has reached today’s limit for prices. Plans work again ${at}.` : askAgain(err.retryAt ? Math.max(0, (err.retryAt - Date.now()) / 1000) : null, 'plans')}
       {:else if err}There is no estimate for <span class:mono={monoOf(mint)}>{sym}</span> yet.
       {:else if tooFew && plan && plan.trades_read === 0}The <span class:mono={monoOf(mint)}>{sym}</span> pool had no recent trades, so Tare cannot say what a trade would cost.
       {:else if tooFew && plan}The <span class:mono={monoOf(mint)}>{sym}</span> pool had only <Fig>{num(plan.trades || plan.trades_read)}</Fig> recent {(plan.trades || plan.trades_read) === 1 ? 'trade' : 'trades'}, too few to say what a trade would cost.

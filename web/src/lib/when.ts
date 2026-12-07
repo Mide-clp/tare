@@ -33,21 +33,32 @@ export function allowanceEnds(a: Allowance, now = new Date()): Date {
   return d;
 }
 
-/** A refused new wallet, in one line: whose limit it is and when it lifts. "busy": Tare as a whole has read all the
- *  new wallets it may today; else this person's own allowance. */
-export function newWalletRefused(why: string | null, retryS: number | null, signedIn: boolean): string {
+/*
+ * A limit reads as the product's own allowance, the same for everyone: "You've reached today's limit for new
+ * wallets. More at 01:00." Never about what this person did before.
+ */
+
+/** "today's limit" or "the hourly limit": a wait past the hour is the day's allowance. */
+export const limitName = (retryS: number | null) => (retryS != null && retryS > 3600 ? 'today’s limit' : 'the hourly limit');
+const allowanceName = (a: Allowance) => (a.kind === 'report_day' ? 'today’s limit' : 'the hourly limit');
+
+/** A refused new wallet, in one line: the limit and when more come. "busy": Tare's own limit for every wallet. */
+export function newWalletRefused(why: string | null, retryS: number | null, _signedIn?: boolean): string {
   const at = retryS ? atWords(afterSeconds(retryS)) : 'later';
-  if (why === 'busy') return `Tare has read all the new wallets it can for today. It can read more ${at}.`;
-  return `You have checked all the new wallets you can for today. You can check more ${at}.`;
+  if (why === 'busy') return `Tare has reached today’s limit for new wallets. More ${at}.`;
+  return `You’ve reached ${limitName(retryS)} for new wallets. More ${at}.`;
 }
 
-/** "You can check another wallet at 15:00." or "You can check more after midnight, your time." */
+/** "You've reached today's limit for new wallets." for a used allowance. */
+export const walletLimitWords = (a: Allowance) => `You’ve reached ${allowanceName(a)} for new wallets.`;
+
+/** "More at 15:00." or "More after midnight, your time." */
 export function walletsAgain(a: Allowance | null, retryS: number | null = null): string {
-  if (a?.kind === 'report_day') return `You can check more ${atWords(allowanceEnds(a))}.`;
-  if (a) return `You can check another wallet ${atWords(allowanceEnds(a))}.`;
-  if (retryS) return `You can check another wallet ${atWords(afterSeconds(retryS))}.`;
+  if (a) return `More ${atWords(allowanceEnds(a))}.`;
+  if (retryS) return `More ${atWords(afterSeconds(retryS))}.`;
   return 'Try again later.';
 }
 
-/** "You can ask again at 15:00." from a 429's retry_after_s. */
-export const askAgain = (retryS: number | null) => (retryS ? `You can ask again ${atWords(afterSeconds(retryS))}.` : 'Try again later.');
+/** "You've reached the hourly limit for token checks. More at 15:00." from a 429's retry_after_s. */
+export const askAgain = (retryS: number | null, what = 'requests') =>
+  (retryS ? `You’ve reached ${limitName(retryS)} for ${what}. More ${atWords(afterSeconds(retryS))}.` : 'Try again later.');

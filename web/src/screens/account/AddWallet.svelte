@@ -10,7 +10,7 @@
   import { api, ApiError, type Wallet } from '../../lib/api';
   import { session } from '../../lib/session.svelte';
   import { checkAddress, cappedBy } from '../start/reports';
-  import { newWalletRefused, walletsAgain } from '../../lib/when';
+  import { newWalletRefused, walletLimitWords, walletsAgain } from '../../lib/when';
 
   let { large = false, onsaved, field = $bindable(null) }: { large?: boolean; onsaved?: (w: Wallet) => void; field?: HTMLInputElement | null } = $props();
 
@@ -61,7 +61,7 @@
     {:else if error}<Icon name="triangle-alert" size={12} />{error}
     {:else if shown && check.ok === false}<Icon name="triangle-alert" size={12} />{check.words}
     {:else if shown && check.ok}<Icon name="check" size={12} />{check.words}
-    {:else if capped}{walletsAgain(capped)} Wallets already saved stay open.
+    {:else if capped}{walletLimitWords(capped)} {walletsAgain(capped)} Wallets already saved stay open.
     {:else}<Icon name="shield-check" size={12} class="calm" />Tare reads its public trades only. Tare never holds your key. Trades you choose to place are approved in your own wallet.{/if}
   </p>
 </form>
