@@ -276,7 +276,7 @@
   $effect(() => { if (mint) stageTab = mint; });
   $effect(() => { const t = stageTab; if (t && t !== untrack(() => mint)) untrack(() => pick(t)); });
   const tabs = $derived.by(() => {
-    const top = tokens.filter((t) => t.traded > 0).slice(0, 6);
+    const top = tokens.slice(0, 6);
     if (mint && !top.some((t) => t.mint === mint)) top.push({ mint, label: labelOf(mint), mono: monoOf(mint), traded: 0 });
     return top.map((t) => ({ key: t.mint, label: t.label, title: t.label === NONAME ? short(t.mint) : undefined }));
   });
@@ -323,7 +323,7 @@
   ]));
   // addCommands reads the command list it changes, so it runs untracked (else the effect would run on its own write).
   $effect(() => {
-    const items = tokens.filter((t) => t.traded > 0).map((t) => ({
+    const items = tokens.map((t) => ({
       value: `plan:${t.mint}`, label: `Plan a trade of ${t.label}`, trail: ['Plan a trade', t.label], keywords: [t.label, t.mint],
       run: () => router.go(`#/planner?token=${encodeURIComponent(t.mint)}`),
     }));
