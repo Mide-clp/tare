@@ -22,11 +22,15 @@ export type Limits = {
   limits: LimitSet & { version: number; created_at: string | null };
   saved: boolean; can_edit: boolean; edit_words: string;
   history: Version[]; readings: Reading[]; breaks: Break[]; trades: number; sold_in_full: number;
+  /** the limits the readings and breaks were weighed against */
+  weighed: LimitSet;
   bounds: { max_sol: number; max_pct: number }; note: string;
 };
 
 const withQ = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
-export const getLimits = (id: string, q = '', signal?: AbortSignal) => api.get<Limits>(withQ(`/api/wallets/${seg(id)}/limits?tz=${-new Date().getTimezoneOffset()}`, q), { signal });
+/** The limits and the trades weighed against set (the limits on the page, saved or not); none: the saved or starting ones. */
+export const getLimits = (id: string, q = '', signal?: AbortSignal, set?: LimitSet) =>
+  api.get<Limits>(withQ(`/api/wallets/${seg(id)}/limits?tz=${-new Date().getTimezoneOffset()}${set ? `&max_trade_sol=${set.max_trade_sol}&max_pool_pct=${set.max_pool_pct}&daily_loss_sol=${set.daily_loss_sol}&max_impact_pct=${set.max_impact_pct}` : ''}`, q), { signal });
 export const putLimits = (id: string, set: LimitSet, q = '') => api.put<Limits>(withQ(`/api/wallets/${seg(id)}/limits?tz=${-new Date().getTimezoneOffset()}`, q), set);
 
 export const KEYS: Key[] = ['largest_trade', 'pool_share', 'daily_loss', 'price_impact'];

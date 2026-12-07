@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -199,11 +200,18 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 	for i := range closes {
 		closes[i].At = closes[i].At.In(loc)
 	}
-	readings, breaks := limits.Read(body.Set, trades, closes)
+	// the limits on the page, saved or not (the starting values, or a draft
+	// being changed), are what the trades are weighed against: one answer for
+	// the bars, the panel and the table
+	weighed := body.Set
+	if d, given := draftOf(q); given {
+		weighed = d
+	}
+	readings, breaks := limits.Read(weighed, trades, closes)
 	can, why := s.limitsAccess(wl)
 	ok(w, map[string]any{
 		"range": s.shownRange(r.Context(), r, wl, rg), "limits": body, "saved": saved, "can_edit": can, "edit_words": why,
-		"history": history, "readings": readings, "breaks": breaks,
+		"history": history, "readings": readings, "breaks": breaks, "weighed": weighed,
 		"trades": len(trades), "sold_in_full": len(closes),
 		"bounds": map[string]any{"max_sol": limits.MaxSOL, "max_pct": limits.MaxPct},
 		"note": "Every trade over the dates read is weighed against the limits in force now. value is the most any trade reached: its size in SOL; " +
@@ -243,4 +251,22 @@ func (s *Server) limitsPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.sendLimits(w, r, wl)
+}
+
+// draftOf reads limits to weigh against from the query (max_trade_sol,
+// max_pool_pct, daily_loss_sol, max_impact_pct, all four); given is false
+// when any is missing or out of bounds.
+func draftOf(q url.Values) (limits.Set, bool) {
+	var d limits.Set
+	for _, f := range []struct {
+		key string
+		to  *float64
+	}{{"max_trade_sol", &d.MaxTradeSOL}, {"max_pool_pct", &d.MaxPoolPct}, {"daily_loss_sol", &d.DailyLossSOL}, {"max_impact_pct", &d.MaxImpactPct}} {
+		v, err := strconv.ParseFloat(q.Get(f.key), 64)
+		if err != nil {
+			return d, false
+		}
+		*f.to = v
+	}
+	return d, len(limits.Problems(d)) == 0
 }

@@ -11,8 +11,10 @@
   import { dayMonth, plural } from '../../lib/format';
   import { capWords, NAME, nudge, readingLead, SAYS, stepsOf, UNIT, valWords, type Key, type Reading } from './data';
 
-  let { k, reading, draft, saved, editable, selected = false, dates, you, trades, onpick, onset }: {
+  let { k, reading, draft, saved, weighed = draft, editable, selected = false, dates, you, trades, onpick, onset }: {
     k: Key; reading: Reading | null; draft: number; saved: number; editable: boolean; selected?: boolean; dates: string; you: boolean;
+    /** the limit the trades were weighed against (the page's one answer), the draft until it is in */
+    weighed?: number;
     /** the trades over the dates read, for "checked on 7 of 58 trades" */
     trades: number;
     /** open: true for a click on the row itself (opens the sheet on a phone), false for the controls */
@@ -23,7 +25,7 @@
 
   const unit = $derived(UNIT[k]);
   const value = $derived(reading?.value ?? null);
-  const over = $derived(value != null && value > draft * (1 + 1e-9));
+  const over = $derived(value != null && value > weighed * (1 + 1e-9));
   // the track's end: room for the limit and the reading, on a round step
   const scale = $derived.by(() => {
     const need = Math.max(saved * 2, draft * 1.15, (value ?? 0) * 1.1);

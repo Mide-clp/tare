@@ -125,3 +125,55 @@ func TestLimitsRefusedInPublicMode(t *testing.T) {
 		t.Fatalf("public can edit %+v", lr)
 	}
 }
+
+// Opened cold, with nothing saved, the trades are weighed against the
+// starting limits at once; with limits in the request (a change not saved
+// yet), against those. For every limit, "over" and the trades listed over it
+// come from one weighing and agree.
+func TestLimitsWeighedOnLoad(t *testing.T) {
+	e := setup(t)
+	p := e.person(t)
+	wl := p.add(e.world.Wallet)
+	agree := func(what string, r limitsResp) int {
+		t.Helper()
+		total := 0
+		for _, rd := range r.Readings {
+			n := 0
+			for _, b := range r.Breaks {
+				if b.Key == rd.Key {
+					n++
+				}
+			}
+			if rd.Breaks != n || rd.Over != (n > 0) {
+				t.Fatalf("%s, %s: over %v, %d breaks counted, %d listed", what, rd.Key, rd.Over, rd.Breaks, n)
+			}
+			total += n
+		}
+		return total
+	}
+	var cold limitsResp
+	if c := p.do("GET", "/api/wallets/"+wl.Token+"/limits", nil, &cold); c != 200 || cold.Saved {
+		t.Fatalf("cold: %d saved %v", c, cold.Saved)
+	}
+	agree("starting limits", cold)
+
+	var low limitsResp
+	if c := p.do("GET", "/api/wallets/"+wl.Token+"/limits?max_trade_sol=0.000001&max_pool_pct=100&daily_loss_sol=100000&max_impact_pct=100", nil, &low); c != 200 {
+		t.Fatalf("draft: %d", c)
+	}
+	agree("a draft", low)
+	for _, rd := range low.Readings {
+		if rd.Key == "largest_trade" && rd.Breaks < cold.Trades/2 {
+			t.Fatalf("a largest trade of 0.000001 SOL: %d over, %d weighed", rd.Breaks, rd.Counted)
+		}
+	}
+	if low.Saved || low.Limits.MaxTradeSOL == 0.000001 {
+		t.Fatal("weighing a draft saved it")
+	}
+	// out of bounds: the saved or starting limits are used
+	var bad limitsResp
+	p.do("GET", "/api/wallets/"+wl.Token+"/limits?max_trade_sol=-1&max_pool_pct=100&daily_loss_sol=1&max_impact_pct=1", nil, &bad)
+	if len(bad.Breaks) != len(cold.Breaks) {
+		t.Fatalf("a bad draft was weighed: %d breaks, %d cold", len(bad.Breaks), len(cold.Breaks))
+	}
+}

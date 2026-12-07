@@ -49,7 +49,7 @@
     err = null;
     if (!w) return;
     const ac = new AbortController();
-    getLimits(w.id, qq, ac.signal).then((x) => { data = x; untrack(() => reset(x)); })
+    getLimits(w.id, qq, ac.signal).then((x) => { data = x; untrack(() => { reset(x); openBusiest(x); }); })
       .catch((e) => { if ((e as Error).name !== 'AbortError') err = 'Tare could not load them just now.'; });
     return () => ac.abort();
   });
@@ -71,6 +71,22 @@
     saved = { ...s }; draft = { ...s }; undo = [];
   }
   const changed = $derived(KEYS.some((k) => Math.abs(draft[FIELD[k]] - saved[FIELD[k]]) > 1e-9));
+  // A changed limit is weighed again by the server a moment after it stops moving: the bars, the panel and the table
+  // always read that one answer, so "Over" and "Trades over it" can never disagree.
+  const draftKey = $derived(JSON.stringify(draft));
+  $effect(() => {
+    const w = session.wallet, qq = q, dk = draftKey;
+    const was = untrack(() => data?.weighed);
+    if (!w || !was) return;
+    const set: LimitSet = JSON.parse(dk);
+    if (KEYS.every((k) => Math.abs(set[FIELD[k]] - was[FIELD[k]]) < 1e-9)) return;
+    const ac = new AbortController();
+    const t = setTimeout(() => {
+      getLimits(w.id, qq, ac.signal, set).then((x) => { data = x; })
+        .catch((e) => { if ((e as Error).name !== 'AbortError') err = 'Tare could not weigh them just now.'; });
+    }, 250);
+    return () => { clearTimeout(t); ac.abort(); };
+  });
   function set(k: Key, v: number, commit: boolean) {
     if (!canEdit) return;
     const f = FIELD[k];
@@ -103,14 +119,12 @@
 
   // ---- the readings against the draft ------------------------------------------------------------------------------
   const readingOf = (k: Key) => data?.readings.find((r) => r.key === k) ?? null;
-  const overNow = (b: Break) => b.value > draft[FIELD[b.key]] * (1 + 1e-9);
-  /** the trades over a limit as the draft stands (each limit weighs the trades again as it moves) */
-  const breaks = $derived(data?.saved || changed ? (data?.breaks ?? []).filter(overNow) : []);
+  /** the limits the trades were weighed against: the ones on the page, saved or not */
+  const weighed = $derived<LimitSet>(data?.weighed ?? draft);
+  const overOf = (k: Key) => { const r = readingOf(k); return r?.value != null && r.value > weighed[FIELD[k]] * (1 + 1e-9); };
+  /** the trades over a limit, as the server weighed them */
+  const breaks = $derived(data?.breaks ?? []);
   const overTrades = $derived(new Set(breaks.map((b) => b.signature)).size);
-  // no limits chosen yet: the page says what the wallet's own trades reached, never that they broke limits nobody set
-  const bigTrade = $derived(data?.readings.find((r) => r.key === 'largest_trade')?.value ?? null);
-  /** the trades the draft would add: a limit lowered past trades under the saved one (the API lists those only) */
-  const lowered = $derived(KEYS.some((k) => draft[FIELD[k]] < saved[FIELD[k]] - 1e-9));
 
   // ---- the picked limit: ?limit=<key> ------------------------------------------------------------------------------
   let sel = $state<Key | null>((KEYS as string[]).includes(router.route.query.get('limit') ?? '') ? (router.route.query.get('limit') as Key) : null);
@@ -118,6 +132,13 @@
   $effect(() => { const qq = { limit: sel }; untrack(() => router.setQuery(qq)); });
   function pick(k: Key | null, via: 'pointer' | 'key' = 'pointer') { sel = k; shown = PAGE; if (k && via === 'pointer' && phone()) sheet = true; }
   const phone = () => typeof window !== 'undefined' && window.matchMedia('(width < 1024px)').matches;
+  /** On load with no limit asked for, the panel opens on the limit with the most trades over it (none over: none). */
+  function openBusiest(x: Limits) {
+    if (sel) return;
+    let best: Key | null = null, most = 0;
+    for (const k of KEYS) { const n = x.breaks.filter((b) => b.key === k).length; if (n > most) { most = n; best = k; } }
+    if (best) sel = best;
+  }
   function step(d: number) {
     const i = sel ? KEYS.indexOf(sel) : d > 0 ? -1 : KEYS.length;
     pick(KEYS[Math.max(0, Math.min(KEYS.length - 1, i + d))], 'key');
@@ -128,7 +149,7 @@
   }
 
   // ---- the lede ----------------------------------------------------------------------------------------------------
-  const whose = $derived(you ? (data?.saved ? 'your limits' : 'these starting limits') : 'its limits');
+  const whose = $derived(changed ? 'these limits, not saved yet' : data && !data.saved ? 'Tare’s starting limits, not saved yet' : you ? 'your limits' : 'its limits');
   const kicker = $derived([
     wallet ? walletName(wallet) : null,
     !data ? null : data.saved && data.limits.created_at ? `Saved ${dateLong(data.limits.created_at)}` : 'Not saved yet',
@@ -194,11 +215,11 @@
         <div class="rows-r"><dt>{you ? 'Your limit' : 'The limit'}</dt><dd>{capWords(draft[f], UNIT[sel])}</dd></div>
         {#if Math.abs(draft[f] - saved[f]) > 1e-9}<div class="rows-r"><dt>Saved</dt><dd class="muted">{capWords(saved[f], UNIT[sel])}</dd></div>{/if}
         {#if r}
-          <div class="rows-r"><dt>Most reached, {dates}</dt><dd>{sel === 'daily_loss' ? (r.value && r.value > 0 ? `${valWords(r.value, 'SOL')} lost` : 'none lost') : valWords(r.value, UNIT[sel])}{#if r.value != null && r.value > draft[f] * (1 + 1e-9)}{' '}<StateChip tone="warning">Over</StateChip>{/if}</dd></div>
+          <div class="rows-r"><dt>Most reached, {dates}</dt><dd class="nowrap">{sel === 'daily_loss' ? (r.value && r.value > 0 ? `${valWords(r.value, 'SOL')} lost` : 'none lost') : valWords(r.value, UNIT[sel])}{#if overOf(sel)}{' '}<StateChip tone="warning">Over</StateChip>{/if}</dd></div>
           {#if r.signature && r.symbol != null}<div class="rows-r"><dt>{sel === 'daily_loss' && r.day ? `On ${dayMonth(r.day + 'T00:00:00Z')}, last sell` : 'The trade'}</dt><dd>{symOf({ symbol: r.symbol, mint: r.mint })}, {clock(r.at!)}</dd></div>{/if}
         {/if}
       </dl>
-      <p class="sub">Trades over it, {dates}: {num(mine.length)}</p>
+      <p class="sub">Trades over it, {dates}: {num(mine.length)}{#if !data.saved && !changed}, with Tare’s starting limits, not saved yet{/if}</p>
       {#if mine.length}
         <ul class="brk">
           {#each mine.slice(0, 8) as b (b.signature)}
@@ -214,11 +235,11 @@
       {/if}
     {:else}
       <h3 class="pt">{changed ? `${you ? 'Your limits' : 'These limits'}, not saved` : you ? 'Your limits' : 'Its limits'}</h3>
-      <p class="note">{data.saved && data.limits.created_at ? `Saved ${dateLong(data.limits.created_at)}.` : 'Starting values to edit. Nothing is weighed against them until you save.'} Pick a limit to see the trades that went over it.</p>
+      <p class="note">{data.saved && data.limits.created_at ? `Saved ${dateLong(data.limits.created_at)}.` : 'Tare’s starting limits, not saved yet. The trades are weighed against them already; saving keeps them and turns on the warnings in Plan a trade.'} Pick a limit to see the trades that went over it.</p>
       <dl class="rows">
         {#each KEYS as k (k)}
           {@const r = readingOf(k)}
-          <div class="rows-r"><dt>{NAME[k]}</dt><dd>{capWords(draft[FIELD[k]], UNIT[k])} {#if (data.saved || changed) && r?.value != null && r.value > draft[FIELD[k]] * (1 + 1e-9)}<StateChip tone="warning">Over</StateChip>{:else if r?.value != null}<StateChip tone="ok">Ok</StateChip>{/if}</dd></div>
+          <div class="rows-r"><dt>{NAME[k]}</dt><dd>{capWords(draft[FIELD[k]], UNIT[k])} {#if overOf(k)}<StateChip tone="warning">Over</StateChip>{:else if r?.value != null}<StateChip tone="ok">Ok</StateChip>{/if}</dd></div>
         {/each}
       </dl>
       {#if data.history.length}
@@ -243,7 +264,6 @@
       {#if view === 'none'}No wallet is picked yet. Check a wallet on Review to set its limits.
       {:else if view === 'loading'}Weighing {your} trades against {your} limits.
       {:else if view === 'error'}Tare could not load {your} limits just now.
-      {:else if data && !data.saved}{you ? 'You have' : 'This wallet has'} no limits set yet.{#if bigTrade != null}{' '}{you ? 'Your' : 'Its'} largest trade {dates} was <Fig>{num(bigTrade, bigTrade < 1 ? 3 : 2)} SOL</Fig>.{/if}{#if data.can_edit}{' '}Set a limit and Tare warns when a trade goes over it.{/if}
       {:else if data && !data.trades}No trades {dates}, so none went over {whose}.
       {:else if data && !overTrades}None of {you ? 'your' : 'this wallet’s'} <Fig>{num(data.trades)}</Fig> trades {dates} went over {whose}.
       {:else if data}<Fig>{num(overTrades)}</Fig> of {you ? 'your' : 'this wallet’s'} {plural(data.trades, 'trade')} {dates} went over {whose}.
@@ -266,18 +286,18 @@
       {:else}
         <div role="list">
           {#each KEYS as k (k)}
-            <LimitRow {k} reading={readingOf(k)} draft={draft[FIELD[k]]} saved={saved[FIELD[k]]} editable={canEdit} selected={sel === k}
+            <LimitRow {k} reading={readingOf(k)} draft={draft[FIELD[k]]} saved={saved[FIELD[k]]} weighed={weighed[FIELD[k]]} editable={canEdit} selected={sel === k}
               {dates} {you} trades={data.trades} onpick={(o) => pick(k, o ? 'pointer' : 'key')} onset={(v, c) => set(k, v, c)} />
           {/each}
         </div>
         <div class="lm-foot" class:is-changed={changed}>
           {#if changed}
             <StateChip tone="warning">Not saved</StateChip>
-            <span class="lm-foot-t">Nothing changes until you save.{#if lowered}{' '}The list of trades over a lower limit is complete once you save.{/if}</span>
+            <span class="lm-foot-t">The trades are weighed against these already. Saving keeps them.</span>
             <Button variant="neutral" disabled={!undo.length} onclick={doUndo} aria-keyshortcuts="u">Undo</Button>
             <Button variant="primary" pending={busy} pendingLabel="Saving" onclick={save} aria-keyshortcuts="s">Save changes</Button>
           {:else if canEdit && !data.saved}
-            <span class="lm-foot-t">These are Tare’s starting limits. Change them, or save them as they are, and Plan a trade weighs every size against them.</span>
+            <span class="lm-foot-t">These are Tare’s starting limits, not saved yet. Saving keeps them and turns on the warnings in Plan a trade.</span>
             <Button variant="primary" pending={busy} pendingLabel="Saving" onclick={save}>Save these limits</Button>
           {:else if canEdit}
             <span class="lm-foot-t">Plan a trade weighs every size against these.</span>
@@ -292,7 +312,7 @@
 
     <Table title="Trades over a limit" meta={sel ? `${NAME[sel]} only, ${dates}` : dates || undefined} label="Trades over a limit" columns={COLS}
       rows={view === 'ready' ? tableRows : []} rowKey={(r) => r.id} selected={null} hideOnPhone={['when', 'cap']}
-      empty={view === 'loading' ? 'Weighing each trade.' : data && !data.saved && !changed ? 'Save limits and the trades over them show here.' : sel ? `No trade ${dates} went over the ${NAME[sel].toLowerCase()} limit.` : `No trade ${dates} went over a limit.`}
+      empty={view === 'loading' ? 'Weighing each trade.' : sel ? `No trade ${dates} went over the ${NAME[sel].toLowerCase()} limit.` : `No trade ${dates} went over a limit.`}
       onselect={(r, via) => pick(r.key, via === 'key' ? 'key' : 'pointer')}
       onopen={(r) => router.go(`#/costs?swap=${encodeURIComponent(r.signature)}`)}>
       {#snippet cell(c, r)}
@@ -300,7 +320,7 @@
         {:else if c.key === 'token'}<b class="tok">{symOf(r)}</b>
         {:else if c.key === 'limit'}{NAME[r.key]}{#if r.day}<span class="muted">, {dayMonth(r.day + 'T00:00:00Z')}</span>{/if}
         {:else if c.key === 'value'}<span class="is-over">{tradeWords(r)}</span>
-        {:else if c.key === 'cap'}{capWords(draft[FIELD[r.key]], r.unit)}
+        {:else if c.key === 'cap'}{capWords(weighed[FIELD[r.key]], r.unit)}
         {:else if c.key === 'cost'}{#if r.cost_sol != null}<span class="is-tare">{sol(r.cost_sol)}</span>{:else}<span class="muted">Not checked</span>{/if}{/if}
       {/snippet}
       {#snippet foot()}
@@ -330,6 +350,7 @@
   .muted { color: var(--fg-muted); }
   .tok { font-weight: 500; }
   .is-over { color: var(--danger); font-weight: 500; }
+  .nowrap { white-space: nowrap; }
   .is-tare { color: var(--tare-ink, inherit); }
   .err { max-width: none; }
   @media (width < 1024px) {
