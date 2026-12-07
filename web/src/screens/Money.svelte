@@ -154,7 +154,7 @@
       {#if received.length || t.received_sold_sol > 1e-9}
         <section class="card card-pad" aria-label="Not counted as trading profit">
           <h2 class="card-t">Not counted as trading profit</h2>
-          <p class="note">Some tokens had no cost in SOL that Tare knows: they arrived by transfer or airdrop, came in a trade for another token, or were bought with dollars before the dates Tare has SOL's price for. What they sold for, and what is still held of them, is kept out of the numbers above.</p>
+          <p class="note">Tare knows no cost in SOL for these tokens. They arrived by transfer or airdrop, came in a trade for another token, or were bought with dollars on a day Tare has no SOL price for. What they sold for, and what is still held of them, is kept out of the numbers above.</p>
           <ul class="recv">
             {#each received as r (r.mint)}<li><span class:mono={!r.symbol}>{name(r)}</span>: {#if r.received_sold_sol > 1e-9}sold for {money(r.received_sold_sol, usdOf(r.received_sold_sol))}{/if}{#if r.received_sold_sol > 1e-9 && (r.received_value_sol ?? 0) > 1e-9}, {/if}{#if (r.received_value_sol ?? 0) > 1e-9}{num(r.received_qty, r.received_qty >= 100 ? 0 : 2)} still held, worth {money(r.received_value_sol, usdOf(r.received_value_sol))} now{/if}</li>{/each}
           </ul>
@@ -162,7 +162,7 @@
       {/if}
 
       <Disclosure summary="How this is worked out">
-        <p class="note">Each token's cost is the average of what was paid for it, with the fees and tips of its buys. A sale takes that average cost for the tokens sold, and the difference is made or lost on the sale. Tokens bought before {data.range.from ? fromTo(data.range.from, data.range.from).split(' to ')[0] : 'the period'} carry their cost in. What is still held is valued at CoinGecko's price now, less what it cost. The day-by-day line values what is held at {you ? 'your' : 'the wallet'}'s last trade price that day, and ends at the price now. Dollars are the SOL figures at SOL's price now.</p>
+        <p class="note">Each token's cost is the average of what was paid for it, with the fees and tips of its buys. A sale takes that average cost for the tokens sold, and the difference is made or lost on the sale. Tokens bought before {data.range.from ? fromTo(data.range.from, data.range.from).split(' to ')[0] : 'the period'} carry their cost in. What is still held is valued at CoinGecko's price now, less what it cost. The day-by-day line values what is held at {you ? 'your' : 'the wallet'}'s last trade price that day, and ends at the price now. Dollars are the SOL amounts at SOL's price now.</p>
       </Disclosure>
       <p class="note">By hold time, size, hour of day and trading app: see <a class="lnk" href="#/review">Where it went on Review</a>.</p>
       <p class="note"><Credit /></p>
