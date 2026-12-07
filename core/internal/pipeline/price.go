@@ -29,6 +29,11 @@ const candleBlock = 1000 * time.Minute
 // MinSizeSOL is the smallest trade Tare prices.
 const MinSizeSOL = 0.01
 
+// OtherPoolsMinSOL is the smallest trade whose other pools are read for it
+// (a call or two each); a smaller one is compared only where those pools'
+// trades are already stored.
+const OtherPoolsMinSOL = 1.0
+
 // Around a swap: trades from 30 minutes before to 5 minutes after.
 const (
 	// narrow is the first look around a swap, in blocks of narrowBlock;
@@ -288,7 +293,7 @@ func (e *Engine) priceOne(ctx context.Context, walletID int64, p pendingSwap) er
 	// Other pools
 	var others []otherPool
 	if res.Grade != benchmark.GradeNone && res.ArrivalPx > 0 {
-		others = e.otherPools(ctx, p, refs, pool, res, sw)
+		others = e.otherPools(ctx, p, refs, pool, res, sw, sizeSOL >= OtherPoolsMinSOL)
 	}
 	return e.saveBenchmark(ctx, walletID, p, pool, m.Source, multi, sizeUSD, solUSD, res, cgts, others)
 }
@@ -346,7 +351,11 @@ type otherPool struct {
 // minute: the median price that trades on the same side got there, against
 // this swap's fair price, plus this swap's own fees. A pool with no such
 // trade in that minute is not listed.
-func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.PoolRef, used string, res benchmark.Result, sw benchmark.Swap) []otherPool {
+//
+// Only a trade of OtherPoolsMinSOL or more reads the other pools; a smaller
+// one uses what is already stored (by any wallet), so a busy wallet of small
+// trades spends its calls on its own prices.
+func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.PoolRef, used string, res benchmark.Result, sw benchmark.Swap, read bool) []otherPool {
 	var out []otherPool
 	minute := p.At.Truncate(time.Minute)
 	// Up to 3 pools are listed; at most 2 are read (pools with no trade
@@ -360,7 +369,13 @@ func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.Poo
 		tried++
 		// one minute is needed, so reads take that minute, not the hour
 		// (other pools cost most of a light wallet's CoinGecko calls)
-		if err := e.ensureTrades(ctx, r.Address, minute, minute.Add(time.Minute), time.Minute); err != nil {
+		if !read {
+			var have bool
+			if err := e.DB.QueryRow(ctx, `select exists (select 1 from cg_windows where pool_address = $1 and from_ts <= $2 and to_ts >= $3 and complete)`,
+				r.Address, minute, minute.Add(time.Minute)).Scan(&have); err != nil || !have {
+				continue
+			}
+		} else if err := e.ensureTrades(ctx, r.Address, minute, minute.Add(time.Minute), time.Minute); err != nil {
 			continue
 		}
 		cgts, err := e.loadTrades(ctx, r.Address, minute, minute.Add(time.Minute))

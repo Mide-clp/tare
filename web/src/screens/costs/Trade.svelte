@@ -138,7 +138,7 @@
             {/each}
           </dl>
         {:else}
-          <p class="note">No other pool for this token had trades in the same minute.</p>
+          <p class="note">{x.size_sol != null && x.size_sol < 1 ? 'Tare compares other pools for trades of 1 SOL or more. For a smaller trade, it lists them only when it already holds their trades for that minute.' : 'No other pool for this token had trades in the same minute.'}</p>
         {/if}
         <p class="note">{detail.other_pools_note}</p>
       </Disclosure>
