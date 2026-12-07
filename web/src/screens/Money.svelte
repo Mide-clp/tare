@@ -153,7 +153,7 @@
         </dl>
         <p class="note">Fees and tips are included: <span class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</span> on these trades, in the cost of each buy and taken from each sale.
           {#if t.no_price}{' '}{plural(t.no_price, 'token')} still held {t.no_price === 1 ? 'has' : 'have'} no reliable price now: no price, or one from pools with too little money in them. What {t.no_price === 1 ? 'it is' : 'they are'} worth is left out of the total.{/if}</p>
-        {#if data.counted}<p class="note">Every trade of the period counts here: {plural(data.counted.trades, 'trade')}.{#if notChecked}{' '}{notChecked}{/if}{#if (t.swapped ?? 0) + (t.unsplit ?? 0) > 0}{' '}{plural((t.swapped ?? 0) + (t.unsplit ?? 0), 'trade')} had no SOL value of {(t.swapped ?? 0) + (t.unsplit ?? 0) === 1 ? 'its' : 'their'} own (a token for a token, or one SOL amount for several tokens), so those tokens are kept apart below.{/if}</p>{/if}
+        {#if data.counted}<p class="note">Every trade of the period counts here: {plural(data.counted.trades, 'trade')}.{#if notChecked}{' '}{notChecked}{/if}{#if (t.swapped ?? 0) + (t.unsplit ?? 0) > 0}{' '}{plural((t.swapped ?? 0) + (t.unsplit ?? 0), 'trade')} had no SOL value of {(t.swapped ?? 0) + (t.unsplit ?? 0) === 1 ? 'its' : 'their'} own: a token for a token, or one SOL amount for several tokens. Those tokens are kept apart below.{/if}</p>{/if}
       </section>
 
       <section class="strip" aria-label="Wins and losses">
