@@ -17,7 +17,8 @@
   import { api, ApiError, getWallet, seg, type Wallet } from '../lib/api';
   import { toast } from '../lib/toast.svelte';
   import { session } from '../lib/session.svelte';
-  import { firstRead } from '../lib/period';
+  import { firstRead, partRead, partWords } from '../lib/period';
+  import { headFig, madeLost, signedFig } from '../lib/headline';
   import { shell } from '../lib/shell/shell.svelte';
   import { router } from '../lib/router.svelte';
   import Hero from './start/Hero.svelte';
@@ -152,6 +153,10 @@
   // "You" for a wallet the person pasted or saved; "this wallet" on a share link.
   const you = $derived(!!wallet?.yours && !session.shared);
   const tt = $derived(trips?.totals ?? null);
+  /** The headline: the period's one result, sold plus still held at today's prices, as on every page (figures). */
+  const figs = $derived((trips as (Trips & { figures?: Figures | null }) | null)?.figures ?? null);
+  /** Older trades still being read for this period: the headline says "so far" and how much is read. */
+  const partly = $derived(wallet ? partRead(wallet, shell.period) : null);
   const dates = $derived(trips ? `from ${fromTo(trips.range.from, trips.range.to)}` : '');
   // Read from its latest transactions only: the sentence and a line under the bar say so.
   const readCapped = $derived(!!wallet && wallet.max_txs > 0 && wallet.txs_read >= wallet.max_txs);
@@ -244,6 +249,10 @@
       <section class="ans-wrap" aria-label="The review">
         <p class="ans-k"><span>{walletName(wallet)}</span>{#if dates}<span class="muted">{dates}</span>{/if}</p>
         {#if paused(wallet)}<p class="ans-part" role="status"><Icon name="clock" size={14} /><span>{partlyWords(wallet, you)} <span class="muted">{countParts(wallet).slice(1).join(' · ')}</span></span></p>{/if}
+        {#if figs && figs.trades}
+          <p class="ans-s">{you ? 'You' : 'This wallet'} {madeLost(figs.total_sol)} <Fig>{headFig(figs.total_sol)}</Fig> {dates}{partly ? ' so far' : ''}, on what {you ? 'you' : 'it'} sold and what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'} at today’s prices.</p>
+          {#if partly}<p class="ans-part" role="status"><Icon name="clock" size={14} /><span>Older trades are still being read: {partWords(partly)}. These totals update here when they are in.</span></p>{/if}
+        {/if}
         {#if !tt.closed}
           {@const ns = noSaleWords(trips, you, dates, wallet?.swaps_waiting ?? 0)}
           <div class="card ans">
@@ -252,7 +261,8 @@
             <Button variant="primary" glyph="arrow-right" href="#/costs">See what it cost</Button>
           </div>
         {:else}
-          <p class="ans-s">{you ? 'You' : 'This wallet'} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)} SOL</Fig> on the {plural(tt.closed, 'buy')} {you ? 'you have' : 'it has'} since sold, {dates}.</p>
+          {#if figs && figs.trades}<p class="ans-of">Of which, buys {you ? 'you’ve' : 'it has'} since sold: <Fig>{signedFig(tt.result_sol)}</Fig></p>
+          {:else}<p class="ans-s">{you ? 'You' : 'This wallet'} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)} SOL</Fig> on the {plural(tt.closed, 'buy')} {you ? 'you have' : 'it has'} since sold, {dates}.</p>{/if}
           <p class="ans-split">{#if rest === 0}{#if tt.result_sol >= 0 && before > 0}<Fig>{num(before, d)} SOL</Fig> because the tokens rose in price, less <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{:else if before > 0}The tokens rose <Fig>{num(before, d)} SOL</Fig> in price, but slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>.{:else}<Fig>{num(-before, d)} SOL</Fig> because the tokens fell in price, and <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{/if}
             {:else if !tt.cost_known}Tare could not check the slippage on {rest === 1 ? 'this buy' : `these ${num(rest)} buys`}{#if earlyMost && wallet.window_from}: {rest === 1 ? 'it was' : 'most were'} before {dayMonth(wallet.window_from)}, too early to compare with other trades{:else}: no other trade in their pools was close enough in time to compare with{/if}, so the result is not split into price and costs.
             {:else}On the {plural(tt.cost_known, 'buy')} Tare checked, the tokens {before > 0 ? 'rose' : 'fell'} <Fig>{num(Math.abs(before), d)} SOL</Fig> in price and slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>. The other {plural(rest, 'buy')} {restSol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(restSol), d)} SOL</Fig>, and Tare could not check their slippage{#if earlyMost && wallet.window_from}: most were before {dayMonth(wallet.window_from)}, too early to compare with other trades{/if}.{/if}</p>
@@ -260,9 +270,7 @@
             sub={[tt.cost_known ? `Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.` : `${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`, ...(restWhy ? [restWhy] : [])]}>
             {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">{costButton}</Button>{/snippet}
           </CostCard>
-          {#if (trips as Trips & { figures?: Figures | null })?.figures}{@const f = (trips as Trips & { figures: Figures }).figures}
-            <PeriodFigures {f} {you} part={{ sol: tt.result_sol, words: 'the buys since sold, each matched to its own sales, first in, first out', rest: 'on what is still held, and from the period counting each sale against the average cost of all the buys before it' }} />
-          {/if}
+          {#if figs}<PeriodFigures f={figs} {you} />{/if}
           {#if readCapped && trips}<p class="muted cap">This review starts on {longDay(trips.range.from)}. Trades before that are not in it.</p>{/if}
           <p class="ans-acts">
             <Button variant="neutral" glyph="arrow-right" href="#/planner">Plan the next trade</Button>
@@ -321,6 +329,7 @@
   .ans-k { display: flex; gap: 12px; align-items: center; margin: 0; font-size: var(--text-small); }
   .ans-s { margin: 0; font: 600 22px/1.35 var(--font-sans); }
   .ans-split { margin: 0; }
+  .ans-of { margin: 0; font-weight: 600; }
   .cap { margin: 0; font-size: var(--text-small); }
   .rows { display: grid; grid-template-columns: 1fr max-content; gap: 4px 16px; margin: 0; font-size: var(--text-small); }
   .rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }

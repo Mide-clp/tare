@@ -12,7 +12,7 @@
   import Icon from '../components/Icon.svelte';
   import { shell } from './shell.svelte';
   import { session } from '../session.svelte';
-  import { PERIODS, coveredSpan, periodDates, periodSpan, type Period } from '../period';
+  import { PERIODS, coveredSpan, partRead, periodDates, type Period } from '../period';
   import { dayMonthLong } from '../format';
   import { restWords } from '../history';
 
@@ -20,7 +20,7 @@
   const w = $derived(session.wallet);
   let open = $state(false);
   // a period the read has not reached yet
-  const reading = (p: Period) => !!w && (w.status === 'queued' || w.status === 'reading') && coveredSpan(w, p).from.getTime() - periodSpan(w, p).from.getTime() > 864e5;
+  const reading = (p: Period) => !!partRead(w, p);
   const back = $derived(w ? dayMonthLong(coveredSpan(w, shell.period).from.toISOString()) : '');
   function pick(p: Period) { open = false; if (p !== shell.period) shell.period = p; }
 </script>

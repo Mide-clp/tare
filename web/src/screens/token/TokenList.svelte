@@ -16,6 +16,8 @@
   import { router } from '../../lib/router.svelte';
   import { dayMonth, fromTo, MINUS, num, plural, short, solD, THIN, walletName } from '../../lib/format';
   import { periodQuery, tokenHref } from '../wallet/data';
+  import { partRead } from '../../lib/period';
+  import { headFig, madeLost } from '../../lib/headline';
   import { getPnl, notCounted, type PnL, type Tok } from '../money/data';
 
   let data = $state<PnL | null>(null);
@@ -23,6 +25,7 @@
   let reload = $state(0);
   const wallet = $derived(session.wallet);
   const q = $derived(periodQuery(wallet, shell.period));
+  const partly = $derived(wallet ? partRead(wallet, shell.period) : null);
   let shownFor = '';
   $effect(() => {
     const id = wallet?.id, qq = q, key = `${id}:${shell.period}`;
@@ -83,7 +86,7 @@
       {:else if view === 'loading'}Adding up the tokens traded.
       {:else if view === 'error'}Tare could not add up this wallet just now. Try again in a minute.
       {:else if view === 'empty'}{you ? 'You' : 'This wallet'} traded no tokens from {dates}.
-      {:else if data}{you ? 'You' : 'This wallet'} traded {plural(traded.length, 'token')} from {dates}, in {plural(data.totals.trades, 'trade')}.{#if held}{' '}{you ? 'You still hold' : 'It still holds'} {num(held)} of them.{/if}{/if}
+      {:else if data}{you ? 'You' : 'This wallet'} traded {plural(traded.length, 'token')} from {dates}, in {plural(data.totals.trades, 'trade')}, and {madeLost(data.totals.total_sol)} {headFig(data.totals.total_sol)}{partly ? ' so far' : ''} on what {you ? 'you' : 'it'} sold and still {you ? 'hold' : 'holds'}.{#if held}{' '}{you ? 'You still hold' : 'It still holds'} {num(held)} of them.{/if}{/if}
     </Lede>
   {/snippet}
 

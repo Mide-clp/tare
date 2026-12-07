@@ -26,6 +26,7 @@
   import { session } from '../lib/session.svelte';
   import { fromTo, MINUS, num, plural, short, solD, THIN, usd, walletName } from '../lib/format';
   import { periodQuery, stillReading } from './wallet/data';
+  import { partRead, partWords } from '../lib/period';
 
   import { type PnL, type Tok } from './money/data';
 
@@ -65,6 +66,8 @@
     session.loaded && !session.wallet ? 'none' : failed ? 'error' : !data ? 'loading' : !data.tokens.length ? 'empty' : 'ready');
   const you = $derived(!!wallet?.yours && !session.shared);
   const t = $derived(data?.totals ?? null);
+  /** older trades still being read for this period: the headline says "so far" */
+  const partly = $derived(wallet ? partRead(wallet, shell.period) : null);
   const dates = $derived(data ? fromTo(data.range.from, data.range.to) : '');
   const kicker = $derived([wallet ? walletName(wallet) : null, dates || null, 'Profit and loss']);
 
@@ -141,7 +144,7 @@
       {:else if view === 'error'}Tare could not work out this wallet's profit and loss. Try again in a moment.
       {:else if view === 'loading'}Working out {you ? 'your' : "this wallet's"} profit and loss.
       {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no trades of a token for SOL from {dates}.
-      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}.{#if t.received_sold_sol >= 0.001}{' '}{you ? 'You' : 'It'} also sold <Fig>{money(t.received_sold_sol, usdOf(t.received_sold_sol))}</Fig> of tokens whose cost Tare does not know, kept apart below.{/if}{/if}
+      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}{partly ? ' so far' : ''}.{#if partly}{' '}Older trades are still being read: {partWords(partly)}. These totals update here when they are in.{/if}{#if t.received_sold_sol >= 0.001}{' '}{you ? 'You' : 'It'} also sold <Fig>{money(t.received_sold_sol, usdOf(t.received_sold_sol))}</Fig> of tokens whose cost Tare does not know, kept apart below.{/if}{/if}
     </Lede>
 
     {#if view === 'none' || view === 'empty'}

@@ -8,17 +8,18 @@
   import { session } from '../session.svelte';
   import { shell } from './shell.svelte';
   import { readState } from '../readstate';
-  import { coveredSpan, periodSpan, periodLabel } from '../period';
+  import { coveredSpan, partRead, partWords } from '../period';
   import { dayMonthLong } from '../format';
 
   let { form = 'page' }: { form?: 'bar' | 'page' } = $props();
   const w = $derived(session.wallet);
   const st = $derived(session.shared ? null : readState(w));
-  // while a period is only partly read, the dates its numbers cover so far
+  // while a period is only partly read (lib/period partRead), the dates its numbers cover so far
   const part = $derived.by(() => {
-    if (!w || !st?.reading) return null;
-    const s = periodSpan(w, shell.period), got = coveredSpan(w, shell.period);
-    return got.from.getTime() - s.from.getTime() > 864e5 ? `These numbers cover ${dayMonthLong(got.from.toISOString())} to ${dayMonthLong(got.to.toISOString())} so far, not the whole ${shell.period === '1y' ? 'year' : periodLabel(shell.period)}.` : null;
+    const x = w ? partRead(w, shell.period) : null;
+    if (!w || !x) return null;
+    const got = coveredSpan(w, shell.period);
+    return `These numbers cover ${dayMonthLong(got.from.toISOString())} to ${dayMonthLong(got.to.toISOString())} so far: ${partWords(x)}.`;
   });
 </script>
 
@@ -35,7 +36,7 @@
       {#if st.frac != null}
         <div class="rs-meter" role="progressbar" aria-label="Read so far" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(st.frac * 100)}><span style:width="{Math.max(2, st.frac * 100)}%"></span></div>
       {/if}
-      {#if part || st.more}<p class="rs-p">{part ?? ''}{part && st.reading ? ' You can leave this page; the numbers fill in on their own.' : ''}{st.more ?? ''}</p>{/if}
+      {#if part || st.more}<p class="rs-p">{part ?? ''}{part ? ' You can leave this page; the numbers fill in on their own.' : ''}{part && st.more ? ' ' : ''}{st.more ?? ''}</p>{/if}
     </section>
   {/if}
 {/if}
