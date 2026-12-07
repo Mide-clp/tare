@@ -285,6 +285,11 @@ func rangeOf(r *http.Request, w Wallet) Range {
 		rg.To = time.Now().UTC()
 	}
 	q := r.URL.Query()
+	// all=1: the wallet's whole stored history (a token's page), up to the
+	// report's last read; the page prints it from the first trade on
+	if q.Get("all") == "1" {
+		rg.From = time.Unix(0, 0).UTC()
+	}
 	if d, ok := parseTime(q.Get("day"), false); ok {
 		return Range{From: d, To: d.Add(24*time.Hour - time.Nanosecond)}
 	}

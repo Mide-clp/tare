@@ -40,8 +40,15 @@
   let sum = $state<Summary | null>(null);
   let sumErr = $state<string | null>(null);
   const arg = $derived(router.route.params[0] ?? '');
+  // A token's page shows the wallet's whole history with it, whatever the period on the other pages (all=1: every
+  // stored trade, up to the report's last read; while the report is read, the counts too, so it asks again).
+  function allQuery(w: typeof session.wallet): string {
+    if (!w?.window_to) return '';
+    const live = w.status !== 'ready' || w.extending;
+    return `all=1&to=${encodeURIComponent(new Date(w.window_to).toISOString())}${live ? `&n=${w.swaps_found ?? 0}.${w.swaps_priced ?? 0}` : ''}`;
+  }
   $effect(() => {
-    const w = session.wallet, q = periodQuery(w, shell.period);
+    const w = session.wallet, q = allQuery(w);
     if (!w) return;
     const ac = new AbortController();
     getSummary(w.id, q, ac.signal).then((s) => { sum = s; sumErr = null; })
@@ -65,7 +72,7 @@
   let pnlRows = $state<Tok[] | null>(null);
   let solNow = $state(0);
   $effect(() => {
-    const w = session.wallet, q = periodQuery(w, shell.period);
+    const w = session.wallet, q = allQuery(w);
     if (!w) return;
     const ac = new AbortController();
     getPnl(w.id, q, ac.signal).then((x) => { pnlRows = x.tokens; solNow = x.sol_usd_now; }).catch(() => {});
@@ -81,7 +88,7 @@
   let busy = $state(true);
   let reload = $state(0);
   $effect(() => {
-    const w = session.wallet, m = mint, q = periodQuery(w, shell.period);
+    const w = session.wallet, m = mint, q = allQuery(w);
     void reload;
     if (!w || m == null) return;
     if (m === '') { busy = false; none = true; tok = null; swaps = []; return; }
@@ -124,7 +131,12 @@
   let picked = $state<string | null>(q0.get('swap'));
   let sheet = $state(false);
   /** the chart's span in days: the shortest that holds every trade of the token, up to the whole period */
-  const range = $derived(shell.period === '7d' ? 7 : 30);
+  const range = 30;
+  // the chart covers the token's whole life in this wallet: from a day before its first trade to the last read
+  const chartFrom = $derived.by(() => {
+    const first = swaps.length ? Math.min(...swaps.map((x) => +new Date(x.at))) : null;
+    return first ? new Date(first - 864e5).toISOString() : (sum?.range.from ?? '');
+  });
   const sel = $derived(swaps.find((s) => s.signature === picked) ?? null);
   // A link to one trade (#/token/X?swap=…) opens its sheet on the phone once the trades are in.
   let linked = false;
@@ -254,13 +266,15 @@
         </div>
         <div class="tk-back"><Button variant="neutral" href="#/token">Back to all tokens</Button></div>
       </header>
+      <p class="tk-all"><Icon name="clock" size={14} />All {you ? 'your' : 'its'} trades of {sym}{#if ever?.first_at && ever.last_at}, {spanDates(ever.first_at, ever.last_at)}{/if}. The period on other pages does not apply here.</p>
+      {#if tok?.reading_back}<p class="tk-all tk-reading" role="status"><span class="ring" aria-hidden="true"></span>Reading {you ? 'your' : 'its'} older trades of {sym}. The numbers fill in as they come.</p>{/if}
     {/if}
   {/snippet}
 
   {#snippet top()}
     {#if view === 'empty'}
       <section class="card card-pad none-card" aria-label="No trades">
-        <p>{you ? 'You' : 'This wallet'} made no trades of {sym} {when}.{#if ever?.trades && ever.first_at && ever.last_at}{' '}{you ? 'Your' : 'Its'} {plural(ever.trades, 'trade')} of it: {spanDates(ever.first_at, ever.last_at)}. Pick a longer period to see {ever.trades === 1 ? 'it' : 'them'}.{/if}</p>
+        <p>{you ? 'You' : 'This wallet'} made no trades of {sym} that Tare has read.</p>
         <Button variant="primary" href="#/token">Back to all tokens</Button>
       </section>
     {:else if view === 'error'}
@@ -303,7 +317,7 @@
   {/snippet}
 
   {#if view !== 'empty' && view !== 'error'}
-  <div class="st-h"><h2 class="st-t">{sym}’s price, with {you ? 'your' : 'its'} trades</h2><span class="st-m">Over the period, hour by hour</span></div>
+  <div class="st-h"><h2 class="st-t">{sym}’s price, with {you ? 'your' : 'its'} trades</h2><span class="st-m">Since {you ? 'your' : 'its'} first trade of it, hour by hour</span></div>
   <Stage label="{sym}’s price, with {you ? 'your' : 'its'} trades" {tools}
     hint={view === 'ready' && !picked ? 'Click a dot to see that trade' : undefined}
     step={{ label: view !== 'ready' || !swaps.length ? null : sel ? `Trade ${swaps.length - swaps.indexOf(sel)} of ${swaps.length}` : plural(swaps.length, 'trade'), noun: 'trade', prev: () => step(1), next: () => step(-1) }}>
@@ -311,7 +325,7 @@
       {#if view === 'loading'}
         <p class="wait">{yw('Your trades show here once they are checked.')}<span class="ring" role="img" aria-label="Still checking"></span></p>
       {:else if sum}
-        <PriceChart {swaps} series={tok?.series ?? []} from={sum.range.from} to={sum.range.to} {range} {picked} onpick={(s) => pick(s)} {sym} inkKey="token" />
+        <PriceChart {swaps} series={tok?.series ?? []} from={chartFrom} to={sum.range.to} {range} {picked} onpick={(s) => pick(s)} {sym} inkKey="token" />
       {/if}
     {/snippet}
     {#snippet caption()}
@@ -323,7 +337,7 @@
   <ExactLine exact={exactCount} />
   <Table title="Every {sym} trade" help="Your token trades" meta={`Newest first, times in your time zone (${zoneName()})`} label="Every {sym} trade" columns={COLS} rows={view === 'ready' ? swaps : []} rowKey={(r) => String(r.id)} selected={sel ? String(sel.id) : null}
     hideOnPhone={['size', 'cost', 'sure', 'after']} solana="Trades from Solana" attribution={view === 'ready'}
-    empty={view === 'loading' ? 'Checking the trades.' : `No ${symTrades} ${when}.`}
+    empty={view === 'loading' ? 'Checking the trades.' : `No ${symTrades} yet.`}
     onselect={(r, via) => pick(r.signature, via)} onopen={(r) => { pick(r.signature); moment(); }}>
     {#snippet cell(c, r)}
       {#if c.key === 'when'}{clock(r.at)}
@@ -340,6 +354,10 @@
 </Page>
 
 <style>
+  .tk-reading { color: var(--fg); }
+
+  .tk-all { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: var(--text-small); color: var(--fg-muted); }
+
   .st-h { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; margin-bottom: -8px; }
   .st-t { margin: 0; font: 600 var(--text-body)/1.3 var(--font-sans); }
   .st-m { font-size: var(--text-small); color: var(--fg-muted); }

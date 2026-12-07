@@ -144,9 +144,29 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 			pr.Close()
 		}
 	}
+	// the token's trades may begin before the wallet's stored history: its
+	// older transactions are read for it once, in the background, and the
+	// page says so while they come
+	if s.Engine != nil && (wl.Status == "ready" || wl.Status == "pricing") {
+		go func(id int64, mint string) {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer cancel()
+			if n, err := s.Engine.ReadTokenHistory(ctx, id, mint); err != nil {
+				s.logf("token history for wallet %d, %s: %v", id, pipeline.Short(mint), err)
+			} else if n > 0 {
+				s.logf("token history for wallet %d, %s: %d older transactions to read", id, pipeline.Short(mint), n)
+			}
+		}(wl.ID, mint)
+	}
+	var readingBack bool
+	_ = s.DB.QueryRow(ctx, `select exists (select 1 from token_history h join wallets w on w.id = h.wallet_id where h.wallet_id = $1 and h.mint = $2
+		and (h.listed_at is null or (h.queued > 0 and (w.status in ('queued', 'reading', 'pricing') or exists
+			(select 1 from token_sigs k join sig_queue q on q.wallet_id = k.wallet_id and q.signature = k.signature where k.wallet_id = $1 and k.mint = $2)))))`,
+		wl.ID, mint).Scan(&readingBack)
 	ok(w, map[string]any{
-		"series": series,
-		"wallet": wl, "range": rg, "mint": mint, "symbol": sym, "name": name, "label": label, "links": links, "ever": everOut,
+		"reading_back": readingBack,
+		"series":       series,
+		"wallet":       wl, "range": rg, "mint": mint, "symbol": sym, "name": name, "label": label, "links": links, "ever": everOut,
 		"trades": len(rows), "buys": buys, "sells": sells, "first_at": first, "last_at": last,
 		"totals": totals(rows), "position": position, "price_move": move,
 		"data_source": dataCredit,

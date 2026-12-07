@@ -145,6 +145,8 @@ export type SwapDetail = {
 /** GET /api/wallets/{id}/tokens/{mint}: one token's trades and costs in the period. */
 export type TokenView = {
   mint: string; symbol: string | null; name: string | null; trades: number; buys: number; sells: number; first_at: string; last_at: string;
+  /** older trades of the token, before the wallet's stored history, are being read for it */
+  reading_back?: boolean;
   totals: CostTotals;
   position: { state: string; qty: number; cost_usd: number | null; realised_usd: number | null; mark_usd: number | null } | null;
   price_move: { from: string; to: string; price_from_usd: number; price_to_usd: number; pct: number; words: string } | null;

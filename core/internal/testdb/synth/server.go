@@ -1,8 +1,11 @@
 package synth
 
 import (
+	"slices"
+
 	"encoding/json"
 	"fmt"
+	"github.com/mide-clp/tare/internal/solana/decode"
 	"io"
 	"math"
 	"net/http"
@@ -329,8 +332,15 @@ func (w *World) answer(method string, params []json.RawMessage) (any, error) {
 	case "getSlot":
 		return SlotAt(Now), nil
 	case "getSignaturesForAddress":
-		if str(0) != w.Wallet {
-			return []any{}, nil
+		// the wallet's own address, or one of its accounts (a token
+		// account): the wallet's transactions that touch it
+		addr := str(0)
+		touches := func(t *WalletTx) bool {
+			if addr == w.Wallet {
+				return true
+			}
+			tx, err := decode.ParseNotification(t.Raw)
+			return err == nil && slices.Contains(tx.Accounts, addr)
 		}
 		var opt struct {
 			Limit  int    `json:"limit"`
@@ -343,7 +353,12 @@ func (w *World) answer(method string, params []json.RawMessage) (any, error) {
 		if opt.Limit <= 0 {
 			opt.Limit = 1000
 		}
-		txs := append([]*WalletTx{}, w.Txs...)
+		var txs []*WalletTx
+		for _, t := range w.Txs {
+			if touches(t) {
+				txs = append(txs, t)
+			}
+		}
 		sort.SliceStable(txs, func(i, j int) bool { return txs[i].Slot > txs[j].Slot })
 		var out []any
 		started := opt.Before == ""

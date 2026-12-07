@@ -322,7 +322,8 @@ func (e *Engine) listOlder(ctx context.Context, id int64, addr string, maxTxs in
 		if limit <= 0 {
 			// the cap is spent: the history stays where it stops
 			var oldest *time.Time
-			_ = e.DB.QueryRow(ctx, `select min(block_time) from txs where wallet_id = $1`, id).Scan(&oldest)
+			_ = e.DB.QueryRow(ctx, `select min(block_time) from txs t where wallet_id = $1
+				and not exists (select 1 from token_sigs k where k.wallet_id = t.wallet_id and k.signature = t.signature)`, id).Scan(&oldest)
 			if oldest != nil {
 				e.capped(ctx, id, *from, *oldest)
 			}
@@ -548,7 +549,14 @@ func (e *Engine) writeTx(ctx context.Context, id int64, s chain.Sig, raw json.Ra
 	for _, l := range f.Legs {
 		status := "pending"
 		var reason *string
+		// a trade read for one token's own history (token_history) counts for
+		// that token, though it is older than the report's window
+		ownHistory := false
 		if early {
+			_ = tx.QueryRow(ctx, `select exists (select 1 from token_sigs where wallet_id = $1 and signature = $2 and mint = $3)`,
+				id, f.Signature, l.Mint).Scan(&ownHistory)
+		}
+		if early && !ownHistory {
 			// before the report's window: paired in the review, never priced
 			status = "left_out"
 			r := Early

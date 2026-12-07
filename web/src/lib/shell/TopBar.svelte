@@ -12,7 +12,7 @@
   import { firstRead } from '../period';
   import { session } from '../session.svelte';
   import { theme } from '../theme.svelte';
-  import { router } from '../router.svelte';
+  import { fullHistory, router } from '../router.svelte';
   import { pageById } from '../pages';
   import Period from './Period.svelte';
   import ReadStatus from './ReadStatus.svelte';
@@ -34,7 +34,7 @@
   {#if page?.period && !gone && session.wallet}
     <span class="tb-status"><ReadStatus form="bar" /></span>
   {/if}
-  {#if page?.period && !gone && !firstRead(session.wallet)}
+  {#if page?.period && !gone && !firstRead(session.wallet) && !fullHistory(router.route)}
     <span class="tb-period"><Period form="bar" /></span>
   {/if}
   <span class="no-hand">

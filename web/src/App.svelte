@@ -28,7 +28,7 @@
   import NoWallet from './lib/components/NoWallet.svelte';
   import { shell } from './lib/shell/shell.svelte';
   import { session } from './lib/session.svelte';
-  import { router } from './lib/router.svelte';
+  import { fullHistory, router } from './lib/router.svelte';
   import { theme } from './lib/theme.svelte';
   import { PAGES, hrefOf, pageById } from './lib/pages';
   import Setup from './screens/Setup.svelte';
@@ -177,7 +177,7 @@
       {:else if page?.wallet && page.id !== 'review' && session.none}
         <NoWallet page={page.id} />
       {:else if Screen}
-        {#if page?.period && session.wallet && !firstRead(session.wallet)}<div class="ph-period"><Period form="page" /></div>{/if}{#if page?.period && session.wallet && !session.none}<ReadStatus />{/if}
+        {#if page?.period && session.wallet && !firstRead(session.wallet) && !fullHistory(router.route)}<div class="ph-period"><Period form="page" /></div>{/if}{#if page?.period && session.wallet && !session.none}<ReadStatus />{/if}
         {#key shown}<Screen />{/key}
       {/if}
     </main>

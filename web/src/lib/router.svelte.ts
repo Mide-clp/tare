@@ -44,6 +44,10 @@ function readShare(): ShareLink | null {
   return null;
 }
 
+/** One token's page (#/token/<symbol or mint>) always shows its whole history: it carries no period. */
+export const fullHistory = (r: Route) => r.id === 'token' && !!r.params[0];
+const carried = (r: Route, k: string) => !(k === 'period' && fullHistory(r));
+
 class Router {
   /** The share link this page was opened through; null for everyone else. */
   readonly share: ShareLink | null = readShare();
@@ -66,13 +70,17 @@ class Router {
     let missing = false;
     for (const k of CARRY) {
       const v = r.query.get(k);
+      if (!carried(r, k)) { if (v) missing = true; continue; }
       if (v) next[k] = v;
       else if (next[k]) missing = true;
     }
     this.carry = next;
     if (missing && r.id) {
       const q = new URLSearchParams(r.query);
-      for (const k of CARRY) if (!q.get(k) && next[k]) q.set(k, next[k]);
+      for (const k of CARRY) {
+        if (!carried(r, k)) q.delete(k);
+        else if (!q.get(k) && next[k]) q.set(k, next[k]);
+      }
       const h = '#/' + [r.id, ...r.params.map(encodeURIComponent)].join('/') + '?' + q.toString();
       history.replaceState(history.state, '', location.pathname + location.search + h);
       this.route = parse(h);
@@ -85,6 +93,7 @@ class Router {
     const q = new URLSearchParams(r.query);
     let changed = false;
     for (const k of CARRY) {
+      if (!carried(r, k)) { if (q.has(k)) { q.delete(k); changed = true; } continue; }
       if (this.carry[k] && (force ? q.get(k) !== this.carry[k] : !q.get(k))) { q.set(k, this.carry[k]); changed = true; }
       // forced (a page's last address): a carried value since dropped leaves it too, so a stale wallet= never returns
       else if (force && !this.carry[k] && q.has(k)) { q.delete(k); changed = true; }
