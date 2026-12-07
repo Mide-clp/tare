@@ -12,11 +12,15 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 	"time"
 )
 
 // EngineVersion is stored with every benchmark row.
-const EngineVersion = "fp-bench-5"
+const EngineVersion = "fp-bench-6"
+
+// MultiPoolWords ends the reason of a trade routed through more than one pool.
+const MultiPoolWords = "The trade went through more than one pool, so price impact and delay can't be split."
 
 // Swap is one priced leg of a wallet's transaction.
 type Swap struct {
@@ -335,11 +339,12 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	// best grade B; same-slot ties keep their range but do not change the grade.
 	if r.Grade == GradeA && (sw.MultiPool || r.InUSD) {
 		r.Grade = GradeB
-		if sw.MultiPool {
-			r.GradeReason += " The trade went through more than one pool, so price impact and delay can't be split."
-		} else {
+		if !sw.MultiPool {
 			r.GradeReason += " Capped at B: compared in dollars, the pool's other side is not your quote."
 		}
+	}
+	if sw.MultiPool && !strings.Contains(r.GradeReason, MultiPoolWords) {
+		r.GradeReason += " " + MultiPoolWords
 	}
 
 	// Comparable statistics.
@@ -367,8 +372,13 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	//     2 MADs or half the size part, 1% always allowed): size explains
 	//     all of it, and the rest is delay in this trade's favour;
 	//   - else size is their median and waiting the rest.
+	//   - a route through more than one pool joins too: the trade moved the
+	//     price in each pool it crossed, and the trades in this one pool,
+	//     priced against this trade's arrival, cannot say how much of the
+	//     slippage that was (13 Nov, RWA: a sell 0 s after its arrival price
+	//     read as all delay because the pool's price rose in the minutes around it).
 	switch {
-	case len(cb) < 2:
+	case len(cb) < 2 || sw.MultiPool:
 		r.Joined = true
 		r.ImpactBps = r.ShortfallBps
 		r.TimingBps = 0

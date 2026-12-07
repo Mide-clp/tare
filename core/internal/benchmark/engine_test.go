@@ -5,6 +5,7 @@ import (
 	"math/rand"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -42,11 +43,11 @@ func TestGradeTable(t *testing.T) {
 				tr("2", t0.Add(-90*time.Second), Buy, 0.00101, 150), tr("3", t0.Add(30*time.Second), Buy, 0.001015, 150),
 				tr("4", t0.Add(2*time.Minute), Buy, 0.00102, 150), tr("5", t0.Add(-3*time.Minute), Buy, 0.00101, 150)},
 			nil, false, GradeA, false},
-		{"A capped at B on a route through two pools",
+		{"A capped at B on a route through two pools, its split joined",
 			[]Trade{tr("a", t0.Add(-4*time.Second), Sell, 0.001, 100), tr("1", t0.Add(-60*time.Second), Buy, 0.00102, 150),
 				tr("2", t0.Add(-90*time.Second), Buy, 0.00101, 150), tr("3", t0.Add(30*time.Second), Buy, 0.001015, 150),
 				tr("4", t0.Add(2*time.Minute), Buy, 0.00102, 150), tr("5", t0.Add(-3*time.Minute), Buy, 0.00101, 150)},
-			nil, true, GradeB, false},
+			nil, true, GradeB, true},
 		{"B: arrival 40 s before and two comparables in 30 minutes",
 			[]Trade{tr("a", t0.Add(-40*time.Second), Sell, 0.001, 100), tr("1", t0.Add(-20*time.Minute), Buy, 0.00102, 150),
 				tr("2", t0.Add(25*time.Minute), Buy, 0.00101, 150)},
@@ -88,6 +89,9 @@ func TestGradeTable(t *testing.T) {
 			}
 			if r.GradeReason == "" {
 				t.Fatal("no reason given")
+			}
+			if c.multi && (r.ImpactBps != r.ShortfallBps || r.TimingBps != 0 || strings.Count(r.GradeReason, MultiPoolWords) != 1) {
+				t.Fatalf("a route through two pools: impact %v of %v, delay %v, reason %q", r.ImpactBps, r.ShortfallBps, r.TimingBps, r.GradeReason)
 			}
 			// the parts add up to the total, in bps and in dollars
 			if !near(r.ImpactBps+r.TimingBps+r.FeesBps, r.TotalBps) {
