@@ -62,10 +62,10 @@ type Token struct {
 	// Swapped counts trades for another token in the period (no SOL side).
 	Swapped int `json:"swapped"`
 	base    float64
-	last    float64 // the token's last own trade price in SOL, for the daily line
 }
 
-// Day is the running result at the end of one UTC day.
+// Day is the running result on sales at the end of one UTC day; the last
+// day's Total adds what is held, at the price now.
 type Day struct {
 	Day      string  `json:"day"`
 	Realised float64 `json:"realised_sol"`
@@ -120,22 +120,16 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 	var res Result
 	in := func(e Event) bool { return !e.At.Before(from) && !e.At.After(to) }
 
-	// the daily line: the running realised result, and the total with the
-	// tokens held valued at their last own trade price that day
+	// the daily line: the running result on sales. What is held is valued
+	// only at the end, at the price now (there is no price for each day), so
+	// the last day's total is the headline.
 	var day time.Time
 	if !from.IsZero() {
 		day = from.UTC().Truncate(24 * time.Hour)
 	}
 	running := 0.0
 	snapshot := func(d time.Time) {
-		total := running
-		for _, m := range order {
-			b, t := books[m], toks[m]
-			if b != nil && b.qty > eps && t.last > 0 {
-				total += b.qty*t.last - b.cost
-			}
-		}
-		res.Days = append(res.Days, Day{Day: d.Format("2006-01-02"), Realised: running, Total: total})
+		res.Days = append(res.Days, Day{Day: d.Format("2006-01-02"), Realised: running, Total: running})
 	}
 	flushTo := func(at time.Time) {
 		for !day.IsZero() && !at.Before(day.Add(24*time.Hour)) && !day.After(to) {
@@ -180,7 +174,6 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 				t.BoughtSOL += *e.SOL
 				t.FeesSOL += e.Fees
 				t.Trades++
-				t.last = *e.SOL / e.Qty
 			}
 		case "sell":
 			qb := math.Min(e.Qty, b.qty)
@@ -208,7 +201,6 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 				continue
 			}
 			t.SoldSOL += *e.SOL
-			t.last = *e.SOL / e.Qty
 			fromBought := *e.SOL * qb / e.Qty
 			r := fromBought - costOut - e.Fees
 			t.Realised += r
@@ -292,7 +284,7 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 	}
 	res.Total = res.Realised + res.Unrealised
 	res.TotalUSD = res.RealUSD + res.UnrealUSD
-	// the last day ends at the price now, so the line ends on the headline
+	// the last day adds what is held at the price now, so the line ends on the headline
 	if n := len(res.Days); n > 0 {
 		res.Days[n-1].Total = res.Total
 	}
