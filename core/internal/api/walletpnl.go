@@ -34,9 +34,12 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.DB.Query(ctx, `select s.block_time, s.mint, s.side, s.token_raw::float8 / power(10, s.token_decimals),
 		s.quote_mint, s.quote_raw::float8 / power(10, s.quote_decimals),
 		(s.fee_base + s.fee_priority + s.tip + s.front_end_fee)::float8 / 1e9,
-		coalesce(b.sol_usd, (select u.price from sol_usd u where u.minute <= date_trunc('minute', s.block_time) order by u.minute desc limit 1), 0)
+		coalesce(b.sol_usd,
+			(select u.price from sol_usd u where u.minute between s.block_time - interval '1 day' and s.block_time order by u.minute desc limit 1),
+			(select c.close from cg_candles c where c.pool_address = $3 and c.currency = 'usd' and c.timeframe in ('hour', 'day') and c.close > 0
+				and c.ts between s.block_time - interval '1 day' and s.block_time order by c.ts desc limit 1), 0)
 		from swaps s left join benchmarks b on b.swap_id = s.id
-		where s.wallet_id = $1 and s.block_time <= $2`, wl.ID, rg.To)
+		where s.wallet_id = $1 and s.block_time <= $2`, wl.ID, rg.To, s.Engine.Cfg.SOLUSDPool)
 	if err != nil {
 		s.dbFail(w, err)
 		return

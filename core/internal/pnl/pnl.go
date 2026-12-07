@@ -30,7 +30,8 @@ type Event struct {
 	SOL *float64
 	// Fees is the trade's network fee, priority fee, tips and app fee, in SOL.
 	Fees float64
-	// SOLUSD is SOL's dollar price at the trade, 0 when unknown.
+	// SOLUSD is SOL's dollar price at the trade, 0 when unknown (used to put
+	// a trade made in dollars into SOL).
 	SOLUSD float64
 }
 
@@ -212,9 +213,6 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 			r := fromBought - costOut - e.Fees
 			t.Realised += r
 			t.base += costOut
-			if e.SOLUSD > 0 {
-				t.RealUSD += r * e.SOLUSD
-			}
 			running += r
 			t.ReceivedSoldSOL += *e.SOL - fromBought
 		case "in":
@@ -255,6 +253,10 @@ func Compute(events []Event, from, to time.Time, priceNow map[string]float64, so
 			}
 		} else if b.qty > eps {
 			t.NoPrice = true
+		}
+		// dollars are the SOL figures at SOL's price now, so they add up the same way
+		if solUSDNow > 0 {
+			t.RealUSD = t.Realised * solUSDNow
 		}
 		t.Total = t.Realised
 		t.TotalUSD = t.RealUSD
