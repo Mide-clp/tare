@@ -49,11 +49,13 @@ type Client struct {
 	// PriceBase is the price API ("": no prices asked).
 	PriceBase string
 
-	mu       sync.Mutex
-	last     time.Time
-	cache    map[string]cached
-	refCache map[string]refs
-	largest  map[string]Largest
+	mu   sync.Mutex
+	last time.Time
+	// lastPrice paces price calls, one a second
+	lastPrice time.Time
+	cache     map[string]cached
+	refCache  map[string]refs
+	largest   map[string]Largest
 }
 
 type cached struct {
@@ -420,14 +422,46 @@ const PriceRoot = "https://lite-api.jup.ag/price/v3"
 // has none. A price is not a value: a holding is worth no more than its
 // pools could pay for it.
 func (c *Client) Price(ctx context.Context, mint string) (float64, error) {
-	base := c.PriceBase
-	if base == "" {
+	if c.PriceBase == "" {
 		return 0, ErrNoRoute
 	}
-	if err := c.turn(ctx); err != nil {
-		return 0, err
+	// a refusal for asking too often waits a moment and asks again, twice
+	// at most, so the holding is valued in this pass, not the next
+	for try := 0; ; try++ {
+		p, err := c.price(ctx, mint)
+		if !errors.Is(err, errBusy) || try == 2 {
+			return p, err
+		}
+		select {
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		case <-time.After(PriceBackoff << try):
+		}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"?"+url.Values{"ids": {mint}}.Encode(), nil)
+}
+
+// PriceGap is the least time between two price calls; PriceBackoff the
+// first wait after a refusal for asking too often (then twice as long).
+var (
+	PriceGap     = time.Second
+	PriceBackoff = 2 * time.Second
+)
+
+var errBusy = errors.New("Jupiter answered 429")
+
+func (c *Client) price(ctx context.Context, mint string) (float64, error) {
+	c.mu.Lock()
+	wait := time.Until(c.lastPrice.Add(PriceGap))
+	c.lastPrice = time.Now().Add(max(wait, 0))
+	c.mu.Unlock()
+	if wait > 0 {
+		select {
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		case <-time.After(wait):
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.PriceBase+"?"+url.Values{"ids": {mint}}.Encode(), nil)
 	if err != nil {
 		return 0, err
 	}
@@ -437,6 +471,9 @@ func (c *Client) Price(ctx context.Context, mint string) (float64, error) {
 		return 0, errors.New("Jupiter did not answer")
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusTooManyRequests {
+		return 0, errBusy
+	}
 	if res.StatusCode != 200 {
 		return 0, fmt.Errorf("Jupiter answered %d", res.StatusCode)
 	}
