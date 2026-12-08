@@ -197,12 +197,6 @@ func TestRoutesOnTheSyntheticWallet(t *testing.T) {
 		t.Fatalf("summary pnl %v", sum["pnl_by_token"])
 	}
 
-	var txs struct{ Total int }
-	a.get(w+"/txs?kind=failed", &txs)
-	if txs.Total != 2 {
-		t.Fatalf("failed txs %d", txs.Total)
-	}
-
 	for _, p := range []string{w + "/costs.csv", w + "/export.csv"} {
 		res, err := a.c.Get(e.srv.URL + p)
 		if err != nil {
@@ -212,6 +206,11 @@ func TestRoutesOnTheSyntheticWallet(t *testing.T) {
 		res.Body.Close()
 		if !strings.HasPrefix(string(b), CSVCredit+"\n") || strings.Count(string(b), "\n") < 20 {
 			t.Fatalf("%s starts %q", p, string(b[:60]))
+		}
+		if strings.HasSuffix(p, "/export.csv") {
+			if n := strings.Count(string(b), ",failed,true,"); n != 2 {
+				t.Fatalf("failed txs in export %d", n)
+			}
 		}
 	}
 

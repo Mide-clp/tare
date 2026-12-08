@@ -30,9 +30,6 @@ type txRow struct {
 	Counterparty *string   `json:"counterparty"`
 }
 
-// txKinds are the kinds the transactions list can filter on.
-var txKinds = map[string]bool{"swap": true, "transfer_in": true, "transfer_out": true, "failed": true, "other": true}
-
 const txSQL = `with t as (
   select x.signature, x.block_time, x.slot, x.failed, x.fee_lamports, x.sol_delta,
     sw.mint as sw_mint, sw.side, sw.token_raw, sw.token_decimals, sw.venue, sw.router, sw.fee_priority,
@@ -52,24 +49,10 @@ select t.signature, t.block_time, t.slot, t.kind, t.failed, t.fee_lamports, t.fe
   coalesce(t.token_decimals, case when t.lmint <> '' then t.ldec end), t.venue, t.router, t.counterparty_hash
 from t left join tokens tk on tk.mint = coalesce(t.sw_mint, nullif(t.lmint, ''))`
 
-func (s *Server) txRows(ctx context.Context, wl Wallet, rg Range, kind string, limit, offset int) ([]txRow, int, error) {
-	args := []any{wl.ID, rg.From, rg.To}
-	cond := ""
-	if kind != "" {
-		args = append(args, kind)
-		cond = ` where t.kind = $4`
-	}
-	var total int
-	if err := s.DB.QueryRow(ctx, `select count(*) from (`+txSQL+cond+`) q`, args...).Scan(&total); err != nil {
-		return nil, 0, err
-	}
-	page := ""
-	if limit > 0 {
-		page = fmt.Sprintf(" limit %d offset %d", limit, offset)
-	}
-	rows, err := s.DB.Query(ctx, txSQL+cond+` order by t.slot desc, t.signature`+page, args...)
+func (s *Server) txRows(ctx context.Context, wl Wallet, rg Range) ([]txRow, error) {
+	rows, err := s.DB.Query(ctx, txSQL+` order by t.slot desc, t.signature`, wl.ID, rg.From, rg.To)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	defer rows.Close()
 	out := []txRow{}
@@ -79,7 +62,7 @@ func (s *Server) txRows(ctx context.Context, wl Wallet, rg Range, kind string, l
 		var prio *int64
 		if err := rows.Scan(&x.Signature, &x.At, &x.Slot, &x.Kind, &x.Failed, &fee, &prio, &tip, &delta, &x.Symbol, &x.Mint,
 			&x.TokenDelta, &x.Decimals, &x.Venue, &x.Router, &x.Counterparty); err != nil {
-			return nil, 0, err
+			return nil, err
 		}
 		x.Symbol = pipeline.CleanSymbolPtr(x.Symbol)
 		x.FeeSOL, x.TipSOL, x.SOLDelta = float64(fee)/1e9, float64(tip)/1e9, float64(delta)/1e9
@@ -89,24 +72,7 @@ func (s *Server) txRows(ctx context.Context, wl Wallet, rg Range, kind string, l
 		}
 		out = append(out, x)
 	}
-	return out, total, rows.Err()
-}
-
-func (s *Server) txs(w http.ResponseWriter, r *http.Request) {
-	wl, good := s.walletFor(w, r)
-	if !good {
-		return
-	}
-	kind := r.URL.Query().Get("kind")
-	if !txKinds[kind] {
-		kind = ""
-	}
-	rows, total, err := s.txRows(r.Context(), wl, rangeOf(r, wl), kind, intParam(r, "limit", 50, 1, 500), intParam(r, "offset", 0, 0, 1<<30))
-	if err != nil {
-		s.dbFail(w, err)
-		return
-	}
-	ok(w, map[string]any{"rows": rows, "total": total})
+	return out, rows.Err()
 }
 
 func (s *Server) txsCSV(w http.ResponseWriter, r *http.Request) {
@@ -114,7 +80,7 @@ func (s *Server) txsCSV(w http.ResponseWriter, r *http.Request) {
 	if !good {
 		return
 	}
-	rows, _, err := s.txRows(r.Context(), wl, rangeOf(r, wl), "", 0, 0)
+	rows, err := s.txRows(r.Context(), wl, rangeOf(r, wl))
 	if err != nil {
 		s.dbFail(w, err)
 		return
