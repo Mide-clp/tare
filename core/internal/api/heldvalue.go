@@ -8,12 +8,12 @@ import (
 	"github.com/mide-clp/tare/internal/jupiter"
 	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/pnl"
-	"github.com/mide-clp/tare/internal/swaps"
 )
 
 // heldFallbacks prices the held tokens that have no reliable price now, so
 // they still count in the result: Jupiter's quote for selling the holding,
-// else the token's last trade in a pool, else zero when it has no pool. A
+// else Jupiter's price or its last trade in a pool, never more than its
+// pools could pay now (zero when they hold no money). A
 // price is kept an hour.
 func (s *Server) heldFallbacks(ctx context.Context, id int64) error {
 	var solNow float64
@@ -106,20 +106,44 @@ func (s *Server) fallbackOf(ctx context.Context, id int64, mint string, raw, qty
 	if len(pools) == 0 {
 		return 0, pnl.FallbackNoPool, nil
 	}
+	// what its pools could pay now caps any price: a dead pool pays little
+	var sides []pnl.PoolSide
+	if s.Engine != nil && s.Engine.CG != nil {
+		ps, err := s.Engine.CG.PoolsMulti(ctx, pools)
+		if err != nil {
+			return 0, "", err
+		}
+		for _, p := range ps {
+			tok := p.BasePriceUSD
+			if p.BaseMint != mint {
+				tok = p.QuotePriceUSD
+			}
+			if half := p.ReserveUSD / 2; half > 0 && tok > 0 {
+				sides = append(sides, pnl.PoolSide{Token: half / tok, SOL: half / solNow})
+			}
+		}
+	}
+	if len(sides) == 0 {
+		return 0, pnl.FallbackNoPool, nil
+	}
+	// the price: Jupiter's, else its last trade in a pool
+	if s.Jupiter != nil {
+		usd, err := s.Jupiter.Price(ctx, mint)
+		if err == nil {
+			return pnl.HeldWorth(qty, usd/solNow, sides) / qty, pnl.FallbackJupiter, nil
+		}
+		if !errors.Is(err, jupiter.ErrNoRoute) {
+			return 0, "", err
+		}
+	}
 	if s.Engine != nil {
 		v, _, ok, err := s.Engine.LastTradeSOL(ctx, mint, pools)
 		if err != nil {
 			return 0, "", err
 		}
 		if ok {
-			return v, pnl.FallbackLastTrade, nil
+			return pnl.HeldWorth(qty, v, sides) / qty, pnl.FallbackLastTrade, nil
 		}
-	}
-	// no candle at all: the wallet's own last trade of it for SOL
-	var own float64
-	if err := s.DB.QueryRow(ctx, `select swap_price from swaps where wallet_id = $1 and mint = $2 and quote_mint = $3 and swap_price > 0
-		order by block_time desc limit 1`, id, mint, swaps.WSOL).Scan(&own); err == nil {
-		return own, pnl.FallbackLastTrade, nil
 	}
 	return 0, pnl.FallbackNoPool, nil
 }

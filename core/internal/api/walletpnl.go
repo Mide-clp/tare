@@ -130,7 +130,7 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 		"figures": bk.figures(),
 		"tokens":  toks, "by_day": res.Days, "priced_at": markedAt, "sol_usd_now": solNow, "pricing_now": marking,
 		"words": "Average cost per token. On sales: what sells in the period got, less the average cost of the units sold and the fees and tips of the period's trades. " +
-			"On what is held: tokens bought and still held, at the price now, less their cost. A price now counts only from pools with real money in them; a token with no reliable price counts at Jupiter's quote for selling it, else its last trade in a pool, else zero with no pool. " +
+			"On what is held: tokens bought and still held, at the price now, less their cost. A price now counts only from pools with real money in them; a token with no reliable price counts at a quote to sell it, else Jupiter's price or its last pool trade, never more than its pools could pay now. " +
 			"Tokens sent to the wallet are apart: what they sold for is not trading profit.",
 	})
 }

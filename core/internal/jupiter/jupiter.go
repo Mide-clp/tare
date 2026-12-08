@@ -46,6 +46,8 @@ type Quote struct {
 type Client struct {
 	HC   *http.Client
 	Base string
+	// PriceBase is the price API ("": no prices asked).
+	PriceBase string
 
 	mu       sync.Mutex
 	last     time.Time
@@ -61,7 +63,7 @@ type cached struct {
 
 // New makes a client.
 func New() *Client {
-	return &Client{HC: &http.Client{Timeout: 6 * time.Second}, Base: Root, cache: map[string]cached{}}
+	return &Client{HC: &http.Client{Timeout: 6 * time.Second}, Base: Root, PriceBase: PriceRoot, cache: map[string]cached{}}
 }
 
 type reply struct {
@@ -401,4 +403,40 @@ func (c *Client) SellValue(ctx context.Context, mint string, amount uint64) (flo
 		return 0, err
 	}
 	return amt(r.OutAmount) / 1e9, nil
+}
+
+// PriceRoot is Jupiter's price API.
+const PriceRoot = "https://lite-api.jup.ag/price/v3"
+
+// Price is mint's dollar price by Jupiter's price API: ErrNoRoute when it
+// has none. A price is not a value: a holding is worth no more than its
+// pools could pay for it.
+func (c *Client) Price(ctx context.Context, mint string) (float64, error) {
+	base := c.PriceBase
+	if base == "" {
+		return 0, ErrNoRoute
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"?"+url.Values{"ids": {mint}}.Encode(), nil)
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("User-Agent", clients.UserAgent)
+	res, err := c.HC.Do(req)
+	if err != nil {
+		return 0, errors.New("Jupiter did not answer")
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		return 0, fmt.Errorf("Jupiter answered %d", res.StatusCode)
+	}
+	var out map[string]*struct {
+		USDPrice float64 `json:"usdPrice"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+		return 0, errors.New("Jupiter's answer could not be read")
+	}
+	if p := out[mint]; p != nil && p.USDPrice > 0 {
+		return p.USDPrice, nil
+	}
+	return 0, ErrNoRoute
 }

@@ -59,8 +59,8 @@ type Mark struct {
 
 // Where a held token's price comes from when it has no reliable price now.
 const (
-	FallbackJupiter   = "jupiter"    // Jupiter's quote for selling the holding
-	FallbackLastTrade = "last_trade" // the token's last trade in a pool
+	FallbackJupiter   = "jupiter"    // Jupiter's quote for selling the holding, or its price capped by what its pool could pay
+	FallbackLastTrade = "last_trade" // the token's last trade in a pool, capped by what its pool could pay
 	FallbackNoPool    = "no_pool"    // no pool at all: it counts at zero
 )
 
@@ -479,4 +479,27 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 	}
 	sort.SliceStable(res.Tokens, func(i, j int) bool { return res.Tokens[i].Total > res.Tokens[j].Total })
 	return res
+}
+
+// PoolSide is one pool's money now: the token's side and the SOL side,
+// in tokens and in SOL.
+type PoolSide struct{ Token, SOL float64 }
+
+// PoolSale is what selling qty tokens into the best of pools would pay in
+// SOL, by the pool's own money (constant product): always less than the
+// pool's SOL side. No pool pays nothing.
+func PoolSale(qty float64, pools []PoolSide) float64 {
+	best := 0.0
+	for _, p := range pools {
+		if p.Token > 0 && p.SOL > 0 && qty > 0 {
+			best = max(best, p.SOL*qty/(p.Token+qty))
+		}
+	}
+	return best
+}
+
+// HeldWorth is a holding's value when its price is not reliable: its
+// price times the holding, never more than its pools could pay for it.
+func HeldWorth(qty, priceSOL float64, pools []PoolSide) float64 {
+	return max(0, min(qty*priceSOL, PoolSale(qty, pools)))
 }

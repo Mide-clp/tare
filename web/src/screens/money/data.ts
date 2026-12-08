@@ -10,8 +10,8 @@ export type Tok = {
   return_pct: number | null; realised_usd: number; unrealised_usd: number | null; total_usd: number; no_price: boolean;
   /** why a held token has no reliable current price: no price, too little money in its pools, or a holding too big for them */
   no_price_why?: 'none' | 'thin' | 'large';
-  /** where a held token with no reliable price got its value instead: Jupiter's quote for selling it, its last pool
-   *  trade, or zero with no pool; it then counts in the total */
+  /** where a held token with no reliable price got its value instead: Jupiter's quote for selling it, else Jupiter's
+   *  price or its last pool trade, never more than its pools could pay now; it then counts in the total */
   valued_by?: 'jupiter' | 'last_trade' | 'no_pool';
   /** trades with SOL shared with other tokens in one transaction, which could not be split */
   unsplit?: number;

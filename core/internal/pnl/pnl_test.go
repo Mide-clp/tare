@@ -269,3 +269,23 @@ func TestPriceNeedsMoneyInPools(t *testing.T) {
 		t.Fatalf("no price %d unrealised %v total %v", r.NoPrice, r.Unrealised, r.Total)
 	}
 }
+
+// A dead pool's last trade would value a holding far above the money in
+// the pool: the holding counts at most at what the pool could pay.
+func TestDeadPoolCapsTheHolding(t *testing.T) {
+	qty := 10_642_692.0
+	lastTrade := 3.13e-6 // SOL per token: 33.3 SOL for the holding
+	dead := []PoolSide{{Token: 900_000_000, SOL: 0.05}}
+	v := HeldWorth(qty, lastTrade, dead)
+	if v >= 0.05 || v <= 0 {
+		t.Fatalf("worth %v SOL, want above 0 and under the pool's 0.05 SOL", v)
+	}
+	if v := HeldWorth(qty, lastTrade, nil); v != 0 {
+		t.Fatalf("no pool: worth %v, want 0", v)
+	}
+	// a deep pool leaves a small holding at about its price
+	deep := []PoolSide{{Token: 1e12, SOL: 1e6}}
+	if v := HeldWorth(1000, 1e-6, deep); v < 0.9999e-3 || v > 1e-3 {
+		t.Fatalf("deep pool: %v", v)
+	}
+}

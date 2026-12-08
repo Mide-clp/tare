@@ -119,19 +119,19 @@
     return `Of them, ${num(n)} could not have ${n === 1 ? 'its' : 'their'} trading cost checked, and ${n === 1 ? 'it still counts' : 'they still count'}. What it cost says why.`;
   });
   /** a held token with no reliable price now counts at the best price there is; the page says which */
-  const VALUED = { jupiter: 'Jupiter’s quote to sell', last_trade: 'At its last trade', no_pool: 'No pool: counted at 0' } as const;
+  const VALUED = { jupiter: 'Jupiter’s price, capped by its pool', last_trade: 'Its last trade, capped by its pool', no_pool: 'No pool with money: counted at 0' } as const;
   const heldWords = $derived.by(() => {
     const xs = (data?.tokens ?? []).filter((x) => x.no_price && x.held_qty > 1e-12);
     if (!xs.length) return '';
     const n = (k: string) => xs.filter((x) => x.valued_by === k).length;
     const parts = [
-      n('jupiter') ? `${num(n('jupiter'))} at what Jupiter quotes for selling ${n('jupiter') === 1 ? 'it' : 'them'} now` : '',
+      n('jupiter') ? `${num(n('jupiter'))} at Jupiter’s price` : '',
       n('last_trade') ? `${num(n('last_trade'))} at ${n('last_trade') === 1 ? 'its' : 'their'} last trade in a pool` : '',
-      n('no_pool') ? `${num(n('no_pool'))} at zero, with no pool left` : '',
+      n('no_pool') ? `${num(n('no_pool'))} at zero, with no money left in ${n('no_pool') === 1 ? 'its pool' : 'their pools'}` : '',
     ].filter(Boolean);
     const out = xs.length - n('jupiter') - n('last_trade') - n('no_pool');
     const head = `${plural(xs.length, 'token')} still held ${xs.length === 1 ? 'has' : 'have'} no reliable market price now.`;
-    return `${head}${parts.length ? ` They count in the total: ${parts.join(', ')}.` : ''}${out ? ` ${num(out)} ${out === 1 ? 'is' : 'are'} still being valued and left out until then.` : ''}`;
+    return `${head}${parts.length ? ` They count in the total: ${parts.join(', ')}. None counts for more than ${xs.length === 1 ? 'its pool' : 'their pools'} could pay now.` : ''}${out ? ` ${num(out)} ${out === 1 ? 'is' : 'are'} still being valued and left out until then.` : ''}`;
   });
   const received = $derived((data?.tokens ?? []).filter((x) => x.received_sold_sol > 1e-9 || (x.received_value_sol ?? 0) > 1e-9));
 </script>
