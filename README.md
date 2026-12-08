@@ -90,7 +90,7 @@ Put these in `.env`. Docker Compose reads the ones marked *compose*. The app rea
 | `TARE_MAX_TXS` | The most transactions one report reads, newest first. | `20000` | No |
 | `TARE_SOLUSD_POOL` | SOL and USDC pool that gives SOL's dollar price. | `58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2` | No |
 | `TARE_PUBLIC_URL` | The address people use to reach Tare, for share links. Must start with `https://` or `http://`. | each request's own host | No |
-| `TARE_PUBLIC_MODE` | Set `true` when Tare is open to the public. | `false` | No |
+| `TARE_PUBLIC_MODE` | Set `true` for a read-only copy: shared reports open, but nobody adds a wallet or signs in. Leave `false` for an open copy with sign-in. | `false` | No |
 | `TARE_SECURE_COOKIES` | Set `true` behind HTTPS. | `false` | No |
 | `TARE_TRUST_PROXY` | Set `true` behind a reverse proxy. The visitor's address is then the last `X-Forwarded-For` entry. | `false` | No |
 
