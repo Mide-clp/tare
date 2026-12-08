@@ -29,6 +29,7 @@
   import { countParts, partlyWords, paused, restWhen } from '../lib/partial';
   import { etaWords } from '../lib/eta';
   import { Button } from '@platform/ui/components';
+  import { untrack } from 'svelte';
   import Icon from '../lib/components/Icon.svelte';
   import CostCard, { type CostPart } from '../lib/components/CostCard.svelte';
   import Fig from '../lib/components/Fig.svelte';
@@ -219,11 +220,22 @@
   $effect(() => { void session.signedIn; error = null; limited = false; });
   // The field takes the keys on a desk when there is something to type.
   $effect(() => { if (desk.current && mode === 'open' && !reportId && field) field.focus({ preventScroll: true }); });
+  // With a wallet's review in view, the start (the big heading and the paste box) steps aside: the review
+  // opens the page, and "Check another wallet" at its foot brings the paste box back. It stays while a check
+  // runs, asks to sign in, or failed, so nothing the person typed or was told goes out of sight.
+  let startOpen = $state(false);
+  const reviewing = $derived(!reportId && !!wallet && (blank || !!tt) && !ask && !error && !busy && !startOpen);
+  $effect(() => { if (reportId) untrack(() => (startOpen = false)); });
+  function openStart() {
+    startOpen = true;
+    requestAnimationFrame(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); field?.focus({ preventScroll: true }); });
+  }
+
 </script>
 
 <Page>
-  <div class="start">
-    <Hero bind:value bind:error bind:field {errorLink} quiet={!!ask && !session.signedIn} limit={limited} {mode} reading={readingWallet} words={closedWords} {reassure} {busy} onsubmit={check} />
+  <div class="start" class:is-reviewing={reviewing}>
+    {#if !reviewing}<Hero bind:value bind:error bind:field {errorLink} quiet={!!ask && !session.signedIn} limit={limited} {mode} reading={readingWallet} words={closedWords} {reassure} {busy} onsubmit={check} />{/if}
     {#if ask && !session.signedIn}
       <section class="card card-pad rv-ask" role="status" aria-labelledby="rv-ask-t">
         <h2 class="card-t" id="rv-ask-t">Sign in to check another wallet</h2>
@@ -314,6 +326,12 @@
         <p class="muted">Your first trades show in under a minute.</p>
       </section>
     {/if}
+    {#if reviewing}
+      <section class="card card-pad rv-more" aria-label="Check another wallet">
+        <p class="note">Paste another Solana wallet address to see its trades the same way.</p>
+        <Button variant="neutral" glyph="wallet" onclick={openStart}>Check another wallet</Button>
+      </section>
+    {/if}
     {#if mine.length && (reportId || wallet) && !refused}<YourWallets wallets={mine} />{/if}
   </div>
 </Page>
@@ -344,6 +362,9 @@
   .counts p { margin: 0; font-size: var(--text-small); }
   .muted { color: var(--fg-muted); }
   .start { max-width: 960px; width: 100%; margin: 0 auto; padding-top: 48px; display: flex; flex-direction: column; gap: 20px; }
+  .start.is-reviewing { padding-top: 0; }
+  .rv-more { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .rv-more .note { margin: 0; }
   @media (width < 1024px) { .start { padding-top: 8px; gap: 16px; } }
   .rv-ask { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
   .rv-ask .note { margin: 0; }
