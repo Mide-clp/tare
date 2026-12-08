@@ -175,6 +175,7 @@ func (s *Server) cardFor(ctx context.Context, r *http.Request, wl Wallet, showAd
 		f.Items = append(f.Items, sharecard.Finding{Trend: tr, Lead: x.Lead, Text: strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(x.Sentence, x.Lead), ": "), ".")})
 	}
 	c.Findings = f
+	c.SumLine = figs.SumLine()
 	c.Alt = "Share card: " + strings.TrimSuffix(c.Headline, ".") + ". " + c.Sub + " " + figs.SumWords() + "."
 	title := "This wallet " + verb + " " + fig(total) + " SOL " + dates
 	desc := joinWords(". ", c.Kicker, strings.TrimSuffix(c.Sub, "."), figs.SumWords()) + ". See where it went on Tare."

@@ -331,6 +331,22 @@ func (s *Server) tokenInfo(id int64) {
 // the result: "Bought 863.90 SOL · Sold 972.45 SOL (+154.97 SOL whose cost
 // Tare does not know, kept apart) · Fees 7.03 SOL · Still held: cost 130.35
 // SOL, worth 74.75 SOL now".
+// SumLine is the sum row in short, for the one line under the share
+// card's figure: "Bought 863.90 · Sold 972.45 · Fees 7.03 · Held cost
+// 99.48 → worth now 16.88 = −34.87 SOL".
+func (f Figures) SumLine() string {
+	n := func(x float64) string { return numAt(math.Abs(x), 2) }
+	sign := ""
+	switch {
+	case f.Total <= -5e-3:
+		sign = "\u2212"
+	case f.Total >= 5e-3:
+		sign = "+"
+	}
+	return "Bought " + n(f.BoughtSOL) + " \u00b7 Sold " + n(f.SoldSOL) + " \u00b7 Fees " + n(f.FeesSOL) +
+		" \u00b7 Held cost " + n(f.HeldCostSOL) + " \u2192 worth now " + n(f.HeldValueSOL) + " = " + sign + n(f.Total) + " SOL"
+}
+
 func (f Figures) SumWords() string {
 	n := func(x float64) string { return numAt(x, 2) + " SOL" }
 	d := func(x float64) string {

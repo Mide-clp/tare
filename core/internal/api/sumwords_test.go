@@ -12,4 +12,7 @@ func TestSumWordsAddUpToTheHeadline(t *testing.T) {
 	if got := f.SumWords(); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
+	if got, want := f.SumLine(), "Bought 863.90 · Sold 972.45 · Fees 7.03 · Held cost 99.48 → worth now 16.88 = −34.87 SOL"; got != want {
+		t.Fatalf("card line: got %q, want %q", got, want)
+	}
 }
