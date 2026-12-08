@@ -8,10 +8,10 @@ import (
 	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
-// A token whose trades began before the wallet's stored history gets them
-// read for it alone: they count for that token (not "early"), no other
-// token gains a trade, and how far back the wallet as a whole is read does
-// not move. A second ask does nothing.
+// A token's trades before the wallet's stored history are read for that token only.
+// They count for that token, not as "early".
+// No other token gets a trade, and the wallet's start date does not change.
+// A second request does nothing.
 func TestTokenHistoryReadsBackForOneToken(t *testing.T) {
 	e, w := newSynthetic(t)
 	ctx := context.Background()

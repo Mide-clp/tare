@@ -70,9 +70,9 @@ type exitRun struct {
 	e     *Engine
 	max   int
 	calls int
-	// stopped is the day's limit, once reached: from then on only candles
-	// already stored are used, so every buy whose pool was read before (by
-	// any wallet, on any day) still gets its path
+	// stopped holds the day's limit after the run reaches it.
+	// After that, the run uses only stored candles.
+	// A buy whose pool was read before, by any wallet, still gets its path.
 	stopped error
 	// how the paths were made: from stored data alone, after hourly calls, to the day
 	fromStore, fromHourly, fromDaily int
@@ -109,10 +109,10 @@ func coinBlockEnd(t time.Time) time.Time {
 	return time.Unix((t.Unix()/b+1)*b, 0).UTC()
 }
 
-// poolFor is the pool a buy with none of its own is compared in: the pool
-// of the wallet's nearest trade of the token with SOL, else the token's
-// first SOL pool (its pool list read when not stored, one call). "" when
-// the token has no SOL pool.
+// poolFor gives the pool for a buy that has no pool of its own.
+// It uses the pool of the wallet's nearest SOL trade of the token.
+// Else it uses the token's first SOL pool. Reading the pool list costs one call.
+// It returns "" when the token has no SOL pool.
 func (r *exitRun) poolFor(ctx context.Context, id int64, b exitBuy) (string, error) {
 	e := r.e
 	var pool string
@@ -224,11 +224,11 @@ func (r *exitRun) buys(ctx context.Context, q string, args ...any) ([]exitBuy, e
 	return bs, rows.Err()
 }
 
-// hourly gives every due buy its 24 hours, pool by pool: first from what is
-// stored (storedHours: the pool's candles, its minute candles rolled up,
-// its trades, the wallet's own trades), then, for the buys still missing
-// hours, from the pool's hourly candles (one call covers about 1,000
-// hours), and where those are not served, its daily ones ("to the day").
+// hourly gives each due buy its 24 hours, pool by pool.
+// First it uses stored data (storedHours).
+// For the hours that stay missing, it reads the pool's hourly candles.
+// One call covers about 1,000 hours.
+// When CoinGecko serves no hourly candles, it uses daily candles ("to the day").
 // It returns how many paths it stored.
 func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 	e := r.e
@@ -243,9 +243,8 @@ func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 		return 0, err
 	}
 	stored := 0
-	// a buy made across several pools, or whose pool was not found, takes
-	// the token's pool: the wallet's nearest trade of it in a pool, else the
-	// token's first SOL pool. A token with no SOL pool has no prices to compare.
+	// A buy across several pools, or with no known pool, uses the token's pool (poolFor).
+	// A token with no SOL pool has no prices to compare.
 	var bs []exitBuy
 	for _, b := range all {
 		if b.pool == "" {
@@ -538,9 +537,9 @@ type solCandle struct {
 	op, hi, lo, cl float64
 }
 
-// candlesSOL is a pool's stored dollar candles of one length over [from,
-// to), each turned into SOL at SOL's price at that time: the minute's from
-// sol_usd when there is one within 30 minutes, else SOL's hour.
+// candlesSOL gives a pool's stored dollar candles of one length over [from, to).
+// It changes each candle into SOL at SOL's price at that time.
+// It uses sol_usd within 30 minutes, else SOL's hourly price.
 func (e *Engine) candlesSOL(ctx context.Context, pool, frame string, from, to time.Time) ([]solCandle, error) {
 	solH := map[time.Time]float64{}
 	var hs []time.Time
@@ -640,10 +639,10 @@ func sortedTimes(m map[time.Time]bool) []time.Time {
 	return out
 }
 
-// ExitProgress is how far a wallet's exit paths have come: Total buys whose
-// 24 hours have passed, Done of them priced as far as they can be (to 5
-// minutes where the minute candles reach, else to the hour, or found to
-// have no price). Running is whether a run is under way now.
+// ExitProgress shows the progress of a wallet's exit paths.
+// Total counts the buys whose 24 hours have passed.
+// Done counts those that have all the prices they can get.
+// Running is true while a run continues.
 type ExitProgress struct {
 	Total   int  `json:"total"`
 	Done    int  `json:"done"`

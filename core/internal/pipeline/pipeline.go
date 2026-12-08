@@ -1,7 +1,7 @@
-// Package pipeline runs the work behind a wallet: read its transactions
-// from Solana, match each swap to its pool, fetch the pool's CoinGecko
-// trades, price each swap (fair price and cost split), and keep the
-// cost-basis log.
+// Package pipeline does the work for a wallet.
+// It reads the wallet's transactions from Solana and matches each swap to its pool.
+// It reads the pool's CoinGecko trades and prices each swap (fair price and cost split).
+// It keeps the cost-basis log.
 package pipeline
 
 import (
@@ -115,8 +115,8 @@ func (e *Engine) release(id int64) {
 // whether anything was done.
 func (e *Engine) Step(ctx context.Context) (bool, error) {
 	did := false
-	// A report that stopped at a day's limit goes on once its time has come,
-	// with a fresh count of price calls: a long history finishes over the days it takes.
+	// A report that stopped at a day's limit continues at its resume time.
+	// Its count of price calls starts again. A long history can take several days.
 	if _, err := e.DB.Exec(ctx, `update wallets set status = 'pricing', resume_at = null, cg_calls_this_read = 0, updated_at = now()
 		where resume_at <= $1 and status = 'ready'`, e.Cfg.Now()); err != nil {
 		return false, err
@@ -168,9 +168,9 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 					e.finish(ctx, x.id)
 				}
 			case "pricing":
-				// the exit paths come first: stored prices, then one hourly
-				// call per pool block, before any trade is priced by the minute,
-				// within a report's own call cap when it has one
+				// Exit paths come before minute prices for trades.
+				// They use stored prices, then one hourly call for each pool block.
+				// They stay within the report's call cap.
 				if left := e.capLeft(ctx, x.id); left < 0 {
 					// the cap is spent: the trade prices leave the rest out
 				} else if _, err := e.exitPaths(ctx, x.id, left); err != nil {
@@ -243,10 +243,11 @@ func (e *Engine) capLeft(ctx context.Context, id int64) int {
 	return left
 }
 
-// pause stops a report at a day's limit (err: the whole day's calls, or this
-// wallet's share of them) with what it has: the trades checked so far open as
-// a report, the rest wait, and Step takes it up again after 00:00 UTC. Which
-// limit it was and the wallet's calls that day are kept for the words.
+// pause stops a report at a day's limit.
+// err is the day's limit for all calls, or this wallet's share.
+// The trades checked so far open as a report. The other trades wait.
+// Step continues the report after 00:00 UTC.
+// The app keeps the limit and the wallet's calls that day, for the text on the page.
 func (e *Engine) pause(ctx context.Context, id int64, err error) {
 	now := e.Cfg.Now()
 	why := "day"
@@ -307,10 +308,10 @@ func (e *Engine) failPricing(ctx context.Context, id int64, err error) {
 	e.fail(ctx, id, words, err)
 }
 
-// giveBack returns the report check a read took to whoever asked for it,
-// when that read failed on Tare's side (the wallet was never read in full or
-// never priced): a failed attempt never uses up a visitor's or user's limit.
-// It reports whether one was given back. Only a wallet's first read took one.
+// giveBack returns a report check to the person who asked for it.
+// It applies when the read failed on Tare's side: no full read, or no prices.
+// A failed attempt never uses a visitor's or user's limit.
+// It returns true when it gave a check back. Only a wallet's first read takes a check.
 func (e *Engine) giveBack(ctx context.Context, id int64) bool {
 	var by, ip *string
 	var at time.Time

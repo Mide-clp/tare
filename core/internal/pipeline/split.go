@@ -11,19 +11,20 @@ import (
 	"github.com/mide-clp/tare/internal/swaps"
 )
 
-// A transaction that trades several tokens against one SOL (or dollar)
-// amount is stored with one swap row per token, each holding the whole
-// amount. Left so, every total that adds the rows up books it once per
-// token. SplitShared stores each row's share instead, proportional to what
-// each token was worth, and keeps the whole amount in tx_quote_raw.
+// A transaction can trade several tokens against one SOL or dollar amount.
+// The app stores one swap row for each token, and each row holds the whole amount.
+// A total of the rows then counts the amount once for each token.
+// SplitShared gives each row its share, in proportion to each token's worth.
+// It keeps the whole amount in tx_quote_raw.
 //
-// A token's worth is its quantity at its price: the wallet's own nearest
-// trade of it for the same quote within a week (a price it filled at), else
-// its price now. When every token has a price, the amount is split in
-// proportion. When one has none, the others take their worth (scaled down to
-// fit the amount) and it takes the rest. When two or more have none, the
-// split is not known: each row holds 0, and its tokens are counted apart, as
-// a trade for another token.
+// A token's worth is its quantity at its price.
+// The price comes from the wallet's nearest trade of the token, in the same quote, within a week.
+// Else the price is the current price.
+// When each token has a price, the split is in proportion.
+// When one token has no price, the others take their worth and it takes the rest.
+// The others' worth is scaled down to fit the amount.
+// When two or more tokens have no price, the split is not known.
+// Then each row holds 0, and the app counts the tokens separately, as a trade for another token.
 
 // ShareWindow is how far from the transaction the wallet's own trade of a
 // token may be for its price to weigh the split.

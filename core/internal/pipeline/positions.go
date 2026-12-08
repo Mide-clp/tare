@@ -100,9 +100,9 @@ func (e *Engine) Rebuild(ctx context.Context, id int64) error {
 		if v, ok := marks[m]; ok && p.Qty > basis.Epsilon {
 			mark, reserve, at = &v.USD, &v.ReserveUSD, markedAt
 		}
-		// A complex position (a buy Tare could not price, booked at no cost) or
-		// a free one (some units arrived by transfer) has a diluted average
-		// cost: no cost and no profit figure is claimed for it.
+		// Some positions have a diluted average cost.
+		// Examples: a buy with no price (booked at no cost), or units from a transfer.
+		// Such a position shows no cost and no profit.
 		var cost, realised *float64
 		if p.State != basis.Complex && p.State != basis.Free {
 			cost, realised = &p.CostUSD, &p.RealisedUSD
@@ -158,9 +158,9 @@ func (e *Engine) MarkHeld(ctx context.Context, id int64, maxAge time.Duration) e
 			return err
 		}
 		for _, m := range held[i:j] {
-			// a token CoinGecko has no price for now is marked as asked (so it is
-			// not asked again within maxAge) and loses its old price: a price
-			// from before is not a price now
+			// When CoinGecko has no current price for a token, mark the token as asked.
+			// Then the app does not ask again within maxAge.
+			// Remove the old price, because it is not a current price.
 			var v, r *float64
 			if p, ok := got[m]; ok {
 				v, r = &p.USD, &p.ReserveUSD

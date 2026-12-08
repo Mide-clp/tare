@@ -42,11 +42,10 @@ func TestSharesAddUp(t *testing.T) {
 	}
 }
 
-// A transaction that bought two tokens for 6 SOL is stored with 6 SOL on each
-// row. After the split, the rows hold 6 SOL between them, in proportion to
-// what each token was worth (here, at the wallet's own trades of each an
-// hour later), and every sum of the rows (as the totals read them) books
-// 6 SOL once.
+// A transaction buys two tokens for 6 SOL. Each row first holds 6 SOL.
+// After the split, the rows hold 6 SOL together, in proportion to each token's worth.
+// Here the worth comes from the wallet's own trades one hour later.
+// Each sum of the rows counts 6 SOL once.
 func TestSplitSharedTwoTokens(t *testing.T) {
 	e, w := newSynthetic(t)
 	ctx := context.Background()

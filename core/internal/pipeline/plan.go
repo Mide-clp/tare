@@ -126,10 +126,9 @@ func (e *Engine) PlanTrades(ctx context.Context, mint string) (PlanData, error) 
 	return d, nil
 }
 
-// PlanHint is what Tare knows about planning a token without calling
-// CoinGecko: the recent trades when they are at hand (a plan read in the
-// last PlanTTL), else whether a SOL pool is known and its
-// 24-hour volume as CoinGecko last gave it.
+// PlanHint is what Tare knows to plan a token without a CoinGecko call.
+// It has the recent trades when a plan read is newer than PlanTTL.
+// Else it says if a SOL pool is known, with its last 24-hour volume.
 type PlanHint struct {
 	Data         *PlanData
 	SOLPool      bool

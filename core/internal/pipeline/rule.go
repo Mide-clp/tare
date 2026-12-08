@@ -15,13 +15,12 @@ import (
 // hours after the buy.
 const RuleHold = 2 * time.Hour
 
-// RulePrices finds, for each of the wallet's SOL-quoted buys whose 2-hour
-// mark has passed, the token's price at that minute in SOL: the pool's
-// minute candle in dollars over SOL's dollar price, or the latest candle in
-// the 30 minutes before when the pool had no trade that minute. A buy with
-// no candle in those 30 minutes is kept as no_price. It stops at the first
-// error and tries the
-// rest next time; the review counts buys without a rule price apart.
+// RulePrices finds the token's SOL price 2 hours after each SOL-quoted buy.
+// It uses the pool's minute candle in dollars, divided by SOL's dollar price.
+// With no trade in that minute, it uses the latest candle in the 30 minutes before.
+// A buy with no candle in those 30 minutes gets no_price.
+// It stops at the first error and tries the other buys next time.
+// The review counts buys with no rule price separately.
 func (e *Engine) RulePrices(ctx context.Context, id int64) error {
 	ctx = callctx.WithWallet(ctx, id)
 	rows, err := e.DB.Query(ctx, `select s.id, s.mint, s.block_time, s.pool_address from swaps s

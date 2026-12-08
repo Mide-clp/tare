@@ -166,11 +166,11 @@ func short(s string) string {
 	return s[:4] + "…" + s[len(s)-4:]
 }
 
-// Older reports how long ago a trade is "older": past the first window of
-// a report. An older trade is compared with its pool's hourly prices (then
-// daily), read pool by pool and shared by every trade in the pool over
-// about six weeks, so a year's history is checked within a wallet's daily
-// share of calls. Newer trades are compared with the trades around them.
+// older reports if a trade is before the first window of a report.
+// An older trade uses its pool's hourly prices, else daily prices.
+// One read serves all trades in the pool over about six weeks.
+// Thus a year's history fits in a wallet's daily share of calls.
+// Newer trades use the trades around them.
 func (e *Engine) older(t time.Time) bool {
 	return e.Cfg.Window > 0 && e.Cfg.Now().Sub(t) > e.Cfg.Window
 }
@@ -347,14 +347,14 @@ type otherPool struct {
 	N       int
 }
 
-// otherPools prices the same size in the token's other pools at the same
-// minute: the median price that trades on the same side got there, against
-// this swap's fair price, plus this swap's own fees. A pool with no such
-// trade in that minute is not listed.
+// otherPools prices the same size in the token's other pools at the same minute.
+// It uses the median price of same-side trades in each pool.
+// It compares that price with this swap's fair price, and adds this swap's fees.
+// It does not list a pool with no such trade in that minute.
 //
-// Only a trade of OtherPoolsMinSOL or more reads the other pools; a smaller
-// one uses what is already stored (by any wallet), so a busy wallet of small
-// trades spends its calls on its own prices.
+// Only a trade of OtherPoolsMinSOL or more reads the other pools.
+// A smaller trade uses only stored data.
+// Thus a wallet with many small trades spends its calls on its own prices.
 func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.PoolRef, used string, res benchmark.Result, sw benchmark.Swap, read bool) []otherPool {
 	var out []otherPool
 	minute := p.At.Truncate(time.Minute)
@@ -474,9 +474,10 @@ func (e *Engine) EnsureTrades(ctx context.Context, pool string, from, to time.Ti
 }
 
 func (e *Engine) ensureTrades(ctx context.Context, pool string, from, to time.Time, block time.Duration) error {
-	// CoinGecko refuses a range that ends in the future (400 "to/from cannot
-	// be in the future"): the hour still running is read up to now and kept
-	// as not complete, so a later trade reads it again.
+	// CoinGecko refuses a range that ends in the future
+	// (400 "to/from cannot be in the future").
+	// Read the current hour up to now and mark it as not complete.
+	// A later trade then reads it again.
 	now := e.Cfg.Now().Add(-5 * time.Second)
 	for h := from.Truncate(block); h.Before(to) && h.Before(now); h = h.Add(block) {
 		end := h.Add(block)
@@ -485,10 +486,10 @@ func (e *Engine) ensureTrades(ctx context.Context, pool string, from, to time.Ti
 			upTo, whole = now, false
 		}
 		var done bool
-		// any complete window that covers this block will do (an hour
-		// covers its smaller blocks); so does a read of the running block
-		// made after the part needed here (busy pools: trades of one wallet
-		// minutes apart share one read instead of reading it again each)
+		// Any complete window that covers this block is sufficient.
+		// An hour covers its smaller blocks.
+		// A read of the current block is sufficient if it is newer than the part needed.
+		// Thus trades a few minutes apart share one read.
 		need := end
 		if to.Before(need) {
 			need = to
@@ -838,11 +839,11 @@ func (e *Engine) storeFrame(ctx context.Context, pool, frame, currency string, b
 	return tx.Commit(ctx)
 }
 
-// Candle is the candle the moment t fell in, in the swap's quote (native) or
-// in dollars: the minute's when the pool has one, else the hour's, else the
-// day's, so an older trade (minute candles are kept about 180 days) still
-// has a market price, known less exactly. Nil when the pool had no trade
-// that day.
+// Candle gives the candle that holds the moment t.
+// It is in the swap's quote (native) or in dollars.
+// It uses the minute candle, else the hour candle, else the day candle.
+// Minute candles go back about 180 days. Older trades get a less exact price.
+// It returns nil when the pool had no trade that day.
 func (e *Engine) Candle(ctx context.Context, pool, mint string, t time.Time, native bool) (*benchmark.Candle, error) {
 	frames := []string{"minute", "hour", "day"}
 	if e.Cfg.Now().Sub(t) > MinuteReach {

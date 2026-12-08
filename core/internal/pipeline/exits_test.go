@@ -9,10 +9,11 @@ import (
 	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
-// Each SOL-quoted buy whose 24 hours have passed gets its price path: 26
-// hourly steps, a price at the buy, every step's low at or under its high,
-// and the first hour in 13 steps of 5 minutes where the pool traded then.
-// The candles are read pool by pool, so the calls stay near two a pool.
+// Each SOL-quoted buy whose 24 hours have passed gets its price path.
+// The path has 26 hourly steps and a price at the buy.
+// Each step's low is at or under its high.
+// The first hour has 13 steps of 5 minutes where the pool traded.
+// The test reads candles pool by pool, so it makes about two calls for each pool.
 func TestExitPathsSynthetic(t *testing.T) {
 	e, w := newSynthetic(t)
 	ctx := context.Background()
@@ -65,9 +66,9 @@ func TestExitPathsSynthetic(t *testing.T) {
 		t.Fatalf("%d paths for %d buys due", n, due)
 	}
 
-	// at the day's limit: no call is made, every buy whose candles are
-	// stored still gets its path, and one pool's buys whose hours were never
-	// read wait for a later day rather than fail
+	// At the day's limit, the run makes no call.
+	// Each buy with stored candles still gets its path.
+	// Buys with no stored hours wait for a later day. They do not fail.
 	var gone string
 	if err := e.DB.QueryRow(ctx, `select s.pool_address from swaps s join exit_paths x on x.swap_id = s.id where s.wallet_id = $1
 		and s.pool_address <> $2 group by 1 order by count(*) desc limit 1`, id, e.Cfg.SOLUSDPool).Scan(&gone); err != nil {
@@ -93,9 +94,9 @@ func TestExitPathsSynthetic(t *testing.T) {
 	}
 }
 
-// Trades older than a report's first window are compared with their pool's
-// hourly prices, read pool by pool: every one is checked to the hour, for
-// a few calls a pool rather than a few a trade.
+// Trades older than a report's first window use their pool's hourly prices.
+// Each trade is checked to the hour.
+// The calls are a few for each pool, not a few for each trade.
 func TestOlderTradesFromHourlyPrices(t *testing.T) {
 	e, w := newSynthetic(t)
 	e.Cfg.Window = 10 * 24 * time.Hour

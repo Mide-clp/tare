@@ -17,9 +17,9 @@ import (
 	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
-// A wallet that uses its calls for the day stops as a report of what was
-// checked, never as a failure: the rest stay waiting (none is marked as
-// having no prices), and the report goes on by itself the next day.
+// A wallet that uses all its calls for the day stops. It does not fail.
+// The report shows the trades checked so far. The other trades wait.
+// No trade gets the no-price mark. The report continues the next day.
 func TestAWalletAtItsDailyCapPausesAndGoesOnTheNextDay(t *testing.T) {
 	db := testdb.Open(t)
 	w := synth.New()

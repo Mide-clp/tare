@@ -12,13 +12,13 @@ import (
 // TokenHistoryMax is the most older transactions one token's history adds.
 const TokenHistoryMax = 2000
 
-// ReadTokenHistory reads the wallet's history with one token back to its
-// first trade, when that began before the wallet's stored history: it
-// finds the wallet's accounts for the token in the transactions it has,
-// lists their signatures older than the stored history, and queues them
-// for the wallet's read. It runs once a token (token_history); the read
-// and the pricing that follow are the wallet's own. It returns how many
-// transactions it queued.
+// ReadTokenHistory reads the wallet's history with one token back to its first trade.
+// It applies when that trade is older than the wallet's stored history.
+// It finds the wallet's accounts for the token in the stored transactions.
+// It lists their older signatures and queues them for the wallet's read.
+// It runs once for each token (token_history).
+// The wallet's normal read and pricing do the rest.
+// It returns how many transactions it queued.
 func (e *Engine) ReadTokenHistory(ctx context.Context, id int64, mint string) (int, error) {
 	tag, err := e.DB.Exec(ctx, `insert into token_history (wallet_id, mint) values ($1, $2) on conflict do nothing`, id, mint)
 	if err != nil || tag.RowsAffected() == 0 {

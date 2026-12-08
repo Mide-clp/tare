@@ -204,11 +204,11 @@ const Early = "early"
 // NotEarly leaves the review-only trades out of a count of swaps.
 const NotEarly = `coalesce(left_out_reason, '') <> 'early'`
 
-// listSignatures starts a read. What is new since the last read is listed
-// into sig_queue at once; the older history, back to the start of the
-// review (or of a longer period asked for) and within the wallet's cap, is
-// listed a page a read step after (listOlder), newest first, so fetching
-// starts after the first page and the newest trades show first.
+// listSignatures starts a read.
+// It puts the signatures since the last read into sig_queue immediately.
+// listOlder lists the older history, one page in each read step, newest first.
+// The older history goes back to the start of the period, within the wallet's cap.
+// Thus fetching starts after the first page, and the newest trades show first.
 func (e *Engine) listSignatures(ctx context.Context, id int64, addr string, cursor *string, from *time.Time, maxTxs int, now time.Time) error {
 	if from == nil {
 		f := now.Add(-e.Cfg.Window)
@@ -358,9 +358,10 @@ func (e *Engine) listOlder(ctx context.Context, id int64, addr string, maxTxs in
 	return len(ps), err
 }
 
-// capped is where a history cut at the cap begins: a report's own start
-// moves up to it when the cap is reached inside the report's dates (a busy
-// wallet's 20,000 can be a few weeks), so its dates say what it covers.
+// capped gives the start of a history that the cap cuts.
+// When the cap falls inside the report's dates, the report's start moves to it.
+// For a busy wallet, 20,000 transactions can be a few weeks.
+// Thus the report's dates show what it covers.
 func (e *Engine) capped(ctx context.Context, id int64, from, at time.Time) time.Time {
 	if !at.IsZero() && at.After(from) {
 		_, _ = e.DB.Exec(ctx, `update wallets set window_from = $2 where id = $1 and window_from < $2`, id, at)

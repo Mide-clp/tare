@@ -7,13 +7,13 @@ import (
 	"github.com/mide-clp/tare/internal/swaps"
 )
 
-// What Tare already holds for a pool, hour by hour, so a buy's 24 hours are
-// built from stored data before any call: the pool's hourly candles, its
-// minute candles rolled up into hours, the pool's trades Tare read for
-// trade prices, and the wallet's own trades of the token in that pool.
-// An hour is covered when a stored read spans all of it (an hourly block,
-// minute blocks, or a whole hour of the pool's trades): an empty covered
-// hour had no trade. The wallet's own trades are price points only.
+// The stored data for a pool, hour by hour.
+// A buy's 24 hours use this data before the app makes a call.
+// Sources: the pool's hourly candles, its minute candles as hours,
+// the pool's stored trades, and the wallet's own trades in that pool.
+// An hour is covered when a stored read spans all of the hour.
+// A covered hour with no data had no trade.
+// The wallet's own trades give price points only. They do not cover an hour.
 
 type usdBar struct{ op, hi, lo, cl float64 }
 
