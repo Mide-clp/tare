@@ -388,3 +388,17 @@ func next(pts []point, lo, hi *point, t float64) float64 {
 	}
 	return x
 }
+
+// SellValue is what selling amount (raw units) of mint for SOL would get
+// now, in SOL, by Jupiter's quote across all pools: ErrNoRoute when it
+// finds none.
+func (c *Client) SellValue(ctx context.Context, mint string, amount uint64) (float64, error) {
+	if amount == 0 {
+		return 0, nil
+	}
+	r, err := c.quote(ctx, mint, SOL, amount)
+	if err != nil {
+		return 0, err
+	}
+	return amt(r.OutAmount) / 1e9, nil
+}

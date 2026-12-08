@@ -156,6 +156,8 @@ export type Wallet = {
   swaps_too_small: number;
   /** read, waiting to be checked */
   swaps_waiting?: number;
+  /** of swaps_waiting, trades priced again once a price they lacked came in: not a new read */
+  repricing?: number;
   /** set when a report stops at a daily limit. From this time, the report checks its waiting trades itself. */
   resume_at?: string | null;
   max_txs: number;

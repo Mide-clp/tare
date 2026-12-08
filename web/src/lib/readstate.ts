@@ -11,7 +11,7 @@ import type { Wallet } from './api';
 import { dayMonth } from './format';
 
 type W = Pick<Wallet, 'status' | 'window_from' | 'window_to' | 'extending' | 'swaps_found' | 'swaps_priced'> &
-  Partial<Pick<Wallet, 'read_to' | 'read_back_to' | 'eta_s' | 'swaps_waiting' | 'resume_at' | 'txs_read' | 'buy_prices' | 'paused_why' | 'paused_calls' | 'calls_cap'>>;
+  Partial<Pick<Wallet, 'read_to' | 'read_back_to' | 'eta_s' | 'swaps_waiting' | 'repricing' | 'resume_at' | 'txs_read' | 'buy_prices' | 'paused_why' | 'paused_calls' | 'calls_cap'>>;
 
 export type ReadState = {
   reading: boolean;
@@ -65,8 +65,12 @@ export function readState(w: W | null, now = new Date()): ReadState | null {
     const buys = bp ? Math.max(0, bp.total - bp.done) : 0;
     if (trades > 0 || buys > 0) {
       const paused = !!w.resume_at;
-      let words: string, frac: number;
-      if (trades > 0) {
+      let words: string, frac: number | null;
+      if (trades > 0 && (w.repricing ?? 0) >= trades) {
+        // only trades priced again: the result stays as it is until they are in, so say just that
+        words = `Pricing ${n(trades)} ${trades === 1 ? 'trade' : 'trades'} again`;
+        frac = null;
+      } else if (trades > 0) {
         // use one count on each line that gives a number: all trades found, and how many are checked
         const all = Math.max(w.swaps_found, w.swaps_priced + trades);
         words = `Checking ${n(all)} trades: ${n(w.swaps_priced)} checked`;

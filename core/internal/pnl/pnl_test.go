@@ -74,6 +74,27 @@ func TestHeldWithNoPrice(t *testing.T) {
 	}
 }
 
+// A held token with no reliable price counts at its fallback, and says which:
+// a thin pool's quote, and a token with no pool at zero (its whole cost lost).
+func TestHeldNoPriceCountsAtFallback(t *testing.T) {
+	evs := []Event{{At: at(1), Mint: "A", Kind: "buy", Qty: 10, SOL: f(2)}, {At: at(1), Mint: "B", Kind: "buy", Qty: 4, SOL: f(1)}}
+	marks := map[string]Mark{
+		"A": {SOL: 1, ReserveUSD: 10, FallbackSOL: 0.05, FallbackBy: FallbackJupiter}, // thin pools: not reliable
+		"B": {FallbackBy: FallbackNoPool},
+	}
+	r := ComputeMarks(evs, d0, at(10), marks, 150)
+	a, b := find(r, "A"), find(r, "B")
+	if !a.NoPrice || a.ValuedBy != FallbackJupiter || a.Unrealised == nil || !near(*a.Unrealised, 0.5-2) {
+		t.Fatalf("A: %+v", a)
+	}
+	if !b.NoPrice || b.ValuedBy != FallbackNoPool || b.Unrealised == nil || !near(*b.Unrealised, -1) {
+		t.Fatalf("B: %+v", b)
+	}
+	if !near(r.Total, -2.5) {
+		t.Fatalf("total %v, want -2.5", r.Total)
+	}
+}
+
 // A token traded only before the period is not in it.
 func TestOnlyTheTokensOfThePeriod(t *testing.T) {
 	r := Compute([]Event{{At: at(-3), Mint: "A", Kind: "buy", Qty: 5, SOL: f(1)}}, d0, at(10), map[string]float64{"A": 1}, 0)

@@ -44,11 +44,14 @@ type Wallet struct {
 	// SwapsWaiting are trades read but not checked yet. ResumeAt is set on a
 	// report that stopped at a day's limit: the waiting trades are checked
 	// from then on, by itself.
-	SwapsWaiting int        `json:"swaps_waiting"`
-	ResumeAt     *time.Time `json:"resume_at"`
-	MaxTxs       int        `json:"max_txs"`
-	WindowFrom   *time.Time `json:"window_from"`
-	WindowTo     *time.Time `json:"window_to"`
+	SwapsWaiting int `json:"swaps_waiting"`
+	// Repricing is how many of SwapsWaiting are trades priced again, once
+	// SOL's price for their time came in
+	Repricing  int        `json:"repricing,omitempty"`
+	ResumeAt   *time.Time `json:"resume_at"`
+	MaxTxs     int        `json:"max_txs"`
+	WindowFrom *time.Time `json:"window_from"`
+	WindowTo   *time.Time `json:"window_to"`
 	// WantFrom is the start of the longest period asked for; the report's own
 	// start (WindowFrom) is later when the wallet's stored history is shorter.
 	WantFrom *time.Time `json:"want_from"`
@@ -104,7 +107,8 @@ const walletSQL = `select w.id, coalesce(w.token, ''), w.address,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'priced')::int,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'call_budget')::int,
 	(select count(*) from swaps s where s.wallet_id = w.id and s.left_out_reason = 'too_small')::int,
-	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'pending')::int, w.resume_at, w.max_txs,
+	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'pending')::int,
+	(select count(*) from swaps s where s.wallet_id = w.id and s.status = 'pending' and s.repricing)::int, w.resume_at, w.max_txs,
 	w.window_from, w.window_to, w.want_from, w.extending,
 	(select min(t.block_time) from txs t where t.wallet_id = w.id
 		and not exists (select 1 from token_sigs k where k.wallet_id = t.wallet_id and k.signature = t.signature)),
@@ -124,7 +128,7 @@ type scanner interface{ Scan(...any) error }
 func scanWallet(r scanner) (Wallet, error) {
 	var w Wallet
 	err := r.Scan(&w.ID, &w.Token, &w.Address, &w.Label, &w.Public, &w.Private, &w.privateOwner, &w.Yours, &w.Saved, &w.CanPrivate,
-		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.SwapsUnchecked, &w.SwapsTooSmall, &w.SwapsWaiting, &w.ResumeAt, &w.MaxTxs,
+		&w.Status, &w.StatusNote, &w.QueuePosition, &w.TxsRead, &w.TxsTotal, &w.SwapsFound, &w.SwapsPriced, &w.SwapsUnchecked, &w.SwapsTooSmall, &w.SwapsWaiting, &w.Repricing, &w.ResumeAt, &w.MaxTxs,
 		&w.WindowFrom, &w.WindowTo, &w.WantFrom, &w.Extending, &w.ReadBackTo, &w.ReadTo, &w.queued, &w.listing, &w.fetchRate, &w.CreatedAt, &w.UpdatedAt,
 		&w.BuyPrices.Total, &w.BuyPrices.Done, &w.PausedWhy, &w.PausedCalls)
 	if err == nil {

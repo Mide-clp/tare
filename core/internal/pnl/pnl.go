@@ -50,7 +50,19 @@ type Event struct {
 type Mark struct {
 	SOL        float64
 	ReserveUSD float64
+	// FallbackSOL is the price per token used when SOL is not reliable, and
+	// FallbackBy where it came from (FallbackJupiter, FallbackLastTrade or
+	// FallbackNoPool, at zero); "" when there is none.
+	FallbackSOL float64
+	FallbackBy  string
 }
+
+// Where a held token's price comes from when it has no reliable price now.
+const (
+	FallbackJupiter   = "jupiter"    // Jupiter's quote for selling the holding
+	FallbackLastTrade = "last_trade" // the token's last trade in a pool
+	FallbackNoPool    = "no_pool"    // no pool at all: it counts at zero
+)
 
 // A current price is reliable when the token's pools hold at least MinReserveUSD.
 // The holding must also be worth at most MaxShareOfReserve of that money.
@@ -91,6 +103,9 @@ type Token struct {
 	NoPrice    bool     `json:"no_price"`
 	// NoPriceWhy is NoPriceNone, NoPriceThin or NoPriceLarge when NoPrice.
 	NoPriceWhy string `json:"no_price_why,omitempty"`
+	// ValuedBy is where the held value came from when NoPrice: a Fallback
+	// constant; the token then still counts in the result.
+	ValuedBy string `json:"valued_by,omitempty"`
 	// Received is for tokens sent to the wallet or got for another token.
 	// It is their sale value in the period plus the current value of those still held.
 	// It is separate from the trading result.
@@ -165,6 +180,12 @@ func reliable(mk Mark, ok bool, qty, solUSDNow float64) (float64, string) {
 		return 0, NoPriceLarge
 	}
 	return mk.SOL, ""
+}
+
+// Reliable reports whether mk is a reliable price now for a holding of qty units.
+func Reliable(mk Mark, ok bool, qty, solUSDNow float64) bool {
+	p, _ := reliable(mk, ok, qty, solUSDNow)
+	return p > 0
 }
 
 // splitShared gives a shared transaction's SOL to its one token that is not
@@ -373,11 +394,15 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 		}
 		t.HeldQty, t.HeldCost, t.ReceivedQty = b.qty, b.cost, b.recv
 		mk, has := marks[m]
-		if p, why := reliable(mk, has, b.qty+b.recv, solUSDNow); p <= 0 {
-			if b.qty > eps {
-				t.NoPrice, t.NoPriceWhy = true, why
+		p, why := reliable(mk, has, b.qty+b.recv, solUSDNow)
+		if p <= 0 && b.qty > eps {
+			t.NoPrice, t.NoPriceWhy = true, why
+			if has && mk.FallbackBy != "" {
+				// it still counts, at the best price there is
+				p, t.ValuedBy = max(0, mk.FallbackSOL), mk.FallbackBy
 			}
-		} else {
+		}
+		if p > 0 || t.ValuedBy != "" {
 			if b.qty > eps {
 				v := b.qty * p
 				u := v - b.cost

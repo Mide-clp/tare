@@ -129,7 +129,7 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 		"figures": bk.figures(),
 		"tokens":  toks, "by_day": res.Days, "priced_at": markedAt, "sol_usd_now": solNow, "pricing_now": marking,
 		"words": "Average cost per token. On sales: what sells in the period got, less the average cost of the units sold and the fees and tips of the period's trades. " +
-			"On what is held: tokens bought and still held, at the price now, less their cost. A price now counts only from pools with real money in them; a token with no reliable price is left out of the total. " +
+			"On what is held: tokens bought and still held, at the price now, less their cost. A price now counts only from pools with real money in them; a token with no reliable price counts at Jupiter's quote for selling it, else its last trade in a pool, else zero with no pool. " +
 			"Tokens sent to the wallet are apart: what they sold for is not trading profit.",
 	})
 }
@@ -241,14 +241,15 @@ func (s *Server) book(ctx context.Context, wl Wallet, rg Range) (*walletBook, er
 	marks := map[string]pnl.Mark{}
 	var markedAt *time.Time
 	if solNow > 0 {
-		rows, err = s.DB.Query(ctx, `select mint, mark_usd, coalesce(reserve_usd, 0), marked_at from positions where wallet_id = $1 and mark_usd > 0`, wl.ID)
+		rows, err = s.DB.Query(ctx, `select mint, coalesce(mark_usd, 0), coalesce(reserve_usd, 0), marked_at, coalesce(fallback_sol, 0), coalesce(fallback_by, '')
+			from positions where wallet_id = $1 and (mark_usd > 0 or fallback_by is not null)`, wl.ID)
 		if err == nil {
 			for rows.Next() {
-				var m string
-				var v, rsv float64
+				var m, by string
+				var v, rsv, fb float64
 				var at *time.Time
-				if rows.Scan(&m, &v, &rsv, &at) == nil {
-					marks[m] = pnl.Mark{SOL: v / solNow, ReserveUSD: rsv}
+				if rows.Scan(&m, &v, &rsv, &at, &fb, &by) == nil {
+					marks[m] = pnl.Mark{SOL: v / solNow, ReserveUSD: rsv, FallbackSOL: fb, FallbackBy: by}
 					if at != nil && (markedAt == nil || at.After(*markedAt)) {
 						markedAt = at
 					}
@@ -269,16 +270,28 @@ func (s *Server) markHeld(ctx context.Context, id int64) bool {
 		return true
 	}
 	stale, err := s.Engine.HeldStale(ctx, id, time.Hour)
-	if err != nil || !stale {
+	var due bool
+	if err == nil {
+		// a held token without a reliable price is priced another way, hourly too
+		err = s.DB.QueryRow(ctx, `select exists (select 1 from positions where wallet_id = $1 and qty_raw > 0
+			and (fallback_at is null or fallback_at < now() - interval '1 hour'))`, id).Scan(&due)
+	}
+	if err != nil || (!stale && !due) {
 		s.marking.Delete(id)
 		return false
 	}
 	go func() {
 		defer s.marking.Delete(id)
-		mctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		mctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 		defer cancel()
-		if err := s.Engine.MarkHeld(mctx, id, time.Hour); err != nil {
-			s.logf("prices now for wallet %d: %v", id, err)
+		if stale {
+			if err := s.Engine.MarkHeld(mctx, id, time.Hour); err != nil {
+				s.logf("prices now for wallet %d: %v", id, err)
+				return
+			}
+		}
+		if err := s.heldFallbacks(mctx, id); err != nil {
+			s.logf("held values for wallet %d: %v", id, err)
 		}
 	}()
 	return true
