@@ -151,10 +151,11 @@ export function windowWords(from: string | null, to: string | null): string {
   return spanDates(from, to);
 }
 
-/** "151 trades in November" or "40 trades since 3 Nov". */
+/** "151 trades in November", "40 trades since 3 Nov" or "477 trades since 7 Dec 2025". */
 export function tradesWords(n: number, from: string | null, to: string | null): string {
   const t = plural(n, 'trade');
   if (!from || !to) return t;
   const a = new Date(from), b = new Date(to);
-  return a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear() ? `${t} in ${MONTHS[a.getUTCMonth()]}` : `${t} since ${dayMonth(from)}`;
+  if (a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear()) return `${t} in ${MONTHS[a.getUTCMonth()]}`;
+  return `${t} since ${dayMonth(from)}${a.getUTCFullYear() !== b.getUTCFullYear() ? ` ${a.getUTCFullYear()}` : ''}`;
 }

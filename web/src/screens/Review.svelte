@@ -171,7 +171,8 @@
   const before = $derived(split.before), rest = $derived(split.rest), restSol = $derived(split.restSol), parts = $derived(split.parts);
   // What it cost covers the report's window; the review can reach further back (180 days), so the button names its dates then
   const wider = $derived(!!trips && !!wallet?.window_from && new Date(trips.range.from).getTime() < new Date(wallet.window_from).getTime() - 864e5);
-  const costButton = $derived(!wallet?.swaps_found ? 'See what it cost'
+  // What it cost follows the period too: the button counts the period's trades, as the headline does
+  const costButton = $derived(figs?.trades ? `See what ${figs.trades === 1 ? 'this trade' : `these ${num(figs.trades)} trades`} cost` : !wallet?.swaps_found ? 'See what it cost'
     : wider ? `See what the ${num(wallet.swaps_found)} trades since ${dayMonth(wallet.window_from!)} cost` : `See what all ${num(wallet.swaps_found)} trades cost`);
   // the "too early" reason only when most of the unchecked buys really were bought before the cost window
   const earlyMost = $derived.by(() => {
