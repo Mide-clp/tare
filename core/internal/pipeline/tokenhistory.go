@@ -12,15 +12,20 @@ import (
 // TokenHistoryMax is the most older transactions one token's history adds.
 const TokenHistoryMax = 2000
 
+// TokenHistorySince is when a token's history began to take in every transaction of the wallet's accounts for it.
+// A history listed before then kept only the transactions older than the wallet's own, so it is listed once more.
+var TokenHistorySince = time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+
 // ReadTokenHistory reads the wallet's history with one token back to its first trade.
 // It applies when that trade is older than the wallet's stored history.
 // It finds the wallet's accounts for the token in the stored transactions.
 // It lists their older signatures and queues them for the wallet's read.
-// It runs once for each token (token_history).
+// It runs once for each token (token_history), and once more for one listed before TokenHistorySince.
 // The wallet's normal read and pricing do the rest.
 // It returns how many transactions it queued.
 func (e *Engine) ReadTokenHistory(ctx context.Context, id int64, mint string) (int, error) {
-	tag, err := e.DB.Exec(ctx, `insert into token_history (wallet_id, mint) values ($1, $2) on conflict do nothing`, id, mint)
+	tag, err := e.DB.Exec(ctx, `insert into token_history (wallet_id, mint) values ($1, $2) on conflict (wallet_id, mint) do update
+		set listed_at = null where token_history.listed_at < $3`, id, mint, TokenHistorySince)
 	if err != nil || tag.RowsAffected() == 0 {
 		return 0, err // asked before
 	}
@@ -57,43 +62,54 @@ func (e *Engine) listTokenHistory(ctx context.Context, id int64, mint string) (i
 	if err != nil || len(accts) == 0 {
 		return 0, nil, err
 	}
-	var older []chain.Sig
+	// every transaction of those accounts the wallet does not have and will not read anyway:
+	// the older ones, and any a sender made that the wallet's own list leaves out
+	var fresh []chain.Sig
+	var from *time.Time
 	for _, a := range accts {
 		before := ""
-		for len(older) < TokenHistoryMax {
+		for len(fresh) < TokenHistoryMax {
 			page, err := e.Chain.Signatures(ctx, a, before, "", chain.PageSize)
 			if err != nil {
 				return 0, nil, err
 			}
+			sigs := make([]string, len(page))
+			for i, s := range page {
+				sigs[i] = s.Signature
+			}
+			have := map[string]bool{}
+			rows, err := e.DB.Query(ctx, `select signature from txs where wallet_id = $1 and signature = any($2)
+				union select signature from sig_queue where wallet_id = $1 and signature = any($2)`, id, sigs)
+			if err != nil {
+				return 0, nil, err
+			}
+			for rows.Next() {
+				var g string
+				if err := rows.Scan(&g); err != nil {
+					rows.Close()
+					return 0, nil, err
+				}
+				have[g] = true
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return 0, nil, err
+			}
 			for _, s := range page {
-				if at := s.At(); !at.IsZero() && at.Before(*oldest) {
-					older = append(older, s)
+				at := s.At()
+				if at.IsZero() || have[s.Signature] || len(fresh) >= TokenHistoryMax {
+					continue
+				}
+				have[s.Signature] = true
+				fresh = append(fresh, s)
+				if from == nil || at.Before(*from) {
+					from = &at
 				}
 			}
 			if len(page) < chain.PageSize {
 				break
 			}
 			before = page[len(page)-1].Signature
-		}
-	}
-	// leave out what the wallet has or will read anyway
-	var fresh []chain.Sig
-	var from *time.Time
-	for _, s := range older {
-		var have bool
-		if err := e.DB.QueryRow(ctx, `select exists (select 1 from txs where wallet_id = $1 and signature = $2)
-			or exists (select 1 from sig_queue where wallet_id = $1 and signature = $2)`, id, s.Signature).Scan(&have); err != nil {
-			return 0, nil, err
-		}
-		if have {
-			continue
-		}
-		fresh = append(fresh, s)
-		if at := s.At(); from == nil || at.Before(*from) {
-			from = &at
-		}
-		if len(fresh) >= TokenHistoryMax {
-			break
 		}
 	}
 	for _, s := range fresh {

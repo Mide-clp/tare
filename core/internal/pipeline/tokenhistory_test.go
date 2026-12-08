@@ -69,6 +69,11 @@ func TestTokenHistoryReadsBackForOneToken(t *testing.T) {
 		if n == 0 {
 			continue
 		}
+		// the other tokens count as asked, so the read that follows adds this token's history only
+		if _, err := e.DB.Exec(ctx, `insert into token_history (wallet_id, mint, listed_at) select $1, x, $3 from unnest($2::text[]) x
+			on conflict (wallet_id, mint) do update set listed_at = excluded.listed_at`, id, mints, TokenHistorySince.Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
 		if err := e.RunUntilIdle(ctx); err != nil {
 			t.Fatal(err)
 		}
