@@ -1,12 +1,13 @@
 /**
- * The period's one result, the headline on Review, Profit and loss, Trades and the share card: sold plus still held,
- * at today's prices (the API's figures.total_sol). One way to print it, so every page reads the same number.
+ * The one result of the period: the headline on Review, Profit and loss, Trades and the share card.
+ * It is sold plus still held, at current prices (figures.total_sol from the API).
+ * Print it in one way only, so every page shows the same number.
  */
 import { MINUS, num, solD, THIN } from './format';
 
 /** "made" or "lost". */
 export const madeLost = (v: number) => (v < 0 ? 'lost' : 'made');
-/** The amount without its sign, as the headline prints it: "57.46 SOL", "under 0.001 SOL". */
+/** The amount with no sign, as the headline prints it: "57.46 SOL", "under 0.001 SOL". */
 export function headFig(v: number): string {
   const a = Math.abs(v);
   if (a < 1e-9) return `0${THIN}SOL`;

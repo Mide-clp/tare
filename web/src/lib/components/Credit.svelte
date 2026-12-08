@@ -1,9 +1,9 @@
 <!--
-  Credit: the source line beside a data set, in the words CoinGecko's attribution guide gives (the platform's
-  Attribution). One name per source: pools and trades (pool trades, candles, each token's pools) are GeckoTerminal's,
-  prices and coins are CoinGecko's. prices adds "Price data by CoinGecko" before the GeckoTerminal credit, for a data
-  set that shows both; source="coingecko" alone credits prices only. solana adds what was read from Solana itself, so
-  nothing read there is credited to anyone else.
+  Credit: the source line beside a data set, in the words of the CoinGecko attribution guide (platform Attribution).
+  One name for each source. Pools and trades (pool trades, candles, token pools) credit GeckoTerminal.
+  Prices and coins credit CoinGecko. prices adds "Price data by CoinGecko" before the GeckoTerminal credit,
+  for a data set that shows both. source="coingecko" alone credits prices only.
+  solana adds the data read from Solana, so no other source gets credit for it.
   Props: source ('geckoterminal' by default), words, logo, variant, prices, solana (a short line, e.g. "Trades from Solana").
 -->
 <script lang="ts">

@@ -1,15 +1,16 @@
 <!--
-  Share this report. A Wide / Square switch with the
-  size in words, the card drawn by the server and scaled to the dialog's width, what the image shows, the link's
-  rule, then Copy link and Download image (primary).
-  - The image: GET /api/wallets/{id}/card.png?size=wide|square (address=show for the short address, code=<share
-    code> once a link is made, so the foot prints it). The server refuses a card (409, its own plain words) while
-    the report is being read, when trades are still to check, or under 0.001 SOL; the dialog shows those words.
+  Share this report. A Wide / Square switch with the size in words.
+  The card, drawn by the server and scaled to the dialog width. What the image shows, and the rule of the link.
+  Then Copy link and Download image (primary).
+  - The image: GET /api/wallets/{id}/card.png?size=wide|square. address=show adds the short address.
+    code=<share code> is set after a link is made, so the foot prints it.
+    The server refuses a card (409, with its own plain words) during a read, when trades are still to check,
+    or under 0.001 SOL. The dialog shows those words.
   - The link: POST /api/wallets/{id}/share {show_address} answers {code, url, card_url, expires_at, can_take_back}.
-    A visitor can make one too; it stops working after 30 days, and only a signed-in user can take it back on
-    Account. /r/<code> opens the report read only and is the link preview (its og:image is the wide card).
-  Props: walletId, open (bindable), canShowAddress (the person follows
-  this report, so the short address may go on the image).
+    A visitor can also make one. It stops after 30 days. Only a signed-in user can take it back on Account.
+    /r/<code> opens the report read only. It is also the link preview (its og:image is the wide card).
+  Props: walletId, open (bindable), canShowAddress (the person follows this report, so the image may show the
+  short address).
 -->
 <script lang="ts">
   import { Dialog } from 'bits-ui';
@@ -24,7 +25,7 @@
   type Made = { code: string; url: string; card_url: string; expires_at: string | null; can_take_back: boolean; show_address: boolean };
 
   let { walletId, open = $bindable(false), canShowAddress = false, range = '' }: {
-    /** The period's dates as a query (from=&to=): the card shows the same dates as the page */
+    /** The dates of the period as a query (from=&to=), so the card shows the same dates as the page */
     range?: string;
     walletId: string; open?: boolean; canShowAddress?: boolean;
   } = $props();
@@ -42,15 +43,15 @@
     { id: 'square', label: 'Square', words: '1080 × 1080, for chats and stories', w: 1080, h: 1080 },
   ];
   const sz = $derived(SIZES.find((s) => s.id === size)!);
-  // No address, ever: the box to show it is gone.
+  // The card never shows the address.
   const addressOn = false;
-  // A link made with another address choice no longer matches the image.
+  // A link made with another address choice does not match the image.
   const linkFits = $derived(!!link && link.show_address === addressOn);
 
-  // A new report or a reopened dialog starts again.
+  // A new report or a reopened dialog starts from the beginning.
   $effect(() => { void walletId; if (!open) { link = null; refused = null; } });
 
-  // The image, fetched so a refusal shows the server's own words and Download saves the same picture.
+  // Fetch the image, so a refusal shows the server message and Download saves the same picture.
   $effect(() => {
     if (!open) return;
     const q = new URLSearchParams({ size });
@@ -91,7 +92,7 @@
     try {
       const l = await makeLink();
       let copied = false;
-      try { await navigator.clipboard.writeText(l.url); copied = true; } catch { /* not allowed here */ }
+      try { await navigator.clipboard.writeText(l.url); copied = true; } catch { /* the browser does not allow clipboard access here */ }
       const rule = !l.expires_at ? '' : l.can_take_back ? 'The link stops working after 30 days. You can turn it off sooner on Account.' : 'It stops working after 30 days.';
       toast((copied ? `Link copied. ${rule}` : `Copy this link: ${l.url}. ${rule}`).trim());
     } catch (e) {
@@ -114,7 +115,7 @@
   }
 
   const shows = 'this wallet’s dates';
-  // What the link opens, said truthfully either way.
+  // What the link opens, said truthfully for both cases.
   const linkRule = $derived(`Anyone with the link can open this report: its trades, their costs and the dates. Never the wallet’s address. ${session.signedIn
       ? 'The link stops working after 30 days; you can turn it off sooner on Account.'
       : 'The link stops working after 30 days; sign in to turn it off sooner.'}`);

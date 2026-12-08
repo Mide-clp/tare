@@ -1,35 +1,39 @@
 <!--
-  Table: a card with a title (16/22) and a meta line, then the table: sortable heads, the head row
-  on --bg-sunk, 36 px, 13 px muted; rows 44 px (52 on the phone) with 1 px rules; the picked row under --layer-cursor
-  with a 3 px berry edge that glides 80 ms (jumps under reduced motion and on key repeat); a foot line, with "Data by
-  CoinGecko API" when its figures come from CoinGecko.
+  Table: a card with a title (16/22) and a meta line, then the table.
+  - Sortable heads. The head row is on --bg-sunk, 36 px, 13 px muted.
+  - Rows are 44 px (52 on the phone), with 1 px rules.
+  - The picked row is under --layer-cursor, with a 3 px berry edge that glides in 80 ms.
+    It jumps under reduced motion and on key repeat.
+  - A foot line, with "Data by CoinGecko API" when its figures come from CoinGecko.
 
-  The picked row is `selected` (a row key, bindable), so a pick made elsewhere (a chart dot, ?swap= in the address,
-  the page's own keys) moves the cursor here, and a pick made here reaches the page through onselect.
-  Keys, with the table focused (one tab stop): J or Down, K or Up move the cursor and call onselect(row, 'key');
-  Enter calls onopen; Space calls onselect. A click picks (onselect(row, 'pointer')); a double click also opens, as a shortcut no screen names.
-  A row picked with these keys is scrolled into view when off screen; so is a page's pick when `jump` is set (the page's
-  own keys made it), which also jumps instead of gliding. A pick made on a chart never scrolls the page.
+  The picked row is `selected` (a row key, bindable). A pick made elsewhere moves the cursor here:
+  a chart dot, ?swap= in the address, or the keys of the page. A pick made here goes to the page through onselect.
+  Keys, with the table focused (one tab stop): J or Down, K or Up move the cursor and call onselect(row, 'key').
+  Enter calls onopen. Space calls onselect. A click picks (onselect(row, 'pointer')).
+  A double click also opens. No screen names this shortcut.
+  A row picked with these keys scrolls into view when off screen. A pick from the page does too when `jump` is set
+  (the keys of the page made it). It also jumps, and does not glide. A pick on a chart never scrolls the page.
 
-  Help: each head's label is a dotted word that opens its sentence from
-  lib/copy/help.ts (looked up by label, kind column, on the page in view; a column's `help` names another key, null
-  none), so a head costs no width. A sortable head with a sentence keeps its arrows in a small sort button after the
-  dotted label ("Sort by <label>"); one without keeps the whole label as the sort button. The title gets a mark (?).
-  Status chips in the rows are not tab stops of their own: the column head explains them.
+  Help: the label of each head is a dotted word that opens its sentence from lib/copy/help.ts.
+  The lookup uses the label, kind column, on the page in view. The `help` of a column names another key, or null for none.
+  Thus a head costs no width. A sortable head with a sentence has its arrows in a small sort button after the
+  dotted label ("Sort by <label>"). A head with no sentence uses the full label as the sort button.
+  The title gets a mark (?). Status chips in the rows are not tab stops, because the column head explains them.
 
-  Props: title, help (the title's key, when not the one it finds), meta, label, columns (key, label, align, figure, mono, width, phoneWidth, sortable, sortValue, help), rows,
+  Props: title, help (the key of the title, when not the one it finds), meta, label, columns (key, label, align, figure, mono, width, phoneWidth, sortable, sortValue, help), rows,
   rowKey, cell (snippet(col, row) for rich cells: CostBar, StateChip, Fig), selected (bindable row key), jump,
   onselect(row, via), onopen(row), rowClass(row) (e.g. "out": a muted row), empty (the sentence when there are no
   rows), sort (bindable), onsort (the page sorts; rows shown as given), maxHeight (the body scrolls, the head stays),
   page (show this many rows, then "Show n more"), noun (what a row is, for that line: "trade"), fixed (fixed layout:
   the widths hold, long text ends in an ellipsis), foot (snippet), attribution (the data credit in the foot; solana adds what was read from Solana, e.g. "Trades from Solana"),
   hideOnPhone (column keys left out under 1024 px).
-  No cell clips without an ellipsis. On the phone a text cell wraps whole (the row grows); figures (figure: true) never wrap; addresses (mono) stay on one line and end in an ellipsis.
+  No cell clips without an ellipsis. On the phone a text cell wraps whole, and the row grows.
+  Figures (figure: true) never wrap. Addresses (mono) stay on one line and end in an ellipsis.
 -->
 <script lang="ts" module>
   import type { SheetColumn } from '@platform/ui/components';
   import type { HelpKey } from '../copy/help';
-  /** help: the head's sentence, when not the one its label finds (a key in lib/copy/help.ts), or null for none. */
+  /** help: the sentence of the head, when not the one its label finds (a key in lib/copy/help.ts), or null for none. */
   export type TableColumn<T = Record<string, unknown>> = Omit<SheetColumn<T>, 'help'> & { phoneWidth?: string; help?: HelpKey | null;
     /** a long head may take two lines, so it is no wider than its column */
     wrap?: boolean };
@@ -54,7 +58,7 @@
     page?: number; noun?: string; fixed?: boolean; foot?: Snippet; attribution?: boolean; solana?: string; hideOnPhone?: string[];
   } = $props();
 
-  // StateChips rendered in this table's cells leave their help mark to the column head.
+  // StateChips in the cells of this table leave their help to the column head.
   setContext('tare-in-table', true);
   const phone = new MediaQuery('(width < 1024px)', false);
   const cols = $derived(phone.current && hideOnPhone.length ? columns.filter((c) => !hideOnPhone.includes(c.key)) : columns);
@@ -67,14 +71,14 @@
     if (!col) return rows;
     return sortRows(rows, col.sortValue ?? ((r: T) => r[col.key] as SortValue), sort.dir);
   });
-  /** A head's sentence: its own key, or the one its label finds as a column on the page in view. */
+  /** The sentence of a head: its own key, or the key its label finds as a column on the page in view. */
   const headKey = (c: TableColumn<T>) => (c.help === null ? undefined : (c.help ?? helpKey(c.label, router.route.id, 'column')));
   function press(c: TableColumn<T>) { sort = nextSort(sort, c.key, c.figure); onsort?.(sort); }
   const ariaSort = (c: TableColumn<T>) => (!c.sortable ? undefined : sort?.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
 
   let limit = $state(untrack(() => page) ?? Infinity);
   const idx = $derived(selected == null ? -1 : sorted.findIndex((r) => rowKey(r) === selected));
-  // A row picked beyond the shown page brings its page in.
+  // A row picked after the shown page makes its page show.
   $effect(() => { if (page && idx >= limit) limit = Math.ceil((idx + 1) / page) * page; });
   const shown = $derived(page ? sorted.slice(0, limit) : sorted);
   const left = $derived(sorted.length - shown.length);
@@ -101,7 +105,7 @@
       if (r.top < 0 || r.bottom > window.innerHeight) tr.scrollIntoView({ block: 'nearest' });
     }
   }
-  // Follow the pick (from here or from the page), and the rows and widths moving under it.
+  // Follow the pick (from here or from the page), and the rows and widths that move under it.
   let seen: string | null | undefined = undefined;
   $effect(() => {
     void selected; void shown.length; void cols.length;
@@ -138,7 +142,7 @@
   {/if}
   <div class="body" bind:this={box}>
     {#if band}<span class="band" class:glide style:transform="translateY({band.y}px)" style:height="{band.h}px" aria-hidden="true"></span>{/if}
-    <!-- The scroll box takes J, K and the arrows; the table keeps its native table semantics. -->
+    <!-- The scroll box takes J, K and the arrows. The table keeps its native table semantics. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div class="tbl-wrap" class:scroll={!!maxHeight} style:max-height={maxHeight} data-sheet tabindex="0" role="region" aria-label={name}
       bind:this={wrap} onkeydown={key}>
@@ -203,8 +207,8 @@
   table.fixed { table-layout: fixed; }
   th { width: var(--w); height: var(--row-head); padding: 0 var(--space-cell); background: var(--bg-sunk); color: var(--fg-muted); font: 500 var(--text-small)/1 var(--font-sans); border-block: 1px solid var(--border-subtle); white-space: nowrap; }
   td { height: var(--row-data); padding: 0 var(--space-cell); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  /* No cell clips without an ellipsis. A cell's content sits in .cv: where the layout holds the
-     widths (fixed) a text runs out in an ellipsis; a figure never wraps and never clips. */
+  /* No cell clips without an ellipsis. The content of a cell is in .cv.
+     When the layout holds the widths (fixed), text ends in an ellipsis. A figure never wraps or clips. */
   .cv { min-width: 0; }
   .fixed .cv { overflow: hidden; text-overflow: ellipsis; }
   .fixed td.num .cv { overflow: visible; }
@@ -234,8 +238,8 @@
   .more { padding: 12px var(--space-card); border-top: 1px solid var(--border-subtle); font-size: var(--text-small); }
   .more .lnk { background: none; padding: 0; font: inherit; font-weight: 500; cursor: pointer; }
   .foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px var(--space-card); font-size: var(--text-small); color: var(--fg-muted); border-top: 1px solid var(--border-subtle); }
-  /* A narrow card on desk (beside the detail panel at 1280 px): the columns size from the card. Text cells and heads
-     wrap and the rows grow; the set widths give way; figures stay on one line, as on the phone. */
+  /* A narrow card on desk (beside the detail panel at 1280 px): the columns size from the card.
+     Text cells and heads wrap, and the rows grow. The set widths give way. Figures stay on one line, as on the phone. */
   @container (width < 760px) {
     th { width: auto; white-space: normal; height: auto; line-height: var(--text-small-lh); padding: 6px 8px; }
     td { height: auto; padding: 8px; }

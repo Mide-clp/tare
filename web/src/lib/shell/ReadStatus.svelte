@@ -1,8 +1,9 @@
 <!--
-  The wallet's one status (lib/readstate): "Up to date to 12:41", or "Reading older trades: 3 of 12 months, about 2
-  minutes left" with a bar of how much is read. form="bar" sits in the top bar (one line, a short bar); form="page"
-  sits at the head of a wallet page (the line, the bar, and while a period is only partly read, which dates the
-  numbers cover so far). It changes to done the moment the read ends; the page's numbers fill in on their own.
+  The one status of the wallet (lib/readstate): "Up to date to 12:41", or "Reading older trades: 3 of 12 months,
+  about 2 minutes left", with a progress bar. form="bar" is in the top bar (one line, a short bar).
+  form="page" is at the head of a wallet page: the line and the bar.
+  While a period is only partly read, it also tells which dates the numbers cover so far.
+  It changes to done when the read ends. The numbers of the page fill in automatically.
 -->
 <script lang="ts">
   import { session } from '../session.svelte';
@@ -14,7 +15,7 @@
   let { form = 'page' }: { form?: 'bar' | 'page' } = $props();
   const w = $derived(session.wallet);
   const st = $derived(session.shared ? null : readState(w));
-  // while a period is only partly read (lib/period partRead), the dates its numbers cover so far
+  // while a period is only partly read (lib/period partRead): the dates that its numbers cover so far
   const part = $derived.by(() => {
     const x = w ? partRead(w, shell.period) : null;
     if (!w || !x) return null;

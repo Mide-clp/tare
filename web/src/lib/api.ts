@@ -1,16 +1,17 @@
 /**
- * Tare's API client: small typed fetch wrappers over the Go app's JSON (core/internal/api/server.go).
+ * The API client: small typed fetch wrappers over the JSON of the Go app (core/internal/api/server.go).
  *
- * - Same origin only: every call goes to /api on this page's own host, with the session cookie (credentials:
- *   'same-origin'). The server refuses writes whose Origin is another site, so never point this at another host.
- * - Writes send Content-Type: application/json (the server refuses anything else with 415).
- * - A failed call throws ApiError, whose message is the API's own plain `error` words when it sent them, else a
- *   plain sentence for the status (401, 403, 404, 409, 429, 5xx, no answer). Show err.message to the user as is.
+ * - Same origin only. Every call goes to /api on the host of this page, with the session cookie
+ *   (credentials: 'same-origin'). The server refuses writes from another Origin. Do not point this at another host.
+ * - Writes send Content-Type: application/json. The server refuses other types with 415.
+ * - A failed call throws ApiError. Its message is the plain `error` text from the API, if the API sent one.
+ *   Else it is a plain sentence for the status (401, 403, 404, 409, 429, 5xx, no answer).
+ *   Show err.message to the user as it is.
  *
- * Screens call the typed helpers below (getStatus, getWallets...) or api.get<T>(path) for routes not wrapped yet.
- * - Opened through a share link (/r/<report>?share=<token>), every call for that report carries share=<token>, so
- *   the API lets someone without an account read it (setShare, called once by the router; withShare for plain links
- *   such as a CSV download).
+ * Screens call the typed helpers below (getStatus, getWallets...), or api.get<T>(path) for other routes.
+ * - On a share link (/r/<report>?share=<token>), each call for that report adds share=<token>.
+ *   Then the API lets a person with no account read it. The router calls setShare once.
+ *   Use withShare for plain links, for example a CSV download.
  */
 
 export class ApiError extends Error {
@@ -20,7 +21,7 @@ export class ApiError extends Error {
   readonly code: string | null;
   /** Seconds to wait before trying again (429). */
   readonly retryAfter: number | null;
-  /** For a 429 on new wallets: "busy" when Tare as a whole has read all it may today, "yours" for this person's own allowance. */
+  /** For a 429 on new wallets: "busy" when Tare used its full daily allowance; "yours" when this person used theirs. */
   readonly why: string | null;
   constructor(message: string, status: number, code: string | null = null, retryAfter: number | null = null, why: string | null = null) {
     super(message);
@@ -47,15 +48,15 @@ const wordsFor = (status: number) => WORDS[status] ?? (status >= 500 ? 'Tare is 
 
 export type ShareLink = { wallet: string; token: string };
 let share: ShareLink | null = null;
-/** The share link this page was opened through (the router calls it once, at load). */
+/** Sets the share link that opened this page. The router calls it once, at load. */
 export function setShare(s: ShareLink | null) { share = s; }
-/** A path with share=<token> added when it is about the shared report (/api/wallets/<that id>...); else as given. */
+/** Adds share=<token> to a path for the shared report (/api/wallets/<that id>...). Other paths stay as they are. */
 export function withShare(path: string): string {
   if (!share) return path;
   const m = /^\/api\/wallets\/([^/?#]+)(?=[/?#]|$)/.exec(path);
   if (!m) return path;
   let id = m[1];
-  try { id = decodeURIComponent(id); } catch { /* as written */ }
+  try { id = decodeURIComponent(id); } catch { /* keep the id as written */ }
   if (id !== share.wallet || /[?&]share=/.test(path)) return path;
   return `${path}${path.includes('?') ? '&' : '?'}share=${encodeURIComponent(share.token)}`;
 }
@@ -97,19 +98,19 @@ export const api = {
 /** A path segment, escaped. */
 export const seg = (s: string | number) => encodeURIComponent(String(s));
 
-// ---- shapes (the API contract as of core/internal/api; extend as screens need more) ----------------------------
+// ---- shapes (the API contract in core/internal/api) --------------------------------------------------------------
 
 /** GET /api/status: what any user may see about the service. */
 export type Status = {
-  /** Tare is waiting for its keys: the only page is Setup, naming them (needs). */
+  /** Tare waits for its keys. The only page is Setup, and needs names the missing keys. */
   setup?: boolean;
   needs?: string[];
-  /** Which keys are set, yes or no (never their values). */
+  /** Which keys are set, yes or no. It never gives their values. */
   keys?: { coingecko: boolean; solana_rpc: boolean };
-  /** Paused for everyone (the operator's switch). */
+  /** Paused for all users by a service-wide switch. */
   stopped: boolean;
   signed_in: boolean;
-  /** Practice mode: Plan a trade builds and checks an order but never opens the wallet (always on for a visitor). */
+  /** Practice mode: Plan a trade builds and checks an order, but never opens the wallet. Always on for a visitor. */
   practice: boolean;
   public_mode: boolean;
   can_add_wallet: boolean;
@@ -118,14 +119,14 @@ export type Status = {
 
 export type Allowance = { kind: 'report_hour' | 'report_day' | string; limit: number; used: number; window_s: number };
 
-/** GET /api/me: who is asking (a visitor until signed in). */
+/** GET /api/me: who asks. This is a visitor until they sign in. */
 export type Me = {
   signed_in: boolean;
   address: string | null;
   addresses: string[];
   /** Practice mode (see Status.practice). */
   practice: boolean;
-  /** The period this person last chose (7d, 1m, 3m, 6m, 1y), kept with the account. */
+  /** The last period this person chose (7d, 1m, 3m, 6m, 1y). The account keeps it. */
   period?: string;
   reports: number;
   calls_today: number;
@@ -134,14 +135,14 @@ export type Me = {
   price_lookups_per_report: number;
 };
 
-/** One report (a wallet Tare read). id is the report's token. */
+/** One report on a wallet that Tare read. id is the token of the report. */
 export type Wallet = {
   id: string;
   address: string;
   label: string | null;
   public: boolean;
   private: boolean;
-  /** the caller checked it: it is in their list */
+  /** the caller checked it, so it is in their list */
   yours: boolean;
   /** the signed-in caller chose to keep it in their account */
   saved?: boolean;
@@ -153,32 +154,33 @@ export type Wallet = {
   txs_total: number;
   swaps_found: number;
   swaps_priced: number;
-  /** not priced: the report used its CoinGecko calls (a visitor's allowance) */
+  /** not priced, because the report used all its CoinGecko calls (the allowance of a visitor) */
   swaps_unchecked: number;
   /** under 0.01 SOL, too small to measure */
   swaps_too_small: number;
   /** read, waiting to be checked */
   swaps_waiting?: number;
-  /** set on a report that stopped at a day's limit: its waiting trades are checked from then on, by itself */
+  /** set when a report stops at a daily limit. From this time, the report checks its waiting trades itself. */
   resume_at?: string | null;
   max_txs: number;
   window_from: string | null;
   window_to: string | null;
-  /** the start of the longest period asked for; window_from is later when the stored history is shorter */
+  /** the start of the longest period asked for. window_from is later when the stored history is shorter. */
   want_from?: string | null;
   /** older history is being read for a longer period */
   extending?: boolean;
   /** how far back the stored transactions go */
   read_back_to?: string | null;
-  /** while the wallet is read: the date the read goes back to, and about how many seconds it has left */
+  /** during a read: the date the read goes back to, and the approximate seconds left */
   read_to?: string | null;
   eta_s?: number | null;
-  /** the price after each buy (What exit would have suited you): buys whose 24 hours have passed, how many are priced, and whether they are being priced now */
+  /** the price after each buy, for Exits: buys older than 24 hours, the number priced, and if pricing runs now */
   buy_prices?: { total: number; done: number; running: boolean };
-  /** why a report with resume_at stopped for the day: its own share of calls, or the day's calls for every report; and its calls that day */
+  /** why a report with resume_at stopped for the day: its own call share, or the daily calls for all reports.
+   *  paused_calls is its calls that day. */
   paused_why?: 'wallet' | 'day' | 'retry' | null;
   paused_calls?: number | null;
-  /** one wallet's price calls a day */
+  /** the daily price calls for one wallet */
   calls_cap?: number;
   created_at: string;
   updated_at: string;
@@ -202,16 +204,16 @@ export const authNonce = (address: string) => api.post<{ nonce: string; message:
 export const authVerify = (address: string, message: string, signature: string) =>
   api.post<Me>('/api/auth/verify', { address, message, signature });
 export const signOut = () => api.del<{ signed_in: false }>('/api/auth');
-/** The user's own stop switch: Tare builds and signs nothing for them while it is on. */
 /** Keeps the chosen period with the signed-in person's account. */
 export const setMyPeriod = (period: string) => api.put<Me>('/api/me/period', { period });
-/** Asks for a report that covers a longer period; only the missing older history is read. */
+/** Asks for a report that covers a longer period. Tare reads only the missing older history. */
 export const reachWallet = (id: string, period: string) => api.post<{ asked: boolean }>(`/api/wallets/${seg(id)}/reach`, { period });
 
-/** Turns practice mode on or off; off needs confirm (the person said yes in a dialog). */
+/** Turns practice mode on or off. Off needs confirm: the person said yes in a dialog. */
 export const setPractice = (on: boolean, confirm = false) => api.put<Me>('/api/me/practice', { on, confirm });
 
-/** What a Solana address is: a token, a wallet, or '' when Tare cannot tell (GET /api/address/{address}/kind). Asked once per address. */
+/** The kind of a Solana address: a token, a wallet, or '' when Tare cannot tell (GET /api/address/{address}/kind).
+ *  It asks once for each address. */
 const kinds = new Map<string, Promise<'token' | 'wallet' | ''>>();
 export function addressKind(address: string): Promise<'token' | 'wallet' | ''> {
   let k = kinds.get(address);

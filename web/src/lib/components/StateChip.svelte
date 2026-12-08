@@ -1,12 +1,14 @@
 <!--
-  StateChip: a 22 px pill with a 12 px glyph and a sentence-case word on a soft ground, so a
-  state is never colour alone. The platform Chip (radius.chip, control.xs, the state grounds from tokens) with Tare's
-  glyph in front. Tones: ok, warning, danger, muted. The glyph defaults per tone; pass icon to name it.
-  Help: the chip reads its own word and, when lib/copy/help.ts has a sentence for it (kind badge,
-  on the page in view: Very sure, Rough, Answering...), the word opens it on hover and focus, so
-  the chip keeps its shape, colour and glyph and every page gets the meaning of its status words. Pass help to name
-  another key, or help={null} for none. Inside a Table's cells the word stays plain (a row is one tab stop and the
-  column head explains it), and so it does inside a button or a link (a control in a control).
+  StateChip: a 22 px pill with a 12 px glyph and a sentence-case word on a soft ground.
+  Thus a state is never shown by colour alone.
+  It is the platform Chip (radius.chip, control.xs, the state grounds from tokens) with a Tare glyph in front.
+  Tones: ok, warning, danger, muted. Each tone has a default glyph. Pass icon to name another.
+  Help: the chip reads its own word. If lib/copy/help.ts has a sentence for it (kind badge, on the page in view:
+  Very sure, Rough, Answering...), the word opens it on hover and focus.
+  The chip keeps its shape, colour and glyph, and each page explains its status words.
+  Pass help to name another key, or help={null} for none.
+  In Table cells the word stays plain, because a row is one tab stop and the column head explains it.
+  In a button or a link it also stays plain, because a control in a control breaks the keyboard.
   <StateChip tone="warning">Rough</StateChip>
 -->
 <script lang="ts">
@@ -25,15 +27,15 @@
   const chipTone = $derived(tone === 'ok' ? 'ok' : tone === 'warning' ? 'warn' : tone === 'danger' ? 'danger' : 'neutral');
 
   const inTable = getContext<boolean>('tare-in-table') ?? false;
-  // The chip's own word, read from what it prints (the words are the page's; the chip only looks them up).
+  // The word of the chip, read from what it prints. The page owns the words; the chip only looks them up.
   let el = $state<HTMLElement | null>(null);
   let word = $state('');
   let inControl = $state(false);
   $effect(() => {
     if (!el || inTable || help === null) return;
-    // Inside a button or a link the chip stays plain: a control inside a control breaks the keyboard.
+    // In a button or a link the chip stays plain, because a control in a control breaks the keyboard.
     if (el.parentElement?.closest('button, a, [role="tab"], [role="button"]')) { inControl = true; return; }
-    // Only the words on show: the tip's own sentence (kept for screen readers) is not the chip's word.
+    // Use only the visible words. The tip sentence (kept for screen readers) is not the word of the chip.
     const read = () => {
       let t = '';
       const walk = document.createTreeWalker(el!, NodeFilter.SHOW_TEXT);
@@ -55,6 +57,6 @@
   .state { display: inline-flex; vertical-align: middle; }
   .state :global([data-component="Chip"]) { gap: 4px; padding: 0 8px 0 6px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .state[data-tone="muted"] :global([data-component="Chip"]) { background: var(--bg-sunk); color: var(--fg-muted); }
-  /* a plain face: no dotted word; it still explains itself on hover and focus */
+  /* a plain face with no dotted word. It still shows its help on hover and focus. */
   .state :global(.infotip .word) { text-decoration: none; cursor: help; }
 </style>

@@ -1,7 +1,7 @@
 /**
- * The browser's Solana wallets, with no wallet library: the Wallet Standard (wallets register themselves through
- * window events) and, for older wallets, the injected window.solana style providers. Tare only ever asks a wallet to
- * connect and to sign one plain message; it never asks for a transaction, a key or a fee.
+ * The Solana wallets of the browser, with no wallet library. It uses the Wallet Standard, where wallets register
+ * through window events. For older wallets, it uses injected window.solana style providers.
+ * Tare only asks a wallet to connect and to sign one plain message. It never asks for a transaction, a key or a fee.
  *
  *   findWallets()          the wallets this browser has, by name (Wallet Standard first, then injected)
  *   w.connect()            the address the user picked in the wallet
@@ -29,18 +29,18 @@ type Injected = {
 const registered: StdWallet[] = [];
 let listening = false;
 
-/** Joins the Wallet Standard handshake once: wallets already loaded answer app-ready, later ones register-wallet. */
+/** Joins the Wallet Standard handshake once. Loaded wallets answer app-ready; later wallets send register-wallet. */
 function listen() {
   if (listening || typeof window === 'undefined') return;
   listening = true;
   const api = { register: (...ws: StdWallet[]) => { for (const w of ws) if (!registered.includes(w)) registered.push(w); return () => {}; } };
   window.addEventListener('wallet-standard:register-wallet', (e: Event) => {
     const cb = (e as CustomEvent).detail as ((a: typeof api) => void) | undefined;
-    try { cb?.(api); } catch { /* a wallet's own error */ }
+    try { cb?.(api); } catch { /* ignore an error inside the wallet */ }
   });
   try {
     window.dispatchEvent(new CustomEvent('wallet-standard:app-ready', { detail: api }));
-  } catch { /* old browsers */ }
+  } catch { /* old browsers do not support this */ }
 }
 
 const isSolana = (w: StdWallet) =>

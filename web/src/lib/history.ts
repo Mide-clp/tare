@@ -1,16 +1,16 @@
 /**
- * Older history being read for a longer period: when the rest follows, in the reader's words. Minutes while Tare is
- * reading and checking now; a day when the report has stopped for today and goes on by itself.
+ * Older history in a read for a longer period: when the rest comes, in plain words.
+ * It gives minutes while Tare reads and checks now. It gives a day when the report stopped for today.
  */
 import type { Wallet } from './api';
 import { etaSeconds } from './eta';
 import { dayMonthLong } from './format';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-/** About how many trades one day's share checks for one wallet. */
+/** The approximate number of trades that one daily share checks for one wallet. */
 const PER_DAY = 500;
 
-/** The report stopped for today and goes on by itself on later days. */
+/** The report stopped for today and continues by itself on later days. */
 export const overDays = (w: Wallet) => w.status === 'ready' && !!w.resume_at && (w.swaps_waiting ?? 0) > 0;
 
 /** "The rest follows in about 5 minutes." or "The rest follows on about Thursday 3 December." */

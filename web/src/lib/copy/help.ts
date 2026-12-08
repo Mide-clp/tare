@@ -1,19 +1,20 @@
 /**
- * Help words: the one plain sentence a help mark or dotted word opens, and the glossary word it links to.
- * Components never write
- * these words: they look a label up here (helpKey) or name a key (typed: a key that is not here is a type error).
+ * Help words: the one plain sentence that a help mark or dotted word opens, and its glossary word.
+ * Components never write these words. They look up a label here (helpKey), or name a key.
+ * Keys are typed, so a key that is not here is a type error.
  *
- * Keys are the label as the user sees it; the most specific wins: 'screen:kind:Label', then 'screen:Label', then
- * 'kind:Label', then 'Label'. Kinds: heading, column, legend, axis, badge, figure. Screens are the route ids (costs,
- * wallet, token, planner, start, account, sources). Labels that carry a figure or a name ("Where the 5.20 SOL
- * went") match PATTERNS; labels that are data (token names, dates, ids) match VALUES and take no mark.
+ * Keys are the label as the user sees it. The most specific key wins: 'screen:kind:Label', then 'screen:Label',
+ * then 'kind:Label', then 'Label'. Kinds: heading, column, legend, axis, badge, figure.
+ * Screens are the route ids (costs, wallet, token, planner, start, account, sources).
+ * Labels that carry a figure or a name ("Where the 5.20 SOL went") match PATTERNS.
+ * Labels that are data (token names, dates, ids) match VALUES and get no mark.
  * Each entry: [sentence, glossary word or null].
  *
- * Tare's own labels sit in the last block.
+ * The labels of the built screens are in the last block.
  */
 export const HELP = {
-  /* ---- shared: the cost split, wherever it shows. The parts, in
-     their order: slippage (price impact, delay, not sure which), then fees and tips. ---- */
+  /* ---- shared: the cost split, on all screens. The parts, in order:
+     slippage (price impact, delay, not sure which), then fees and tips. ---- */
   'Slippage': ['How much more you paid than the market price at the moment you traded. On a sell, how much less you got.', 'slippage'],
   'Price impact': ['Your trade’s own size moved the price. Smaller trades, or bigger pools, have less. The same price impact Jupiter shows before you swap.', 'price impact'],
   'planner:Price impact': ['Your trade’s own size would move the price. Smaller trades, or bigger pools, have less.', 'price impact'],
@@ -29,8 +30,7 @@ export const HELP = {
   'costs:From the market price': ['How far each price was from the market price, in percent.', 'market price'],
   'Price impact limit': ['The most price impact you will accept before Tare warns you.', 'limit'],
   'Network fees and tips': ['What you paid Solana, and any tip you added to go through sooner.', 'fees and tips'],
-  // The old labels, until every screen prints the new ones.
-  // The pool's fee is not counted per trade yet, so the sentence says where it is.
+  // Tare does not count the pool fee for each trade, so the sentence tells where it is.
   'Fees and tips': ['What you paid on top of the price: trading app fees, tips, network fees and failed transactions. Not part of slippage. The pool’s own fee is inside the price, so it is in slippage.', 'fees and tips'],
   'Trading app fees': ['What the trading app took on the trades placed through it, read from the payment to it in the same transaction.', 'trading app fee'],
   'Trading app fee': ['What the trading app took on this trade, read from the payment to it in the same transaction.', 'trading app fee'],
@@ -326,7 +326,7 @@ export const HELP = {
   'Plan': ['The CoinGecko plan the service pays for.', null],
   'Answering': ['The service answers, with the time it took.', null],
 
-  /* ---- Tare's own: labels on the built screens ---- */
+  /* ---- labels on the built screens ---- */
   'costs:You traded': ['The SOL value of every trade Tare checked, buys and sales together. Every percent on this page is a share of it.', 'trade'],
   'Trades checked': ['Trades Tare could compare with the market price. Only these have slippage.', 'market price'],
   'Still being checked': ['Tare is still getting market prices for these trades. They are added when it has them.', 'market price'],
@@ -378,7 +378,7 @@ export const HELP = {
   'account:Report': ['Whether this wallet’s report is ready, still being read, or stopped. Check the wallet again if it stopped.', null],
   'account:Wallets you checked': ['Wallets checked from this browser.', null],
 
-  /* ---- Check a token: the result and verdict words the built page uses ---- */
+  /* ---- Check a token: the result and verdict words on the page ---- */
   'safety:What was found': ['What the check read, in plain words.', null],
   'safety:Read from': ['Where the check got its answer.', null],
   'safety:Not known': ['Tare could not check this, so it says nothing either way.', null], // HELP.md "Not checked", the word the page shows
@@ -406,7 +406,7 @@ const PATTERN_SRC: [string, HelpKey][] = [
   ['^Over (the|your) limits?: ', 'Over the limit'],
 ];
 export const PATTERNS: [RegExp, HelpKey][] = PATTERN_SRC.map(([p, k]) => [new RegExp(p), k]);
-/** Labels that are data, not labels: deliberately no mark. */
+/** Labels that are data, not labels. They get no mark. */
 export const VALUES: RegExp[] = ['^[A-Z]{2,6}$', '^[A-Z]{2,6}, ', '^[A-Z]{2,6}(To the second|To the minute|To the hour|To the day|Avoid)', '^\\d{1,2} [A-Z][a-z]+ \\d{4}$', '^[uv]·', '^Tare( \\d|$)', ' / ', '^(Buy|Sell) [A-Z]{2,6}', '^In \\d+ trades of', '^Limits'].map((p) => new RegExp(p));
 
 const clean = (t: string | null | undefined) => String(t ?? '').replace(/\s+/g, ' ').trim();
@@ -415,13 +415,13 @@ export const isHelpKey = (k: string | null | undefined): k is HelpKey => !!k && 
 export function helpKey(label: string | null | undefined, screen?: string | null, kind?: HelpKind | null): HelpKey | undefined {
   const t = clean(label);
   if (!t || t.length > 60 || VALUES.some((re) => re.test(t))) return undefined;
-  // Review took over the wallet page (#/wallet moves to #/review): its words keep the wallet: keys.
+  // #/wallet moves to #/review, so Review also uses the wallet: keys.
   const scs = screen === 'review' ? ['review', 'wallet'] : [screen ?? ''];
   for (const k of [...scs.flatMap((sc) => [kind && `${sc}:${kind}:${t}`, `${sc}:${t}`]), kind && `${kind}:${t}`, t]) if (k && isHelpKey(k)) return k;
   for (const [re, k] of PATTERNS) if (re.test(t)) return k;
   return undefined;
 }
-/** The entries as the platform's help context takes them (App.svelte hands them to setHelp). */
+/** The entries in the form that the platform help context takes. App.svelte gives them to setHelp. */
 export const HELP_ENTRIES: Record<string, { text: string; term?: string }> = Object.fromEntries(
   Object.entries(HELP).map(([k, [text, term]]) => [k, term ? { text, term } : { text }]),
 );

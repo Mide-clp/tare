@@ -1,8 +1,9 @@
 <!--
-  Top bar: the page name (not a heading: the page's one h1 is its verdict, the Lede); on wallet pages the wallet's
-  read status (ReadStatus) and the period switch; light or dark; then the account button (AccountButton: the You menu, signed in or not).
-  On the phone: only the page name and the same account button (44 px; the glyph only when signed in); the period
-  switch sits at the head of the page (App). Light or dark and Find a page are in the More sheet.
+  Top bar: the page name. It is not a heading, because the one h1 of the page is its verdict, the Lede.
+  On wallet pages: the read status of the wallet (ReadStatus) and the period switch.
+  Then light or dark, then the account button (AccountButton: the You menu, signed in or not).
+  On the phone: only the page name and the same account button (44 px; only the glyph when signed in).
+  The period switch is at the head of the page (App). Light or dark and Find a page are in the More sheet.
   No service figures.
 -->
 <script lang="ts">
@@ -19,10 +20,10 @@
   import { YOU, youOpen } from './you';
 
   const page = $derived(pageById(router.route.id));
-  // on Account the name is the open place's (Account, Your wallets, Shared links, Your data)
+  // on Account, the name is that of the open place (Account, Your wallets, Shared links, Your data)
   const you = $derived(youOpen(router.route));
   const name = $derived(you ? YOU.find((y) => y.key === you)!.name : page?.name ?? 'Tare');
-  // a wallet page whose report is not available here shows no report: no period
+  // a wallet page with no available report shows no report and no period
   const gone = $derived(!!page?.wallet && session.none);
 </script>
 

@@ -1,10 +1,11 @@
 /**
- * One status for the whole wallet, the same words in the top bar and on the page: "Up to date to 12:41", or, while
- * it is read, "Reading older trades: 3 of 12 months, about 2 minutes left" with how much is read (0 to 1) for a bar.
- * While prices still come it is never "Up to date": "Checking 300 trades: 120 checked" (every trade found, as on every page) or "Pricing 133 buys: 40 done",
- * with a bar, and when the day's limit stopped them, which limit and how many calls.
- * The months are counted from the report's last read back to where the read goes; the time left comes from the
- * server (eta_s), at this wallet's own pace.
+ * One status for the whole wallet, with the same words in the top bar and on the page: "Up to date to 12:41".
+ * During a read: "Reading older trades: 3 of 12 months, about 2 minutes left", with the part read (0 to 1) for a bar.
+ * While prices still come, it is never "Up to date". It reads "Checking 300 trades: 120 checked" or
+ * "Pricing 133 buys: 40 done", with a bar. The trade count is all trades found, as on every page.
+ * When the daily limit stopped them, it tells which limit and how many calls.
+ * The months count back from the last read of the report to the read point.
+ * The time left comes from the server (eta_s), at the pace of this wallet.
  */
 import type { Wallet } from './api';
 import { dayMonth } from './format';
@@ -16,7 +17,7 @@ export type ReadState = {
   reading: boolean;
   /** the status line */
   words: string;
-  /** a second line: prices still being checked, or when the rest follows */
+  /** a second line: prices still in check, or when the rest comes */
   more: string | null;
   /** how much of the read is done, 0 to 1; null when not reading */
   frac: number | null;
@@ -34,8 +35,8 @@ export function upTo(at: string | null | undefined, now = new Date()): string {
 const n = (v: number) => v.toLocaleString('en-GB');
 
 /**
- * The prices stopped for today: what the person gets and when, never Tare's own units ("price calls") or limits.
- * "Tare checks more of your trades after 01:01." Only a report the day's limit really stopped has resume_at.
+ * The prices stopped for today. Tell what the person gets and when. Never show internal units ("price calls") or limits.
+ * "Tare checks more of your trades after 01:01." Only a report that the daily limit stopped has resume_at.
  */
 export function pausedWords(w: W, now = new Date()): string {
   const at = upTo(w.resume_at, now);
@@ -58,7 +59,7 @@ export function readState(w: W | null, now = new Date()): ReadState | null {
   if (!w || w.status === 'error') return null;
   const reading = w.status === 'queued' || w.status === 'reading';
   if (!reading) {
-    // prices still coming: what is being priced and how far it has come, never "Up to date"
+    // prices still come: tell what is in pricing and the progress. Never "Up to date".
     const trades = w.swaps_waiting ?? 0;
     const bp = w.buy_prices;
     const buys = bp ? Math.max(0, bp.total - bp.done) : 0;
@@ -66,7 +67,7 @@ export function readState(w: W | null, now = new Date()): ReadState | null {
       const paused = !!w.resume_at;
       let words: string, frac: number;
       if (trades > 0) {
-        // one count with every line that says how many: all the trades found, and how many of them are checked
+        // use one count on each line that gives a number: all trades found, and how many are checked
         const all = Math.max(w.swaps_found, w.swaps_priced + trades);
         words = `Checking ${n(all)} trades: ${n(w.swaps_priced)} checked`;
         frac = Math.max(0, all - trades) / all;

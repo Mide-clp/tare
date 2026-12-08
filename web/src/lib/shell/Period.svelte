@@ -1,11 +1,12 @@
 <!--
   The period picker of the wallet pages (pages with period: true in lib/pages.ts): 7 days, 1 month, 3 months,
-  6 months, 1 year. It sets shell.period, carried in the address as period=, and every figure on the page follows it.
-  form="bar" (desk, 1100 px and wider, in the top bar): five segments with the full words, each with its dates as the
-  tooltip. form="page" (narrower, at the head of the page): one full-width 44 px button with the chosen label and its
-  dates, which opens a sheet of five rows.
-  A period the report does not fully cover yet carries a small ring; while older history is read the sheet row and
-  the button say how far back it has got.
+  6 months, 1 year. It sets shell.period. The address carries it as period=. All figures on the page follow it.
+  form="bar" (desk, 1100 px and wider, in the top bar): five segments with the full words.
+  Each has its dates as the tooltip.
+  form="page" (narrower, at the head of the page): one full-width 44 px button with the chosen label and its dates.
+  It opens a sheet of five rows.
+  A period that the report does not fully cover yet has a small ring.
+  While older history is read, the sheet row and the button tell how far back the read is.
 -->
 <script lang="ts">
   import { Dialog } from 'bits-ui';
@@ -19,7 +20,7 @@
   let { form = 'bar' }: { form?: 'bar' | 'page' } = $props();
   const w = $derived(session.wallet);
   let open = $state(false);
-  // a period the read has not reached yet
+  // a period that the read has not reached yet
   const reading = (p: Period) => !!partRead(w, p);
   const back = $derived(w ? dayMonthLong(coveredSpan(w, shell.period).from.toISOString()) : '');
   function pick(p: Period) { open = false; if (p !== shell.period) shell.period = p; }

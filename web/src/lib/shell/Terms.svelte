@@ -1,8 +1,10 @@
 <!--
-  All terms: the glossary (lib/copy/glossary.ts) in a dialog, four groups, the Guide's design. One for the whole app,
-  opened from any page: shell.terms = '' opens it at the top, shell.terms = '<word or its key>' opens it scrolled to
-  that word, highlighted and focused (#/guide?term=<word>, where every help tip's glossary link points, does this). Escape or Close shuts it and focus
-  goes back to what had it before. Holds the page's keys while open (ui.block).
+  All terms: the glossary (lib/copy/glossary.ts) in a dialog, in four groups, with the Guide design.
+  There is one for the whole app, and any page can open it. shell.terms = '' opens it at the top.
+  shell.terms = '<word or its key>' opens it scrolled to that word, highlighted and focused.
+  #/guide?term=<word> does the same. The glossary link of each help tip points there.
+  Escape or Close shuts it, and focus goes back to the previous element.
+  While open, it blocks the keys of the page (ui.block).
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -17,9 +19,9 @@
   let back: HTMLElement | null = null;
   let box = $state<HTMLElement | null>(null);
 
-  // What had focus when it opened gets it back on close.
+  // On close, give focus back to the element that had it on open.
   $effect.pre(() => { if (open) { back = shell.termsBack ?? (document.activeElement as HTMLElement | null); shell.termsBack = null; return ui.block(); } });
-  // A new word asked for while the dialog is already open moves to it too.
+  // A new word asked for while the dialog is open also scrolls to that word.
   $effect(() => { const k = at; if (open && box) void show(k); });
 
   async function show(k: string | null) {
@@ -60,7 +62,7 @@
   .terms-gl div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 6px 0; border-top: 1px solid var(--border-subtle); font-size: var(--text-small); line-height: 18px; scroll-margin: 24px; }
   .terms-gl dt { font-weight: 600; }
   .terms-gl dd { margin: 0; color: var(--fg-muted); }
-  /* The word asked for: a soft berry ground that runs a little past the text, so the rules stay put. */
+  /* The word asked for: a soft berry ground a little wider than the text, so the rules do not move. */
   .terms-gl div.on { margin: 0 -8px; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--tare-soft); border-top-color: transparent; }
   .terms-gl div.on + div { border-top-color: transparent; }
   .terms-gl div.on dd { color: var(--fg); }

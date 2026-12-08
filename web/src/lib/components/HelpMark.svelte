@@ -1,15 +1,17 @@
 <!--
-  HelpMark: the help mark (?) after a label: a section or card heading, a panel heading, a chart legend entry, a named
-  figure's label. It is the platform's InfoTip with the words in lib/copy/help.ts: give
-  the label as shown and its kind, and the sentence is looked up most specific first (this screen and kind first,
-  then the plain label, then the patterns for labels that carry a figure). A label with no sentence, or one that is
-  data (a token name, a date), gets no mark. Or name the key (typed: a key not in help.ts is a type error).
-  Opens on hover (250 ms) and keyboard focus on desk, on a tap on a phone, above the label (below when there is no
-  room), never over the data; Escape or a tap outside closes it. The bubble opens in the browser's top layer
-  (tipLayer.ts), so it works the same inside a panel, a sheet, a dialog or a table. The mark is a button named "More about <label>"
-  whose description is the sentence. The tip's glossary link goes to #/guide?term=<word>, which a click opens as
-  All terms over the page.
-  Later copies of a term on the same page stand down; the mark rides on the label's last word.
+  HelpMark: the help mark (?) after a label: a section or card heading, a panel heading, a chart legend entry,
+  or the label of a named figure. It is the platform InfoTip with the words in lib/copy/help.ts.
+  Give the label as shown and its kind. The lookup is most specific first: this screen and kind, then the plain
+  label, then the patterns for labels that carry a figure.
+  A label with no sentence, or a label that is data (a token name, a date), gets no mark.
+  Or name the key. Keys are typed, so a key not in help.ts is a type error.
+  It opens on hover (250 ms) and keyboard focus on desk, and on a tap on a phone.
+  It opens above the label (below when there is no room), never over the data. Escape or a tap outside closes it.
+  The bubble opens in the top layer of the browser (tipLayer.ts).
+  Thus it works the same in a panel, a sheet, a dialog or a table.
+  The mark is a button named "More about <label>", with the sentence as its description.
+  The glossary link of the tip goes to #/guide?term=<word>. A click opens it as All terms over the page.
+  Later copies of a term on the same page show no mark. The mark stays on the last word of the label.
   Column heads and status words take the dotted word instead (HelpTerm; Table and StateChip do it themselves).
   <h2 class="card-t">Your tokens<HelpMark label="Your tokens" kind="heading" /></h2>
   <dt>Market price<HelpMark label="Market price" kind="figure" /></dt>
@@ -18,9 +20,9 @@
 -->
 <script module lang="ts">
   import { liftTips } from './tipLayer';
-  /** Every bubble opens in the top layer, so a panel, a sheet or a dialog can't misplace, clip or cover it. */
+  /** Each bubble opens in the top layer, so a panel, a sheet or a dialog cannot move, clip or cover it. */
   liftTips();
-  /** One mark per term per screen: the first copy on a page holds the term. */
+  /** One mark for each term on each screen. The first copy on a page holds the term. */
   const holders = new Map<string, symbol>();
 </script>
 
@@ -41,7 +43,7 @@
   });
 </script>
 
-<!-- The word joiner keeps the mark on the label's last word, so it never sits alone on a line. -->
+<!-- The word joiner keeps the mark on the last word of the label, so it never sits alone on a line. -->
 {#if k && held}<span class="hm">&#8288;<InfoTip helpKey={k} {label} {side} /></span>{/if}
 
 <style>

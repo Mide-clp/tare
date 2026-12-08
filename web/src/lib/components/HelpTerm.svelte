@@ -1,8 +1,8 @@
 <!--
-  HelpTerm: the dotted-word form of a help mark, for a column head, a status word, or a term inside a sentence or a
-  heading: the words keep their place and width, a dotted rule says there is more, and the words themselves open the
-  same tip as HelpMark (hover, keyboard focus, tap; Escape or a tap outside closes). Words with no sentence print as
-  they are. Lookup as HelpMark (label as shown, kind, or a typed key).
+  HelpTerm: the dotted-word form of a help mark. Use it for a column head, a status word, or a term in a sentence or
+  a heading. The words keep their place and width, and a dotted rule shows that there is more.
+  The words open the same tip as HelpMark (hover, keyboard focus, tap; Escape or a tap outside closes it).
+  Words with no sentence print as they are. The lookup is as in HelpMark (label as shown, kind, or a typed key).
   <HelpTerm label="Cost" kind="column">Cost</HelpTerm>     <HelpTerm key="Market price">market price</HelpTerm>
   Props: label (defaults to nothing: give it unless you give key), kind, key, screen, side, children (the words).
 -->

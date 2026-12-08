@@ -1,11 +1,15 @@
 <!--
-  Sidebar (desk, 1024 px and up): a floating card 12 px in from the window, radius 20, the raised
-  shadow. Brand; the wallet switcher (the report wallet pages show, and its trades); search, which opens the command
-  bar; the four places from the page config; More, which expands in place, in its three groups (pages.ts
-  MORE_GROUPS), and is open while the current page is inside it. At the foot the You row ("You" with the short address or
-  "Not signed in"), a disclosure that opens upward to Account, Your wallets, Shared links, Your data, then Sign out or Sign in
-  (you.ts). It is open while an account page shows and remembers being opened. Then the CoinGecko line. The rows are sized so
-  the rail fits 1440 by 900 with More open; when the page list must scroll, its last 24 px fade.
+  Sidebar (desk, 1024 px and up): a floating card 12 px in from the window, radius 20, the raised shadow.
+  - Brand.
+  - The wallet switcher: the report that wallet pages show, and its trades.
+  - Search, which opens the command bar.
+  - The four places from the page config.
+  - More, which expands in place, in its three groups (pages.ts MORE_GROUPS). It is open while the current page is in it.
+  - At the foot, the You row ("You" with the short address, or "Not signed in").
+    It is a disclosure that opens upward to Account, Your wallets, Shared links, Your data, then Sign out or Sign in
+    (you.ts). It is open while an account page shows, and it keeps its open state.
+  - Then the CoinGecko line.
+  The row sizes let the rail fit 1440 by 900 with More open. When the page list must scroll, its last 24 px fade.
 -->
 <script lang="ts">
   import Credit from '../components/Credit.svelte';
@@ -36,7 +40,7 @@
     youKept = open;
     try { localStorage.setItem(YOU_KEY, open ? '1' : '0'); } catch { /* private mode */ }
   }
-  // fade the list's foot only while there is more below
+  // fade the foot of the list only while more is below
   let navEl = $state<HTMLElement>();
   let moreBelow = $state(false);
   const measure = () => { if (navEl) moreBelow = navEl.scrollTop + navEl.clientHeight < navEl.scrollHeight - 1; };
@@ -112,7 +116,7 @@
   .nav-i:hover { background: var(--bg-hover); color: var(--fg); }
   .nav-i[aria-current="page"] { background: var(--bg-sunk); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border-subtle); }
   .nav-i[aria-current="page"] :global(.ic) { color: var(--tare); }
-  /* a page outside the four lights its place, more quietly than the page itself */
+  /* a page outside the four lights its place, more quietly than a main page */
   .nav-i[data-here] { color: var(--fg); }
   .nav-i[data-here] :global(.ic) { color: var(--tare); }
   .nav-i :global(.chev), .you-h :global(.chev) { margin-left: 2px; flex: none; transition: transform var(--motion-base) var(--ease-in-place); }
@@ -120,10 +124,10 @@
   .nav-gh { margin: 8px 0 2px 10px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .02em; color: var(--fg-muted); }
   .nav-g:first-child .nav-gh { margin-top: 4px; }
   .nav-more { padding-left: 14px; margin: 2px 0 4px 19px; border-left: 1px solid var(--border-subtle); }
-  /* A row grows with its label: a two-line name never touches the next. */
+  /* A row grows with its label, so a two-line name never touches the next row. */
   .nav-more .nav-i { min-height: 30px; padding-block: 5px; font-size: 13px; line-height: 18px; font-weight: 400; margin-bottom: 1px; }
   .nav-l { min-width: 0; }
-  /* the You row opens upward: the list sits above its summary */
+  /* the You row opens upward, so the list is above its summary */
   .side-you { display: flex; flex-direction: column-reverse; padding: 6px 12px; border-top: 1px solid var(--border-subtle); }
   .you-h { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; border-radius: var(--radius-md); list-style: none; cursor: pointer; font-size: var(--text-caption); line-height: var(--text-caption-lh); font-weight: 600; color: var(--fg); }
   .you-h::-webkit-details-marker { display: none; }

@@ -1,7 +1,8 @@
 <!--
-  The one "no wallet yet" state for every wallet page: shown by the shell when no wallet is picked (none pasted or
-  saved, none named in the address). While a wallet is being read its page keeps its own loading state. No period
-  switch, spinner, zero, chart or table: the heading, one card saying what this page will show, and Check a wallet.
+  The one "no wallet yet" state for all wallet pages. The shell shows it when no wallet is picked:
+  none pasted or saved, and none named in the address. During a read, the page keeps its own loading state.
+  It has no period switch, spinner, zero, chart or table. It has the heading, one card that tells what this page
+  shows, and Check a wallet.
 -->
 <script lang="ts">
   import { Button } from '@platform/ui/components';

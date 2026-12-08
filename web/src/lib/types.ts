@@ -1,7 +1,7 @@
 /**
- * The report shapes the screens read, as the Go app sends them (core/internal/api/summary.go, costs.go, detail.go,
- * token.go). api.ts re-exports them, so import from there: `import { type Swap, type Costs } from '../lib/api'`.
- * Every figure on a screen comes from these responses; nothing here is fixed data.
+ * The report shapes that the screens read, as the Go app sends them (core/internal/api/summary.go, costs.go,
+ * detail.go, token.go). api.ts re-exports them. Import from there: `import { type Swap, type Costs } from '../lib/api'`.
+ * Each figure on a screen comes from these responses. Nothing here is fixed data.
  */
 import type { Wallet } from './api';
 
@@ -18,9 +18,9 @@ export type TokenResult = {
   bought_sol: number;
   sold_sol: number;
   fees_sol: number;
-  /** SOL from sells less SOL into buys and those trades' fees, in the period */
+  /** SOL from sells, minus SOL into buys and the fees of those trades, in the period */
   result_sol: number | null;
-  /** false for a token that arrived by transfer: its sales are not a result */
+  /** false for a token that arrived by transfer, because its sales are not a result */
   in_money?: boolean;
   why_not_counted?: string | null;
   /** how many of its trades are checked */
@@ -33,7 +33,7 @@ export type TokenResult = {
   marked_at?: string | null;
 };
 
-/** The period's one set of numbers, the same on every page (core/internal/api/walletpnl.go, Figures). */
+/** The one set of numbers for the period. It is the same on every page (core/internal/api/walletpnl.go, Figures). */
 export type Figures = {
   trades: number; bought_sol: number; sold_sol: number; fees_sol: number;
   realised_sol: number; unrealised_sol: number; total_sol: number; total_usd: number; received_sold_sol: number; no_price: number; words: string;
@@ -72,12 +72,12 @@ export type CostTotals = {
   impact_sol: number; impact_bps: number | null; timing_sol: number; timing_bps: number | null;
   fees_sol: number; fees_bps: number | null;
   impact_timing_joined_sol: number; impact_timing_joined_bps: number | null;
-  /** The full cost: fees from the chain for every trade read, failed transactions for the whole wallet. */
+  /** The full cost: chain fees for each trade read, and failed transactions for the whole wallet. */
   network_sol?: number; tips_sol?: number; bot_sol?: number; bot_n?: number; failed_sol?: number; failed_n?: number;
   priced_cost_bps?: number | null;
   lines?: CostLine[];
 };
-/** One line of the full cost, with where it was read. They add up to cost_sol. */
+/** One line of the full cost, with its source. The lines add up to cost_sol. */
 export type CostLine = {
   key: 'impact' | 'timing' | 'joined' | 'bot' | 'tips' | 'network' | 'failed';
   source: string; sol: number; bps: number | null; n: number; where: { label: string; sol: number; n: number }[];
@@ -92,14 +92,14 @@ export type Exact = 'second' | 'minute' | 'hour' | 'day';
 
 export type Costs = {
   wallet: Wallet;
-  /** the period's one set of numbers; null when filtered to one token */
+  /** the one set of numbers for the period; null when filtered to one token */
   figures?: Figures | null;
   range: Range;
   priced_back_to: string | null;
   totals: CostTotals;
   left_out_by_reason: { reason: string; words: string; count: number }[];
   grades: { A: number; B: number; C: number; none: number };
-  /** How many checked trades have a market price exact to the second, minute, hour or day */
+  /** The count of checked trades with a market price exact to the second, minute, hour or day */
   exact?: Partial<Record<Exact, number>>;
   by_size: SizeBand[];
   scatter: { signature: string; size_sol: number; cost_bps: number; grade: Grade | null }[];
@@ -125,7 +125,7 @@ export type Swap = {
 
 export type TradePoint = { trade_id: string; at: string; block_number: number; side: string; size_sol: number | null; price: number; cost_bps?: number; tx_hash_short: string };
 
-/** GET /api/wallets/{id}/swaps/{sig}: one trade, how it was priced and what it is weighed against. */
+/** GET /api/wallets/{id}/swaps/{sig}: one trade, how it was priced, and what it is compared with. */
 export type SwapDetail = {
   swap: Swap;
   pool: { address: string; name: string | null; dex: string | null; reserve_usd: number | null; source: string | null; multi_pool: boolean } | null;
@@ -145,17 +145,17 @@ export type SwapDetail = {
 /** GET /api/wallets/{id}/tokens/{mint}: one token's trades and costs in the period. */
 export type TokenView = {
   mint: string; symbol: string | null; name: string | null; trades: number; buys: number; sells: number; first_at: string; last_at: string;
-  /** older trades of the token, before the wallet's stored history, are being read for it */
+  /** Tare reads older trades of the token, from before the stored history of the wallet */
   reading_back?: boolean;
   totals: CostTotals;
   position: { state: string; qty: number; cost_usd: number | null; realised_usd: number | null; mark_usd: number | null } | null;
   price_move: { from: string; to: string; price_from_usd: number; price_to_usd: number; pct: number; words: string } | null;
   data_source: string;
-  /** the market price over the period, hour by hour, in SOL, where Tare holds candles for the token's main pool */
+  /** the hourly market price in SOL over the period, when Tare holds candles for the main pool of the token */
   series?: { at: string; price_sol: number }[];
   /** what the page calls it: the symbol, else the name, else "Unnamed token Gt9b…EeAp" */
   label: string;
   links: { explorer: string; geckoterminal: string };
-  /** every trade of it the report holds, whatever the period (trades is 0 when none is in the period) */
+  /** all trades of the token in the report, for any period. trades is 0 when none is in the period. */
   ever: { trades: number; first_at: string | null; last_at: string | null };
 };

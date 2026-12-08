@@ -1,7 +1,8 @@
 <!--
-  Page: the order every screen keeps: the verdict (lede), the top card (one figure, the split,
-  one action), then the stage and the table on the left with the detail panel at the right (desk), or one column with
-  the panel as a bottom sheet (phone). Max 1200 px wide, gutter 32 (16 on the phone), 20 px between cards.
+  Page: the order of every screen. First the verdict (lede), then the top card (one figure, the split, one action).
+  Then, on desk, the stage and the table on the left, with the detail panel at the right.
+  On the phone, one column, with the panel as a bottom sheet. Max 1200 px wide, gutter 32 (16 on the phone),
+  20 px between cards.
   <Page>
     {#snippet lede()}<Lede ...>...</Lede>{/snippet}
     {#snippet top()}<CostCard ... />{/snippet}
@@ -9,7 +10,7 @@
     <Table ... />
     {#snippet aside()}<DetailPanel kind="This trade" bind:open>...</DetailPanel>{/snippet}
   </Page>
-  Every snippet is optional; a page without an aside gets one full-width column.
+  All snippets are optional. A page with no aside gets one full-width column.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';

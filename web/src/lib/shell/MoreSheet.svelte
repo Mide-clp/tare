@@ -1,9 +1,11 @@
 <!--
-  The phone's More sheet, opened by the fifth tab: the More pages in their three groups (pages.ts MORE_GROUPS), then
-  the wallet switch, then Light or dark at its foot. Account, Your wallets, Shared links, Your data and signing in or
-  out are in the top bar's account menu (AccountButton), not here. A bottom sheet on Bits Dialog (radius 20 at the top, a grab
-  handle), up in 240 ms, at once under reduced motion. It is sized to show everything; on a short screen the list
-  scrolls and fades out at the cut, so the cut reads as more. Escape or a tap outside closes it; focus returns to More.
+  The More sheet on the phone. The fifth tab opens it.
+  It has the More pages in their three groups (pages.ts MORE_GROUPS), the wallet switch, then Light or dark at its foot.
+  Account, Your wallets, Shared links, Your data, and sign in or out are in the account menu of the top bar
+  (AccountButton), not here. It is a bottom sheet on Bits Dialog (radius 20 at the top, a grab handle).
+  It rises in 240 ms, or at once under reduced motion. Its size shows all items.
+  On a short screen the list scrolls and fades out at the cut, so the cut reads as more.
+  Escape or a tap outside closes it, and focus goes back to More.
 -->
 <script lang="ts">
   import { Dialog } from 'bits-ui';
@@ -17,7 +19,7 @@
   const groups = moreGroups();
   const close = () => (shell.more = false);
 
-  // The fade at the cut: on while there is more below the fold of the list.
+  // The fade at the cut: on while more of the list is below the fold.
   let list = $state<HTMLElement | null>(null);
   let below = $state(false);
   const measure = () => { if (list) below = list.scrollTop + list.clientHeight < list.scrollHeight - 2; };

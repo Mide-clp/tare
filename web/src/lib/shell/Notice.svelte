@@ -1,8 +1,11 @@
 <!--
-  Notice: the platform Banner as one card line above the page, never a bar. At most one of:
-  Tare's server not answering (GET /api/status failed, with Try again), a share link whose report did not open
-  (turned off by its owner, with Check a wallet), a wallet in the address that this visitor has no report for, the operator's pause for everyone, or a limit on new wallets
-  reached (one neutral line: never the limit or the count). Reads GET /api/status and GET /api/me.
+  Notice: the platform Banner as one card line above the page, never a bar. It shows one of these at most:
+  - the server does not answer (GET /api/status failed), with Try again
+  - the report of a share link did not open (its owner turned it off), with Check a wallet
+  - the address names a wallet with no report for this visitor
+  - a pause for all users
+  - the limit on new wallets is reached (one neutral line, never the limit or the count)
+  It reads GET /api/status and GET /api/me.
 -->
 <script lang="ts">
   import { Banner } from '@platform/ui/shell';

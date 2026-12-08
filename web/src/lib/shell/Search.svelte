@@ -1,7 +1,7 @@
 <!--
-  Search (/ or the sidebar's field): the platform CommandBar with Tare's groups. Pages from the page config, the
-  wallets the user can open, a few actions, and whatever the open screen adds (commands.svelte.ts: its tokens, its
-  trades).
+  Search (/ or the sidebar field): the platform CommandBar with the Tare groups.
+  It has pages from the page config, the wallets the user can open, and a few actions.
+  It also has the items that the open screen adds (commands.svelte.ts: its tokens, its trades).
 -->
 <script lang="ts">
   import { CommandBar, type CommandGroup, type CommandItem } from '@platform/ui/shell';
@@ -43,7 +43,7 @@
     ];
   });
   const pageOf = () => PAGES.find((p) => p.id === router.route.id);
-  /** A pasted Solana address is no page: offer what can be done with it (a token to check or plan, a wallet to check). */
+  /** A pasted Solana address is not a page. Offer the actions for it: a token to check or plan, a wallet to check. */
   async function byAddress(q: string): Promise<CommandItem[]> {
     const a = q.trim();
     if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)) return [];

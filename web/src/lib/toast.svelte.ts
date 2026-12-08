@@ -1,10 +1,10 @@
 /**
- * One toast at a time: a plain sentence after an action finishes, 2.6 s, fade and an 8 px rise.
- * The platform has no toast yet, so Tare keeps this small one. toast('Signed out.') from anywhere.
+ * One toast at a time: a plain sentence after an action finishes, for 2.6 s, with a fade and an 8 px rise.
+ * The platform has no toast, so Tare keeps this small one. Call toast('Signed out.') from anywhere.
  */
 class ToastState {
   text = $state<string | null>(null);
-  /** Changes on every toast, so the same words twice still announce. */
+  /** Changes on each toast, so the same words twice still announce. */
   n = $state(0);
   private t: ReturnType<typeof setTimeout> | undefined;
   show(text: string, ms = 2600) {

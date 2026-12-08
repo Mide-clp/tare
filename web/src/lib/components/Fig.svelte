@@ -1,6 +1,6 @@
 <!--
-  Fig: a figure in running text (tabular, never wrapping); inside a Lede it prints in --tare-ink. Pass unit to print
-  it muted after a thin space. A null value prints the "not settled yet" ring, never a made-up zero.
+  Fig: a figure in running text (tabular, never wrapping). In a Lede it prints in --tare-ink.
+  Pass unit to print it muted after a thin space. A null value prints the "not settled yet" ring, never a false zero.
   <Fig value={5.2} d={2} unit="SOL" />  or  <Fig>{sol(cost)}</Fig>
 -->
 <script lang="ts">

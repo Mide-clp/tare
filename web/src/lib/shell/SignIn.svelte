@@ -1,9 +1,10 @@
 <!--
-  Sign in with a Solana wallet: three numbered steps that settle (Pick a wallet, Sign the
-  message, Signed in), the message printed in full once the API has written it, and "Tare never asks for your key,
-  a transaction or a fee." With no wallet in the browser the steps are hidden (none of them can start): the dialog
-  says so and offers to carry on as a visitor. The connect, sign and verify run in the platform's WalletSignIn (its button, its pending,
-  cancelled and error lines); this dialog draws the steps around it from the same callbacks.
+  Sign in with a Solana wallet: three numbered steps that settle (Pick a wallet, Sign the message, Signed in).
+  The full message prints after the API writes it, with "Tare never asks for your key, a transaction or a fee."
+  With no wallet in the browser, the steps are hidden, because none of them can start.
+  Then the dialog tells this and offers to continue as a visitor.
+  Connect, sign and verify run in the platform WalletSignIn (its button, its pending, cancelled and error lines).
+  This dialog draws the steps around it from the same callbacks.
   POST /api/auth/nonce {address} gives the message; POST /api/auth/verify {address, message, signature (base58)}
   starts the session and answers with /api/me.
 -->
@@ -132,10 +133,10 @@
   .pick-i[aria-pressed="true"] { background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--border-subtle); }
   .msg { font: 400 12px/18px var(--font-mono); background: var(--bg-sunk); border-radius: var(--radius-md); padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
   .never { display: flex; gap: 8px; align-items: center; font-size: var(--text-small); color: var(--fg-muted); border-top: 1px solid var(--border-subtle); padding-top: 12px; margin: 12px 0 0; }
-  /* The platform's WalletSignIn sits in the dialog without its own card; the dialog's title replaces its kind line. */
+  /* The platform WalletSignIn sits in the dialog with no card of its own. The dialog title replaces its kind line. */
   :global(.signin-dialog [data-component="WalletSignIn"]) { max-width: none; padding: 0; border: 0; background: none; box-shadow: none; gap: 10px; margin-top: 8px; }
   :global(.signin-dialog [data-component="WalletSignIn"] .kind), :global(.signin-dialog [data-component="WalletSignIn"] .why) { display: none; }
-  /* While busy the button already says the step; its status line stays for screen readers only. */
+  /* While busy, the button shows the step. Its status line stays for screen readers only. */
   :global(.signin-dialog [data-component="WalletSignIn"]:not([data-phase="cancelled"]) [data-line]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
   :global(.signin-dialog [data-component="WalletSignIn"] .assure) { font-size: var(--text-small); line-height: var(--text-small-lh); padding-top: 12px; margin-top: 2px; align-items: center; }
 </style>

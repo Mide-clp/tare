@@ -1,4 +1,4 @@
-<!-- The one toast: ink on the page's bottom centre, above the phone tab bar; fade and an 8 px rise. -->
+<!-- The one toast: ink at the bottom centre of the page, above the phone tab bar, with a fade and an 8 px rise. -->
 <script lang="ts">
   import { toastState } from '../toast.svelte';
 </script>

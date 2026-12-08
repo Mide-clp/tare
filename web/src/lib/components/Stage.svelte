@@ -1,14 +1,16 @@
 <!--
-  Stage: the card every chart sits in. Padding 12. A segmented switch (sunk track, the selected
-  segment white with a contact shadow; the row fades at its edge on the phone to show it scrolls); the chart well
-  340 px, r10, --bg-sunk; tool buttons 32 px r10 at the well's top right (the tooltip carries the key); a hint pill
-  above the plot (beside the switch on desk, under it on the phone), never over the ticks, that fades on the first
-  input; a stepper and a one-line caption under it (on the phone the caption takes its own line under the stepper).
-  Tabs are 44 px high on the phone. Switching tabs turns the view
-  (out 160 ms 24 px, in 320 ms the other way); a 120 ms fade under reduced motion. After 1.8 s without input the well
-  gets data-idle="true" (the selected dot's ring breathes, charts.css).
-  The platform's Stage (stage/Stage.svelte) puts a rail beside the stage and the panel inside it; Tare's layout keeps
-  the tools inside the well and the panel as the page's own detail panel, so this is Tare's own.
+  Stage: the card that holds each chart. Padding 12.
+  - A segmented switch: sunk track, the selected segment white with a contact shadow.
+    On the phone the row fades at its edge to show that it scrolls.
+  - The chart well: 340 px, r10, --bg-sunk. Tool buttons 32 px r10 at its top right; the tooltip shows the key.
+  - A hint pill above the plot, never over the ticks. It is beside the switch on desk and under it on the phone.
+    It fades on the first input.
+  - A stepper and a one-line caption under the well. On the phone the caption has its own line under the stepper.
+  Tabs are 44 px high on the phone. A tab change turns the view (out 160 ms 24 px, in 320 ms the other way).
+  Under reduced motion it is a 120 ms fade. After 1.8 s with no input, the well gets data-idle="true".
+  Then the ring of the selected dot breathes (charts.css).
+  The platform Stage (stage/Stage.svelte) puts a rail beside the stage and the panel in it.
+  The Tare layout keeps the tools in the well and the panel as the detail panel of the page. Thus Tare has its own Stage.
 
   Props
     label                 the region's name ("Cost of every trade")
@@ -142,7 +144,7 @@
   .tools { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
   .tools-sep { height: 6px; }
   .tool-t { font: 500 var(--text-caption)/1 var(--font-sans); white-space: nowrap; }
-  /* The hint: above the plot, never over its ticks; it fades on the first input. */
+  /* The hint: above the plot, never over its ticks. It fades on the first input. */
   .hint { margin-left: auto; font-size: var(--text-small); line-height: var(--text-small-lh); color: var(--fg-muted); background: var(--bg-sunk); border-radius: var(--radius-pill); padding: 4px 12px; transition: opacity 400ms linear; pointer-events: none; }
   .hint.gone { opacity: 0; }
   .foot { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 10px 4px 2px; }
@@ -161,7 +163,7 @@
     .hint { display: block; width: fit-content; margin: 8px 0 0; }
     /* The caption gets its own line under the stepper. */
     .foot { flex-direction: column; align-items: flex-start; gap: 8px; }
-    /* A switch that runs past the edge fades out, so it reads as more, not as cut (Changes since approval). */
+    /* A switch that runs past the edge fades out, so it reads as more, not as cut. */
     .tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; }
   }
 </style>

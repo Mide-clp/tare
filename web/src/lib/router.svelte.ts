@@ -1,24 +1,26 @@
 /**
- * Hash routes: #/costs, #/token/MOSS, #/costs?swap=<sig>&tab=venue. The Go app serves
- * index.html for every path, and the route lives after the #, so a reload or a shared link always lands here.
+ * Hash routes: #/costs, #/token/MOSS, #/costs?swap=<sig>&tab=venue. The Go app serves index.html for every path.
+ * The route is after the #, so a reload or a shared link always lands here.
  *   route.id      the first segment ("costs"); "" when there is no hash
  *   route.params  the segments after it (["MOSS"] for #/token/MOSS)
  *   route.query   the part after ? as URLSearchParams
  * go(hash) navigates; setQuery({ swap: sig, close: null }) rewrites the query without a new history entry.
  *
- * Share links: the API hands out /r/<report>?share=<token> (core/internal/api/wallets.go); the Go app serves
- * index.html for that path like any other. Opened that way the page keeps the path and its query (so a reload still
- * works), shows that report's Review (#/review), the page the shared card is drawn from, unless the hash names another page, and api.ts adds the token
- * to every call about that report. router.share holds it; session.shared says the person is looking through one.
- * #/r/<report>?share=<token> (a link pasted without its path) is moved to the path form.
+ * Share links: the API gives out /r/<report>?share=<token> (core/internal/api/wallets.go).
+ * The Go app serves index.html for that path, as for any other.
+ * The page keeps the path and its query, so a reload still works.
+ * It shows the Review of that report (#/review), unless the hash names another page.
+ * The shared card comes from Review. api.ts adds the token to each call about that report.
+ * router.share holds the link. session.shared is true when the person looks through one.
+ * #/r/<report>?share=<token> (a link pasted without its path) moves to the path form.
  *
- * Carried across pages: the report in view (wallet=) and the period (period=day|week|month) sit in every page's
- * address, so a link, a reload, Back and Forward all keep them. A link that leaves them out (any plain href="#/x")
- * gets the current ones added in place. Each page's last address is remembered (router.last), so the menu brings
- * a page back with its tab and pick; hrefOf in pages.ts reads it.
+ * Carried across pages: the report in view (wallet=) and the period (period=) are in the address of each page.
+ * Thus a link, a reload, Back and Forward keep them. A link without them (a plain href="#/x") gets the current values.
+ * router.last keeps the last address of each page, so the menu opens a page again with its tab and pick.
+ * hrefOf in pages.ts reads it.
  */
 import { setShare, type ShareLink } from './api';
-/** The values every page's address carries. */
+/** The values that the address of each page carries. */
 export const CARRY = ['wallet', 'period'] as const;
 export type Route = { id: string; params: string[]; query: URLSearchParams; hash: string };
 
@@ -44,17 +46,17 @@ function readShare(): ShareLink | null {
   return null;
 }
 
-/** One token's page (#/token/<symbol or mint>) always shows its whole history: it carries no period. */
+/** The page of one token (#/token/<symbol or mint>) always shows its full history, so it carries no period. */
 export const fullHistory = (r: Route) => r.id === 'token' && !!r.params[0];
 const carried = (r: Route, k: string) => !(k === 'period' && fullHistory(r));
 
 class Router {
-  /** The share link this page was opened through; null for everyone else. */
+  /** The share link that opened this page; null for all other visits. */
   readonly share: ShareLink | null = readShare();
   route = $state<Route>(parse(typeof location === 'undefined' ? '' : location.hash));
   /** The carried values (wallet, period) as last seen in an address. */
   carry = $state<Record<string, string>>({});
-  /** Each page's last address, by page id. */
+  /** The last address of each page, by page id. */
   last = $state<Record<string, string>>({});
   constructor() {
     setShare(this.share);
@@ -62,7 +64,7 @@ class Router {
     this.settle();
     if (typeof window !== 'undefined') window.addEventListener('hashchange', () => { this.route = parse(location.hash); this.settle(); });
   }
-  /** Takes the carried values from the address, adds any it lacks (in place), and remembers the page's address. */
+  /** Reads the carried values from the address, adds missing ones in place, and keeps the address of the page. */
   private settle() {
     if (typeof location === 'undefined') return;
     const r = this.route;
@@ -87,7 +89,7 @@ class Router {
     }
     if (this.route.id) this.last = { ...this.last, [this.route.id]: this.route.hash };
   }
-  /** A hash with the carried values added where it leaves them out (or set to the current ones, with force). */
+  /** Adds missing carried values to a hash. With force, it sets them to the current values. */
   withCarry(hash: string, force = false): string {
     const r = parse(hash);
     const q = new URLSearchParams(r.query);
@@ -95,7 +97,7 @@ class Router {
     for (const k of CARRY) {
       if (!carried(r, k)) { if (q.has(k)) { q.delete(k); changed = true; } continue; }
       if (this.carry[k] && (force ? q.get(k) !== this.carry[k] : !q.get(k))) { q.set(k, this.carry[k]); changed = true; }
-      // forced (a page's last address): a carried value since dropped leaves it too, so a stale wallet= never returns
+      // forced (the last address of a page): remove a carried value that is now unset, so a stale wallet= never returns
       else if (force && !this.carry[k] && q.has(k)) { q.delete(k); changed = true; }
     }
     if (!changed) return hash;

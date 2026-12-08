@@ -1,8 +1,8 @@
 /**
- * How long a report still takes, one estimate for every page. Measured on a live wallet: 1,000 transactions were read
- * in 5 minutes 18 seconds (0.32 s each) and prices came at about one trade a second after that; the first checked
- * trade showed in 11 to 38 seconds. While reading, the trades still to come are estimated from the share of
- * transactions that were trades so far (one in two before any is read).
+ * The time a report still takes, as one estimate for every page. Measured on a live wallet:
+ * Tare read 1,000 transactions in 5 minutes 18 seconds (0.32 s each). Then prices came at about one trade a second.
+ * The first checked trade showed in 11 to 38 seconds. During a read, the trades still to come are an estimate.
+ * It uses the share of transactions that were trades so far (one in two before any read).
  */
 import type { Wallet } from './api';
 
@@ -10,7 +10,7 @@ type W = Pick<Wallet, 'status' | 'txs_read' | 'txs_total' | 'swaps_found' | 'swa
 
 const READ_S = 0.32, PRICE_S = 1.0;
 
-/** Seconds left, or null before the wallet's transaction count is known. */
+/** Seconds left, or null before the transaction count of the wallet is known. */
 export function etaSeconds(w: W): number | null {
   if (w.status === 'pricing') return 20 + PRICE_S * Math.max(0, w.swaps_found - w.swaps_priced);
   if (!w.txs_total) return null;

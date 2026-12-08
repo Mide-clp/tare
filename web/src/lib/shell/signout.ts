@@ -1,4 +1,4 @@
-/** Signs out, says so, and reloads who is asking (Account's Sign out). */
+/** Signs out, shows a toast, and reloads the user (Sign out on Account). */
 import { signOut } from '../api';
 import { session } from '../session.svelte';
 import { toast } from '../toast.svelte';

@@ -1,13 +1,13 @@
 /**
- * A report that stopped at a day's limit: it opens with the trades checked so far and goes on by itself. One set of
- * counts for it, the same on every page: trades found = checked + waiting + too small + could not be checked.
+ * A report that stopped at a daily limit. It opens with the trades checked so far, and continues by itself.
+ * It has one set of counts, the same on every page: trades found = checked + waiting + too small + could not be checked.
  */
 import type { Wallet } from './api';
 import { num, plural } from './format';
 
 type W = Pick<Wallet, 'status' | 'swaps_found' | 'swaps_priced' | 'swaps_too_small' | 'swaps_unchecked'> & Partial<Pick<Wallet, 'swaps_waiting' | 'resume_at'>>;
 
-/** Stopped for today with trades still waiting; they are checked from resume_at on. */
+/** Stopped for today with trades still waiting. Tare checks them from resume_at. */
 export const paused = (w: W | null | undefined): boolean => !!w && w.status === 'ready' && !!w.resume_at && (w.swaps_waiting ?? 0) > 0;
 
 export type Counts = { found: number; checked: number; waiting: number; tooSmall: number; other: number };
@@ -17,7 +17,7 @@ export function countsOf(w: W): Counts {
   return { found: w.swaps_found, checked: w.swaps_priced, waiting, tooSmall: w.swaps_too_small, other };
 }
 
-/** "tomorrow", or "later today" when the reader's clock is already on the day the rest are checked. */
+/** "tomorrow", or "later today" when the local clock is already on the day of the next check. */
 export function restWhen(w: W, now = new Date()): string {
   const at = w.resume_at ? new Date(w.resume_at) : null;
   if (!at || at <= now) return 'soon';

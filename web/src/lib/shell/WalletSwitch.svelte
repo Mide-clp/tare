@@ -1,7 +1,8 @@
 <!--
-  The wallet switcher (where BoardUI puts its team menu): the report wallet pages show, with its trade count, on the
-  platform Menu. Lists the user's reports, then Check another wallet and Manage your wallets (or
-  Sign in to save wallets). Choosing a report makes it the one every wallet page reads (session.wallet).
+  The wallet switcher (where BoardUI puts its team menu), on the platform Menu.
+  It shows the report that wallet pages show, with its trade count.
+  It lists the reports of the user, then Check another wallet and Manage your wallets (or Sign in to save wallets).
+  A chosen report becomes the one that all wallet pages read (session.wallet).
 -->
 <script lang="ts">
   import { Menu, type MenuEntry } from '@platform/ui/components';

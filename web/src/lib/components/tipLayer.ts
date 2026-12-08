@@ -1,17 +1,17 @@
 /**
- * Every help bubble opens in the browser's top layer, above and outside everything on the page.
+ * Each help bubble opens in the top layer of the browser, above and outside all content on the page.
  *
- * The platform InfoTip draws its bubble as `position: fixed` from the mark's box, right after the mark in the DOM.
- * Fixed is only relative to the screen while no ancestor has a transform, a filter or `contain`: the cost pages'
- * rise animation leaves `transform` on its rows, and the phone's bottom sheet has both, so inside a panel, a sheet or
- * a dialog the bubble was placed off by the panel's offset (off screen on desk, behind or outside the sheet on the
- * phone) and the mark seemed to open nothing. An overflowing panel or a higher stacking context clipped or covered it
- * too.
+ * The platform InfoTip draws its bubble as `position: fixed` from the box of the mark, after the mark in the DOM.
+ * Fixed is relative to the screen only when no ancestor has a transform, a filter or `contain`.
+ * The rise animation on the cost pages leaves `transform` on its rows. The bottom sheet on the phone has both.
+ * Thus, in a panel, a sheet or a dialog, the bubble moves by the panel offset, and can go off screen.
+ * An overflowing panel or a higher stacking context can also clip or cover it.
  *
- * Shown as a manual popover, the bubble is in the top layer: its fixed position is the screen's again, no overflow
- * clips it and no z-index covers it. It stays where Svelte put it in the DOM, so the InfoTip's own focus, Escape,
- * outside-click and placement logic work as before. Apps never edit platform/ (PLATFORM-CHANGES.md), so this wraps
- * around it here: one observer for the document, started by HelpMark, HelpTerm and StateChip.
+ * As a manual popover, the bubble is in the top layer. Its fixed position is relative to the screen,
+ * no overflow clips it, and no z-index covers it. It stays where Svelte put it in the DOM.
+ * Thus the focus, Escape, outside-click and placement logic of InfoTip still work.
+ * Apps never edit platform/ (PLATFORM-CHANGES.md), so this wraps it here.
+ * It is one observer for the document. HelpMark, HelpTerm and StateChip start it.
  */
 
 const BUBBLE = '[data-infotip-bubble]';
@@ -21,14 +21,14 @@ function lift(el: Element) {
   if (!(el instanceof HTMLElement) || typeof el.showPopover !== 'function') return;
   if (!el.hasAttribute('popover')) el.setAttribute('popover', 'manual');
   if (el.isConnected && !el.matches(':popover-open')) {
-    try { el.showPopover(); } catch { /* already open or not in the document: nothing to do */ }
+    try { el.showPopover(); } catch { /* already open, or not in the document */ }
   }
 }
 
-/** Starts the observer once; safe to call from every help mark. */
+/** Starts the observer once. It is safe to call from each help mark. */
 export function liftTips() {
   if (started || typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
-  if (typeof HTMLElement.prototype.showPopover !== 'function') return; // older browsers keep the platform's placement
+  if (typeof HTMLElement.prototype.showPopover !== 'function') return; // older browsers keep the platform placement
   started = true;
   document.querySelectorAll(BUBBLE).forEach(lift);
   new MutationObserver((records) => {

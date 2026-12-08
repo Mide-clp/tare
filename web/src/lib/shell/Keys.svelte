@@ -1,6 +1,6 @@
 <!--
-  The keys sheet (?): the platform ShortcutSheet with every key the shell answers, then the open screen's own keys
-  (added with addKeys from lib/keys.svelte.ts while the screen is open, so the sheet and the handlers stay in step).
+  The keys sheet (?): the platform ShortcutSheet with all keys of the shell, then the keys of the open screen.
+  The screen adds them with addKeys from lib/keys.svelte.ts while it is open, so the sheet and the handlers agree.
 -->
 <script lang="ts">
   import { ShortcutSheet, type ShortcutRow } from '@platform/ui/shell';
@@ -15,7 +15,7 @@
     { group: 'Everywhere', label: 'Close, or step back', keys: ['esc'] },
     ...navPages().filter((p) => p.keys).map((p) => ({ group: 'Go to', label: p.name, keys: [`g ${p.keys}`] })),
   ];
-  // The screen's own keys come first: they are what the person is looking at.
+  // The keys of the screen come first, because the person looks at that screen.
   const rows = $derived([...screenKeys.rows, ...base]);
 </script>
 

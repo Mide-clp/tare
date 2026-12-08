@@ -1,14 +1,15 @@
 <!--
-  The period's one set of numbers (bought, sold, fees, result), the same on Overview, Profit and loss, What it cost and
-  Review: every page reads them from the API's `figures` (core/internal/api/walletpnl.go, Figures). A page whose own
-  figure counts less passes it as `part` with its words, and the line says what the rest is and how much.
+  The one set of numbers for the period (bought, sold, fees, result). It is the same on all pages.
+  Each page reads them from the API `figures` (core/internal/api/walletpnl.go, Figures).
+  If the figure of a page counts less, the page passes it as `part` with its words.
+  Then the line tells what the rest is, and how much.
 -->
 <script lang="ts">
   import type { Figures } from '../api';
   import { MINUS, num, solD, THIN } from '../format';
   let { f, you = true, part = null }: {
     f: Figures; you?: boolean;
-    /** this page's own figure, a part of the result: its value and what it counts ("on buys sold in full") */
+    /** the figure of this page, a part of the result: its value and what it counts ("on buys sold in full") */
     part?: { sol: number; words: string; rest: string } | null;
   } = $props();
   const sgn = (v: number) => `${v > 0 ? '+' : v < 0 ? MINUS : ''}${num(Math.abs(v), solD(v))}${THIN}SOL`;

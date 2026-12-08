@@ -1,6 +1,7 @@
 <!--
-  TokenLogo: a token's logo, GeckoTerminal's token image, round, at `size` px. With no image (or one that fails to
-  load), its first letter on a neutral disc, never a colour of its own. Decorative: the symbol is always written beside it.
+  TokenLogo: the logo of a token (the GeckoTerminal token image), round, at `size` px.
+  With no image, or an image that fails to load, it shows the first letter on a neutral disc, never in its own colour.
+  It is decorative, because the symbol is always written beside it.
   Props: src (image URL or null), sym (the symbol, for the letter), size (default 24).
 -->
 <script lang="ts">

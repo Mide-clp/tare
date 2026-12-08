@@ -1,9 +1,10 @@
 <!--
-  The account button, last in the top bar, in the same spot on desk and phone. It opens the You list in both states
-  (you.ts): signed in, "Signed in as…", Account, Your wallets, Shared links, Your data, then
-  Sign out; signed out, "Not signed in", Sign in with a Solana wallet, then the same four places. The button is the
-  neutral one either way: the short address and a wallet glyph signed in (the glyph only on the phone, 44 px), the
-  words Sign in signed out. While an Account place shows it carries aria-current=page.
+  The account button, last in the top bar, in the same spot on desk and phone. It opens the You list (you.ts).
+  Signed in: "Signed in as…", Account, Your wallets, Shared links, Your data, then Sign out.
+  Signed out: "Not signed in", Sign in with a Solana wallet, then the same four places.
+  The button is always the neutral one. Signed in, it shows the short address and a wallet glyph
+  (only the glyph on the phone, 44 px). Signed out, it shows the words Sign in.
+  While an Account place shows, it carries aria-current=page.
 -->
 <script lang="ts">
   import { Menu, type MenuEntry } from '@platform/ui/components';

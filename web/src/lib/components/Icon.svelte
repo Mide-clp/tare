@@ -1,7 +1,7 @@
 <!--
-  Icon: Tare's glyph set (Lucide, ISC), drawn with stroke 1.75, round caps and currentColor. The
-  platform's Glyph keeps a closed set that lacks Tare's place icons (scale, ruler, drafting compass...), so Tare keeps
-  its own map here; use Glyph for the names it has when inside platform components.
+  Icon: the glyph set of Tare (Lucide, ISC), drawn with stroke 1.75, round caps and currentColor.
+  The platform Glyph has a closed set without the place icons of Tare (scale, ruler, drafting compass...).
+  Thus Tare keeps its own map here. In platform components, use Glyph for the names it has.
   Decorative unless label is given. Props: name, size (default 16), label, class.
 -->
 <script lang="ts" module>

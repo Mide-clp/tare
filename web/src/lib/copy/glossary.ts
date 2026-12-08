@@ -1,6 +1,7 @@
 /**
- * The glossary: every word Tare uses in its own sense, in four groups. A word's key is its slug ("fees and tips" is fees-and-tips): help sentences name the word (help.ts), and
- * `#/guide?term=<word or slug>` or `shell.terms = '<word or slug>'` opens All terms at it from any page.
+ * The glossary: each word that Tare uses in its own sense, in four groups.
+ * The key of a word is its slug ("fees and tips" is fees-and-tips). Help sentences name the word (help.ts).
+ * `#/guide?term=<word or slug>` or `shell.terms = '<word or slug>'` opens All terms at the word from any page.
  */
 export const WORDS = {
   'Cost words': [
@@ -10,7 +11,7 @@ export const WORDS = {
     ['price impact', 'The part of slippage your trade’s own size caused. A bigger trade in a smaller pool has more. Jupiter shows its estimate before you swap.'],
     ['delay', 'The part of slippage from the price moving while your trade was waiting to land.'],
     ['not sure which', 'Slippage that was price impact or delay, on trades where too few other trades happened to split it.'],
-    // Tare does not yet count the pool's fee per trade: it stays in the price.
+    // Tare does not count the pool fee for each trade. The fee stays in the price.
     ['fees and tips', 'What you paid on top of the price: trading app fees, tips, network fees and failed transactions. Not part of slippage. The pool’s own fee is inside the price, so it is in slippage.'],
     ['trading app fee', 'What a trading app (a bot, a trading site or a wallet) takes on each trade placed through it, often 1% of the trade. Tare reads it from the payment to the app in the same transaction.'],
     ['too small to check', 'Trades under 0.01 SOL are too small to compare prices fairly. Their fees and tips are still counted.'],
@@ -41,17 +42,18 @@ export type TermGroup = keyof typeof WORDS;
 export const GROUPS = Object.keys(WORDS) as TermGroup[];
 export type Term = { key: string; word: string; meaning: string; group: TermGroup };
 
-/** A word's key: lower case, runs of anything else to one hyphen (the platform's slugOf, so its links match). */
+/** The key of a word: lower case, with each run of other characters as one hyphen.
+ *  It matches slugOf in the platform, so links match. */
 export const termKey = (w: string) => w.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const TERMS: Term[] = GROUPS.flatMap((group) => WORDS[group].map(([word, meaning]) => ({ key: termKey(word), word, meaning, group })));
 const BY_KEY = new Map(TERMS.map((t) => [t.key, t]));
-/** Old words that still reach their term (links and marks made before the term list renamed them). */
+/** Old words that still open their term. Older links and marks use them. */
 const OLD: Record<string, string> = { timing: 'delay', 'your size moving the price': 'price impact', 'fair price': 'market price', 'your trade size moved the price': 'price impact', 'the price moved before your trade landed': 'delay', 'size or waiting, can\'t tell which': 'not sure which', cost: 'trading cost', 'slippage setting': 'max slippage', 'left out': 'could not be checked', 'could not be priced': 'could not be checked', // copy-lint-ignore: an old word kept so old links still reach the term
   'too small to measure': 'too small to check', 'closed trade': 'sold in full', 'trading bot fee': 'trading app fee', app: 'trading app' };
 for (const [old, now] of Object.entries(OLD)) { const t = BY_KEY.get(termKey(now)); if (t) BY_KEY.set(termKey(old), t); }
-/** A term by its word or its key (or an old word); undefined for a word that is not in the glossary. */
+/** A term by its word, its key or an old word; undefined for a word not in the glossary. */
 export const termOf = (wordOrKey: string | null | undefined): Term | undefined => (wordOrKey ? BY_KEY.get(termKey(wordOrKey)) : undefined);
 /** The words of one group, in order. */
 export const termsIn = (g: TermGroup) => TERMS.filter((t) => t.group === g);
-/** The element id of a word's row in the All terms dialog. */
+/** The element id of the row of a word in the All terms dialog. */
 export const termAnchor = (key: string) => `term-${key}`;

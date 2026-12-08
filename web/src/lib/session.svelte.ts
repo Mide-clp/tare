@@ -1,7 +1,7 @@
 /**
- * The shell's reactive state: /api/status, /api/me and /api/wallets, the report the user is looking at, and whether
- * the operator's token works. Read it anywhere (`session.status`, `session.me`, `session.wallet`); call
- * `session.refresh()` after anything that changes who is signed in or which reports they hold.
+ * The reactive state of the shell: /api/status, /api/me, /api/wallets, and the report in view.
+ * Read it anywhere (`session.status`, `session.me`, `session.wallet`).
+ * Call `session.refresh()` after a change to who is signed in or to the reports they hold.
  */
 import { ApiError, getMe, getStatus, getWallet, getWallets, type Me, type Status, type Wallet } from './api';
 import { router } from './router.svelte';
@@ -18,43 +18,43 @@ class Session {
   loaded = $state(false);
   /** A plain sentence when the shell could not load; null when fine. */
   error = $state<string | null>(null);
-  /** Kept on this browser: the report last picked, used when the address names none. */
+  /** Kept on this browser: the last report picked. It applies when the address names none. */
   private stored = $state<string | null>(read(WALLET_KEY));
-  /** The report in view: the address's wallet=, else a share link's report, else the one last picked. */
+  /** The report in view: wallet= in the address, else the report of a share link, else the last one picked. */
   get walletId(): string | null { return router.carry.wallet ?? router.share?.wallet ?? this.stored; }
-  /** The person opened a share link (/r/<report>?share=<token>): that report is read only, nothing of theirs is shown. */
+  /** The person opened a share link (/r/<report>?share=<token>). That report is read only, and none of their own data shows. */
   readonly shared = !!router.share;
-  /** The API's words when the share link's report did not open (turned off, or never made); null when it did. */
+  /** The API message when the report of a share link did not open (turned off, or not made); null when it opened. */
   shareError = $state<string | null>(null);
-  /** The address named a wallet this visitor has no report for (a mistyped or old wallet=); the shell says so once. */
+  /** The address named a wallet with no report for this visitor (a mistyped or old wallet=). The shell tells this once. */
   unknownWallet = $state<string | null>(null);
 
-  /** Tare is waiting for its keys: only the setup page shows. */
+  /** Tare waits for its keys, so only the setup page shows. */
   readonly setup = $derived(!!this.status?.setup);
   readonly signedIn = $derived(!!this.me?.signed_in);
-  /** This user's own stop switch is on. */
   /** Practice mode: Plan a trade never opens the wallet. On for a visitor and by default. */
   readonly practice = $derived(this.me?.practice ?? this.status?.practice ?? true);
-  /** The report wallet pages show, once the list is in. */
+  /** The report that wallet pages show, after the list loads. */
   readonly wallet = $derived<Wallet | null>(this.pick());
 
   private pick(): Wallet | null {
     const all = this.wallets;
     if (!all.length) return null;
     const id = this.walletId;
-    // The report the address, a share link or this browser names; never another wallet's figures in its place.
+    // Use the report that the address, a share link or this browser names. Never show figures of another wallet.
     if (id) return all.find((w) => w.id === id || w.address === id) ?? null;
     return all.find((w) => w.yours) ?? all[0];
   }
-  /** Nothing is ever being asked for by id: a wallet= that names no report of this visitor is dropped (dropStale). */
+  /** Always false: dropStale removes a wallet= that names no report of this visitor. */
   readonly asking = false;
-  /** A wallet page with no wallet to show: none pasted or saved, none named in the address (the shell's one
-   *  "no wallet yet" state). Not on a share link. */
+  /** A wallet page with no wallet to show: none pasted or saved, none named in the address.
+   *  This is the one "no wallet yet" state of the shell. It never applies on a share link. */
   readonly none = $derived(this.loaded && !this.wallet && !router.share);
 
-  /** Drops a wallet= in the address or a pick kept on this browser that names no report this visitor has (an old
-   *  sample's "demo", a removed report, anything that is not a report id): from the address bar and from storage,
-   *  with no error. An address of one of their reports becomes its id. Run once the visitor's list is in, and again whenever the address names another wallet. */
+  /** Removes a wallet= in the address, or a pick on this browser, that names no report of this visitor.
+   *  Examples: "demo", a removed report, any value that is not a report id. It shows no error.
+   *  An address of one of their reports changes to its id.
+   *  Run it when the list of the visitor loads, and again when the address names another wallet. */
   dropStale() {
     if (router.share) return;
     const find = (x: string) => this.wallets.find((w) => w.id === x || w.address === x);
@@ -63,7 +63,7 @@ class Session {
     if (this.stored && !find(this.stored)) { this.stored = null; try { localStorage.removeItem(WALLET_KEY); } catch { /* not kept */ } }
   }
 
-  /** Switches the report wallet pages show; kept on this browser (not when looking through a share link). */
+  /** Changes the report that wallet pages show. This browser keeps it, except on a share link. */
   useWallet(id: string, known?: Wallet) {
     this.unknownWallet = null;
     if (known && !this.wallets.some((w) => w.id === known.id)) this.wallets = [known, ...this.wallets];
@@ -73,7 +73,7 @@ class Session {
 
   async refresh(): Promise<void> {
     const sh = router.share;
-    // Waiting for its keys, Tare answers nothing but its status: ask nothing else (the Setup page shows)
+    // While Tare waits for its keys, it answers only its status. Ask nothing else; the Setup page shows.
     if (!this.status || this.status.setup) {
       try { const s = await getStatus(); if (s.setup) { this.status = s; this.error = null; this.loaded = true; return; } } catch { /* asked again below */ }
     }
@@ -81,7 +81,7 @@ class Session {
     if (st.status === 'fulfilled') this.status = st.value;
     if (me.status === 'fulfilled') this.me = me.value;
     if (ws.status === 'fulfilled') this.wallets = ws.value.rows;
-    // The shared report is not in the visitor's list: add it, so the wallet pages and the switcher show it.
+    // The shared report is not in the list of the visitor. Add it, so the wallet pages and the switcher show it.
     if (sh) {
       if (one.status === 'fulfilled' && one.value) {
         const w = one.value;
@@ -104,7 +104,7 @@ class Session {
     if (me.status === 'fulfilled') this.me = me.value;
   }
 
-  /** Writes a fresh /api/me the API answered with (verify, stop, resume all return it). */
+  /** Writes a fresh /api/me from an API answer. verify, stop and resume all return it. */
   setMe(me: Me) { this.me = me; if (this.status) this.status = { ...this.status, signed_in: me.signed_in, practice: me.practice }; }
 }
 

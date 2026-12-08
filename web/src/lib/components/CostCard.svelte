@@ -1,23 +1,25 @@
 <!--
-  CostCard: the page's one figure and the cost split, Tare's signature chart.
-  A card, padding 20. The hero figure 44/52 (36/44 phone) with its unit at 18 muted; the sub line (dollars · percent);
-  the legend (10 px swatch r3, the part's words, its value with unit); the split bar 16 px high, r8, the parts in
-  --tare, --tare-2, --tare-4 (not sure which: the ramp greyed, no hatching), --tare-3 with 2 px card-coloured gaps,
-  filling the card's width. One primary action at the top
-  right on desk; on the phone the order is always legend, bar, then the action full width. When
-  `subject` changes the parts travel to their new widths and settle (420 ms, the spring); at their place under reduced
-  motion.
+  CostCard: the one figure of the page and the cost split. This is the signature chart of Tare.
+  A card, padding 20. The hero figure is 44/52 (36/44 phone), with its unit at 18 muted.
+  The sub line: dollars · percent. The legend: 10 px swatch r3, the part words, its value with unit.
+  The split bar: 16 px high, r8, the full card width. The parts use --tare, --tare-2, --tare-4, --tare-3,
+  with 2 px card-coloured gaps. Not sure which uses the greyed ramp, with no hatching.
+  One primary action is at the top right on desk. On the phone, the order is legend, bar, then the full-width action.
+  When `subject` changes, the parts move to their new widths and settle (420 ms, the spring).
+  Under reduced motion, they jump to their place.
   The parts:
   - One order everywhere, in legend, bar and screen-reader label: price impact, delay, not sure which, then fees and
     tips (an ink part first). Price impact, delay and not sure which make up slippage.
   - A part that is zero for the set is not listed.
   - A part below zero is never a row with a minus. A negative delay is said under the rows: "The price moved 0.002 SOL
-    your way while your trade was waiting to land, so the slippage is that much lower." A negative price impact (the
-    API folds these; one should not arrive) means the split failed: both go under not sure which.
-  - The sums (costSums): the parts sum under the slippage parts ("7.15 + 4.20 + 3.83 = 15.18 SOL", only with more
-    than one part) and "Slippage 15.18 + fees and tips 0.97 = 16.15 SOL" at the total, both from the shown numbers.
-  - Figures follow precision by size (lib/format): the hero by its size unless d is given; the parts at the hero's
-    decimals, rounded as one set so they add up as printed, a part too small to show reading "under 0.01".
+    your way while your trade was waiting to land, so the slippage is that much lower."
+    A negative price impact means the split failed, so both go under not sure which.
+    The API folds these, so one should not arrive.
+  - The sums (costSums) use the shown numbers. The slippage parts show their sum ("7.15 + 4.20 + 3.83 = 15.18 SOL"),
+    only with more than one part. The total shows "Slippage 15.18 + fees and tips 0.97 = 16.15 SOL".
+  - Figures follow precision by size (lib/format). The hero uses its size, unless d is given.
+    The parts use the hero decimals, rounded as one set so they add up as printed.
+    A part too small to show reads "under 0.01".
 
   Props
     value, unit ('SOL'), d (decimals)      the hero figure; null while it loads (the spinning ring). d defaults to the
@@ -33,8 +35,8 @@
                                            `tense` (PART_NAMES). A part's own d or unit prints it apart from the
                                            total's rounding. No parts: no legend and no bar.
     tense ('past' | 'present')             the default part names: past for what a trade cost, present for Plan a
-                                           trade; both read Price impact,
-                                           Delay, Not sure which, and the part lines under them follow the tense
+                                           trade; both read Price impact, Delay, Not sure which, and the part
+                                           lines under them follow the tense
     ink                                    a figure that is not a cost (Your wallet's result): the impact part in ink
     subject                                what the card is about now (a trade's signature, a group); a change settles
     action                                 snippet: the one primary Button
@@ -52,14 +54,14 @@
   import { partsAt, partWords } from '../format';
   export type CostKey = 'impact' | 'timing' | 'joined' | 'fees';
   export type CostPart = { key: CostKey | 'ink'; label?: string; value: number | null; unit?: string; d?: number; help?: HelpKey | null };
-  /** One line of Fees and tips in the full cost: its name, value and where it was read. */
+  /** One line of Fees and tips in the full cost: its name, value and source. */
   export type CostLineIn = { key: string; label: string; value: number; source?: string; help?: HelpKey | null; none?: boolean };
-  /** The parts' names from the term list, in their one order. Fees and tips holds every fee
-   *  of the full cost (decision 4); the pool's own fee stays in the price and its help says so. */
+  /** The part names from the term list, in their one order. Fees and tips holds all fees of the full cost.
+   *  The pool fee stays in the price, and its help says so. */
   export const PART_ORDER: CostKey[] = ['impact', 'timing', 'joined', 'fees'];
   const RANK: Record<CostPart['key'], number> = { ink: 0, impact: 1, timing: 2, joined: 3, fees: 4 };
-  /** The parts to list: a negative price impact folded into not sure which, a negative delay taken out to be said in
-   *  words, parts that are zero left out, then one order (an ink part first). */
+  /** The parts to list. A negative price impact goes into not sure which. A negative delay is said in words.
+   *  Zero parts are left out. Then the parts take one order, with an ink part first. */
   export function shapeParts(parts: CostPart[], ink = false): { list: CostPart[]; favour: CostPart | null } {
     let rows = parts.map((p) => ({ ...p }));
     let favour: CostPart | null = null;
@@ -79,24 +81,24 @@
     }
     return { list: rows.sort((a, b) => RANK[a.key] - RANK[b.key]), favour };
   }
-  /** The sum of numbers as printed ("7.15", "4.20"), at the widest decimals among them; null when one is not a plain
-   *  number ("under 0.01"). */
+  /** The sum of numbers as printed ("7.15", "4.20"), at the most decimals among them.
+   *  Null when one is not a plain number ("under 0.01"). */
   export function sumShown(ws: string[]): string | null {
     if (!ws.length || ws.some((w) => !/^-?[\d,]*\.?\d+$/.test(w))) return null;
     const dec = Math.max(0, ...ws.map((w) => (w.split('.')[1] ?? '').length));
     const t = ws.reduce((a, w) => a + Number(w.replace(/,/g, '')), 0);
     return partWords(t, dec);
   }
-  /** The cost block's two sums, from the numbers as shown: slippage (its parts rounded
-   *  as one set with the fees so everything adds up to the figure), fees and tips, and the total. One function, so a
-   *  page's sentence and its card always print the same numbers. */
+  /** The two sums of the cost block, from the numbers as shown: slippage, fees and tips, and the total.
+   *  The slippage parts round as one set with the fees, so all add up to the figure.
+   *  Use this one function, so the sentence and the card of a page print the same numbers. */
   export function costSums(parts: CostPart[], lines: CostLineIn[] | undefined, value: number, d: number) {
     const list = shapeParts(parts).list;
     const price = list.filter((p) => p.key !== 'fees' && p.key !== 'ink');
     const fees = lines?.length ? lines.filter((l) => l.value > 0 || l.none).map((l) => l.value) : list.filter((p) => p.key === 'fees').map((p) => p.value ?? 0);
     const r = partsAt([...price.map((p) => p.value ?? 0), ...fees], value, d);
     const pw = r.parts.slice(0, price.length), fw = r.parts.slice(price.length);
-    // a fee line read "under 0.01" cannot be added: the fees as one figure, as the fees heading shows them
+    // a fee line that reads "under 0.01" cannot be added, so use the fees as one figure, as in the fees heading
     const ps = sumShown(pw), fs = sumShown(fw) ?? (fees.length ? partWords(fees.reduce((a, v) => a + v, 0), d) : null);
     return {
       priceParts: pw, slippage: ps, fees: fs, total: ps != null && fs != null ? sumShown([ps, fs]) : null,
@@ -104,11 +106,12 @@
       totalLine: pw.length && fees.some((v) => v > 0) && ps != null && fs != null ? `Slippage ${ps} + fees and tips ${fs} = ${sumShown([ps, fs])}` : null,
     };
   }
-  /** The cost terms: the trader's words, one name everywhere. Slippage is made of Price impact, Delay and Not
-   *  sure which; Fees and tips stays outside it. Nouns have no tense: one set of names; the lines under them keep it. */
+  /** The cost terms, in the words of a trader, with one name everywhere.
+   *  Slippage is Price impact, Delay and Not sure which. Fees and tips is not part of it.
+   *  Names have no tense. The lines under them have the tense. */
   const NAMES: Record<CostKey, string> = { impact: 'Price impact', timing: 'Delay', joined: 'Not sure which', fees: 'Fees and tips' };
   export const PART_NAMES: Record<'past' | 'present', Record<CostKey, string>> = { past: NAMES, present: NAMES };
-  /** The line under each part's name, on the page (not only in the help mark). */
+  /** The line under the name of each part, on the page (not only in the help mark). */
   export const PART_LINES: Record<'past' | 'present', Partial<Record<CostKey, string>>> = {
     past: {
       impact: 'Your trade’s own size moved the price. The same price impact Jupiter shows before you swap.',
@@ -136,25 +139,26 @@
   } = $props();
 
   const known = $derived(value != null && parts.every((p) => p.value != null));
-  // The hero's decimals: given, else by size (lib/format).
+  // The hero decimals: as given, else by size (lib/format).
   const hd = $derived(d ?? (unit === 'SOL' ? solD(value) : 2));
   const baseName = (p: CostPart) => p.label ?? (p.key === 'ink' ? '' : PART_NAMES[tense][p.key]);
-  /** The part names follow the report's subject: "Price impact" on a shared report
-   *  data or a share link, "Your …" on a wallet the person pasted. The help is the same either way. */
+  /** The part names follow the subject of the report: "Price impact" on a share link,
+   *  "Your …" on a wallet the person pasted. The help is the same for both. */
   const nameOf = (p: CostPart) => (its ? whose(baseName(p)) : baseName(p));
-  /** A part's help: its own key when given; else the term's key (Plan a trade's present tense has its own). */
+  /** The help of a part: its own key when given, else the key of the term.
+   *  The present tense of Plan a trade has its own key. */
   const helpOf = (p: CostPart): HelpKey | undefined => {
     if (p.help !== undefined) return p.help ?? undefined;
     if (p.key === 'ink' || p.label) return its ? (baseName(p) as HelpKey) : undefined;
     return (tense === 'present' && (p.key === 'impact' || p.key === 'timing') ? `planner:${NAMES[p.key]}` : NAMES[p.key]) as HelpKey;
   };
-  /** The line under a part's name: "your" becomes "its" on a wallet that is not the reader's. */
+  /** The line under the name of a part. "your" becomes "its" on a wallet that is not the reader's. */
   const lineOf = (p: CostPart) => { if (p.key === 'ink' || p.label) return ''; const l = PART_LINES[tense][p.key] ?? ''; return its ? l.replace(/\bYour trade’s\b/g, 'Its trade’s').replace(/\byour trade\b/g, 'its trade') : l; };
 
   const shaped = $derived(shapeParts(parts, ink));
   const list = $derived(shaped.list);
-  // Each part's words. Cost parts in the hero's unit with no decimals of their own print at the hero's decimals,
-  // rounded as one set so the printed parts add up as printed (lib/format partsAt).
+  // The words of each part. Cost parts in the hero unit, with no decimals of their own, use the hero decimals.
+  // They round as one set, so the printed parts add up (lib/format partsAt).
   const words = $derived.by(() => {
     const out = list.map((p) => partWords(p.value, p.d ?? hd));
     if (!known || ink) return out;
@@ -164,7 +168,7 @@
     shared.forEach(([, i], k) => { out[i] = r.parts[k]; });
     return out;
   });
-  // A waiting part that went the trade's way, in words under the rows.
+  // A delay part that helped the trade, in words under the rows.
   const favourWords = $derived.by(() => {
     const f = shaped.favour;
     if (!known || !f || f.value == null) return null;
@@ -174,18 +178,18 @@
       ? `The price may move ${amount} ${w} way while ${w} trade is waiting to land, so the slippage would be that much lower.`
       : `The price moved ${amount} ${w} way while ${w} trade was waiting to land, so the slippage is that much lower.`;
   });
-  // The full cost: Fees and tips line by line under the bar, each its own segment.
-  // a line counted and found to be nothing stays, reading "none found"
+  // The full cost: Fees and tips line by line under the bar, each as its own segment.
+  // A line that was counted and is zero stays, and reads "none found"
   const feeLines = $derived((lines ?? []).filter((l) => l.value > 0 || l.none));
   const full = $derived(!!lines && known && !ink && unit === 'SOL');
-  // Every figure of the breakdown at the hero's decimals, rounded as one set so they add up to the hero as printed.
+  // All figures of the breakdown use the hero decimals. They round as one set, so they add up to the hero.
   const bd = $derived.by(() => {
     if (!full) return null;
     const price = list.filter((p) => p.key !== 'fees');
     const vals = [...price.map((p) => p.value ?? 0), ...feeLines.map((l) => l.value)];
     const r = partsAt(vals, value, hd);
     const priceSum = price.reduce((a, p) => a + (p.value ?? 0), 0), feeSum = feeLines.reduce((a, l) => a + l.value, 0);
-    // The sums add the numbers as shown, so the reader's own sum always matches.
+    // The sums add the numbers as shown, so a sum that the reader makes always matches.
     const shownP = r.parts.slice(0, price.length), shownF = r.parts.slice(price.length);
     const ps = sumShown(shownP), fs = sumShown(shownF);
     return {
@@ -193,7 +197,7 @@
       fees: feeLines.map((l, i) => ({ l, w: r.parts[price.length + i] })),
       priceSum: ps ?? partWords(priceSum, hd), feeSum: fs ?? partWords(feeSum, hd), hasPrice: priceSum > 0, hasFees: feeSum > 0,
       partsLine: price.length > 1 && ps != null ? `${shownP.join(' + ')} = ${ps}${THIN}${unit}` : null,
-      // the fees as their heading shows them: a line read "under 0.01" cannot be added, the group's figure can
+      // use the fees as their heading shows them. A line that reads "under 0.01" cannot be added; the group figure can.
       totalLine: priceSum > 0 && feeSum > 0 && ps != null && sumShown([ps, fs ?? partWords(feeSum, hd)]) != null
         ? `Slippage ${ps} + fees and tips ${fs ?? partWords(feeSum, hd)} = ${sumShown([ps, fs ?? partWords(feeSum, hd)])}${THIN}${unit}` : null,
     };
@@ -210,7 +214,8 @@
       totalLine: pw.length && fw.length && ps != null && fs != null ? `Slippage ${ps} + fees and tips ${fs} = ${sumShown([ps, fs])}${THIN}${unit}` : null,
     };
   });
-  /** "You paid 15.18 SOL more than the market price at the moment you traded." ("It paid", or "would pay" ahead). */
+  /** "You paid 15.18 SOL more than the market price at the moment you traded."
+   *  Also "It paid", or "would pay" for a planned trade. */
   const slipLine = (x: string) => {
     const who = its ? 'It' : 'You', w = its ? 'it' : 'you';
     return tense === 'present'
@@ -223,9 +228,9 @@
     : list.map((p) => ({ key: p.key, cls: p.key, value: Math.max(0, p.value ?? 0) })));
   const total = $derived(segs.reduce((a, s) => a + s.value, 0));
   const widths = $derived(segs.map((s) => (total > 0 ? (s.value / total) * 100 : 0)));
-  // The first and last parts that take width get the bar's rounded ends.
+  // The first and last parts with width get the rounded ends of the bar.
   const ends = $derived.by(() => { const on = segs.filter((_, i) => widths[i] > 0); return { first: on[0], last: on[on.length - 1] }; });
-  // The bar: drawn when there are parts; while the figure loads, an empty track holds its place.
+  // Draw the bar when there are parts. While the figure loads, an empty track holds its place.
   const showBar = $derived(parts.length > 0 || (value == null && !none));
   // The settle runs only when the subject changes, never on first paint.
   let settling = $state(false);
@@ -326,12 +331,13 @@
   .hero { font: 600 var(--text-hero)/var(--text-hero-lh) var(--font-sans); letter-spacing: var(--tracking-hero); color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .hero .fig-u { font-size: 18px; letter-spacing: 0; color: var(--fg-muted); font-weight: 500; margin-left: 2px; }
   .hero .none { color: var(--fg-muted); }
-  /* The hero's mark sits on the figure's baseline side, at body size, and opens above, clear of the figure and the split. */
+  /* The hero mark sits at the baseline side of the figure, at body size.
+     It opens above, clear of the figure and the split. */
   .hero-help { display: inline-block; font: 400 var(--text-body)/1 var(--font-sans); letter-spacing: 0; vertical-align: middle; margin-left: 2px; }
   .ring.big { width: 24px; height: 24px; border-width: 3px; }
   .sub { display: flex; gap: 12px; margin: 6px 0 0; font-size: var(--text-small); color: var(--fg-muted); white-space: nowrap; flex-wrap: wrap; align-self: center; }
   .sub span + span::before { content: "·"; margin-right: 12px; color: var(--fg-faint); }
-  /* a sentence among them wraps rather than run past the card */
+  /* a sentence among them wraps, so it does not run past the card */
   .sub span { white-space: normal; min-width: 0; }
   .act { grid-area: act; align-self: center; }
   .note-r { font-size: var(--text-small); color: var(--fg-muted); text-align: right; }

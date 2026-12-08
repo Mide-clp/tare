@@ -1,6 +1,6 @@
 <!--
-  Plan a trade's two line tabs: "Plan the trade" and "Check the token", at the top of both
-  pages, carrying the token across. Check a token lives inside Plan a trade; it is not a place of its own.
+  The two line tabs of Plan a trade: "Plan the trade" and "Check the token", at the top of both pages.
+  They carry the token across. Check a token is part of Plan a trade, not a place of its own.
   Props: here ('plan' or 'check'), mint (the token in view, if any).
 -->
 <script lang="ts">

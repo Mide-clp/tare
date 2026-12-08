@@ -1,7 +1,7 @@
 /**
- * Light (paper, the default) or dark (night). index.html sets data-theme before the first paint from ?theme= or the
- * saved choice; toggle() cross-fades the colours over motion.theme (300 ms) unless motion is reduced, and keeps the
- * choice in local storage.
+ * Light (paper, the default) or dark (night). index.html sets data-theme before the first paint,
+ * from ?theme= or the saved choice. toggle() cross-fades the colours over motion.theme (300 ms),
+ * unless motion is reduced. It keeps the choice in local storage.
  */
 const KEY = 'tare.theme';
 export type Theme = 'paper' | 'night';

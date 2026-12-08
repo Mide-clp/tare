@@ -1,7 +1,8 @@
 <!--
-  Phone tab bar (under 1024 px): the four places (Review, Cost, Trades, Plan; pages.ts tabPages). A page outside the
-  four lights the tab it belongs to. The fifth tab is More: a sheet with the More pages in their groups (MoreSheet), lit while one of them shows. The current tab's
-  glyph is berry. Each tab is the full height of the bar (64 px).
+  Phone tab bar (under 1024 px): the four places (Review, Cost, Trades, Plan; pages.ts tabPages).
+  A page outside the four lights its parent tab. The fifth tab is More: a sheet with the More pages in their groups
+  (MoreSheet). It is lit while one of them shows. The glyph of the current tab is berry.
+  Each tab is the full height of the bar (64 px).
 -->
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
