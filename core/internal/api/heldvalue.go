@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"math"
-	"time"
 
 	"github.com/mide-clp/tare/internal/jupiter"
 	"github.com/mide-clp/tare/internal/pipeline"
@@ -85,31 +84,42 @@ func (s *Server) fallbackOf(ctx context.Context, id int64, mint string, raw, qty
 			return 0, "", err
 		}
 	}
-	// no route now: the last trade in one of its pools, if it has any
-	var pools bool
-	if err := s.DB.QueryRow(ctx, `select exists (select 1 from token_pools where mint = $1)
-		or exists (select 1 from swaps where wallet_id = $2 and mint = $1 and pool_address is not null)`, mint, id).Scan(&pools); err != nil {
+	// no route now: its last trade in one of its pools, if it has any
+	// (the pools it traded in, then its best known ones)
+	var pools []string
+	rows, err := s.DB.Query(ctx, `select pool_address from (
+			select pool_address, 0 r, max(block_time) t from swaps where wallet_id = $2 and mint = $1 and pool_address is not null group by 1
+			union all select pool_address, 1, null from token_pools where mint = $1) x
+		group by pool_address order by min(r), max(t) desc nulls last limit 3`, mint, id)
+	if err != nil {
 		return 0, "", err
 	}
-	if !pools {
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			rows.Close()
+			return 0, "", err
+		}
+		pools = append(pools, p)
+	}
+	rows.Close()
+	if len(pools) == 0 {
 		return 0, pnl.FallbackNoPool, nil
 	}
-	var at time.Time
-	var usd float64
-	err := s.DB.QueryRow(ctx, `select block_time, case when from_token = $1 then price_from_usd else price_to_usd end from cg_trades
-		where pool_address in (select pool_address from token_pools where mint = $1
-			union select pool_address from swaps where mint = $1 and pool_address is not null)
-		and (from_token = $1 or to_token = $1) and not anomalous and coalesce(case when from_token = $1 then price_from_usd else price_to_usd end, 0) > 0
-		order by block_time desc limit 1`, mint).Scan(&at, &usd)
-	var own time.Time
-	var ownSOL float64
-	oerr := s.DB.QueryRow(ctx, `select block_time, swap_price from swaps where wallet_id = $1 and mint = $2 and quote_mint = $3 and swap_price > 0
-		order by block_time desc limit 1`, id, mint, swaps.WSOL).Scan(&own, &ownSOL)
-	switch {
-	case oerr == nil && (err != nil || own.After(at)):
-		return ownSOL, pnl.FallbackLastTrade, nil
-	case err == nil:
-		return usd / solNow, pnl.FallbackLastTrade, nil
+	if s.Engine != nil {
+		v, _, ok, err := s.Engine.LastTradeSOL(ctx, mint, pools)
+		if err != nil {
+			return 0, "", err
+		}
+		if ok {
+			return v, pnl.FallbackLastTrade, nil
+		}
+	}
+	// no candle at all: the wallet's own last trade of it for SOL
+	var own float64
+	if err := s.DB.QueryRow(ctx, `select swap_price from swaps where wallet_id = $1 and mint = $2 and quote_mint = $3 and swap_price > 0
+		order by block_time desc limit 1`, id, mint, swaps.WSOL).Scan(&own); err == nil {
+		return own, pnl.FallbackLastTrade, nil
 	}
 	return 0, pnl.FallbackNoPool, nil
 }
