@@ -48,7 +48,7 @@
     const tt = trips?.totals;
     if (!tt) return '';
     const w: string[] = [];
-    if (tt.open) w.push(`${W.S} still ${tt.open === 1 ? 'holds 1 token' : `holds ${num(tt.open)} tokens`}, so ${tt.open === 1 ? 'it is' : 'they are'} not in this list.`);
+    if (tt.open) w.push(`${W.S} still ${you ? 'hold' : 'holds'} ${tt.open === 1 ? '1 token' : `${num(tt.open)} tokens`}, so ${tt.open === 1 ? 'it is' : 'they are'} not in this list.`);
     if (tt.unknown) w.push(`Tare left out ${plural(tt.unknown, 'token')} (${plural(tt.unknown_trades, 'trade')}) it could not follow. Each was sold with no buy in these dates, sold past what was bought, or traded for another token.`);
     if (tt.closed && tt.cost_known < tt.closed) w.push(`${plural(tt.closed - tt.cost_known, 'buy')} ${tt.closed - tt.cost_known === 1 ? 'has' : 'have'} a price Tare could not check, so ${tt.closed - tt.cost_known === 1 ? 'its' : 'their'} trading costs are not known.`);
     return w.join(' ');
