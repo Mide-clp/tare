@@ -86,9 +86,9 @@ func TestExitsReplayHandWorked(t *testing.T) {
 	}
 }
 
-// A path known to the hour prices the exits of 2 hours and over at the hour
-// nearest the time, leaves out the hour that began before the buy, and
-// prices the 15-minute and 1-hour exits only with a 5-minute first hour.
+// A path known to the hour prices the exits of 2 hours or more at the nearest hour.
+// It leaves out the hour that began before the buy.
+// It prices the 15-minute and 1-hour exits only with a 5-minute first hour.
 func TestExitPricesToTheHour(t *testing.T) {
 	start := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
 	at := start.Add(40 * time.Minute)

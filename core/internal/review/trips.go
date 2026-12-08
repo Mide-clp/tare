@@ -1,10 +1,9 @@
-// Package review turns a wallet's trades into round trips: each time a
-// token was bought from nothing and then sold back to nothing is one closed
-// trade, with its result after every cost, how long it was held, its size
-// and the hour it was opened. Tokens still held are open trades, shown
-// apart. A token Tare cannot follow (sold without a buy in the dates read,
-// sold past what was bought, or traded against another token) is left out
-// of the review with a count, never guessed.
+// Package review turns a wallet's trades into round trips.
+// A token bought from zero and sold back to zero is one closed trade.
+// A closed trade has its result after all costs, its hold time, its size and its start hour.
+// Tokens still held are open trades, shown separately.
+// Some tokens Tare cannot follow: sold with no buy in the dates, sold past the amount bought,
+// or traded against another token. The review leaves them out with a count. It never guesses.
 //
 // The pairing is a position book: a position opens on the first buy and
 // closes when the holding is back to zero, for SOL-quoted trades only.
@@ -34,10 +33,12 @@ type Fill struct {
 	// CostSOL is the trade's full cost (worse price plus fees and tips),
 	// nil when its price could not be checked.
 	CostSOL *float64
-	// Why says why CostSOL is nil: "waiting" (not checked yet, it follows by
-	// itself), "later" (left for the next read), "early" (before the dates
-	// Tare compares prices over), "too_small" (under 0.01 SOL), else
-	// "no_compare" (nothing to compare its price with).
+	// Why gives the reason that CostSOL is nil:
+	// "waiting" (not checked yet, it comes automatically),
+	// "later" (for the next read),
+	// "early" (before the dates of the price check),
+	// "too_small" (under 0.01 SOL),
+	// else "no_compare" (no price to compare with).
 	Why string
 	// RulePrice is a buy's token price in SOL 2 hours after it, nil
 	// when not known.
@@ -74,9 +75,9 @@ type Trip struct {
 	CostSOL *float64 `json:"cost_sol"`
 	// Why says why CostSOL is nil (see Fill.Why), "" when it is known.
 	Why string `json:"why,omitempty"`
-	// RuleSOL is what the simple rule would have ended at on this trade's
-	// buys (sell each 2 hours after it, same fees), nil when a buy has no
-	// price 2 hours later.
+	// RuleSOL is the result of the simple rule on this trade's buys.
+	// The rule sells each buy 2 hours later, with the same fees.
+	// It is nil when a buy has no price 2 hours later.
 	RuleSOL *float64 `json:"rule_sol"`
 	// Exits is what each exit (Exits) would have ended at on this buy,
 	// same costs, nil when the buy has no price path.
@@ -139,9 +140,8 @@ type Book struct {
 	Unknown []Unknown `json:"unknown"`
 }
 
-// Dust is the share of a trip's bought tokens that may be left when it is
-// sold "in full": rounding and tokens that take a fee on every transfer
-// leave a few behind.
+// Dust is the share of a trip's bought tokens that can stay after a sale "in full".
+// Rounding, and tokens with a fee on each transfer, leave a few units.
 const Dust = 0.001
 
 // Build pairs the fills into round trips, token by token, in time order.

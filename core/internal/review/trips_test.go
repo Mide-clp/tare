@@ -261,9 +261,9 @@ func TestAgainstRule(t *testing.T) {
 	}
 }
 
-// The rule's sale pays the same price cost as the trade's own sale: a sale
-// of 0.9 SOL whose cost was 0.1 SOL beyond its fees lost 10% of a fair 1.0,
-// so the rule's 1.2 becomes 1.08.
+// The rule's sale pays the same price cost as the trade's own sale.
+// A sale of 0.9 SOL with a cost of 0.1 SOL after fees lost 10% of a fair 1.0.
+// Thus the rule's 1.2 becomes 1.08.
 func TestRuleSameCosts(t *testing.T) {
 	b0 := buy(0, "TTT", 100, 1, 0, p(0))
 	b0.RulePrice = p(0.012)

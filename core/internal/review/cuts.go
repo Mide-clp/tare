@@ -135,9 +135,8 @@ func ByApp(trips []Trip) Cut {
 	return cut("app", "Trading app", trips, bs)
 }
 
-// ByAge cuts by how old the token was when it was bought, from its first
-// known pool, with a row for buys of a token whose pools
-// Tare does not hold.
+// ByAge cuts by the token's age at the buy, from its first known pool.
+// One row holds the buys of tokens whose pools Tare does not have.
 func ByAge(trips []Trip) Cut {
 	a := func(lo, hi time.Duration) func(Trip) bool {
 		return func(t Trip) bool {

@@ -187,9 +187,8 @@ type ExitReport struct {
 	ActualSOL float64      `json:"actual_sol"`
 	Exits     []ExitResult `json:"exits"`
 	Best      string       `json:"best"` // the key of the exit with the best result, "" with no buys
-	// Waiting is sold buys without a price path yet (their 24 hours are not
-	// over, their prices are still to be fetched, or their pool had no trade
-	// to price them).
+	// Waiting counts sold buys with no price path yet.
+	// Reasons: the 24 hours are not over, the prices are not fetched, or the pool had no trade.
 	Waiting int `json:"waiting"`
 	// ToHour is how many of Buys are priced only to the hour.
 	ToHour int `json:"to_hour"`
@@ -229,9 +228,9 @@ func ExitsOf(trips []Trip) ExitReport {
 			r.ToDay++
 		}
 	}
-	// a wallet that typically holds under an hour, compared mostly on prices
-	// known only to the hour, gives an answer Tare can't call likely: the
-	// hour hides the moves that decide its sales
+	// A wallet that usually holds for less than one hour needs prices finer than the hour.
+	// With mostly hourly prices, Tare cannot call the answer likely.
+	// The hour hides the moves that decide its sales.
 	holds := make([]int64, 0, len(with))
 	for _, t := range with {
 		holds = append(holds, t.HoldSec)

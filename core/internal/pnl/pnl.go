@@ -1,22 +1,22 @@
 // Package pnl works out a wallet's trading profit and loss for a period, in
 // SOL, at average cost per token.
 //
-// Every trade and token transfer of the wallet's history is replayed in time
-// order, so a token bought before the period carries its cost into it. A buy
-// adds its tokens and its SOL (with its fees and tips) to the token's cost; a
-// sell releases the average cost of the units it sold, and the difference is
-// realised. Tokens that arrived by transfer, or from a trade for another
-// token, have no cost Tare knows: they are kept apart, a sell takes the
-// bought units first, and what the rest sells for is reported apart, never as
-// trading profit. Unrealised profit is the bought units still held, valued at
-// the price now, less their cost, for tokens traded in the period. A price
-// now counts only when the token's pools hold real money (MinReserveUSD) and
-// the holding is a small part of it (MaxShareOfReserve); else the token has
-// no reliable price, and what it holds is left out of the total.
+// The package replays each trade and token transfer of the wallet in time order.
+// Thus a token bought before the period brings its cost into the period.
+// A buy adds its tokens and its SOL, with fees and tips, to the token's cost.
+// A sell removes the average cost of the units it sold. The difference is realised.
+// Tokens from a transfer, or from a trade for another token, have no known cost.
+// The package keeps them separate. A sell takes the bought units first.
+// The sale of the other units is reported separately, never as trading profit.
+// Unrealised profit is the value of the bought units still held, less their cost.
+// It uses the current price, for tokens traded in the period.
+// A current price counts only when the token's pools hold real money (MinReserveUSD).
+// The holding must also be a small part of that money (MaxShareOfReserve).
+// Else the token has no reliable price, and the total leaves out its holding.
 //
-// One transaction can trade several tokens against one SOL amount (a route
-// that leaves a few units of a token it passed through). That SOL is given
-// to the one token that is not dust; when that cannot be told, to none.
+// One transaction can trade several tokens against one SOL amount.
+// Example: a route that leaves a few units of a token it passed through.
+// That SOL goes to the one token that is not dust. When that is not clear, it goes to none.
 package pnl
 
 import (
@@ -52,10 +52,9 @@ type Mark struct {
 	ReserveUSD float64
 }
 
-// A price now is reliable when the token's pools hold at least MinReserveUSD
-// and the holding is worth at most MaxShareOfReserve of that: below, the
-// pool is empty or dead, or selling the holding would move the price far
-// from it.
+// A current price is reliable when the token's pools hold at least MinReserveUSD.
+// The holding must also be worth at most MaxShareOfReserve of that money.
+// Else the pool is empty or dead, or a sale of the holding moves the price far.
 const (
 	MinReserveUSD     = 1000.0
 	MaxShareOfReserve = 0.1
@@ -92,9 +91,9 @@ type Token struct {
 	NoPrice    bool     `json:"no_price"`
 	// NoPriceWhy is NoPriceNone, NoPriceThin or NoPriceLarge when NoPrice.
 	NoPriceWhy string `json:"no_price_why,omitempty"`
-	// Received is what tokens sent to the wallet (or got for another token)
-	// sold for in the period, and the value now of those still held: apart
-	// from the trading result.
+	// Received is for tokens sent to the wallet or got for another token.
+	// It is their sale value in the period plus the current value of those still held.
+	// It is separate from the trading result.
 	ReceivedSoldSOL float64  `json:"received_sold_sol"`
 	ReceivedQty     float64  `json:"received_qty"`
 	ReceivedValue   *float64 `json:"received_value_sol"`
