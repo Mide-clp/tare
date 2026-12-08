@@ -199,6 +199,8 @@
     if (!parts.length) return '';
     // one left: "The other one follows tomorrow.", never "The other one: 1 follow tomorrow."
     if (all === 1 && parts.length === 1) return `The other one ${parts[0].replace(/^1 /, '')}.`;
+    // one reason for all of them: "The other 59 had no other trade…", never "Of the other 59: 59 had…"
+    if (parts.length === 1 && parts[0].startsWith(`${num(all)} `)) return `The other ${parts[0]}.`;
     return `Of the other ${num(all)}: ${parts.join('; ')}.`;
   });
   const noBuy = $derived((trips?.unknown ?? []).filter((u) => u.reason === 'no_buy'));

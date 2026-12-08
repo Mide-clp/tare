@@ -331,6 +331,8 @@
   .ring.big { width: 24px; height: 24px; border-width: 3px; }
   .sub { display: flex; gap: 12px; margin: 6px 0 0; font-size: var(--text-small); color: var(--fg-muted); white-space: nowrap; flex-wrap: wrap; align-self: center; }
   .sub span + span::before { content: "·"; margin-right: 12px; color: var(--fg-faint); }
+  /* a sentence among them wraps rather than run past the card */
+  .sub span { white-space: normal; min-width: 0; }
   .act { grid-area: act; align-self: center; }
   .note-r { font-size: var(--text-small); color: var(--fg-muted); text-align: right; }
   .legend { grid-area: legend; display: flex; gap: 8px 24px; flex-wrap: wrap; margin: 16px 0 0; padding: 0; list-style: none; }
@@ -353,7 +355,8 @@
     .bd { grid-template-columns: minmax(0, 1fr); }
     .read { display: block; }
     .total-sum { margin-top: 4px; }
-    .sub { margin-top: 10px; }
+    .sub { margin-top: 10px; flex-direction: column; gap: 2px; }
+    .sub span + span::before { content: none; }
     .legend { flex-direction: column; gap: 8px; }
     .act { margin: 16px 0 0; width: 100%; }
     .act :global(.btn-wrap), .act :global(.btn), .act :global([data-component="Button"]) { width: 100%; }
