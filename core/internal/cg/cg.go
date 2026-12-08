@@ -70,11 +70,6 @@ func NewLive(hc *clients.Client, key func() string) *Client {
 	return &Client{get: hc, key: key}
 }
 
-// NewWith builds a client on any getter (tests).
-func NewWith(g Getter, key func() string) *Client {
-	return &Client{get: g, key: key}
-}
-
 // SetBase points the client at another host (a fake server).
 func (c *Client) SetBase(u string) { c.base = u }
 

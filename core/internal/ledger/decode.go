@@ -198,10 +198,6 @@ func wireSigners(enc json.RawMessage) int {
 	return int(b[0] & 0x7f)
 }
 
-func isQuote(mint string) bool {
-	return mint == WSOLMint || mint == USDCMint || mint == USDTMint || mint == decode.Token2022NativeMint
-}
-
 func isStable(mint string) bool { return mint == USDCMint || mint == USDTMint }
 
 func neutral(p string) bool {

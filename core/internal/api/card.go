@@ -85,14 +85,6 @@ type cardView struct {
 	title, desc string
 }
 
-// shortAddress is "5f64…ac31".
-func shortAddress(a string) string {
-	if len(a) <= 10 {
-		return a
-	}
-	return a[:4] + "…" + a[len(a)-4:]
-}
-
 // cardFor works out a report's card, or why it has none. showAddr puts the
 // wallet's short address on it (the owner's choice); link is what the foot
 // prints (the share link without its scheme, or the host).

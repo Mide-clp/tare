@@ -345,13 +345,6 @@ type Candle struct {
 	Volume                 float64
 }
 
-// Candles are the pool's 1-minute candles from its trades, in the pool's
-// quote (or in USD when usd is true), for minutes in [from, to). A minute
-// with no trade has no candle, as on CoinGecko.
-func (w *World) Candles(p *Pool, from, to time.Time, usd bool) []Candle {
-	return w.FrameCandles(p, time.Minute, from, to, usd)
-}
-
 // FrameCandles are the pool's candles of length unit (a minute, an hour or
 // a day) over [from, to).
 func (w *World) FrameCandles(p *Pool, unit time.Duration, from, to time.Time, usd bool) []Candle {

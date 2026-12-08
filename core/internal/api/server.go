@@ -232,11 +232,6 @@ func (s *Server) dbFail(w http.ResponseWriter, err error) {
 	fail(w, http.StatusInternalServerError, "database", "Tare is not answering right now. Try again in a minute.")
 }
 
-func walletID(r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	return id, err == nil && id > 0
-}
-
 func intParam(r *http.Request, name string, def, lo, hi int) int {
 	v, err := strconv.Atoi(r.URL.Query().Get(name))
 	if err != nil {
@@ -570,13 +565,6 @@ func tracedTrade(rows []SwapRow) (SwapRow, bool) {
 		}
 	}
 	return best, found
-}
-
-func nilIfEmpty(v string) any {
-	if v == "" {
-		return nil
-	}
-	return v
 }
 
 // mkt is the connection for a wallet's market data (pool trades, candles,

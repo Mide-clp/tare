@@ -52,9 +52,6 @@ func NewLive(rpcURL string) *Reader {
 	return &Reader{rpc: wallet.NewClient(rpcURL, nil)}
 }
 
-// NewWith wraps any caller (tests).
-func NewWith(c Caller) *Reader { return &Reader{rpc: c} }
-
 func (r *Reader) call(ctx context.Context, method string, params any, out any) error {
 	if r.Allow != nil {
 		if err := r.Allow(ctx); err != nil {

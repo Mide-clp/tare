@@ -44,23 +44,6 @@ func Median(xs []float64) float64 {
 	return (s[n/2-1] + s[n/2]) / 2
 }
 
-// MADBps is the median absolute deviation of xs around their median, in
-// bps of the median. It needs two values.
-func MADBps(xs []float64) (float64, bool) {
-	if len(xs) < 2 {
-		return 0, false
-	}
-	m := Median(xs)
-	if m <= 0 {
-		return 0, false
-	}
-	dev := make([]float64, len(xs))
-	for i, x := range xs {
-		dev[i] = math.Abs(x-m) / m * 1e4
-	}
-	return Median(dev), true
-}
-
 // MADOf is the median absolute deviation of values already in bps.
 func MADOf(xs []float64) float64 {
 	if len(xs) < 2 {

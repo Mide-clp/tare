@@ -70,6 +70,3 @@ type LedgerRow struct {
 	Source             LedgerSource `json:"source"`
 	ReadAt             time.Time    `json:"read_at"`
 }
-
-// Fees is every cost of the row in lamports (rent excluded: a deposit).
-func (r LedgerRow) Fees() int64 { return r.FeeBase + r.FeePriority + r.Tip + r.FrontEndFee }
