@@ -1,7 +1,7 @@
-// Package testdb gives each test its own clean, migrated database on the
-// test server named by TARE_TEST_DSN (the test container on port 5541), so
-// test packages running at once never share tables. It refuses a database
-// whose name does not contain "test", through the platform's guard.
+// Package testdb gives each test its own clean, migrated database.
+// The database is on the test server in TARE_TEST_DSN (the test container on port 5541).
+// Thus test packages that run at the same time never share tables.
+// The platform's guard refuses a database whose name does not contain "test".
 package testdb
 
 import (

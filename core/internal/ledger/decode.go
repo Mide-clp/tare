@@ -1,11 +1,12 @@
-// Package ledger is the wallet ledger: a venue agnostic reading of one wallet's balance changes per transaction,
-// the tape copy, the history reads, and the positions built from the
-// ledger with FIFO lots and marked at exitable value.
+// Package ledger is the wallet ledger.
+// It reads one wallet's balance changes in each transaction, for any venue.
+// It also holds the tape copy, the history reads and the positions.
+// Positions use FIFO lots and are marked at exitable value.
 //
-// The decoder classifies by balance changes, never by a list of DEX
-// programs: a row is a buy or a sell when one non quote mint moves one way
-// and a quote asset (SOL, WSOL, USDC, USDT) the other. No address is ever
-// put in a log line or an error string here.
+// The decoder uses balance changes, never a list of DEX programs.
+// A row is a buy or a sell when one non-quote mint moves one way
+// and a quote asset (SOL, WSOL, USDC, USDT) moves the other way.
+// This package never puts an address in a log line or an error string.
 package ledger
 
 import (

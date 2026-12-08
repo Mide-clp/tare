@@ -1,9 +1,9 @@
-// Package swaps turns one transaction into what the wallet did in it: the
-// swaps it made, priced in their quote, its fees and
-// tips, its other balance changes, and the facts the pool matcher needs.
+// Package swaps finds what the wallet did in one transaction.
+// It gives the swaps, priced in their quote, the fees and tips,
+// the other balance changes, and the data that the pool matcher needs.
 //
-// The balance changes come from the ledger decoder; the venue and
-// router from the program table. Nothing here calls out.
+// The balance changes come from the ledger decoder.
+// The venue and the router come from the program table. The package makes no outside call.
 package swaps
 
 import (
@@ -353,14 +353,13 @@ func decodeWith(raw json.RawMessage, wallet string, labels ledger.Labels, paid m
 // systemTransfer is the System Program's Transfer instruction.
 const systemTransfer = 2
 
-// paidOut finds SOL the wallet (the fee payer) sent to accounts outside the
-// trade: System transfers it signed at the top of the transaction, or that a
-// router program (one not in the venue table) made for it one level down.
-// Transfers an exchange's own program makes are the pool's fee, already in
-// the price, and are not looked at. Token accounts (wrapped SOL), the wallet
-// itself and labelled accounts (Jito's tip accounts) are skipped, and so is
-// an account that kept nothing (a temporary wrapped SOL account closed in
-// the same transaction). [Heuristic, checked on real wallets]
+// paidOut finds SOL that the wallet (the fee payer) sent to accounts outside the trade.
+// It counts System transfers that the wallet signed at the top level.
+// It also counts transfers one level down from a router program (not in the venue table).
+// Transfers from an exchange's own program are the pool's fee. The price includes them.
+// It skips token accounts (wrapped SOL), the wallet and labelled accounts (Jito's tip accounts).
+// It also skips an account that kept nothing, for example a temporary wrapped SOL account.
+// This is a heuristic. It was checked on real wallets.
 func paidOut(tx *decode.Tx, wi int, labels ledger.Labels) map[string]int64 {
 	if wi != 0 || tx.Failed {
 		return nil

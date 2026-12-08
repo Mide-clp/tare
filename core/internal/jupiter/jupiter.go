@@ -1,9 +1,9 @@
-// Package jupiter asks Jupiter's free quote API for the route and the price
-// impact of a trade of a given size. Nothing is sent: a quote only.
+// Package jupiter gets the route and the price impact of a trade size from Jupiter's free quote API.
+// It only gets quotes. It sends no trade.
 //
-// The price impact is measured, not taken from Jupiter's own field (which
-// rounds small trades to 0): the rate the size gets against the rate of a
-// small reference trade on the same route at the same moment.
+// The package measures the price impact. Jupiter's own field rounds small trades to 0.
+// The impact compares the rate of the size with the rate of a small reference trade.
+// The reference trade uses the same route at the same moment.
 package jupiter
 
 import (

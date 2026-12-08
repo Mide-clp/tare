@@ -19,10 +19,10 @@ func Wallet(ctx context.Context) int64 {
 
 type bgKey struct{}
 
-// WithBackground marks ctx as Tare's own background work (usage checks,
-// cross-checks against CoinGecko's lists, start-up jobs), not a read someone
-// asked for: it stops at the smaller background share of a daily ceiling,
-// so visitors always keep room to add a wallet.
+// WithBackground marks ctx as Tare's own background work, not a read for a person.
+// Examples: usage checks, cross-checks against CoinGecko's lists, start-up jobs.
+// Background work stops at the smaller background share of a daily ceiling.
+// Thus visitors always have room to add a wallet.
 func WithBackground(ctx context.Context) context.Context {
 	return context.WithValue(ctx, bgKey{}, true)
 }

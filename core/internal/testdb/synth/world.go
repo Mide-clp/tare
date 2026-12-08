@@ -1,9 +1,8 @@
-// Package synth is a made-up Solana wallet and its market, for tests and
-// for the "Synthetic data" replay set. Nothing in it is real: every address
-// is the SHA-256 of a label, every token is invented, every price comes from
-// a seeded random walk. It is served by Server as a fake CoinGecko API and
-// a fake Solana node, so the app's real pipeline (reader, decoder, pool
-// match, fair price, cost split) runs on it unchanged.
+// Package synth is a made-up Solana wallet and its market, for tests only.
+// Nothing in it is real. Each address is the SHA-256 of a label.
+// Each token is invented. Each price comes from a seeded random walk.
+// Server serves it as a fake CoinGecko API and a fake Solana node.
+// Thus the app's real pipeline runs on it without change.
 package synth
 
 import (
@@ -247,8 +246,8 @@ func (w *World) Mid(p *Pool, at time.Time) float64 {
 	return m
 }
 
-// Exec is the price a trade of sizeSOL gets in pool p at t: the mid moved
-// by the pool's fee and by the trade's own size against the pool's depth.
+// Exec is the price that a trade of sizeSOL gets in pool p at t.
+// It is the mid price, moved by the pool's fee and by the trade's size against the pool's depth.
 func (w *World) Exec(p *Pool, at time.Time, side string, sizeSOL float64) float64 {
 	imp := p.FeeBps/1e4 + 0.85*sizeSOL/p.DepthSOL
 	m := w.Mid(p, at)

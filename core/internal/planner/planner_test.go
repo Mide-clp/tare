@@ -123,8 +123,8 @@ func pool(n int, seed int64) []Trade {
 	return ts
 }
 
-// On a pool where trades move the price, the cost grows with size: a 4 SOL
-// buy of a 200 SOL pool pays about 2%, a 0.1 SOL buy almost nothing.
+// On a pool where trades move the price, the cost grows with size.
+// A 4 SOL buy in a 200 SOL pool pays about 2%. A 0.1 SOL buy pays almost nothing.
 func TestSizeMovesThePriceOnAPool(t *testing.T) {
 	m, err := Fit(Costs(pool(1500, 7), benchmark.Buy))
 	if err != nil {

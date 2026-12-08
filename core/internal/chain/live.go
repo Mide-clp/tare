@@ -16,9 +16,10 @@ import (
 	"github.com/mide-clp/longtail-platform/go/wallet"
 )
 
-// pacer spaces calls at least gap apart. The gap grows by half on each 429
-// (up to MaxGap) and comes back to the base after successes, so a node plan
-// that answers 429 is slowed down to what it accepts, and no further.
+// pacer keeps at least gap between calls.
+// The gap grows by half on each 429, up to MaxGap.
+// After successful calls, the gap goes back to the base.
+// Thus the pacer slows to the rate the node accepts, and no slower.
 type pacer struct {
 	mu        sync.Mutex
 	base, gap time.Duration

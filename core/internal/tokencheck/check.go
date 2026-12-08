@@ -9,8 +9,8 @@
 //	           the 10 largest (who owns each: a wallet or a program): 3 calls.
 //	CoinGecko  the token's pools (onchain token pools, page 1): 1 call.
 //
-// A check that could not run is never counted as passed: it reads "Not
-// known" with the reason. Nothing about the person asking is read or kept.
+// A check that cannot run never counts as passed. It reads "Not known" with the reason.
+// The package does not read or keep data about the person who asks.
 package tokencheck
 
 import (
@@ -146,9 +146,9 @@ type Sources struct {
 	Now   func() time.Time
 	// DexName names a CoinGecko exchange id ("pumpswap" is "PumpSwap").
 	DexName func(string) string
-	// Symbol is the symbol Tare already holds for a token ("" when none): used
-	// when neither the token's own record nor a pool names it, so a token
-	// keeps its name when a source does not answer.
+	// Symbol gives the stored symbol of a token, or "" when there is none.
+	// The check uses it when the token's record and its pools give no name.
+	// Thus a token keeps its name when a source does not answer.
 	Symbol func(mint string) string
 }
 
@@ -763,9 +763,9 @@ func joinAnd(p []string) string {
 	return strings.Join(p[:len(p)-1], ", ") + " and " + p[len(p)-1]
 }
 
-// poolName is the pool's name as CoinGecko gives it ("BONK / SOL"), unless
-// both sides read the same (a tokenized stock's pool can say "AMD / AMD"):
-// then the other side is named from its mint.
+// poolName is the pool's name from CoinGecko, for example "BONK / SOL".
+// Both sides can have the same name, for example "AMD / AMD" for a tokenized stock.
+// Then the other side gets its name from its mint.
 func poolName(p cg.Pool, mint string) string {
 	sides := strings.Split(p.Name, " / ")
 	if len(sides) != 2 || strings.TrimSpace(sides[0]) != strings.TrimSpace(sides[1]) {

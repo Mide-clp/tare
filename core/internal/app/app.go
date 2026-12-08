@@ -1,6 +1,6 @@
-// Package app holds the product's names, so a rename is one change here
-// (plus the module path in go.mod, the binary name in the Makefile and the
-// compose project name in compose.yaml).
+// Package app holds the product's names. A rename changes this file.
+// A rename also changes the module path in go.mod, the binary name in the Makefile
+// and the compose project name in compose.yaml.
 package app
 
 const (

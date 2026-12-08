@@ -1,8 +1,10 @@
-// Package moves finds a wallet's unexpected moves: things in its
-// stored transactions that were not trades and may need a look. Four kinds:
-// an approval (another address may now spend one of its tokens), SOL or
-// tokens sent to an address the wallet never used before, a call to a
-// program not on the known list, and tokens it did not ask for.
+// Package moves finds a wallet's unexpected moves.
+// These are items in its stored transactions that are not trades and can need a check.
+// There are four kinds:
+//   - an approval: another address can spend one of its tokens;
+//   - SOL or tokens sent to an address that the wallet did not use before;
+//   - a call to a program that is not on the known list;
+//   - tokens that it did not ask for.
 //
 // Classify walks the instructions, tags approvals and authority changes,
 // and splits what the wallet signed from what it did not.

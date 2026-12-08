@@ -311,9 +311,9 @@ func (s *Service) Take(ctx context.Context, owner string, limits ...Limit) (bool
 	return true, 0, tx.Commit(ctx)
 }
 
-// Give hands back one use of each limit taken in this window, for an
-// attempt that was refused or failed after Take: a failed attempt never
-// counts against the next one.
+// Give returns one use of each limit taken in this window.
+// Use it when an attempt fails or is refused after Take.
+// A failed attempt never counts against the next attempt.
 func (s *Service) Give(ctx context.Context, owner string, limits ...Limit) {
 	now := s.now().UTC()
 	for _, l := range limits {

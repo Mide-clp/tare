@@ -199,9 +199,10 @@ type OHLCV struct {
 	Hash      string
 }
 
-// Candles reads a pool's candles: timeframe "minute" or "second" (aggregate
-// 1), up to limit bars ending before before, priced in currency "token" (the
-// other side of the pool) or "usd", for the pool's base or quote token.
+// Candles reads a pool's candles for timeframe "minute" or "second" (aggregate 1).
+// It reads up to limit bars that end before before.
+// currency is "token" (the other side of the pool) or "usd".
+// The candles are for the pool's base or quote token.
 func (c *Client) Candles(ctx context.Context, pool, timeframe string, before time.Time, limit int, currency, token string) (OHLCV, error) {
 	q := url.Values{}
 	q.Set("aggregate", "1")

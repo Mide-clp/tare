@@ -10,9 +10,8 @@ import (
 	"testing"
 )
 
-// A node that takes batches of at most 4, and answers one item in a batch
-// "too many requests" once: every transaction comes back, in order, and the
-// batch shrinks to what the node takes.
+// The node accepts batches of at most 4. It answers "too many requests" once for one item.
+// All transactions come back, in order. The batch shrinks to the size the node accepts.
 func TestTransactionsInBatches(t *testing.T) {
 	var refused, busyOnce, calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

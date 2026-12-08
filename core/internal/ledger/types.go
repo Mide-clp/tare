@@ -41,11 +41,12 @@ const (
 	LedgerFromHistory LedgerSource = "history"
 )
 
-// LedgerRow is the owner's balance change in one transaction for one non
-// quote mint. Lamports throughout; QuoteDeltaLamports is signed from the
-// wallet's side (negative on a buy), before fees. QuoteRaw is the quote
-// mint's own raw amount, signed the same way (lamports for SOL, base units
-// for USDC and USDT), so a stable-quoted swap is priced in its own units.
+// LedgerRow is the owner's balance change in one transaction for one non-quote mint.
+// All SOL amounts are in lamports.
+// QuoteDeltaLamports has the wallet's sign (negative on a buy), before fees.
+// QuoteRaw is the quote mint's raw amount, with the same sign.
+// It is lamports for SOL and base units for USDC and USDT.
+// Thus a swap quoted in a stablecoin is priced in its own units.
 type LedgerRow struct {
 	Wallet             string       `json:"wallet"`
 	Signature          string       `json:"signature"`
