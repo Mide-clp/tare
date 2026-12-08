@@ -208,9 +208,10 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 		}
 		toks = append(toks, pt)
 	}
-	// the first transaction in the history Tare read for this wallet
+	// the first transaction in the history Tare read for this wallet, not counting older buys read for one token
 	var historyFrom *time.Time
-	_ = s.DB.QueryRow(ctx, `select min(block_time) from txs where wallet_id = $1`, wl.ID).Scan(&historyFrom)
+	_ = s.DB.QueryRow(ctx, `select min(t.block_time) from txs t where t.wallet_id = $1
+		and not exists (select 1 from token_sigs k where k.wallet_id = t.wallet_id and k.signature = t.signature)`, wl.ID).Scan(&historyFrom)
 	older := s.olderBuys(ctx, wl, res)
 	var winRate *float64
 	if n := res.Wins + res.Losses; n > 0 {

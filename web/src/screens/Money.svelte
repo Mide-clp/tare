@@ -148,9 +148,9 @@
   function cameWords(c: NonNullable<Tok['came_from']>): string {
     const parts: string[] = [];
     if (c.airdrop) parts.push('an airdrop, sent to many wallets at once');
-    if (c.sent) parts.push(`Sent to ${you ? 'you' : 'it'} ${c.sent === 1 ? 'once' : `${num(c.sent)} times`}${c.sender ? ` by ${c.sender}${c.senders > 1 ? ` and ${plural(c.senders - 1, 'other address', 'other addresses')}` : ''}` : ''}`);
+    if (c.sent) parts.push(`sent to ${you ? 'you' : 'it'} ${c.sent === 1 ? 'once' : `${num(c.sent)} times`}${c.sender ? ` by ${c.sender}${c.senders > 1 ? ` and ${plural(c.senders - 1, 'other address', 'other addresses')}` : ''}` : ''}`);
     if (c.for_token) parts.push(`got for another token in ${plural(c.for_token, 'trade')}`);
-    if (c.before) parts.push(`some came before the history Tare read${data?.history_from ? `, which starts ${fromTo(data.history_from, data.history_from).split(' to ')[0]}` : ''}`);
+    if (c.before) parts.push(`some came before the history Tare read${startDay ? `, which starts ${startDay}` : ''}`);
     if (!parts.length) return '';
     const s = parts.join('; ');
     return s[0].toUpperCase() + s.slice(1) + '.';
@@ -160,7 +160,9 @@
   // the bridge from what was sold to the result (Option A): one line each, the bars running from the first to the last
   const f = $derived(data?.figures ?? null);
   const older = $derived(data?.older_buys ?? null);
-  const fromDay = $derived(data?.range.from ? fromTo(data.range.from, data.range.from).split(' to ')[0] : 'these dates');
+  /** a day with its year, "8 Dec 2025" */
+  const dayYear = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const fromDay = $derived(data?.range.from ? dayYear(data.range.from) : 'these dates');
   const rows = $derived.by(() => {
     if (!f?.bridge?.length) return [];
     let run = 0;
@@ -201,7 +203,7 @@
     const c = x.came_from;
     return !c ? 'other' : c.airdrop ? 'airdrop' : c.sent ? 'sent' : c.for_token ? 'swap' : c.before ? 'before' : 'other';
   };
-  const startDay = $derived(data?.history_from ? fromTo(data.history_from, data.history_from).split(' to ')[0] : '');
+  const startDay = $derived(data?.history_from ? dayYear(data.history_from) : '');
   const groups = $derived.by(() => {
     const words: Record<Kind, string> = {
       before: `Bought before ${startDay || 'the history Tare read'}${startDay ? ', the start of the history Tare read' : ''}`,
@@ -251,12 +253,13 @@
       {:else if view === 'error'}Tare could not work out this wallet's profit and loss. Try again in a moment.
       {:else if view === 'loading'}Working out {you ? 'your' : "this wallet's"} profit and loss.
       {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no trades of a token for SOL from {dates}.
-      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}{partly ? ' so far' : ''}.{#if why}{' '}{why}{/if}{#if t.received_sold_sol >= 0.001}{' '}<a class="lnk" href={keptHref} onclick={toKept}>Where those tokens came from</a>.{/if}{#if partly}{' '}Older trades are still being read: {partWords(partly)}. These totals update here when they are in.{/if}{/if}
+      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}{partly ? ' so far' : ''}.{#if partly}{' '}Older trades are still being read: {partWords(partly)}. These totals update here when they are in.{/if}{/if}
     </Lede>
 
     {#if view === 'none' || view === 'empty'}
       <div class="card card-pad"><Button variant="primary" href="#/review">{view === 'none' ? 'Check a wallet' : 'See the review'}</Button></div>
     {:else if view === 'ready' && t && data}
+      {#if why}<p class="why">{why}{#if t.received_sold_sol >= 0.001}{' '}<a class="lnk" href={keptHref} onclick={toKept}>Where those tokens came from</a>.{/if}</p>{/if}
       {#if wallet && stillReading(wallet)}<p class="note">Tare is still checking some of {you ? 'your' : 'its'} trades. These numbers grow as it does.</p>{/if}
       <section class="card card-pad sum" aria-label="How it adds up">
         <h2 class="card-t">How it adds up</h2>
@@ -331,13 +334,13 @@
             {#if freeAir}<p class="note" role="status">With {air.list.length === 1 ? 'it' : 'them'} at no cost, {you ? 'you' : 'it'} would have {made(t.total_sol + air.free)} <span class="fig">{money(Math.abs(t.total_sol + air.free), usdOf(Math.abs(t.total_sol + air.free)))}</span>. Only airdrops count as free here: the other tokens cost something.</p>{/if}
           {/if}
           <ul class="recv">
-            {#each received as r (r.mint)}<li>{@render tokLink(r)}<span class="fig">{#if r.received_sold_sol > 1e-9}Sold for {money(r.received_sold_sol, usdOf(r.received_sold_sol))}{/if}{#if r.received_sold_sol > 1e-9 && (r.received_value_sol ?? 0) > 1e-9}, {/if}{#if (r.received_value_sol ?? 0) > 1e-9}{num(r.received_qty, r.received_qty >= 100 ? 0 : 2)} still held, worth {money(r.received_value_sol, usdOf(r.received_value_sol))} now{/if}</span>{#if r.came_from}<span class="note came">{cameWords(r.came_from)}</span>{/if}</li>{/each}
+            {#each received as r (r.mint)}<li>{@render tokLink(r)}<span class="fig">{#if r.received_sold_sol > 1e-9}Sold for {money(r.received_sold_sol, usdOf(r.received_sold_sol))}{/if}{#if r.received_sold_sol > 1e-9 && (r.received_value_sol ?? 0) > 1e-9}{', '}{/if}{#if (r.received_value_sol ?? 0) > 1e-9}{num(r.received_qty, r.received_qty >= 100 ? 0 : 2)} still held, worth {money(r.received_value_sol, usdOf(r.received_value_sol))} now{/if}</span>{#if r.came_from}<span class="note came">{cameWords(r.came_from)}</span>{/if}</li>{/each}
           </ul>
         </section>
       {/if}
 
       <Disclosure summary="How this is worked out">
-        <p class="note">Each token's cost is the average of what was paid for it, with the fees and tips of its buys. A sale takes that average cost for the tokens sold, and the difference is made or lost on the sale. Tokens bought before {data.range.from ? fromTo(data.range.from, data.range.from).split(' to ')[0] : 'the period'} carry their cost in. What is still held is valued at CoinGecko's price now, less what it cost. The day-by-day line values what is held at {you ? 'your' : 'the wallet'}'s last trade price that day, and ends at the price now. Dollars are the SOL amounts at SOL's price now.</p>
+        <p class="note">Each token's cost is the average of what was paid for it, with the fees and tips of its buys. A sale takes that average cost for the tokens sold, and the difference is made or lost on the sale. Tokens bought before {fromDay} carry their cost in. What is still held is valued at CoinGecko's price now, less what it cost. The day-by-day line values what is held at {you ? 'your' : 'the wallet'}'s last trade price that day, and ends at the price now. Dollars are the SOL amounts at SOL's price now.</p>
       </Disclosure>
       <p class="note">By hold time, size, hour of day and trading app: see <a class="lnk" href="#/review">Where it went on Review</a>.</p>
       <p class="note"><Credit /></p>
@@ -350,6 +353,7 @@
   .sum { position: relative; display: flex; flex-direction: column; gap: 12px; }
   .unit { position: absolute; top: 12px; right: 12px; }
   .came { display: block; flex-basis: 100%; }
+  .why { margin: -4px 0 0; max-width: 72ch; font-size: var(--text-body); }
   .reading { padding: 8px 12px; border-radius: var(--radius-sm, 6px); background: var(--bg-subtle, var(--bg)); }
   .bridge { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
   .br { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border-subtle); }

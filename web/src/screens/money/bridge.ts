@@ -10,14 +10,13 @@ export type Line = { key: BridgeKey; v: number; label: string; sub: string };
 /** what each line says; `you` picks "you" or "it", `from` is the first day of the dates */
 export function lineWords(key: BridgeKey, f: Figures, you: boolean, from: string): { label: string; sub: string } {
   const y = you ? 'you' : 'it';
-  const swapped = (f.cost_out_sol ?? 0) > 0;
   switch (key) {
     case 'sold': return { label: 'Sold', sub: '' };
     case 'unknown': return { label: 'Less sales of tokens whose cost Tare does not know', sub: 'Kept out of the result' };
     case 'bought': return { label: `Less what ${y} paid for buys`, sub: '' };
     case 'fees': return { label: 'Less fees and tips', sub: '' };
     case 'earlier': return { label: `Less what tokens bought before ${from} cost`, sub: 'For what was sold or held in these dates' };
-    case 'away': return { label: 'Plus the cost of tokens sent away', sub: swapped ? 'Or traded for another token: neither made nor lost' : 'Neither made nor lost' };
+    case 'away': return { label: 'Plus the cost of tokens sent away', sub: 'Or traded for another token: neither made nor lost' };
     case 'unvalued': return { label: 'Plus the cost of held tokens with no price', sub: 'Left out until they have one' };
     case 'held': return { label: `Plus what ${y} still ${you ? 'hold' : 'holds'}, worth now`, sub: '' };
   }
