@@ -126,6 +126,9 @@ func (s *Server) cardFor(ctx context.Context, r *http.Request, wl Wallet, showAd
 	who := "This wallet"
 	when := windowWords(crg.From, crg.To)
 	dates := "from " + dayMonth(crg.From) + " to " + dayMonth(crg.To)
+	if crg.From.UTC().Year() != crg.To.UTC().Year() {
+		dates = "from " + crg.From.UTC().Format("2 Jan 2006") + " to " + crg.To.UTC().Format("2 Jan 2006")
+	}
 	count := plural(figs.Trades, "trade")
 
 	total := figs.Total

@@ -1,6 +1,9 @@
 package api
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // The sum row shows every part, and its total is the headline.
 func TestSumWordsAddUpToTheHeadline(t *testing.T) {
@@ -12,7 +15,15 @@ func TestSumWordsAddUpToTheHeadline(t *testing.T) {
 	if got := f.SumWords(); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	if got, want := f.SumLine(), "Bought 863.90 · Sold 972.45 · Fees 7.03 · Held cost 99.48 → worth now 16.88 = −34.87 SOL"; got != want {
+	if got, want := f.SumLine(), "Bought 863.90 · Sold 972.45 · Fees 7.03 · Held 99.48 → now 16.88 = −34.87 SOL"; got != want {
 		t.Fatalf("card line: got %q, want %q", got, want)
+	}
+}
+
+// A year's window names both years, never "7 Dec to 7 Dec".
+func TestWindowWordsAcrossAYear(t *testing.T) {
+	a := time.Date(2025, 12, 7, 0, 0, 0, 0, time.UTC)
+	if got := windowWords(a, a.AddDate(1, 0, 0)); got != "7 Dec 2025 to 7 Dec 2026" {
+		t.Fatalf("got %q", got)
 	}
 }

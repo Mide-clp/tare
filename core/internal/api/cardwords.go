@@ -77,6 +77,10 @@ func windowWords(from, to time.Time) string {
 	if a.Year() == b.Year() && a.Month() == b.Month() && span >= 27*24*time.Hour {
 		return monthNames[a.Month()-1] + " " + strconv.Itoa(a.Year())
 	}
+	if a.Year() != b.Year() {
+		// a year apart: "7 Dec 2025 to 7 Dec 2026", never "7 Dec to 7 Dec"
+		return dayMon(a) + " " + strconv.Itoa(a.Year()) + " to " + dayMon(b) + " " + strconv.Itoa(b.Year())
+	}
 	return dayMon(a) + " to " + dayMon(b)
 }
 
