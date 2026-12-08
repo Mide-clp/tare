@@ -4,9 +4,9 @@
 //	tare serve
 //	tare version
 //
-// Configuration comes from the environment; see .env.example. Without the
-// keys it needs, Tare serves one setup page that names them, and restarts on
-// its own when they arrive.
+// Configuration comes from the environment; see .env.example.
+// Without the keys it needs, Tare serves one setup page that names them.
+// Tare restarts automatically when the keys arrive.
 package main
 
 import (
@@ -57,7 +57,7 @@ func rpcNow() string {
 }
 
 // DefaultSOLUSDPool is the SOL/USDC pool whose candles give SOL's dollar
-// price. [VERIFY: a deep Raydium or Orca SOL/USDC pool]
+// price. Use a deep Raydium or Orca SOL/USDC pool.
 const DefaultSOLUSDPool = "58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2"
 
 // The service's own keys, re-read before each use (an empty file is absent).
@@ -141,11 +141,11 @@ func main() {
 	}
 }
 
-// resetToday gives today back to everyone: the daily call ceilings count again
-// from zero (the calls made stay recorded) and every visitor's and user's new
-// wallets for today are uncounted. The running app picks it up within a
-// minute. For an operator who needs room today; it spends from the key's
-// monthly calls.
+// resetToday starts today's counts again for everyone.
+// The daily call ceilings count from zero. The calls made stay recorded.
+// The new wallets of each visitor and user for today are not counted.
+// The running app reads the change within one minute.
+// The admin uses it to get more calls today. It spends from the key's monthly calls.
 func resetToday(ctx context.Context) error {
 	cfg, err := loadConfig()
 	if err != nil {
@@ -163,7 +163,7 @@ func resetToday(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// each wallet's own count for today starts again too, and a report waiting for tomorrow goes on now
+	// Each wallet's count for today starts again. A report that waits for tomorrow continues now.
 	if _, err := db.Exec(ctx, `delete from wallet_calls where day = (now() at time zone 'utc')::date and source = $1`, sources.CoinGecko); err != nil {
 		return err
 	}
@@ -179,7 +179,8 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// Either database mode (bundled or DATABASE_URL): wait up to DATABASE_WAIT (default 2m), then open Tare's pool.
+	// Both database modes (bundled or DATABASE_URL) wait up to DATABASE_WAIT (default 2m).
+	// Then they open Tare's pool.
 	probe, err := pdb.ConnectWait(ctx, cfg.DatabaseURL, pdb.Wait())
 	if err != nil {
 		return err
@@ -208,8 +209,10 @@ func serve(ctx context.Context) error {
 	c := cg.NewLive(clients.New(""), cgKey.Get)
 	r := chain.NewLiveURL(rpcNow, rpcPace(), envInt(app.EnvPrefix+"RPC_BATCH", 100))
 	counter.Hook(c, r)
-	// Daily call ceilings across every visitor and job, kept from source_calls across restarts; reset at 00:00 UTC.
-	// One wallet's report uses at most a quarter of a day's CoinGecko calls, and goes on the next day by itself.
+	// The daily call ceilings apply to all visitors and jobs. They reset at 00:00 UTC.
+	// source_calls keeps the counts across restarts.
+	// One wallet's report uses at most a quarter of the daily CoinGecko calls.
+	// The report continues automatically on the next day.
 	cgCeil := &sources.Ceiling{DB: db, Source: sources.CoinGecko, Daily: envInt(app.EnvPrefix+"COINGECKO_DAILY", 4000),
 		PerWallet: envInt(app.EnvPrefix+"COINGECKO_WALLET_DAILY", 1000)}
 	rpcCeil := &sources.Ceiling{DB: db, Source: sources.Solana, Daily: envInt(app.EnvPrefix+"RPC_DAILY", 200000)}
@@ -238,7 +241,7 @@ func serve(ctx context.Context) error {
 			}
 		}
 	})
-	// Name the trading app on payments stored before its account was listed
+	// Name the trading app on payments that were stored before the app's account was known.
 	if err := e.LabelApps(ctx); err != nil {
 		log.Printf("trading apps: %v", err)
 	}
@@ -334,9 +337,9 @@ func static(dir string) http.Handler {
 	})
 }
 
-// keyWatch restarts the app when a key it needs appears or goes, so it
-// moves between setup and running without a rebuild (compose restarts the
-// container).
+// keyWatch restarts the app when a key it needs appears or goes.
+// Thus the app moves between setup and running without a rebuild.
+// Compose restarts the container.
 func keyWatch(ctx context.Context, running bool) {
 	for {
 		select {
@@ -351,9 +354,9 @@ func keyWatch(ctx context.Context, running bool) {
 	}
 }
 
-// rpcPace is the gap between node calls (TARE_RPC_EVERY_MS; else 120 ms on
-// a configured node, 400 ms on the public one; the reader slows further on
-// 429).
+// rpcPace is the gap between node calls, from TARE_RPC_EVERY_MS.
+// The default is 120 ms on a configured node and 400 ms on the public node.
+// The reader slows more when the node answers 429.
 func rpcPace() time.Duration {
 	if ms, err := strconv.Atoi(os.Getenv(app.EnvPrefix + "RPC_EVERY_MS")); err == nil && ms > 0 {
 		return time.Duration(ms) * time.Millisecond

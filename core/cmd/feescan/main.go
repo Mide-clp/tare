@@ -1,9 +1,9 @@
-// Command feescan is a working tool for naming trading apps: over the stored
-// transactions of the reports in a Tare database, it lists every account a
-// trade paid outside the trade (swaps.Derive's payments), with how often,
-// the median amount, the median share of the trade and the outer programs
-// of those transactions, so each can be named from evidence. It prints no
-// wallet address. Usage: TARE_DSN=... go run ./cmd/feescan [-min 3]
+// Command feescan helps to name trading apps from evidence.
+// It reads the stored transactions of the reports in a Tare database.
+// It lists each account that a trade paid outside the trade (swaps.Derive's payments).
+// For each account, it shows the count, the median amount, the median share of
+// the trade and the outer programs. It prints no wallet address.
+// Usage: TARE_DSN=... go run ./cmd/feescan [-min 3]
 package main
 
 import (
