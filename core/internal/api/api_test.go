@@ -340,6 +340,9 @@ func TestSignInRefusesAForgedOrReusedSignature(t *testing.T) {
 	addr := decode.Base58(pub)
 	var n struct{ Message string }
 	p.do("POST", "/api/auth/nonce", map[string]string{"address": addr}, &n)
+	if !accounts.ForOrigin(n.Message, p.env.srv.URL) {
+		t.Fatalf("the message does not name this site:\n%s", n.Message)
+	}
 	forged := decode.Base58(ed25519.Sign(other, []byte(n.Message)))
 	if c := p.do("POST", "/api/auth/verify", map[string]string{"address": addr, "message": n.Message, "signature": forged}, nil); c != 401 {
 		t.Fatalf("forged: %d", c)

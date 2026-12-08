@@ -29,7 +29,7 @@ func (s *Server) nonce(w http.ResponseWriter, r *http.Request) {
 		send(w, http.StatusTooManyRequests, map[string]any{"error": "Too many sign-in attempts. Wait a minute.", "code": "rate_limited", "retry_after_s": int(after.Seconds()) + 1})
 		return
 	}
-	n, msg, err := s.Accounts.Nonce(r.Context(), strings.TrimSpace(body.Address))
+	n, msg, err := s.Accounts.Nonce(r.Context(), s.baseURL(r), strings.TrimSpace(body.Address))
 	if err != nil {
 		fail(w, http.StatusBadRequest, "bad_address", err.Error())
 		return
@@ -47,7 +47,7 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "bad_body", "Send the address, message and signature as JSON.")
 		return
 	}
-	who, err := s.Accounts.Verify(r.Context(), w, whoOf(r), strings.TrimSpace(body.Address), body.Message, strings.TrimSpace(body.Signature))
+	who, err := s.Accounts.Verify(r.Context(), w, whoOf(r), s.baseURL(r), strings.TrimSpace(body.Address), body.Message, strings.TrimSpace(body.Signature))
 	if err != nil {
 		fail(w, http.StatusUnauthorized, "bad_signature", err.Error())
 		return

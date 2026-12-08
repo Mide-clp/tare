@@ -15,6 +15,7 @@ import (
 	platformauth "github.com/mide-clp/longtail-platform/go/auth"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -139,27 +140,54 @@ func (s *Service) Identify(w http.ResponseWriter, r *http.Request) Who {
 	return who
 }
 
-// Message is the text a wallet signs to sign in. It moves nothing.
-func Message(address, nonce string, issued, expires time.Time) string {
-	return app.DisplayName + " sign-in\n\n" +
-		"This proves you hold this wallet. It is not a transaction: nothing is sent and no SOL is spent.\n\n" +
-		"Address: " + address + "\n" +
+// Message is the text a wallet signs to sign in. It moves nothing. Its
+// first line and URI line name the site that asked, origin (scheme and
+// host), so a signature made for another site is refused here.
+func Message(origin, address, nonce string, issued, expires time.Time) string {
+	return hostOf(origin) + " wants you to sign in with your Solana wallet:\n" +
+		address + "\n\n" +
+		app.DisplayName + " sign-in. This proves you hold this wallet. It is not a transaction: nothing is sent and no SOL is spent.\n\n" +
+		"URI: " + origin + "\n" +
 		"Nonce: " + nonce + "\n" +
-		"Issued: " + issued.UTC().Format(time.RFC3339) + "\n" +
-		"Expires: " + expires.UTC().Format(time.RFC3339)
+		"Issued At: " + issued.UTC().Format(time.RFC3339) + "\n" +
+		"Expiration Time: " + expires.UTC().Format(time.RFC3339)
+}
+
+// hostOf is the host of an origin such as "https://tare.example".
+func hostOf(origin string) string {
+	if u, err := url.Parse(origin); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return origin
+}
+
+// ForOrigin reports whether message names origin on its first line and
+// its URI line.
+func ForOrigin(message, origin string) bool {
+	lines := strings.Split(message, "\n")
+	if origin == "" || len(lines) < 2 || lines[0] != hostOf(origin)+" wants you to sign in with your Solana wallet:" {
+		return false
+	}
+	for _, l := range lines {
+		if l == "URI: "+origin {
+			return true
+		}
+	}
+	return false
 }
 
 // ErrBadSignature is the refusal of a sign-in that does not check out.
 var ErrBadSignature = errors.New("The signature does not match this wallet, or the message expired. Try signing in again.")
 
 // Nonce starts a sign-in for address.
-func (s *Service) Nonce(ctx context.Context, address string) (nonce, message string, err error) {
+// origin is the site asking (scheme and host).
+func (s *Service) Nonce(ctx context.Context, origin, address string) (nonce, message string, err error) {
 	if b, err := decode.FromBase58(address); err != nil || len(b) != 32 {
 		return "", "", errors.New("That is not a Solana address.")
 	}
 	now := s.now().UTC().Truncate(time.Second)
 	nonce = NewToken(16)
-	message = Message(address, nonce, now, now.Add(NonceTTL))
+	message = Message(origin, address, nonce, now, now.Add(NonceTTL))
 	_, err = s.DB.Exec(ctx, `insert into auth_nonces (nonce, address, message, expires_at) values ($1, $2, $3, $4)`,
 		nonce, address, message, now.Add(NonceTTL))
 	return nonce, message, err
@@ -167,9 +195,9 @@ func (s *Service) Nonce(ctx context.Context, address string) (nonce, message str
 
 // Verify checks a signed sign-in message, uses up its nonce, and opens a
 // session. A caller already signed in keeps its user and adds the address
-// to the ones it proved.
-func (s *Service) Verify(ctx context.Context, w http.ResponseWriter, current Who, address, message, signature string) (Who, error) {
-	if !platformauth.VerifySignature(address, message, signature) {
+// to the ones it proved. A message made for another origin is refused.
+func (s *Service) Verify(ctx context.Context, w http.ResponseWriter, current Who, origin, address, message, signature string) (Who, error) {
+	if !ForOrigin(message, origin) || !platformauth.VerifySignature(address, message, signature) {
 		return current, ErrBadSignature
 	}
 	tx, err := s.DB.Begin(ctx)
