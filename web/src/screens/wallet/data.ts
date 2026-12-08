@@ -199,8 +199,6 @@ export function closedWords(c: { net_sol: number; before_costs_sol: number; cost
 }
 export const sign = (v: number, plus = true) => (v < 0 ? MINUS : plus ? '+' : '');
 
-/** Decimals that make the axis ticks different: 0.5 → 1, 0.002 → 3 (no row of "0.0" labels). */
-export const stepDec = (step: number) => Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9)));
 
 /**
  * The result of the buys since sold, split as Review shows it. It is one source for Review and Profit and loss.
