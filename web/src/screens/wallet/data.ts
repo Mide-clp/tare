@@ -199,7 +199,6 @@ export function closedWords(c: { net_sol: number; before_costs_sol: number; cost
 }
 export const sign = (v: number, plus = true) => (v < 0 ? MINUS : plus ? '+' : '');
 
-
 /**
  * The result of the buys since sold, split as Review shows it. It is one source for Review and Profit and loss.
  * before: the result of the checked buys before costs.
