@@ -1,7 +1,7 @@
-/* Restyles of @platform/ui components to Tare's look. Most of the look already comes
-   through the tokens (radius.control 10, control.md 36, bg.surface white card, shadow.xs the contact shadow, the ink
-   primary); these rules only change shape where Tare's design differs from the platform default. Selectors are a
-   step more specific than the components' own (scoped) rules, never !important. */
+/* Restyles of @platform/ui components to the Tare look. Most of the look comes through the tokens
+   (radius.control 10, control.md 36, bg.surface white card, shadow.xs the contact shadow, the ink primary).
+   These rules only change shape where the Tare design differs from the platform default.
+   Selectors are one step more specific than the scoped rules of the components. Never use !important. */
 
 /* Menu (the wallet switcher and the account menu): a floating card with the pop shadow, rows on radius.sm. */
 :root .pl-menu { min-width: 260px; padding: 6px; border: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); background: var(--bg-float); }
@@ -50,6 +50,6 @@
 :root .btn[data-size="md"] { --pad: 14px; }
 :root .btn[data-size="lg"] { --pad: 18px; font-size: 15px; }
 
-/* InfoTip's bubble in the top layer (lib/components/tipLayer.ts): undo the browser's popover box (inset 0 with auto
-   margins would centre it on the screen) so the InfoTip's own left and top place it beside its mark. */
+/* The InfoTip bubble in the top layer (lib/components/tipLayer.ts): reset the popover box of the browser.
+   Inset 0 with auto margins would centre it on the screen. Then the InfoTip left and top place it beside its mark. */
 :root [data-infotip-bubble][popover] { inset: auto; margin: 0; overflow: visible; }

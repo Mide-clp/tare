@@ -1,7 +1,8 @@
-// svelte-check for Tare's own files. Every problem in web/ fails the check. Platform files (../platform/ui) are
-// type-checked through their imports, but svelte-check cannot load platform/ui's own vite.config.ts from here (the
-// subtree has no svelte.config.js and no node_modules), so it reports one "Error in vite.config" per platform file;
-// those notices are counted and printed, not failed on. The platform runs its own check.
+// svelte-check for the Tare files. Each problem in web/ fails the check.
+// Platform files (../platform/ui) are type-checked through their imports.
+// But svelte-check cannot load the vite.config.ts of platform/ui from here (no svelte.config.js, no node_modules).
+// Thus it reports one "Error in vite.config" for each platform file. The check counts and prints these, but does not fail.
+// The platform runs its own check.
 import { spawnSync } from 'node:child_process';
 
 const r = spawnSync('npx', ['svelte-check', '--tsconfig', './tsconfig.json', '--threshold', 'warning', '--output', 'machine-verbose'], { encoding: 'utf8', maxBuffer: 64 << 20 });

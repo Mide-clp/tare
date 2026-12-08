@@ -1,4 +1,4 @@
-// Fails when any source file under src/ or index.html holds an em dash or an en dash (Tare's copy never uses them).
+// Fails when a source file under src/, or index.html, holds an em dash or an en dash. Tare copy never uses them.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 

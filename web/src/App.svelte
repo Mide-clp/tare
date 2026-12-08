@@ -1,7 +1,8 @@
 <!--
-  Tare's shell: the floating sidebar, the top bar, the notice line, the page, and on the phone the
-  tab bar and, on wallet pages, the period switch at the head of the page; the dialogs that belong to no page (sign in, search, the keys sheet, the More sheet, All terms) and
-  the toast. Routes come from lib/pages.ts. Keys: / or Cmd K search, ? keys, T light or dark, G then a letter jumps.
+  The shell of Tare: the floating sidebar, the top bar, the notice line, and the page.
+  On the phone: the tab bar and, on wallet pages, the period switch at the head of the page.
+  The dialogs that belong to no page (sign in, search, the keys sheet, the More sheet, All terms), and the toast.
+  Routes come from lib/pages.ts. Keys: / or Cmd K search, ? keys, T light or dark, G then a letter jumps.
 -->
 <script lang="ts">
   import { untrack, type Component } from 'svelte';
@@ -35,17 +36,17 @@
 
   ui.showKeys = true; // keys live in tooltips and the keys sheet, never as chips on the page
 
-  // Help marks (lib/components/HelpMark, HelpTerm, and the shared parts): the platform InfoTip reads Tare's copy file
-  // (lib/copy), with the words around the sentence: "More about <label>", "‘pool’ in the
-  // glossary", and the link #/guide?term=<word>.
+  // Help marks (lib/components/HelpMark, HelpTerm, and the shared parts): the platform InfoTip reads the Tare copy
+  // files (lib/copy). It adds the words around the sentence: "More about <label>", "‘pool’ in the glossary",
+  // and the link #/guide?term=<word>.
   setGlossary(TERMS.map((t) => ({ term: t.word, def: t.meaning, group: t.group })));
   setHelp(HELP_ENTRIES, {
     markLabel: (label) => `More about ${label}`,
     moreLabel: (word) => `‘${word}’ in the glossary`,
     termHref: (slug) => `#/guide?term=${slug}`,
   });
-  // A plain click on a tip's glossary link opens All terms here, over the page, at that word; the href is the same
-  // place in the Guide (a new tab, or a link copied). Focus goes back to the mark when the dialog closes.
+  // A plain click on the glossary link of a tip opens All terms here, over the page, at that word.
+  // The href is the same place in the Guide, for a new tab or a copied link. Focus goes back to the mark on close.
   function termLink(e: MouseEvent) {
     const a = (e.target as HTMLElement | null)?.closest?.('[data-infotip-bubble] a[href^="#/guide?term="]');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -64,23 +65,23 @@
   });
 
   // ---- the period ---------------------------------------------------------------------------------------------
-  // A signed-in person's period is kept with their account and opens with them anywhere.
+  // The account keeps the period of a signed-in person, so it opens with them on any device.
   $effect(() => { shell.kept = periodOf(session.me?.period); });
-  shell.onperiod = (p) => { if (session.signedIn) void setMyPeriod(p).then((me) => session.setMe(me)).catch(() => { /* kept in the address all the same */ }); };
-  // A period longer than the report covers: ask once for the older history (only the missing part is read).
+  shell.onperiod = (p) => { if (session.signedIn) void setMyPeriod(p).then((me) => session.setMe(me)).catch(() => { /* the address still keeps it */ }); };
+  // For a period longer than the report, ask once for the older history. Tare reads only the missing part.
   const asked = new Set<string>();
   $effect(() => {
     const w = session.wallet, p = shell.period;
     if (!w || !w.yours || session.shared || !page?.period || !w.window_from || !shortOf(w, p)) return;
     const from = periodSpan(w, p).from.getTime();
-    if (w.want_from && new Date(w.want_from).getTime() - from < 864e5) return; // asked before: the history stops where it stops
+    if (w.want_from && new Date(w.want_from).getTime() - from < 864e5) return; // already asked: the history has no older part
     const key = `${w.id}:${p}`;
     if (asked.has(key)) return;
     asked.add(key);
     untrack(() => void reachWallet(w.id, p).then((r) => { if (r.asked) void session.refresh(); }).catch(() => asked.delete(key)));
   });
-  // While the wallet is read or checked, it is asked again every few seconds: the status moves on, and the pages'
-  // numbers fill in where they are (their requests change as it does, lib/period periodQuery).
+  // During a read or check, ask for the wallet again every few seconds. The status moves on, and the page numbers
+  // fill in. Their requests change with it (lib/period periodQuery).
   $effect(() => {
     const w = session.wallet;
     const pricing = w && w.status === 'ready' && !w.resume_at && (w.buy_prices?.done ?? 0) < (w.buy_prices?.total ?? 0);
@@ -89,18 +90,18 @@
     return () => clearInterval(t);
   });
 
-  // A wallet= typed or followed in an open tab is checked against the visitor's reports too, once they are in.
+  // Also check a wallet= typed or followed in an open tab against the reports of the visitor, after they load.
   $effect(() => {
     void router.carry.wallet;
     if (session.loaded && !session.setup) untrack(() => session.dropStale());
   });
-  // period= travels with a wallet: with none in view (none pasted, or a stale one just dropped) it leaves the address.
+  // period= goes with a wallet. With no wallet in view (none pasted, or a stale one removed), remove it from the address.
   $effect(() => {
     if (session.loaded && !session.setup && !session.wallet && router.carry.period) router.setCarry('period', null);
   });
-  // The old Check a wallet and Your wallet addresses open Review, keeping what they carried
-  // (?report=…, the wallet and period); Your wallet's own tab and day mean nothing on Review.
-  // What exit would have suited you is the top of Exits now: #/rule opens it, keeping the exit picked.
+  // Legacy addresses redirect. #/rule opens Exits and keeps the picked exit.
+  // #/start and #/wallet open Review and keep what they carry (?report=…, the wallet and period).
+  // Review has no use for the tab and day of #/wallet, so they are removed.
   $effect(() => {
     if (router.route.id !== 'rule') return;
     const s = new URLSearchParams(router.route.query).toString();
@@ -116,8 +117,8 @@
   });
 
   const page = $derived(pageById(router.route.id));
-  // The screen in view and the page it belongs to: the old screen stays until the new one's code has loaded, so a
-  // page change never shows an empty frame or mounts the old screen under the new address.
+  // The screen in view and its page. The previous screen stays until the code of the next one loads.
+  // Thus a page change never shows an empty frame, or mounts the previous screen under the new address.
   let Screen = $state<Component | null>(null);
   let shown = $state('');
   let missing = $state(false);
@@ -134,7 +135,7 @@
   });
   $effect(() => { document.title = page ? `${page.name} · Tare` : 'Tare'; });
 
-  // Global keys: never while typing, never while a dialog holds the keys (ui.blocking).
+  // Global keys: not while typing, and not while a dialog holds the keys (ui.blocking).
   let gAt = 0;
   function typing(e: KeyboardEvent) {
     const t = e.target as HTMLElement | null;

@@ -1,6 +1,6 @@
-/* Tare's own rules: the frame, a page,
-   cards, figures, state words, fields and links. Tokens only: every value is a var() over tokens.css or a fixed
-   measure. Each shared component keeps its own look in its .svelte file; this file holds what many share. */
+/* The Tare rules: the frame, a page, cards, figures, state words, fields and links.
+   Tokens only: each value is a var() over tokens.css, or a fixed measure.
+   Each shared component keeps its own look in its .svelte file. This file holds the shared rules. */
 
 /* ---- phone measures: the tokens that change under 1024 px -------------------------------------------------------- */
 @media (width < 1024px) {
@@ -120,7 +120,7 @@ html.theme-fade, html.theme-fade * { transition: background-color var(--motion-t
 /* The term a newcomer would not know: explained on hover or tap. */
 .term { text-decoration: underline dotted var(--fg-faint); text-underline-offset: 4px; cursor: help; }
 
-/* ---- Tare's own dialogs (sign in): the float card, radius 20, over the scrim; a bottom sheet on the phone ---------- */
+/* ---- Tare dialogs (sign in): the float card, radius 20, over the scrim; a bottom sheet on the phone -------------- */
 .tare-scrim { position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--scrim); }
 .tare-dialog { position: fixed; z-index: var(--z-dialog); left: 50%; top: 12vh; transform: translateX(-50%); width: min(480px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; padding: 24px; background: var(--bg-float); color: var(--fg); border-radius: var(--radius-xl); box-shadow: var(--shadow-dialog); outline: none; }
 .tare-dialog .d-title { font: 600 var(--text-h1)/var(--text-h1-lh) var(--font-sans); letter-spacing: var(--tracking-h1); margin: 0 0 8px; }

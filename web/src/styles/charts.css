@@ -1,6 +1,5 @@
-/* Chart grammar: charts sit
-   in a sunk well, soft horizontal gridlines, 12 px sans labels, no frames and no corner ticks. Put class="chart" on
-   the <svg>; marks take these classes. Only cost carries hue. */
+/* Chart grammar: charts are in a sunk well, with soft horizontal gridlines, 12 px sans labels,
+   no frames and no corner ticks. Put class="chart" on the <svg>. Marks use these classes. Only cost has hue. */
 .chart { overflow: visible; display: block; }
 .chart text { font: 400 var(--text-caption)/1 var(--font-sans); fill: var(--fg-muted); font-variant-numeric: tabular-nums; }
 .chart .ax-unit { fill: var(--fg-muted); }
@@ -17,8 +16,8 @@
 .range-tare { fill: var(--tare-soft); }
 .xh-line { stroke: var(--fg-muted); stroke-dasharray: 3 3; }
 
-/* Trades are dots (r 4) in muted ink at 55% with a 1 px card stroke; the selected one is berry, r 5, with a ring r 9
-   that breathes after 1.8 s idle (the stage sets data-idle). */
+/* Trades are dots (r 4) in muted ink at 55%, with a 1 px card stroke. The selected one is berry, r 5, with a ring r 9.
+   The ring breathes after 1.8 s idle (the stage sets data-idle). */
 .dot { fill: var(--fg-muted); fill-opacity: .55; stroke: var(--bg-card); stroke-width: 1; cursor: pointer; }
 .dot:hover { fill-opacity: 1; }
 .dot.is-cost, .dot.is-on { fill: var(--tare); fill-opacity: 1; }
@@ -28,7 +27,7 @@
 }
 @keyframes tare-breathe { 50% { opacity: .2; } }
 
-/* The cost split's parts, as SVG fills or HTML swatches, in their order: size, waiting, size or waiting, fees. */
+/* The parts of the cost split, as SVG fills or HTML swatches, in order: price impact, delay, not sure which, fees. */
 .tp-impact, .tp-total { fill: var(--tare); }
 .tp-timing { fill: var(--tare-2); }
 .tp-fees { fill: var(--tare-3); }
@@ -38,5 +37,5 @@
 .sw-timing { background: var(--tare-2); }
 .sw-fees { background: var(--tare-3); }
 .sw-ink { background: var(--fg); }
-/* Size or waiting, can't tell which (CostCard's joined part): the berry ramp greyed, no hatching. */
+/* Not sure which (the joined part of CostCard): the greyed berry ramp, no hatching. */
 .sw-joined, .sw-both { background: var(--tare-4); }
