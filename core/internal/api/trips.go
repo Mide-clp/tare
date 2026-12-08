@@ -283,3 +283,25 @@ func (s *Server) fillExits(id int64) {
 		}
 	}()
 }
+
+// retrySOL sends a ready report's trades left out for want of SOL's dollar
+// price back to pricing once that price is stored, at most every 10 minutes.
+func (s *Server) retrySOL(id int64) {
+	if s.Engine == nil {
+		return
+	}
+	now := time.Now()
+	if v, seen := s.solRetryAt.Load(id); seen && now.Sub(v.(time.Time)) < 10*time.Minute {
+		return
+	}
+	s.solRetryAt.Store(id, now)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if n, err := s.Engine.RetrySOLPrice(ctx, id); err != nil {
+			s.logf("wallet %d: trades without SOL's price: %v", id, err)
+		} else if n > 0 {
+			s.logf("wallet %d: %d trades left out for want of SOL's price go back to pricing", id, n)
+		}
+	}()
+}

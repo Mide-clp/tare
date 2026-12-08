@@ -34,7 +34,7 @@ func TestNoSOLPriceIsRetried(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	n, err := e.retrySOLPrice(ctx, id)
+	n, err := e.RetrySOLPrice(ctx, id)
 	if err != nil || n != 1 {
 		t.Fatalf("went back: %d, %v (want 1)", n, err)
 	}
@@ -50,7 +50,7 @@ func TestNoSOLPriceIsRetried(t *testing.T) {
 	if status != "priced" || usd == nil {
 		t.Fatalf("after the retry: %s, cost basis %v", status, usd)
 	}
-	if again, err := e.retrySOLPrice(ctx, id); err != nil || again != 0 {
+	if again, err := e.RetrySOLPrice(ctx, id); err != nil || again != 0 {
 		t.Fatalf("asked again: %d, %v", again, err)
 	}
 }

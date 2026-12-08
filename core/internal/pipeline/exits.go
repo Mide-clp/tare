@@ -61,7 +61,7 @@ func (e *Engine) exitPaths(ctx context.Context, id int64, max int) (int, error) 
 	}
 	// SOL's hourly coin prices read for the paths may let trades left out
 	// for want of SOL's price be priced now
-	if n, rerr := e.retrySOLPrice(ctx, id); rerr != nil {
+	if n, rerr := e.RetrySOLPrice(ctx, id); rerr != nil {
 		e.Logf("wallet %d: trades without SOL's price: %v", id, rerr)
 	} else if n > 0 {
 		e.Logf("wallet %d: %d trades left out for want of SOL's price go back to pricing", id, n)

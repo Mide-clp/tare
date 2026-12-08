@@ -49,6 +49,8 @@ type Server struct {
 	marking sync.Map
 	// exitsAt holds when each wallet's buys last had their price paths asked for
 	exitsAt sync.Map
+	// solRetryAt holds when each ready report last had its trades without SOL's price looked at again
+	solRetryAt sync.Map
 	// infoAt holds when each wallet's token logos were last asked for
 	infoAt sync.Map
 	DB     *pgxpool.Pool

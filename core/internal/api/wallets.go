@@ -149,6 +149,9 @@ func (s *Server) labelled(w Wallet, err error) (Wallet, error) {
 	if w.BuyPrices.Done < w.BuyPrices.Total && w.Status == "ready" {
 		s.fillExits(w.ID)
 	}
+	if w.Status == "ready" {
+		s.retrySOL(w.ID)
+	}
 	if s.Engine != nil {
 		w.BuyPrices.Running = s.Engine.ExitsRunning(w.ID)
 	}

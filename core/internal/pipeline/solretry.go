@@ -2,12 +2,12 @@ package pipeline
 
 import "context"
 
-// retrySOLPrice sends back to pricing the wallet's trades left out for want
+// RetrySOLPrice sends back to pricing the wallet's trades left out for want
 // of SOL's dollar price, once that price is stored for their time (SOL's
 // minute price within 30 minutes, or its hourly price within 90: the same
 // reach the pricing uses). They are priced again from the start: their cost
 // basis rows and grades go too. It returns how many went back.
-func (e *Engine) retrySOLPrice(ctx context.Context, id int64) (int, error) {
+func (e *Engine) RetrySOLPrice(ctx context.Context, id int64) (int, error) {
 	tx, err := e.DB.Begin(ctx)
 	if err != nil {
 		return 0, err
