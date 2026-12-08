@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// Every trade lands in exactly one place (a closed trade, a token still
-// held, or a token left out), and a token sold in full in one go has the
-// same result on Your wallet and as a closed trade.
+// Each trade is in exactly one place: a closed trade, a held token or a left-out token.
+// A token sold in full at one time has the same result on Your wallet and as a closed trade.
 func TestTripsAccountForEveryTrade(t *testing.T) {
 	e := setup(t)
 	a := e.person(t)

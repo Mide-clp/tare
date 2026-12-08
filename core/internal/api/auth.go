@@ -56,10 +56,10 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request) {
 	s.meFor(w, r.WithContext(context.WithValue(r.Context(), whoKey{}, who)))
 }
 
-// checkTheRest keeps the promise "Sign in to check the other N trades":
-// the reports the user now follows that a visitor's
-// allowance left partly unchecked get a user's allowance and are read again,
-// which prices the trades the cap left out.
+// checkTheRest keeps the promise "Sign in to check the other N trades".
+// Some reports that the user follows are partly unchecked because of a visitor's allowance.
+// These reports get a user's allowance and the app reads them again.
+// This prices the trades that the cap left out.
 func (s *Server) checkTheRest(ctx context.Context, who accounts.Who) {
 	if s.Engine == nil || !who.SignedIn() {
 		return

@@ -2,9 +2,8 @@ package api
 
 import "testing"
 
-// A trade stored as checked but without SOL's dollar price is never counted
-// at zero and never dropped unsaid: the totals count it as left out, and the
-// period's reasons name why.
+// A checked trade with no SOL dollar price is never counted at zero.
+// The totals count it as left out, and the period's reasons say why.
 func TestTotalsCountATradeWithNoSOLPrice(t *testing.T) {
 	f := func(v float64) *float64 { return &v }
 	size := f(2)

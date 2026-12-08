@@ -14,11 +14,11 @@ import (
 	"github.com/mide-clp/tare/internal/swaps"
 )
 
-// FeeShareMin is the share of a trade below which a payment to an outside
-// account is taken for a tip, when its amounts do not say (fewer than three
-// payments, or neither the amount nor the share is steady). Trading apps
-// charge about 0.5 to 1% a trade; tips to sending services are flat and
-// small (0.01 to 0.05% of a trade on real wallets).
+// FeeShareMin is the share of a trade below which a payment is a tip.
+// The app uses it only when the amounts do not show the type.
+// That is: fewer than three payments, or no steady amount or share.
+// Trading apps charge about 0.5 to 1% of a trade.
+// Tips to sending services are flat and small: 0.01 to 0.05% of a trade.
 const FeeShareMin = 0.002
 
 type paidAcct struct {
@@ -313,9 +313,8 @@ func pctWords(p float64) string {
 	return fmt.Sprintf("%.2f%%", p)
 }
 
-// failedTxs lists the wallet's failed transactions in the period: when, what
-// it tried (the exchange or app it went through), the fee it paid and why it
-// failed, in plain words.
+// failedTxs lists the wallet's failed transactions in the period.
+// For each, it gives the time, the exchange or app, the fee and the reason in plain words.
 func (s *Server) failedTxs(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.walletFor(w, r)
 	if !good {

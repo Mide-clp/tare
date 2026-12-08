@@ -13,20 +13,20 @@ import (
 	"github.com/mide-clp/tare/internal/planner"
 )
 
-// LiveVolumeTimes is how many times a trade's size a SOL pool must have
-// traded in its last 24 hours (as CoinGecko last gave it) for Tare to offer a
-// plan of that trade when no recent trades of the pool are at hand.
+// LiveVolumeTimes is the 24-hour volume a SOL pool needs, as a multiple of the trade's size.
+// Tare uses it to offer a plan when it has no recent trades of the pool.
+// The volume is the last value from CoinGecko.
 const LiveVolumeTimes = 20
 
 // PlanPickScan bounds how many of a wallet's costliest trades are tried.
 const PlanPickScan = 40
 
-// planPick answers GET /api/wallets/{id}/plan-pick (from, to, day as on
-// costs): the costliest priced trade in the period that Plan a trade can
-// estimate, and which of the wallet's tokens it can estimate at all. Nothing
-// here calls CoinGecko: plans read in the last few minutes are fitted; otherwise a SOL pool with enough 24-hour volume is taken as a
-// yes. "pick" is null when no trade can be estimated, and the button that
-// opens a plan is then not shown.
+// planPick answers GET /api/wallets/{id}/plan-pick (from, to, day as on costs).
+// It gives the costliest priced trade in the period that Plan a trade can estimate.
+// It also gives the wallet's tokens that Plan a trade can estimate.
+// It makes no CoinGecko call. It fits plans read in the last few minutes.
+// Else a SOL pool with enough 24-hour volume counts as yes.
+// "pick" is null when no trade has an estimate. Then the page hides the plan button.
 func (s *Server) planPick(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.walletFor(w, r)
 	if !good {

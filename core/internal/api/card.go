@@ -20,12 +20,11 @@ import (
 	"github.com/mide-clp/tare/internal/accounts"
 )
 
-// The share card: a report's full cost as an image, Wide 1200 x 630
-// (posts and link previews) or Square 1080 x 1080, drawn here by the
-// platform's sharecard in Tare's paper theme. A card is read by people
-// other than the wallet's owner, so it says "this wallet", never "you".
-// Only a finished report gets one,
-// and only when its full cost is at least CardFloorSOL.
+// The share card shows a report's full cost as an image.
+// Wide is 1200 x 630 (posts and link previews). Square is 1080 x 1080.
+// The platform's sharecard draws it in Tare's paper theme.
+// Other people read the card, so it says "this wallet", never "you".
+// Only a finished report with a full cost of at least CardFloorSOL gets a card.
 
 // CardFloorSOL is the smallest full cost worth a card.
 const CardFloorSOL = 0.001
@@ -385,11 +384,11 @@ func (s *Server) shareCard(w http.ResponseWriter, r *http.Request) {
 	s.serveCard(w, r, v.card, size)
 }
 
-// sharePage is GET /r/{code}: a small page with the link preview's tags
-// (Open Graph and Twitter, the wide card as the image) that sends the
-// browser on to the report, read only, through the share link
-// (/r/<report>?share=<code>#/review, which the web app opens as a shared
-// report). An address that already carries ?share= is the web app's own.
+// sharePage is GET /r/{code}.
+// It serves a small page with the link preview tags (Open Graph and Twitter).
+// The wide card is the preview image.
+// The page sends the browser to the read-only report: /r/<report>?share=<code>#/review.
+// An address that already has ?share= belongs to the web app.
 func (s *Server) sharePage(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Has("share") {
 		if s.Static != nil {

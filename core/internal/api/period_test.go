@@ -54,9 +54,9 @@ func TestReachAndKeptPeriod(t *testing.T) {
 	}
 }
 
-// The share card shows the dates asked for: a card for part of the report
-// is a different picture from the card for all of it, or says there is
-// nothing to show for those dates.
+// The share card shows the dates asked for.
+// A card for part of the report differs from the card for all of it.
+// With no data for those dates, the card says so.
 func TestShareCardFollowsThePeriod(t *testing.T) {
 	e := setup(t)
 	v := e.person(t)

@@ -302,10 +302,10 @@ func rangeOf(r *http.Request, w Wallet) Range {
 	return rg
 }
 
-// shownRange is the range a page prints: it starts at the wallet's first trade
-// in the range when that is later than the range's own start, so every page
-// names the same first day for a wallet whose trading began after the dates
-// Tare read. A range the request asked for (from, day) is printed as asked.
+// shownRange is the range that a page prints.
+// It starts at the wallet's first trade in the range, if that is later than the range's start.
+// Thus all pages show the same first day.
+// A range from the request (from, day) prints as requested.
 func (s *Server) shownRange(ctx context.Context, r *http.Request, wl Wallet, rg Range) Range {
 	q := r.URL.Query()
 	if q.Get("from") != "" || q.Get("day") != "" {

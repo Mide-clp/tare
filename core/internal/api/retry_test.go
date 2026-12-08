@@ -7,10 +7,11 @@ import (
 	"testing"
 )
 
-// One failed attempt never blocks a retry. A refusal
-// at the daily ceiling and a read that fails on Tare's side each leave the
-// visitor's limit as it was, say what to do in one line, and the next paste
-// of the same address goes through and reads again.
+// One failed attempt never blocks a retry.
+// A refusal at the daily ceiling does not change the visitor's limit.
+// A read that fails on Tare's side does not change it either.
+// Each failure says what to do in one line.
+// The next paste of the same address starts a new read.
 func TestAFailedAttemptNeverBlocksTheNext(t *testing.T) {
 	for _, signedIn := range []bool{false, true} {
 		t.Run(map[bool]string{false: "visitor", true: "signed in"}[signedIn], func(t *testing.T) { failedThenRetry(t, signedIn) })

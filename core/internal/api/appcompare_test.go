@@ -8,9 +8,9 @@ import (
 	"github.com/mide-clp/tare/internal/apps"
 )
 
-// Every rate shown names its page and the day it was read, and the
-// app rows add up to the trades the review read, each priced at Jupiter's
-// published rate (never below its lowest, never above its highest).
+// Each rate names its source page and the day the app read it.
+// The app rows add up to the trades in the review.
+// Each row uses Jupiter's published rate, within its lowest and highest values.
 func TestAppCompareNamesItsRates(t *testing.T) {
 	for name, r := range apps.Rates {
 		if !strings.HasPrefix(r.Source, "https://") || len(r.Read) != 10 || r.Note == "" || r.Pct <= 0 {

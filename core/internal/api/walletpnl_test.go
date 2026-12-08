@@ -11,9 +11,9 @@ import (
 	"github.com/mide-clp/tare/internal/accounts"
 )
 
-// The wallet's profit and loss adds up: on sales plus on what is held makes
-// the total, each token's two parts make its total, and the tokens add up to
-// the headline. The day-by-day line ends on the headline.
+// The wallet's profit and loss adds up.
+// Sales plus holdings give the total. Each token's two parts give its total.
+// The tokens add up to the headline. The daily line ends on the headline.
 func TestWalletPnLAddsUp(t *testing.T) {
 	e := setup(t)
 	p := e.person(t)
@@ -88,10 +88,9 @@ func TestWalletPnLAddsUp(t *testing.T) {
 	// the synthetic pools hold real money: every held token has a price now
 }
 
-// One report over one period shows one bought, one sold, one fees and one
-// result on every page: Overview (summary), Profit and loss, What it cost and
-// Review all carry the same figures, read from one function, and the
-// figures each page prints from them agree.
+// One report over one period has one bought, sold, fees and result figure.
+// Overview, Profit and loss, What it cost and Review show the same figures.
+// The figures come from one function, and each page's printed figures agree.
 func TestOneSetOfFiguresEverywhere(t *testing.T) {
 	e := setup(t)
 	p := e.person(t)
@@ -168,10 +167,10 @@ func TestOneSetOfFiguresEverywhere(t *testing.T) {
 	}
 }
 
-// One wallet over one period has one headline result and one trade count:
-// Review, Exits, Profit and loss, Overview and the share card all lead with the
-// period's result, sold plus still held at today's prices. Review's buys
-// since sold are a part under it, never the headline.
+// One wallet over one period has one headline result and one trade count.
+// Review, Exits, Profit and loss, Overview and the share card start with the period's result.
+// The result is sold plus held, at today's prices.
+// Review's buys since sold are a part under the headline, never the headline.
 func TestOneHeadlineEverywhere(t *testing.T) {
 	e := setup(t)
 	p := e.person(t)

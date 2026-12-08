@@ -12,13 +12,12 @@ import (
 	"github.com/mide-clp/tare/internal/limits"
 )
 
-// Your limits. Four numbers a person sets for a wallet: the largest
-// trade, the largest share of a pool, the most lost in a day and the most
-// price impact. The page weighs the wallet's own trades over the report's
-// dates against them and lists the trades that went over; Plan a trade
-// weighs each size against them. Everything here is read from what is
-// stored (the swaps, their checked costs, the pools' sizes and the tokens
-// sold in full), so this page makes no CoinGecko or Solana call.
+// Your limits: four numbers a person sets for a wallet.
+// They are the largest trade, the largest share of a pool,
+// the most lost in a day and the most price impact.
+// The page compares the wallet's trades in the report's dates with them.
+// It lists the trades that went over. Plan a trade compares each size with them.
+// All data here is stored data, so this page makes no CoinGecko or Solana call.
 
 // limitsAccess says whether the caller may change this wallet's limits, and
 // why not in plain words.
@@ -56,10 +55,9 @@ type limitsBody struct {
 // trade look far bigger than it was.
 const PoolSizeNear = 7 * 24 * time.Hour
 
-// limitTrades reads the wallet's trades over rg with what the limits weigh:
-// size in SOL, the share of the pool's money (from the pool's size as
-// CoinGecko last gave it, already stored, when read near the trade), the
-// price impact Tare checked, and the trading cost.
+// limitTrades reads the wallet's trades over rg, with the values the limits use.
+// These are the size in SOL, the share of the pool's money, the price impact and the trading cost.
+// The pool's size is the stored CoinGecko value, when the app read it near the trade.
 func (s *Server) limitTrades(ctx context.Context, wl Wallet, rg Range) ([]limits.Trade, error) {
 	rows, err := s.swapRows(ctx, `where s.wallet_id = $1 and s.block_time between $2 and $3 order by s.block_time, s.id`, wl.ID, rg.From, rg.To)
 	if err != nil {
@@ -200,9 +198,8 @@ func (s *Server) sendLimits(w http.ResponseWriter, r *http.Request, wl Wallet) {
 	for i := range closes {
 		closes[i].At = closes[i].At.In(loc)
 	}
-	// the limits on the page, saved or not (the starting values, or a draft
-	// being changed), are what the trades are weighed against: one answer for
-	// the bars, the panel and the table
+	// Compare the trades with the limits on the page, saved or not.
+	// The bars, the panel and the table then use one answer.
 	weighed := body.Set
 	if d, given := draftOf(q); given {
 		weighed = d

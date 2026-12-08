@@ -9,10 +9,10 @@ import (
 	"github.com/mide-clp/tare/internal/apps"
 )
 
-// AppUse is one trading app's trades in the review: how many,
-// the SOL they moved, what the app took, its rate as measured and as the
-// app publishes it, and what the same trades would have paid in Jupiter's
-// published fee.
+// AppUse is one trading app's trades in the review.
+// It has the count, the SOL moved and the app's fees.
+// It has the measured rate and the published rate.
+// It also has the cost of the same trades at Jupiter's published fee.
 type AppUse struct {
 	App       string     `json:"app"` // "" is direct or unknown
 	Trades    int        `json:"trades"`

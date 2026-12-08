@@ -48,9 +48,9 @@ func (s *Server) crossCheck(w http.ResponseWriter, r *http.Request) {
 		ok(w, out)
 		return
 	}
-	// Counted in trades, as every other page counts them (one per token bought
-	// or sold), and matched by transaction: one transaction can hold two
-	// trades, and CoinGecko lists a routed swap once per pool it crossed.
+	// Count trades as the other pages do: one for each token bought or sold.
+	// Match by transaction, because one transaction can hold two trades.
+	// CoinGecko lists a routed swap once for each pool it crossed.
 	var tare, cgTx, bothTx, trades, matched, cgOnly int
 	err := s.DB.QueryRow(ctx, `with t as (select signature from swaps where wallet_id = $1 and coalesce(left_out_reason, '') not in ('failed_tx', 'early')),
 		c as (select distinct tx_hash as signature from cg_wallet_trades where wallet_id = $1)

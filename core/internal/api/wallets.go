@@ -67,9 +67,9 @@ type Wallet struct {
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
 
-	// BuyPrices is how far the price after each buy has come (What exit
-	// would have suited you): buys whose 24 hours have passed, how many are
-	// priced, and whether they are being priced now.
+	// BuyPrices is the progress of the prices after each buy (What exit would have suited you).
+	// It counts the buys whose 24 hours have passed and the priced buys.
+	// It says if pricing continues now.
 	BuyPrices pipeline.ExitProgress `json:"buy_prices"`
 	// PausedWhy is why a report with ResumeAt stopped for the day: "wallet"
 	// (its own share of the day's calls, CallsCap) or "day" (the day's calls
@@ -137,10 +137,10 @@ func (s *Server) walletByID(ctx context.Context, who accounts.Who, id int64) (Wa
 	return s.labelled(scanWallet(s.DB.QueryRow(ctx, walletSQL+`where w.id = $3`, who.UserID, who.VisitorHash, id)))
 }
 
-// labelled finishes a scanned report before it is served: whether its buys
-// are being priced now (and, when some wait, a start to pricing them: after
-// the day's limit that run uses only the candles already stored, which
-// costs no call), and its daily share of calls.
+// labelled completes a scanned report before the server sends it.
+// It adds if the buys are in pricing now, and the daily share of calls.
+// When some buys wait, it starts their pricing.
+// After the day's limit, that run uses only stored candles and makes no call.
 func (s *Server) labelled(w Wallet, err error) (Wallet, error) {
 	if err != nil {
 		return w, err
@@ -358,9 +358,10 @@ func (s *Server) isTokenAddress(ctx context.Context, addr string) bool {
 	return s.addressKind(ctx, addr) == "token"
 }
 
-// addressKind says what a Solana address is: "token" (a token's own
-// record), "wallet" (an account that holds SOL, or one Solana has no record
-// of yet), or "" when it is something else or Solana did not answer.
+// addressKind gives the type of a Solana address.
+// "token" is a token's mint record.
+// "wallet" is an account that holds SOL, or an account that Solana does not know yet.
+// "" is any other account, or no answer from Solana.
 func (s *Server) addressKind(ctx context.Context, addr string) string {
 	if s.Engine == nil || s.Engine.Chain == nil {
 		return ""
@@ -844,10 +845,11 @@ func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 // before its own pace is known.
 const DefaultFetchRate = 8.0
 
-// readEta is about how many seconds a wallet's read has left: what is listed
-// and not fetched yet, and, while older pages are still to list, as many
-// again as the part read so far holds for each day left to go back, within
-// the cap; at the wallet's own pace of fetching. nil when it is not reading.
+// readEta is the approximate number of seconds left in a wallet's read.
+// It counts the listed signatures that are not fetched yet.
+// While older pages wait, it adds an estimate for each day left, from the part read so far.
+// The estimate stays within the cap and uses the wallet's fetch pace.
+// It is nil when the wallet is not in a read.
 func readEta(w Wallet) *int {
 	if (w.Status != "queued" && w.Status != "reading") || w.ReadTo == nil {
 		return nil

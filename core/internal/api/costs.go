@@ -684,9 +684,9 @@ func (s *Server) swaps(w http.ResponseWriter, r *http.Request) {
 // solMint is wrapped SOL, the mint the swaps table stores for a SOL quote.
 const solMint = swaps.WSOL
 
-// routeWords rewrites a route label stored in the older "Router → Exchange"
-// form the way a user reads it: "Orca, through Jupiter", or the exchange
-// alone when the app was not known.
+// routeWords changes a stored "Router → Exchange" label into plain words.
+// Example: "Orca, through Jupiter".
+// When the app is not known, it gives only the exchange.
 func routeWords(l string) string {
 	router, venue, ok := strings.Cut(l, " → ")
 	if !ok {

@@ -9,13 +9,12 @@ import (
 	"github.com/mide-clp/tare/internal/pipeline"
 )
 
-// tokenView is One token: GET /api/wallets/{id}/tokens/{token}, the token
-// named by its mint, symbol or name: what the report's trades of it in the
-// period cost, the position Tare keeps for it, and how far its market price
-// moved between the first and the last of those trades. A token the report
-// traded only outside the period answers with no trades and when it was
-// traded (ever), so the page can say so. The trades themselves are
-// GET /api/wallets/{id}/swaps?mint=.
+// tokenView is One token: GET /api/wallets/{id}/tokens/{token}.
+// The token is a mint, a symbol or a name.
+// It gives the cost of the token's trades, its position and its price move.
+// The price move is between the first and the last trade.
+// For a token traded only outside the period, it gives no trades and the trade dates.
+// GET /api/wallets/{id}/swaps?mint= gives the trades.
 func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	wl, good := s.walletFor(w, r)
@@ -84,10 +83,9 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 			ps = append(ps, *x.PoolAddress)
 		}
 	}
-	// the market price at the user's own first and last trade of it: the
-	// pools' stored trade nearest each (within 15 minutes), so the move is the
-	// one the user lived through, not the hours around it
-	// (the first and last priced ones: Tare fetched the pool's trades around those)
+	// Get the market price at the user's first and last priced trade.
+	// Use the nearest stored pool trade, within 15 minutes.
+	// Thus the move is the move the user saw, not the hours around it.
 	var first, last time.Time
 	// the first and last trade of it, priced or not: what the page shows
 	var firstAt, lastAt time.Time
@@ -124,11 +122,11 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 				"pct": 100 * (t - f) / f, "words": "The market price in SOL at your first and at your last trade of it."}
 		}
 	}
-	// the price over the period, hour by hour, in SOL: each hour's close from
-	// the pool most of these trades were in, from its minute candles where Tare
-	// holds them, else its hourly candles (read pool by pool for the exits).
-	// SOL's price in that hour comes from sol_usd, else the SOL/USDC pool's
-	// hourly candles. No call is made for it; an hour with no candle is left out.
+	// The price over the period, hour by hour, in SOL.
+	// Each hour's close comes from the pool of most of these trades.
+	// Use its minute candles, else its hourly candles.
+	// SOL's price in that hour comes from sol_usd, else the SOL/USDC pool's hourly candles.
+	// This makes no call. An hour with no candle is left out.
 	type point struct {
 		At       time.Time `json:"at"`
 		PriceSOL float64   `json:"price_sol"`

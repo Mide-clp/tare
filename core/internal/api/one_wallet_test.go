@@ -7,9 +7,10 @@ import (
 	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
-// Not signed in, a browser checks one wallet: that wallet opens again, a
-// second address is refused with the sign-in line, and forgetting the wallet
-// frees the place for a different one. Signed in, a second address is read.
+// A browser that is not signed in checks one wallet. That wallet opens again.
+// A second address gets the sign-in line.
+// When the visitor forgets the wallet, a different wallet can take its place.
+// A signed-in user can check a second address.
 func TestVisitorChecksOneWallet(t *testing.T) {
 	e := setup(t)
 	p := e.person(t)

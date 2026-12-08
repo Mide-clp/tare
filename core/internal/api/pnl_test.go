@@ -67,9 +67,9 @@ func TestPnLCheckOnTheSyntheticWallet(t *testing.T) {
 	if out.Status != "done" || len(out.Tokens) == 0 {
 		t.Fatalf("%+v", out)
 	}
-	// CoinGecko's list is found for the listed tokens, and every token not
-	// compared says why (the synthetic wallet's tokens each have a swap Tare
-	// could not price, so none has a complete cost basis)
+	// The test finds CoinGecko's list for the listed tokens.
+	// Each token with no comparison gives a reason.
+	// Each synthetic token has a swap with no price, so no token has a full cost basis.
 	found := 0
 	for _, r := range out.Tokens {
 		if r.CGBuys != nil {

@@ -10,9 +10,9 @@ import (
 	"github.com/mide-clp/tare/internal/review"
 )
 
-// fillOf reads a swap as the review does: SOL in or out when the quote is
-// SOL, its fees and tips from the chain, and its full cost when its price
-// was checked.
+// fillOf reads a swap as the review does.
+// It takes SOL in or out when the quote is SOL, and the fees and tips from the chain.
+// It takes the full cost when the price is checked.
 func fillOf(x SwapRow) review.Fill {
 	f := review.Fill{Signature: x.Signature, At: x.At, Mint: x.Mint, Side: x.Side, Tokens: x.TokenAmount,
 		SOLQuoted: isSOL(x.quoteMint), FeesSOL: float64(x.baseLam+x.prioLam+x.tipLam+x.paidLam) / 1e9}
@@ -195,11 +195,11 @@ func (s *Server) reviewOf(ctx context.Context, wl Wallet, rg Range, narrow bool,
 	return reviewed{rg: rg, trades: len(rows), b: b, cuts: cuts, rows: rows, born: born}, nil
 }
 
-// trips is GET /api/wallets/{id}/trips (round trips): every token
-// bought from nothing and sold back to nothing in the dates read, as one
-// closed trade with its result after costs, hold time, size and the hour
-// it opened; tokens still held apart, valued at the latest price when
-// there is one; and the tokens Tare could not follow, with why.
+// trips is GET /api/wallets/{id}/trips (round trips).
+// A token bought from zero and sold back to zero is one closed trade.
+// Each closed trade has its result after costs, hold time, size and start hour.
+// Tokens still held are separate, at the latest price when there is one.
+// Tokens that Tare cannot follow are listed with the reason.
 func (s *Server) trips(w http.ResponseWriter, r *http.Request) {
 	wl, good := s.walletFor(w, r)
 	if !good {

@@ -56,9 +56,9 @@ func gapPct(tare, cg float64) *float64 {
 	return &g
 }
 
-// comparePnL decides, token by token, what can be compared: a token is
-// comparable when both sides count the same buys and sells (its whole
-// history is inside the report's window) and Tare priced it.
+// comparePnL decides for each token if a comparison is possible.
+// Both sides must count the same buys and sells, and Tare must have priced the token.
+// Thus the token's whole history must be inside the report's window.
 func comparePnL(rows []pnlRow) ([]pnlRow, pnlTotals) {
 	var t pnlTotals
 	for i := range rows {

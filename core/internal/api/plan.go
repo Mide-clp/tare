@@ -209,10 +209,10 @@ func (s *Server) planEstimate(w http.ResponseWriter, r *http.Request) {
 	if d.Partial {
 		out["partial_words"] = "A busy pool: only its newest trades were read, not the full 24 hours."
 	}
-	// From the pool's recent trades where they reach, and past them (or with
-	// too few) from the pool's own size, so a pool with money in it always
-	// has an estimate. This is the largest single pool alone: the headline
-	// is Jupiter's quote across all pools (addJupiter), this a second line.
+	// Use the pool's recent trades where they reach. Past them, use the pool's size.
+	// Thus a pool with money in it always has an estimate.
+	// This estimate is for the largest single pool only. It is the second line.
+	// The headline is Jupiter's quote across all pools (addJupiter).
 	m, _ := planner.Fit(pts)
 	m = planner.WithPool(m, reserve, MaxPlanSOL)
 	poolPct := -1.0
@@ -308,9 +308,9 @@ func (s *Server) planRoute(w http.ResponseWriter, r *http.Request) {
 	ok(w, out)
 }
 
-// tooBigWords says a size is too big when it moves the price over 5%:
-// Jupiter's quote across all pools when there is one, else the largest
-// single pool's, labelled as such.
+// tooBigWords says that a size is too big when it moves the price over 5%.
+// It uses Jupiter's quote across all pools.
+// With no quote, it uses the largest single pool and says so.
 func tooBigWords(out map[string]any, reserve, size float64) string {
 	if j, found := out["jupiter"].(map[string]any); found {
 		impact, _ := j["impact_pct"].(float64)
@@ -332,9 +332,9 @@ func tooBigWords(out map[string]any, reserve, size float64) string {
 		pctWords(impact), solWords(planner.LargestUnder(reserve, 1)), solWords(planner.LargestUnder(reserve, 5)))
 }
 
-// largestWords is a largest size under a price impact: "about 12 SOL", or
-// "more than 2,500 SOL" when no size asked reached it, "under 0.05 SOL"
-// when even the smallest size asked was over.
+// largestWords gives the largest size under a price impact, for example "about 12 SOL".
+// It gives "more than 2,500 SOL" when no size tested reaches the impact.
+// It gives "under 0.05 SOL" when the smallest size tested is over.
 func largestWords(under, below float64, more bool) string {
 	if under > 0 && more {
 		return "more than " + solWords(under) + " SOL"
@@ -348,12 +348,13 @@ func largestWords(under, below float64, more bool) string {
 	return "not known"
 }
 
-// addJupiter adds Jupiter's quote for the trade across all pools: its
-// price impact, measured against a small trade at the same moment, the same
-// size in 3 smaller trades, and with search the largest sizes under 1% and
-// 5%; or the words for why there is none. poolPct is the largest single
-// pool's estimate for the size (-1: none) and pool its address: when the two
-// differ by much, gap_words says why.
+// addJupiter adds Jupiter's quote for the trade across all pools.
+// The price impact is measured against a small trade at the same moment.
+// It also adds the same size as 3 smaller trades.
+// With search, it adds the largest sizes under 1% and 5%.
+// With no quote, it adds the reason.
+// poolPct is the largest single pool's estimate (-1: none), and pool is its address.
+// When the two estimates differ by much, gap_words says why.
 func (s *Server) addJupiter(ctx context.Context, out map[string]any, mint string, side benchmark.Side, sizeSOL, poolPct float64, pool string, search bool) {
 	if s.Jupiter == nil {
 		return

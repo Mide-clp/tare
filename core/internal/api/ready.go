@@ -12,14 +12,13 @@ import (
 	"github.com/mide-clp/tare/internal/limits"
 )
 
-// Ready for bigger trades? Eight checks on a wallet's own record before
-// it trades a bigger size, each in place or not yet, with what it needs,
-// what the wallet has and the page that helps. It advises and blocks
-// nothing: Tare cannot place trades, and every trade is signed in the
-// person's own wallet. Every check is worked out from what Tare stored (the
-// swaps and their checked costs, the limits, the exit plans and the
-// transactions), so this page makes no CoinGecko or Solana call. A check
-// that cannot be worked out reads not yet, with why; never in place.
+// Ready for bigger trades? Eight checks on a wallet's record before larger trades.
+// Each check is "in place" or "not yet".
+// Each check shows what it needs, what the wallet has and the page that helps.
+// The page only gives advice and blocks nothing.
+// Tare cannot place trades. The person signs each trade in their own wallet.
+// All checks use stored data, so this page makes no CoinGecko or Solana call.
+// A check without enough data shows "not yet" with the reason, never "in place".
 
 // ReadySizes are the sizes, in SOL, the page asks about.
 var ReadySizes = []float64{0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50}
