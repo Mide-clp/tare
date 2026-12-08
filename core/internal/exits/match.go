@@ -97,12 +97,12 @@ type Result struct {
 	Count        map[string]int `json:"count"`
 }
 
-// Match follows the token's trades (any order; sorted here by time) from the
-// latest buy made with none held, and matches each sell to the first step
-// not yet matched whose price it reached: the lowest step at or below the
-// sell's multiple of the average buy price. A sell below every open step is
-// early; a step left unmatched reads WAITING while some is held, then
-// MISSED if a trade reached its price and SOLD EARLY if none did.
+// Match reads the token's trades from the latest buy made with none held.
+// The trades can come in any order. Match sorts them by time.
+// Each sell matches the lowest open step at or below its multiple of the average buy price.
+// A sell below all open steps is early.
+// An open step reads WAITING while the wallet holds some tokens.
+// After that, it reads MISSED if a trade reached its price, else SOLD EARLY.
 func Match(steps []Step, trades []Trade) Result {
 	ts := append([]Trade(nil), trades...)
 	sort.SliceStable(ts, func(i, j int) bool { return ts[i].At.Before(ts[j].At) })

@@ -1,11 +1,11 @@
 // Package benchmark is the market price engine (fair price) and the cost
 // split: one swap against its pool's CoinGecko trades.
 //
-// The method: trades of the same token, on the same side, in a window around
-// the trade and in a size band of 0.25x to 4x, give a median and its spread.
-// It needs no pool reserves and works for any pool.
+// The method uses trades of the same token, on the same side, near the trade in time.
+// Their size is 0.25x to 4x of the trade. They give a median and its spread.
+// The method needs no pool reserves and works for any pool.
 //
-// Everything here is pure: the same inputs give the same output, to the bit.
+// All functions here are pure. The same inputs always give the same output, to the bit.
 package benchmark
 
 import (
@@ -308,10 +308,10 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 		swapPx = cs
 		r.ShortfallBps = CostBps(sw.Side, fair, swapPx)
 		r.ShortfallLo, r.ShortfallHi = r.ShortfallBps, r.ShortfallBps
-		// An hour or a day holds many prices: a trade inside that range
-		// cannot be said to have paid more or less than the market, so its
-		// price cost is 0 and the range says how far off that may be. Only
-		// what lies outside the range is counted.
+		// An hour or a day holds many prices.
+		// For a trade inside that range, we cannot say if it paid more or less than the market.
+		// Thus its price cost is 0, and the range shows the possible error.
+		// Only the part outside the range counts.
 		if (r.Exact == "hour" || r.Exact == "day") && candle.Low > 0 && candle.High >= candle.Low {
 			fair = math.Min(math.Max(swapPx, candle.Low), candle.High)
 			r.ShortfallBps = CostBps(sw.Side, fair, swapPx)
@@ -362,16 +362,15 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	r.TotalBps = r.ShortfallBps + r.FeesBps
 	r.TotalLo = r.ShortfallLo + r.FeesBps
 	r.TotalHi = r.ShortfallHi + r.FeesBps
-	// The split by cause. Only a trade with fewer
-	// than 2 trades of about its size nearby keeps its cost as one figure,
-	// not sure which. Otherwise the trades of its size say what price
-	// impact alone costs here:
-	//   - they did not lose to the market price: size is not the cause, and
-	//     the whole slippage is delay;
-	//   - they lost more than this trade's whole cost (beyond their spread,
-	//     2 MADs or half the size part, 1% always allowed): size explains
-	//     all of it, and the rest is delay in this trade's favour;
-	//   - else size is their median and waiting the rest.
+	// The split by cause.
+	// A trade with fewer than 2 nearby trades of its size keeps one figure ("not sure which").
+	// Else the trades of its size show the cost of price impact alone:
+	//   - if they did not lose to the market price, size is not the cause.
+	//     All of the slippage is delay.
+	//   - if they lost more than this trade's whole cost, size explains all of it.
+	//     The rest is delay in this trade's favour.
+	//     "More" means beyond their spread: 2 MADs or half the size part, with 1% always allowed.
+	//   - else size is their median, and delay is the rest.
 	//   - a route through more than one pool also joins. The trade moved the
 	//     price in each pool it crossed. The trades in this one pool cannot
 	//     show how much of the slippage came from that.

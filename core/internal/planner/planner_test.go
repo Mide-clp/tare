@@ -100,9 +100,8 @@ func TestBandsHalveTowardsLargeTrades(t *testing.T) {
 	}
 }
 
-// pool makes n trades on a constant-product pool: each trade moves the price
-// and the move stays, as on a real AMM, so the trades after a big one carry
-// its price.
+// pool makes n trades on a constant-product pool.
+// Each trade moves the price, and the move stays, as on a real AMM.
 func pool(n int, seed int64) []Trade {
 	r := rand.New(rand.NewSource(seed))
 	t0 := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)

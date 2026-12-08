@@ -1,14 +1,14 @@
-// Package planner is the size planner: from a pool's recent trades it fits
-// how the cost of a trade grew with its size, and estimates the cost of a
-// size before it is sent. Nothing here sends anything.
+// Package planner is the size planner.
+// It uses a pool's recent trades to find how a trade's cost grows with its size.
+// It estimates the cost of a size before the trade. It sends nothing.
 //
-// Each recent trade gets a cost: how far its price was from the median
-// price of the few trades just before it, within Neighbour (buying above it
-// or selling below it is a cost), the same fair price the wallet's own
-// trades are measured against. Trades are put into size bands with about
-// the same number in each; a band's middle cost and its quartiles are made
-// never to fall as size grows (pool-adjacent violators), and a size is read
-// off between bands on a log scale.
+// Each recent trade gets a cost: the distance of its price from a fair price.
+// The fair price is the median of the few trades just before it, within Neighbour.
+// A buy above it or a sell below it is a cost.
+// The wallet's own trades use the same fair price.
+// The planner puts trades into size bands with about the same count in each.
+// A band's middle cost and quartiles never fall as size grows (pool-adjacent violators).
+// The planner reads a size between bands on a log scale.
 package planner
 
 import (
@@ -46,12 +46,13 @@ type Point struct {
 // Before is how many of the trades just before one give its fair price.
 const Before = 5
 
-// Costs gives each trade of side (all when side is "") its cost in bps
-// against the fair price: the median price of the (up to Before) trades of
-// either side just before it, within Neighbour. A trade needs at least two.
-// Only earlier trades count: the trades after one already carry the price it
-// moved, so measuring against them hides the cost of size (a flat line).
-// ts may come in block order; trades at the same time keep that order.
+// Costs gives each trade of side its cost in bps against the fair price.
+// When side is "", it uses all trades.
+// The fair price is the median of up to Before trades just before it, within Neighbour.
+// A trade needs at least two such trades.
+// Only earlier trades count. Later trades already include the trade's own price move.
+// A comparison with them hides the cost of size.
+// ts can come in block order. Trades at the same time keep that order.
 func Costs(ts []Trade, side benchmark.Side) []Point {
 	sorted := append([]Trade(nil), ts...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.Before(sorted[j].At) })
@@ -140,10 +141,10 @@ func Fit(ps []Point) (Model, error) {
 // MinBand is the fewest trades in one band.
 const MinBand = 5
 
-// bandCuts splits n trades sorted by size into bands that halve towards the
-// large end (the smaller half, then the next quarter, and so on), since
-// trade sizes are heavy-tailed and the large trades are the ones a plan is
-// about. The last band takes what is left once a half would be too small.
+// bandCuts splits n trades, sorted by size, into bands.
+// The bands halve towards the large end: the smaller half, then the next quarter, and so on.
+// Trade sizes are heavy-tailed, and a plan is mostly about large trades.
+// The last band takes the rest when a half becomes too small.
 func bandCuts(n int) [][2]int {
 	var cuts [][2]int
 	lo := 0
@@ -279,12 +280,11 @@ func isotonic(y, w []float64) []float64 {
 	return out
 }
 
-// PoolImpact is the price impact, in percent, of a trade of sizeSOL in a
-// pool holding reserveSOL in all, as if its money were spread evenly (half
-// on the SOL side, x times y constant): the trade's average price is
-// size / (SOL side + size) away from the price before it. It needs no recent
-// trade, so it answers for any size; a concentrated pool (CLMM, DLMM) is
-// usually cheaper near the price and dearer far from it.
+// PoolImpact is the price impact, in percent, of a trade of sizeSOL.
+// The pool holds reserveSOL in total, spread evenly: half on the SOL side, x times y constant.
+// The trade's average price is size / (SOL side + size) away from the price before it.
+// It needs no recent trade, so it gives a value for any size.
+// A concentrated pool (CLMM, DLMM) usually costs less near the price and more far from it.
 func PoolImpact(reserveSOL, sizeSOL float64) float64 {
 	side := reserveSOL / 2
 	if side <= 0 || sizeSOL <= 0 {
@@ -302,12 +302,12 @@ func LargestUnder(reserveSOL, pct float64) float64 {
 	return reserveSOL / 2 * p / (1 - p)
 }
 
-// WithPool carries a model past its pool's recent trades with the estimate
-// from the pool's size (PoolImpact), never below the last band's cost, so
-// every size up to upTo has a figure. With no bands at all (too few recent
-// trades) the whole line comes from the pool's size. The range around a
-// figure from the pool's size is wide: half to twice it. PoolFrom says where
-// that part starts; 0 when the pool's money is not known.
+// WithPool extends a model past its pool's recent trades.
+// It uses the estimate from the pool's size (PoolImpact), never below the last band's cost.
+// Thus each size up to upTo has a figure.
+// With no bands (too few recent trades), the whole line comes from the pool's size.
+// The range of an estimate from the pool's size is wide: half to twice the figure.
+// PoolFrom is where that part starts. It is 0 when the pool's money is not known.
 func WithPool(m Model, reserveSOL, upTo float64) Model {
 	if reserveSOL <= 0 || upTo <= 0 {
 		return m

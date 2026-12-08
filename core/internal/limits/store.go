@@ -24,8 +24,8 @@ type Version struct {
 // how.
 var ErrSet = errors.New("limits: the set breaks the rules")
 
-// Save puts a set in force for the owner's limits on the wallet: the version in force (if any) is
-// marked replaced, and kept, and the new one is the next version.
+// Save makes a set the owner's current limits for the wallet.
+// It marks the current version as replaced and keeps it. The new set is the next version.
 func Save(ctx context.Context, db *pgxpool.Pool, walletID int64, owner string, s Set) (Version, error) {
 	if owner == "" {
 		return Version{}, errors.New("limits: no owner")

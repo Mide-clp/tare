@@ -1,10 +1,10 @@
-// Package exits is Plan your exits: a person writes down where they plan
-// to sell a token, in up to 8 steps, and Tare later shows how each step went
-// against the wallet's own sells. Tare never sells for anyone.
+// Package exits is Plan your exits.
+// A person writes the prices at which they plan to sell a token, in up to 8 steps.
+// Tare then compares each step with the wallet's sells. Tare never sells.
 //
-// The plan model, its rules and Describe say what a plan is; Match pairs
-// its steps with the wallet's sells, and nothing here sells. Every price here comes from the
-// wallet's own trades (SOL in or out over tokens), never from a market feed.
+// The plan model, its rules and Describe define a plan.
+// Match pairs the plan's steps with the wallet's sells.
+// All prices come from the wallet's own trades (SOL in or out over tokens), never from a market feed.
 package exits
 
 import (
@@ -26,18 +26,19 @@ const (
 	SellStake = "stake" // just enough to take the SOL put in back
 )
 
-// Step is one planned sell: when the price reaches AtMultiple times the
-// average buy price, sell SharePct percent of what was bought, or (Sell
-// "stake") enough to take the SOL put in back.
+// Step is one planned sell.
+// When the price reaches AtMultiple times the average buy price, the step sells.
+// It sells SharePct percent of the tokens bought.
+// With Sell "stake", it sells enough to get back the SOL put in.
 type Step struct {
 	AtMultiple float64  `json:"at_multiple"`
 	Sell       string   `json:"sell"`
 	SharePct   *float64 `json:"share_pct"`
 }
 
-// PlannedPct is the share of the tokens bought a step counts for in the
-// plan's sum: its share, or 100 / at_multiple for a stake step (what taking
-// the SOL put in back sells at that price, before costs).
+// PlannedPct is the share of the tokens bought that a step adds to the plan's sum.
+// For a share step, it is the share.
+// For a stake step, it is 100 / at_multiple, before costs.
 func (s Step) PlannedPct() float64 {
 	if s.Sell == SellStake {
 		if s.AtMultiple <= 0 {

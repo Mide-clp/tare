@@ -10,10 +10,10 @@ import (
 	"github.com/mide-clp/tare/internal/jupiter"
 )
 
-// TestAgainstJupiterLive asks Jupiter for MARIE, JUP, Gt9b and a dead token
-// at 0.1 to 1,000 SOL and checks that the largest single pool's estimate
-// (from stored pool sizes) is close to Jupiter's or has a
-// reason. It calls Jupiter, so it runs only with TARE_LIVE_JUPITER=1.
+// TestAgainstJupiterLive gets Jupiter quotes for MARIE, JUP, Gt9b and a dead token.
+// The sizes are 0.1 to 1,000 SOL.
+// The largest single pool's estimate must be close to Jupiter's, or have a reason.
+// It calls Jupiter, so it runs only with TARE_LIVE_JUPITER=1.
 func TestAgainstJupiterLive(t *testing.T) {
 	if os.Getenv("TARE_LIVE_JUPITER") == "" {
 		t.Skip("set TARE_LIVE_JUPITER=1 to ask Jupiter")

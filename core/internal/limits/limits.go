@@ -1,8 +1,8 @@
-// Package limits is Your limits: four numbers a person sets for a wallet
-// (the largest trade, the largest share of a pool, the most lost in a day
-// and the most price impact), the wallet's own trades weighed against them,
-// and the trades that went over. Nothing here blocks a trade or an estimate: a
-// limit only warns.
+// Package limits is Your limits: four numbers a person sets for a wallet.
+// They are the largest trade, the largest share of a pool,
+// the most lost in a day and the most price impact.
+// The package compares the wallet's trades with them and finds the trades that went over.
+// A limit only warns. It never blocks a trade or an estimate.
 package limits
 
 import (
@@ -240,10 +240,10 @@ func keyOrder(k string) int {
 	return len(Keys)
 }
 
-// readDays adds up what the tokens sold in full made or lost by the day
-// they were sold, in the zone each sale's time carries (the API puts them in
-// the reader's time zone; UTC when it does not), in order: the worst day is the daily loss reading, and a
-// day that lost past the limit is a break at the sell that took it past.
+// readDays adds the result of each token sold in full to the day of the sale.
+// The day uses the time zone of each sale's time: the reader's zone, else UTC.
+// The worst day is the daily loss reading.
+// When a day's loss goes past the limit, the break is at the sell that crossed it.
 func readDays(s Set, r *Reading, closes []Close, trades []Trade, breaks *[]Break) {
 	cs := append([]Close{}, closes...)
 	sort.SliceStable(cs, func(i, j int) bool { return cs[i].At.Before(cs[j].At) })

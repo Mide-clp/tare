@@ -5,12 +5,12 @@ import (
 	"time"
 )
 
-// How exact a market price is in time follows what it was compared with:
-// another trade is exact to the second, a minute candle to the minute, and
-// an hourly or daily candle to the hour or day. Against an hourly or daily
-// candle the trade is compared with the range of prices paid: inside the
-// range there is no slippage to show, outside it the slippage is the
-// distance to the nearest end.
+// The time precision of a market price comes from its source.
+// Another trade is exact to the second. A minute candle is exact to the minute.
+// An hourly or daily candle is exact to the hour or day.
+// With an hourly or daily candle, the test compares the trade with the price range.
+// Inside the range, there is no slippage.
+// Outside the range, the slippage is the distance to the nearest end.
 func TestExactnessFollowsThePriceUsed(t *testing.T) {
 	sw := swapAt(t0) // a buy at 0.00101
 	if r := Price(sw, []Trade{tr("a", t0.Add(-4*time.Second), Sell, 0.001, 100)}, nil, DefaultParams); r.Exact != "second" {
