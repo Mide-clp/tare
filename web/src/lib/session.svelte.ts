@@ -18,6 +18,8 @@ class Session {
   loaded = $state(false);
   /** A plain sentence when the shell could not load; null when fine. */
   error = $state<string | null>(null);
+  /** The report link being opened; until it answers, the page is not "no wallet yet". */
+  linking = $state<string | null>(null);
   /** Kept on this browser: the last report picked. It applies when the address names none. */
   private stored = $state<string | null>(read(WALLET_KEY));
   /** The report in view: wallet= in the address, else the report of a share link, else the last one picked. */
@@ -26,7 +28,7 @@ class Session {
   readonly shared = !!router.share;
   /** The API message when the report of a share link did not open (turned off, or not made); null when it opened. */
   shareError = $state<string | null>(null);
-  /** The address named a wallet with no report for this visitor (a mistyped or old wallet=). The shell tells this once. */
+  /** The address named a wallet with no report that opens (a mistyped or removed wallet=). The shell tells this once. */
   unknownWallet = $state<string | null>(null);
 
   /** Tare waits for its keys, so only the setup page shows. */
@@ -47,18 +49,34 @@ class Session {
   readonly asking = false;
   /** A wallet page with no wallet to show: none pasted or saved, none named in the address.
    *  This is the one "no wallet yet" state of the shell. It never applies on a share link. */
-  readonly none = $derived(this.loaded && !this.wallet && !router.share);
+  readonly none = $derived(this.loaded && !this.wallet && !router.share && !this.linking);
 
-  /** Removes a wallet= in the address, or a pick on this browser, that names no report of this visitor.
-   *  Examples: "demo", a removed report, any value that is not a report id. It shows no error.
+  /** Opens a wallet= in the address that is not among this visitor's reports (a report's link), and removes it
+   *  when it names no report at all: "demo", a removed report, any value that is not a report id.
    *  An address of one of their reports changes to its id.
    *  Run it when the list of the visitor loads, and again when the address names another wallet. */
   dropStale() {
     if (router.share) return;
     const find = (x: string) => this.wallets.find((w) => w.id === x || w.address === x);
     const c = router.carry.wallet;
-    if (c) { const w = find(c); if (!w) { this.unknownWallet = c; router.setCarry('wallet', null); } else if (w.id !== c) router.setCarry('wallet', w.id); }
+    if (c) { const w = find(c); if (!w) void this.openLink(c); else if (w.id !== c) router.setCarry('wallet', w.id); }
     if (this.stored && !find(this.stored)) { this.stored = null; try { localStorage.removeItem(WALLET_KEY); } catch { /* not kept */ } }
+  }
+
+  /** A report's link (wallet=<report>) opens it for anyone, signed out too: the report is read, never made again,
+   *  so no wallet check of the day is spent. Only a link that names no report it can open is removed. */
+  private async openLink(id: string) {
+    if (this.linking === id) return;
+    this.linking = id;
+    try {
+      const w = await getWallet(id);
+      if (!this.wallets.some((x) => x.id === w.id)) this.wallets = [...this.wallets, w];
+      if (router.carry.wallet === id && w.id !== id) router.setCarry('wallet', w.id);
+    } catch {
+      if (router.carry.wallet === id) { this.unknownWallet = id; router.setCarry('wallet', null); }
+    } finally {
+      if (this.linking === id) this.linking = null;
+    }
   }
 
   /** Changes the report that wallet pages show. This browser keeps it, except on a share link. */

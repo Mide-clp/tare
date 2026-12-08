@@ -97,7 +97,7 @@
   });
   // period= goes with a wallet. With no wallet in view (none pasted, or a stale one removed), remove it from the address.
   $effect(() => {
-    if (session.loaded && !session.setup && !session.wallet && router.carry.period) router.setCarry('period', null);
+    if (session.loaded && !session.setup && !session.wallet && !session.linking && !router.carry.wallet && router.carry.period) router.setCarry('period', null);
   });
   // Legacy addresses redirect. #/rule opens Exits and keeps the picked exit.
   // #/start and #/wallet open Review and keep what they carry (?report=…, the wallet and period).
