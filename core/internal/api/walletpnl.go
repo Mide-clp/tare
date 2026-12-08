@@ -255,9 +255,11 @@ func (s *Server) olderBuys(ctx context.Context, wl Wallet, res pnl.Result) map[s
 	if len(mints) == 0 {
 		return out
 	}
+	// a report that stopped with an error reads nothing more: its queued
+	// older buys only count while it is reading or will take up again
 	var asked, reading int
-	if err := s.DB.QueryRow(ctx, `select count(*)::int, count(*) filter (where h.listed_at is null or (h.queued > 0 and (w.status in ('queued', 'reading', 'pricing')
-			or exists (select 1 from token_sigs k join sig_queue q on q.wallet_id = k.wallet_id and q.signature = k.signature where k.wallet_id = h.wallet_id and k.mint = h.mint))))::int
+	if err := s.DB.QueryRow(ctx, `select count(*)::int, count(*) filter (where (w.status in ('queued', 'reading', 'pricing') or w.resume_at is not null) and (h.listed_at is null or (h.queued > 0 and (w.status in ('queued', 'reading', 'pricing')
+			or exists (select 1 from token_sigs k join sig_queue q on q.wallet_id = k.wallet_id and q.signature = k.signature where k.wallet_id = h.wallet_id and k.mint = h.mint)))))::int
 		from token_history h join wallets w on w.id = h.wallet_id where h.wallet_id = $1 and h.mint = any($2)`, wl.ID, mints).Scan(&asked, &reading); err != nil {
 		s.logf("older buys for wallet %d: %v", wl.ID, err)
 	}
