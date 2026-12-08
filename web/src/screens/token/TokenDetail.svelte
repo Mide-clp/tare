@@ -233,6 +233,15 @@
     for (const r of swaps) { const e = exactOf(r); if (e) n[e] = (n[e] ?? 0) + 1; }
     return n;
   });
+  /** the move the chart shows: the price of the last trade against the first, in the unit most trades were priced in */
+  const movePct = $derived.by(() => {
+    const n = new Map<string, number>();
+    for (const x of swaps) if (x.swap_price) n.set(x.price_unit, (n.get(x.price_unit) ?? 0) + 1);
+    const unit = [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const xs = swaps.filter((x) => x.swap_price && x.price_unit === unit).sort((a, b) => +new Date(a.at) - +new Date(b.at));
+    if (xs.length < 2 || +new Date(xs[xs.length - 1].at) - +new Date(xs[0].at) < 5 * 60e3) return null;
+    return (xs[xs.length - 1].swap_price! / xs[0].swap_price! - 1) * 100;
+  });
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -331,7 +340,7 @@
     {/snippet}
     {#snippet caption()}
       {#if view === 'loading'}{yw('Your trades show on the chart once they are checked.')}
-      {:else}<span class="lg"><i class="is-buy"></i>{you ? 'Your buys' : 'Its buys'}<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>{you ? 'Your sells' : 'Its sells'}<HelpMark label="Your sells" kind="legend" /></span>{#if tok?.price_move}<span class="no-hand">{sym}’s price {tok.price_move.pct >= 0 ? 'rose' : 'fell'} {num(Math.abs(tok.price_move.pct), Math.abs(tok.price_move.pct) < 10 ? 1 : 0)}% in SOL from {you ? 'your' : 'its'} first to last trade.</span>{/if}{' '}<Credit />{/if}
+      {:else}<span class="lg"><i class="is-buy"></i>{you ? 'Your buys' : 'Its buys'}<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>{you ? 'Your sells' : 'Its sells'}<HelpMark label="Your sells" kind="legend" /></span>{#if movePct != null}<span class="no-hand">From {you ? 'your' : 'its'} first trade to {you ? 'your' : 'its'} last, the price {you ? 'you' : 'it'} got {movePct >= 0 ? 'rose' : 'fell'} {num(Math.abs(movePct), Math.abs(movePct) < 10 ? 1 : 0)}%.</span>{/if}{' '}<Credit />{/if}
     {/snippet}
   </Stage>
 
