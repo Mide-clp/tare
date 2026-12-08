@@ -25,7 +25,9 @@
   import Disclosure from '../lib/components/Disclosure.svelte';
   import { getWallet, type Wallet } from '../lib/api';
   import { session } from '../lib/session.svelte';
-  import { firstRead } from '../lib/period';
+  import { firstRead, partRead } from '../lib/period';
+  import { signedFig } from '../lib/headline';
+  import type { Figures } from '../lib/api';
   import { router } from '../lib/router.svelte';
   import { fromTo, MINUS, num, pct, plural, THIN, walletName } from '../lib/format';
   import { getTrips, periodQuery, stillReading, type ExitResult, type Trips } from './wallet/data';
@@ -72,6 +74,10 @@
   });
 
   const r = $derived(trips?.exit_report ?? null);
+  /** the period's one result (sold plus still held, today's prices), as on Review and Profit and loss: Exits' own
+   *  figure is only the sold buys it could price, and says so beside it */
+  const figs = $derived((trips as (Trips & { figures?: Figures | null }) | null)?.figures ?? null);
+  const partly = $derived(wallet ? partRead(wallet, shell.period) : null);
   // how far the buys' prices have come, and when the rest arrive: the pace seen on this page since it opened
   let first = $state<{ t: number; n: number } | null>(null);
   $effect(() => {
@@ -171,7 +177,8 @@
               </button>
             {/each}
           </div>
-          <p class="note key"><span class="key-k"><span class="key-d" aria-hidden="true"></span>{you ? 'What you did' : 'What it did'}</span>{' '}The result of {plural(r.buys, 'sold buy')} {dates}, after slippage, fees and tips. Click an exit to see it beside what {you ? 'you' : 'it'} did.{#if toHourWords(r)}{' '}{toHourWords(r)} There, they count as sold.{/if}{#if toDayWords(r)}{' '}{toDayWords(r)}{/if}{#if noPricesWords(r)}{' '}{noPricesWords(r)}{/if} <Credit /></p>
+          <p class="note key"><span class="key-k"><span class="key-d" aria-hidden="true"></span>{you ? 'What you did' : 'What it did'}</span>{' '}On the {plural(r.buys, 'sold buy')} Tare could price {dates}: <b class="fig">{signedFig(r.actual_sol)}</b>, after slippage, fees and tips. Click an exit to see it beside what {you ? 'you' : 'it'} did.{#if toHourWords(r)}{' '}{toHourWords(r)} There, they count as sold.{/if}{#if toDayWords(r)}{' '}{toDayWords(r)}{/if}{#if noPricesWords(r)}{' '}{noPricesWords(r)}{/if} <Credit /></p>
+          {#if figs && figs.trades}<p class="note one-res">{you ? 'Your' : 'Its'} result {dates}{partly ? ' so far' : ''}, sold and still held: <b class="fig">{signedFig(figs.total_sol)}</b>. <a class="lnk" href="#/money">See Profit and loss</a></p>{/if}
         </div>
         {#if picked}
           <aside class="one" id="one-exit" aria-label="One exit">
@@ -262,6 +269,7 @@
   .res { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
   .res :global(.ic) { color: var(--fg-muted); }
   .key { margin: 12px 0 0; }
+  .one-res { margin: 6px 0 0; }
   .key-k { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; color: var(--fg); }
   .key-d { width: 0; height: 14px; border-left: 2px dashed var(--fg); }
   .one-k { margin: 0 0 4px; font-size: var(--text-small); color: var(--fg-muted); }

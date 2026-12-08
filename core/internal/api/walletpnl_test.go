@@ -169,7 +169,7 @@ func TestOneSetOfFiguresEverywhere(t *testing.T) {
 }
 
 // One wallet over one period has one headline result and one trade count:
-// Review, Profit and loss, Overview and the share card all lead with the
+// Review, Exits, Profit and loss, Overview and the share card all lead with the
 // period's result, sold plus still held at today's prices. Review's buys
 // since sold are a part under it, never the headline.
 func TestOneHeadlineEverywhere(t *testing.T) {
@@ -198,6 +198,18 @@ func TestOneHeadlineEverywhere(t *testing.T) {
 	}
 	base := "/api/wallets/" + wl.Token
 	p.get(base+"/trips"+q, &rv)
+	// Exits reads the same answer as Review: its own figure (the sold buys it
+	// could price) sits beside the period's one result, never in its place
+	var ex struct {
+		head
+		ExitReport *struct {
+			Buys int `json:"buys"`
+		} `json:"exit_report"`
+	}
+	p.get(base+"/trips"+q, &ex)
+	if ex.Figures == nil || *ex.Figures != *rv.Figures {
+		t.Errorf("Exits' result %+v, Review's %+v", ex.Figures, rv.Figures)
+	}
 	p.get(base+"/pnl"+q, &pl)
 	p.get(base+"/pnl"+q, &plt)
 	p.get(base+"/summary"+q, &ov)
