@@ -27,6 +27,44 @@ type pnlToken struct {
 	Priced  int        `json:"priced"`
 	FirstAt *time.Time `json:"first_at"`
 	LastAt  *time.Time `json:"last_at"`
+	// CameFrom says where a token of unknown cost came from; nil for the others.
+	CameFrom *cameFrom `json:"came_from,omitempty"`
+}
+
+// cameFrom is where a token of unknown cost came from: transfers in (Sent of
+// them, from Senders addresses, the latest from Sender in short), trades for
+// another token (ForToken), or sales of more than Tare saw arrive (Before:
+// it came before the history Tare read).
+type cameFrom struct {
+	Sent     int    `json:"sent"`
+	Senders  int    `json:"senders"`
+	Sender   string `json:"sender,omitempty"`
+	ForToken int    `json:"for_token"`
+	Before   bool   `json:"before"`
+}
+
+// cameFromOf reads where mint came from, for a token of unknown cost.
+func (s *Server) cameFromOf(ctx context.Context, wl Wallet, t *pnl.Token, to time.Time) *cameFrom {
+	c := &cameFrom{ForToken: t.Swapped + t.Unsplit, Before: t.SoldUnseen}
+	var sig *string
+	_ = s.DB.QueryRow(ctx, `select count(*)::int, count(distinct counterparty_hash)::int,
+			(select signature from ledger where wallet_id = $1 and mint = $2 and kind = 'transfer_in' and at <= $3 order by at desc limit 1)
+		from ledger where wallet_id = $1 and mint = $2 and kind = 'transfer_in' and at <= $3`, wl.ID, t.Mint, to).Scan(&c.Sent, &c.Senders, &sig)
+	if sig != nil && s.Engine != nil {
+		// the sender is not stored: it is read again from the stored transaction
+		var raw []byte
+		if err := s.DB.QueryRow(ctx, `select raw from txs where wallet_id = $1 and signature = $2`, wl.ID, *sig).Scan(&raw); err == nil {
+			if f, err := swaps.Derive(raw, wl.Address, s.Engine.Labels); err == nil {
+				for _, en := range f.Entries {
+					if en.Kind == swaps.KindTransferIn && en.Mint == t.Mint && en.Counterparty != "" {
+						c.Sender = pipeline.Short(en.Counterparty)
+						break
+					}
+				}
+			}
+		}
+	}
+	return c
 }
 
 // walletPnL is GET /api/wallets/{id}/pnl: the wallet's trading profit and
@@ -112,8 +150,14 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 		if sp := spans[t.Mint]; sp != nil {
 			pt.CostSOL, pt.Priced, pt.FirstAt, pt.LastAt = round9(sp.cost), sp.priced, sp.first, sp.last
 		}
+		if t.ReceivedSoldSOL > 1e-9 || t.ReceivedQty > 1e-12 {
+			pt.CameFrom = s.cameFromOf(ctx, wl, t, rg.To)
+		}
 		toks = append(toks, pt)
 	}
+	// the first transaction in the history Tare read for this wallet
+	var historyFrom *time.Time
+	_ = s.DB.QueryRow(ctx, `select min(block_time) from txs where wallet_id = $1`, wl.ID).Scan(&historyFrom)
 	var winRate *float64
 	if n := res.Wins + res.Losses; n > 0 {
 		v := math.Round(float64(res.Wins)/float64(n)*1000) / 10
@@ -130,6 +174,7 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 		"counted": counted,
 		"figures": bk.figures(),
 		"tokens":  toks, "by_day": res.Days, "priced_at": markedAt, "sol_usd_now": solNow, "pricing_now": marking,
+		"history_from": historyFrom,
 		"words": "Average cost per token. On sales: what sells in the period got, less the average cost of the units sold and the fees and tips of the period's trades. " +
 			"On what is held: tokens bought and still held, at the price now, less their cost. A price now counts only from pools with real money in them; a token with no reliable price counts at a quote to sell it, else Jupiter's price or its last pool trade, never more than its pools could pay now. " +
 			"Tokens sent to the wallet are apart: what they sold for is not trading profit.",

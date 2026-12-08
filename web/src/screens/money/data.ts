@@ -16,6 +16,9 @@ export type Tok = {
   /** trades with SOL shared with other tokens in one transaction, which could not be split */
   unsplit?: number;
   received_sold_sol: number; received_qty: number; received_value_sol: number | null; swapped: number;
+  /** where a token of unknown cost came from: transfers in (from how many addresses, the latest sender in short),
+   *  trades for another token, or sales of more than Tare saw arrive (it came before the history Tare read) */
+  came_from?: { sent: number; senders: number; sender?: string; for_token: number; before: boolean };
   /** the GeckoTerminal logo for the token, or null. The CoinGecko coin id when CoinGecko lists it. */
   image_url?: string | null; coin_id?: string | null;
   /** the trading cost of its checked trades in the period, the checked count, and its first and last trade */
@@ -30,6 +33,8 @@ export type PnL = {
   /** all trades of the period are in the result. These are the trades with a cost Tare could not check, by reason. */
   counted?: { trades: number; not_checked: { reason: string; count: number; words: string }[] };
   tokens: Tok[]; by_day: { day: string; realised_sol: number; total_sol: number }[]; priced_at: string | null; sol_usd_now: number; words: string; pricing_now?: boolean;
+  /** the first transaction in the history Tare read for this wallet */
+  history_from?: string | null;
 };
 
 export const getPnl = (id: string, q: string, signal?: AbortSignal) => api.get<PnL>(`/api/wallets/${seg(id)}/pnl${q ? `?${q}` : ''}`, { signal });

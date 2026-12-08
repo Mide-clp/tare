@@ -289,3 +289,24 @@ func TestDeadPoolCapsTheHolding(t *testing.T) {
 		t.Fatalf("deep pool: %v", v)
 	}
 }
+
+// A sale of more than Tare saw arrive is marked: the rest came before the
+// history it read. A sale of tokens sent in is not.
+func TestSoldUnseenMarksWhatCameBeforeTheHistory(t *testing.T) {
+	ev := []Event{
+		{At: at(1), Mint: "A", Kind: "sell", Qty: 10, SOL: f(2)},
+		{At: at(1), Mint: "B", Kind: "in", Qty: 10},
+		{At: at(2), Mint: "B", Kind: "sell", Qty: 10, SOL: f(3)},
+	}
+	r := Compute(ev, d0, at(10), nil, 0)
+	got := map[string]bool{}
+	for _, x := range r.Tokens {
+		got[x.Mint] = x.SoldUnseen
+		if x.ReceivedSoldSOL <= 0 {
+			t.Fatalf("%s: its sale is not kept apart", x.Mint)
+		}
+	}
+	if !got["A"] || got["B"] {
+		t.Fatalf("sold unseen: %v, want A only", got)
+	}
+}

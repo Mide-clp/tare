@@ -112,6 +112,9 @@ type Token struct {
 	ReceivedSoldSOL float64  `json:"received_sold_sol"`
 	ReceivedQty     float64  `json:"received_qty"`
 	ReceivedValue   *float64 `json:"received_value_sol"`
+	// SoldUnseen: a sale in the period sold more than Tare saw arrive (bought
+	// or sent) in the history it read: the rest came before that history.
+	SoldUnseen bool `json:"sold_unseen,omitempty"`
 	// Swapped counts trades for another token in the period (no SOL side).
 	Swapped int `json:"swapped"`
 	// Unsplit counts trades in the period whose SOL was shared with other
@@ -376,6 +379,9 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 			t.base += costOut
 			running += r
 			t.ReceivedSoldSOL += *e.SOL - fromBought
+			if e.Qty-qb-qr > math.Max(eps, e.Qty*1e-6) {
+				t.SoldUnseen = true
+			}
 		case "in":
 			b.recv += e.Qty
 		case "out":

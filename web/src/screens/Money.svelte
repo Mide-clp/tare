@@ -135,6 +135,24 @@
     const head = `${plural(xs.length, 'token')} still held ${xs.length === 1 ? 'has' : 'have'} no reliable market price now.`;
     return `${head}${parts.length ? ` They count in the total: ${parts.join(', ')}. None counts for more than ${xs.length === 1 ? 'its pool' : 'their pools'} could pay now.` : ''}${out ? ` ${num(out)} ${out === 1 ? 'is' : 'are'} still being valued and left out until then.` : ''}`;
   });
+  /** "kept apart below" moves to the list of tokens of unknown cost; the address keeps its page */
+  const keptHref = '#/money';
+  function toKept(e: MouseEvent) {
+    e.preventDefault();
+    const el = document.getElementById('kept-apart');
+    el?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    el?.focus({ preventScroll: true });
+  }
+  /** where a token of unknown cost came from, in words */
+  function cameWords(c: NonNullable<Tok['came_from']>): string {
+    const parts: string[] = [];
+    if (c.sent) parts.push(`Sent to ${you ? 'you' : 'it'} ${c.sent === 1 ? 'once' : `${num(c.sent)} times`}${c.sender ? ` by ${c.sender}${c.senders > 1 ? ` and ${plural(c.senders - 1, 'other address', 'other addresses')}` : ''}` : ''}`);
+    if (c.for_token) parts.push(`got for another token in ${plural(c.for_token, 'trade')}`);
+    if (c.before) parts.push(`some came before the history Tare read${data?.history_from ? `, which starts ${fromTo(data.history_from, data.history_from).split(' to ')[0]}` : ''}`);
+    if (!parts.length) return '';
+    const s = parts.join('; ');
+    return s[0].toUpperCase() + s.slice(1) + '.';
+  }
   const received = $derived((data?.tokens ?? []).filter((x) => x.received_sold_sol > 1e-9 || (x.received_value_sol ?? 0) > 1e-9));
 </script>
 
@@ -166,7 +184,7 @@
       {:else if view === 'error'}Tare could not work out this wallet's profit and loss. Try again in a moment.
       {:else if view === 'loading'}Working out {you ? 'your' : "this wallet's"} profit and loss.
       {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no trades of a token for SOL from {dates}.
-      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}{partly ? ' so far' : ''}.{#if partly}{' '}Older trades are still being read: {partWords(partly)}. These totals update here when they are in.{/if}{#if t.received_sold_sol >= 0.001}{' '}{you ? 'You' : 'It'} also sold <Fig>{money(t.received_sold_sol, usdOf(t.received_sold_sol))}</Fig> of tokens whose cost Tare does not know, kept apart below.{/if}{/if}
+      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}{partly ? ' so far' : ''}.{#if partly}{' '}Older trades are still being read: {partWords(partly)}. These totals update here when they are in.{/if}{#if t.received_sold_sol >= 0.001}{' '}{you ? 'You' : 'It'} also sold <Fig>{money(t.received_sold_sol, usdOf(t.received_sold_sol))}</Fig> of tokens whose cost Tare does not know, <a class="lnk" href={keptHref} onclick={toKept}>kept apart below</a>.{/if}{/if}
     </Lede>
 
     {#if view === 'none' || view === 'empty'}
@@ -227,11 +245,11 @@
       </Table>
 
       {#if received.length || t.received_sold_sol > 1e-9}
-        <section class="card card-pad" aria-label="Tokens sent to {you ? 'you' : 'it'}">
+        <section class="card card-pad" id="kept-apart" tabindex="-1" aria-label="Tokens sent to {you ? 'you' : 'it'}">
           <div class="card-h"><h2 class="card-t">Tokens sent to {you ? 'you' : 'it'}</h2><span class="card-m">Not counted as trading profit</span></div>
           <p class="note sent-w">Tare knows no cost in SOL for these tokens. Some arrived by transfer or airdrop, or in a trade for another token. Some were bought with dollars on a day with no SOL price. Some never arrived in the history Tare read: they were bought before it, or sent straight to the wallet's token account. What they sold for, and what is still held, is kept out of the numbers above.</p>
           <ul class="recv">
-            {#each received as r (r.mint)}<li>{@render tokLink(r)}<span class="fig">{#if r.received_sold_sol > 1e-9}Sold for {money(r.received_sold_sol, usdOf(r.received_sold_sol))}{/if}{#if r.received_sold_sol > 1e-9 && (r.received_value_sol ?? 0) > 1e-9}, {/if}{#if (r.received_value_sol ?? 0) > 1e-9}{num(r.received_qty, r.received_qty >= 100 ? 0 : 2)} still held, worth {money(r.received_value_sol, usdOf(r.received_value_sol))} now{/if}</span></li>{/each}
+            {#each received as r (r.mint)}<li>{@render tokLink(r)}<span class="fig">{#if r.received_sold_sol > 1e-9}Sold for {money(r.received_sold_sol, usdOf(r.received_sold_sol))}{/if}{#if r.received_sold_sol > 1e-9 && (r.received_value_sol ?? 0) > 1e-9}, {/if}{#if (r.received_value_sol ?? 0) > 1e-9}{num(r.received_qty, r.received_qty >= 100 ? 0 : 2)} still held, worth {money(r.received_value_sol, usdOf(r.received_value_sol))} now{/if}</span>{#if r.came_from}<span class="note came">{cameWords(r.came_from)}</span>{/if}</li>{/each}
           </ul>
         </section>
       {/if}
@@ -258,6 +276,8 @@
   .tot dt { color: var(--fg); font-weight: 600; }
   .tot dd { color: var(--fg); font-size: 30px; }
   .sumrow { margin: 8px 0 var(--s-3, 12px); }
+  .came { display: block; flex-basis: 100%; }
+  #kept-apart:focus { outline: none; }
   .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fees { padding-top: 12px; border-top: 1px solid var(--border-subtle); }
   .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-gap, 16px); }
