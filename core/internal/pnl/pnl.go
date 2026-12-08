@@ -172,6 +172,10 @@ type Result struct {
 	// A held token is never left out: with no price at all it is worth 0.
 	CostInSOL  float64 `json:"cost_in_sol"`
 	CostOutSOL float64 `json:"cost_out_sol"`
+	// EarlierSOL is the result on the EarlierN tokens bought before the
+	// dates (CostIn above zero): sold in them or still held. It is part of Total.
+	EarlierSOL float64 `json:"earlier_sol"`
+	EarlierN   int     `json:"earlier_n"`
 	// Swapped and Unsplit count the period's trades with no SOL value.
 	Swapped int   `json:"swapped"`
 	Unsplit int   `json:"unsplit"`
@@ -487,6 +491,10 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 		res.Swapped += t.Swapped
 		res.Unsplit += t.Unsplit
 		res.CostInSOL += t.CostIn
+		if t.CostIn > eps {
+			res.EarlierSOL += t.Total
+			res.EarlierN++
+		}
 		res.CostOutSOL += t.CostOut
 		if t.NoPrice {
 			res.NoPrice++

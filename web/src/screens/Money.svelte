@@ -196,6 +196,15 @@
     if (Math.abs(H - V) >= 0.005) out.push(`What ${y} still ${you ? 'hold' : 'holds'} ${V < H ? 'fell' : 'rose'} from ${bare(H)} to ${money(V, usdOf(V))}.`);
     return out.join(' ');
   });
+  /** the part of the result on tokens bought before the dates, said with the headline */
+  const earlierWords = $derived.by(() => {
+    const e = t?.earlier_sol ?? 0;
+    if (!t || !t.earlier_n || Math.abs(e) < 0.005) return '';
+    const v = money(Math.abs(e), usdOf(Math.abs(e)));
+    if (Math.sign(e) === Math.sign(t.total_sol)) return `Of that, ${v} was ${e < 0 ? 'lost' : 'made'} on tokens bought before ${fromDay}.`;
+    const r = t.total_sol - e;
+    return `Tokens bought before ${fromDay} ${e < 0 ? 'lost' : 'made'} ${v}; the rest ${r < 0 ? 'lost' : 'made'} ${money(Math.abs(r), usdOf(Math.abs(r)))}.`;
+  });
   /** the held tokens that fell most, at most 3 */
   const falls = $derived((data?.tokens ?? []).filter((x) => x.held_value_sol != null && x.held_cost_sol - (x.held_value_sol ?? 0) >= 0.005)
     .sort((a, b) => (a.held_value_sol! - a.held_cost_sol) - (b.held_value_sol! - b.held_cost_sol)).slice(0, 3));
@@ -255,7 +264,7 @@
       {:else if view === 'error'}Tare could not work out this wallet's profit and loss. Try again in a moment.
       {:else if view === 'loading'}Working out {you ? 'your' : "this wallet's"} profit and loss.
       {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no trades of a token for SOL from {dates}.
-      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}{partly ? ' so far' : ''}.{#if partly}{' '}Older trades are still being read: {partWords(partly)}. These totals update here when they are in.{/if}{/if}
+      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}{partly ? ' so far' : ''}.{#if earlierWords}{' '}{earlierWords}{/if}{#if partly}{' '}Older trades are still being read: {partWords(partly)}. These totals update here when they are in.{/if}{/if}
     </Lede>
 
     {#if view === 'none' || view === 'empty'}

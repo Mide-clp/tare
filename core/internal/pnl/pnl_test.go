@@ -340,6 +340,10 @@ func TestBridgeAddsUpToTheResult(t *testing.T) {
 	if !near(r.CostInSOL, 2.01) || r.CostOutSOL <= 0 {
 		t.Fatalf("cost in %v, out %v", r.CostInSOL, r.CostOutSOL)
 	}
+	// A and E were bought before the dates: their result is the part on earlier buys
+	if a, e := find(r, "A"), find(r, "E"); r.EarlierN != 2 || !near(r.EarlierSOL, a.Total+e.Total) {
+		t.Fatalf("earlier: %d tokens, %v, want A %v + E %v", r.EarlierN, r.EarlierSOL, a.Total, e.Total)
+	}
 	for _, x := range r.Tokens {
 		if x.Mint == "D" && (x.HeldValue == nil || *x.HeldValue != 0 || x.Unrealised == nil || !near(*x.Unrealised, -0.5) || x.ValuedBy != FallbackNone) {
 			t.Fatalf("D, held with no price, is left out: %+v", x)

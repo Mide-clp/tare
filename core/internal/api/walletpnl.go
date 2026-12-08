@@ -226,7 +226,8 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 			"tokens": len(res.Tokens), "wins": res.Wins, "losses": res.Losses, "win_rate_pct": winRate, "no_price": res.NoPrice,
 			"held_cost_sol": res.HeldCostSOL, "held_value_sol": res.HeldValueSOL, "fallback_n": res.FallbackN, "fallback_sol": res.FallbackSOL,
 			"received_sold_sol": res.ReceivedSoldSOL, "swapped": res.Swapped, "unsplit": res.Unsplit,
-			"cost_in_sol": res.CostInSOL, "cost_out_sol": res.CostOutSOL},
+			"cost_in_sol": res.CostInSOL, "cost_out_sol": res.CostOutSOL,
+			"earlier_sol": res.EarlierSOL, "earlier_n": res.EarlierN},
 		"counted": counted,
 		"figures": bk.figures(),
 		"tokens":  toks, "by_day": res.Days, "priced_at": markedAt, "sol_usd_now": solNow, "pricing_now": marking,
@@ -326,6 +327,9 @@ type Figures struct {
 	// traded for another token. With them the Bridge adds up to Total.
 	CostInSOL  float64 `json:"cost_in_sol"`
 	CostOutSOL float64 `json:"cost_out_sol"`
+	// EarlierSOL is the part of Total on the EarlierN tokens bought before the dates.
+	EarlierSOL float64 `json:"earlier_sol"`
+	EarlierN   int     `json:"earlier_n"`
 	Bridge     []Step  `json:"bridge"`
 	Words      string  `json:"words"`
 }
@@ -406,7 +410,7 @@ func (b *walletBook) figures() Figures {
 	return Figures{Trades: r.Trades, BoughtSOL: r.BoughtSOL, SoldSOL: r.SoldSOL, FeesSOL: r.FeesSOL, Realised: r.Realised, Unrealised: r.Unrealised,
 		Total: r.Total, TotalUSD: r.TotalUSD, ReceivedSoldSOL: r.ReceivedSoldSOL, NoPrice: r.NoPrice,
 		HeldCostSOL: r.HeldCostSOL, HeldValueSOL: r.HeldValueSOL, FallbackN: r.FallbackN, FallbackSOL: r.FallbackSOL,
-		CostInSOL: r.CostInSOL, CostOutSOL: r.CostOutSOL, Words: FiguresWords}.withBridge()
+		CostInSOL: r.CostInSOL, CostOutSOL: r.CostOutSOL, EarlierSOL: r.EarlierSOL, EarlierN: r.EarlierN, Words: FiguresWords}.withBridge()
 }
 
 func (f Figures) withBridge() Figures {

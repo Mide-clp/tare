@@ -42,7 +42,7 @@ export type Figures = {
   /** how many held tokens have no reliable price, and what they are counted at */
   fallback_n?: number; fallback_sol?: number;
   /** cost brought in by buys before the dates, cost that left with tokens sent away or traded for another token, cost of held tokens with no value */
-  cost_in_sol?: number; cost_out_sol?: number;
+  cost_in_sol?: number; cost_out_sol?: number; earlier_sol?: number; earlier_n?: number;
   /** the steps from what was sold to the result, in order; cents as printed, so they add up to the result */
   bridge?: { key: BridgeKey; sol: number; cents: number }[];
 };

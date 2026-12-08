@@ -31,7 +31,7 @@ export type PnL = {
     fees_sol: number; bought_sol: number; sold_sol: number; trades: number;
     held_cost_sol?: number; held_value_sol?: number; fallback_n?: number; fallback_sol?: number; tokens: number; wins: number; losses: number; win_rate_pct: number | null;
     no_price: number; received_sold_sol: number; swapped?: number; unsplit?: number;
-    cost_in_sol?: number; cost_out_sol?: number };
+    cost_in_sol?: number; cost_out_sol?: number; earlier_sol?: number; earlier_n?: number };
   /** all trades of the period are in the result. These are the trades with a cost Tare could not check, by reason. */
   counted?: { trades: number; not_checked: { reason: string; count: number; words: string }[] };
   tokens: Tok[]; by_day: { day: string; realised_sol: number; total_sol: number }[]; priced_at: string | null; sol_usd_now: number; words: string; pricing_now?: boolean;
