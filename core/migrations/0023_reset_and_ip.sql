@@ -1,5 +1,6 @@
--- An operator's reset of today's call ceiling: the ceiling counts a day's
--- calls from after the last reset (at_calls is the day's count at the reset).
+-- An admin reset of today's call ceiling.
+-- The ceiling counts the day's calls after the last reset.
+-- at_calls is the day's count at the reset.
 create table if not exists ceiling_resets (
   day      date not null,
   source   text not null,
@@ -7,6 +8,6 @@ create table if not exists ceiling_resets (
   made_at  timestamptz not null default now()
 );
 
--- The scrambled network address a new report was asked from, so a read that
--- fails gives that address's allowance back too.
+-- The hashed network address that asked for a new report.
+-- When the read fails, the app gives back that address's allowance too.
 alter table wallets add column if not exists requested_ip text;

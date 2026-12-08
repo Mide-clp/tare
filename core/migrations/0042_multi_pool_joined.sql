@@ -1,10 +1,8 @@
--- A trade routed through more than one pool keeps its slippage as one figure,
--- price impact or delay (engine fp-bench-6). Its reason already said the two
--- can't be split, but the stored split still put them apart: an 8.73 SOL RWA
--- sale on 13 Nov, priced 0 s after the trade before it, read as all delay
--- because the pool's other trades of its size, minutes around it, got more.
--- The parts join as the engine now joins them (all of it under price impact,
--- shown as "not sure which"), and the reason says why where it did not yet.
+-- A trade routed through more than one pool keeps its slippage as one figure.
+-- Price impact and delay cannot be split for such a trade.
+-- This migration joins the stored parts as the engine joins them.
+-- All of the slippage goes under price impact, shown as "not sure which".
+-- The reason says why where it did not.
 update benchmarks b set
 	joined = true,
 	impact_bps = case when b.impact_bps is null and b.timing_bps is null then null else coalesce(b.impact_bps, 0) + coalesce(b.timing_bps, 0) end,

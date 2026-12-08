@@ -1,9 +1,9 @@
--- Exit plans (Plan your exits): a person's own steps for selling a token
--- they bought, kept per wallet report and token. Tare never sells; it only
--- matches the wallet's sells to the steps. Plans are versioned: saving a new
--- plan sets replaced_at on the one in force and adds the next version, so
--- every earlier plan is kept with the dates it was in force. A version with
--- no steps means the plan was taken off.
+-- Exit plans (Plan your exits) are a person's steps to sell a token they bought.
+-- Each plan belongs to one wallet report and one token.
+-- Tare never sells. It only matches the wallet's sells to the steps.
+-- Plans have versions. A save sets replaced_at on the current plan and adds the next version.
+-- Thus each earlier plan stays, with the dates it was in force.
+-- A version with no steps means that the person removed the plan.
 create table exit_plans (
     id          bigserial primary key,
     wallet_id   bigint not null references wallets(id) on delete cascade,

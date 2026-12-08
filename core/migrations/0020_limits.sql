@@ -1,8 +1,7 @@
--- Your limits: a person's own four limits for a wallet report. Plan a
--- trade weighs each size against them and Your limits lists the trades that
--- went over. Tare never blocks anything with them. Limits are versioned as
--- exit plans are: saving sets replaced_at on the version in force and adds
--- the next, so every earlier version is kept with the dates it was in force.
+-- Your limits are a person's four limits for a wallet report.
+-- Plan a trade compares each size with them.
+-- Your limits lists the trades that went over. Tare never blocks a trade with them.
+-- Limits have versions, as exit plans do (see 0018).
 create table wallet_limits (
     id             bigserial primary key,
     wallet_id      bigint not null references wallets(id) on delete cascade,
