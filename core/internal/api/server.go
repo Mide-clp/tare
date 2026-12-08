@@ -123,6 +123,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/admin/stop", s.admin(s.adminStop(true)))
 	m.HandleFunc("POST /api/admin/resume", s.admin(s.adminStop(false)))
 	m.HandleFunc("POST /api/admin/block", s.admin(s.adminBlock))
+	m.HandleFunc("POST /api/admin/wallets/{id}/sol-price", s.admin(s.adminSOLPrice))
 
 	m.HandleFunc("POST /api/plan/estimate", s.planEstimate)
 	m.HandleFunc("GET /api/plan/jupiter", s.planRoute)

@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/mide-clp/longtail-platform/go/controls"
 
 	"github.com/mide-clp/tare/internal/accounts"
@@ -273,4 +275,33 @@ func (s *Server) adminBlock(w http.ResponseWriter, r *http.Request) {
 		_, _ = s.DB.Exec(r.Context(), `delete from sessions where user_id = (select id from users where address = $1)`, body.Address)
 	}
 	ok(w, map[string]any{"changed": ct.RowsAffected()})
+}
+
+// adminSOLPrice is POST /api/admin/wallets/{id}/sol-price: the operator
+// sends a report's trades left out for want of SOL's price back to pricing
+// now, where that price is stored, instead of at the next day's retry.
+func (s *Server) adminSOLPrice(w http.ResponseWriter, r *http.Request) {
+	if s.Engine == nil {
+		fail(w, http.StatusServiceUnavailable, "no_engine", "Tare is not reading wallets here.")
+		return
+	}
+	var id int64
+	err := s.DB.QueryRow(r.Context(), `update wallets set sol_retry_on = null where token = $1 returning id`, r.PathValue("id")).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		fail(w, http.StatusNotFound, "not_found", "There is no report at this address.")
+		return
+	}
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	n, err := s.Engine.RetrySOLPrice(r.Context(), id)
+	if err != nil {
+		s.dbFail(w, err)
+		return
+	}
+	if n > 0 && s.Wake != nil {
+		s.Wake()
+	}
+	ok(w, map[string]any{"sent_back": n})
 }

@@ -394,7 +394,7 @@ func TestWritesAreGuardedAndAdminIsSeparate(t *testing.T) {
 	// every admin control answers 404 without the token, signed in or not,
 	// and with a wrong one
 	for _, r := range [][2]string{{"GET", "/api/admin/usage"}, {"GET", "/api/admin/service"}, {"POST", "/api/admin/stop"},
-		{"POST", "/api/admin/resume"}, {"POST", "/api/admin/block"}} {
+		{"POST", "/api/admin/resume"}, {"POST", "/api/admin/block"}, {"POST", "/api/admin/wallets/x/sol-price"}} {
 		if c := p.do(r[0], r[1], map[string]any{}, nil); c != 404 {
 			t.Fatalf("%s %s without token: %d", r[0], r[1], c)
 		}
