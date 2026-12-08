@@ -120,7 +120,16 @@ type Token struct {
 	// Unsplit counts trades in the period whose SOL was shared with other
 	// tokens and could not be split: counted like Swapped.
 	Unsplit int `json:"unsplit"`
-	base    float64
+	// CostIn is the cost on the token's books when the period began: buys
+	// before the dates, for units sold or held in them. CostOut is cost that
+	// left in the period with no sale for SOL: tokens sent away, or traded
+	// for another token. HeldUnvalued is the cost of what is held with no
+	// value at all, left out of the result.
+	CostIn       float64 `json:"cost_in_sol"`
+	CostOut      float64 `json:"cost_out_sol"`
+	HeldUnvalued float64 `json:"held_unvalued_sol,omitempty"`
+	base         float64
+	opened       bool
 }
 
 // Day is the running result on sales at the end of one UTC day; the last
@@ -158,6 +167,13 @@ type Result struct {
 	// ReceivedSoldSOL is what tokens sent to the wallet sold for in the
 	// period, not counted as trading profit.
 	ReceivedSoldSOL float64 `json:"received_sold_sol"`
+	// CostInSOL, CostOutSOL and HeldUnvaluedSOL are the tokens' sums (see
+	// Token). With them the result is: sold, less sales of unknown cost, less
+	// bought, less fees, less CostIn, plus CostOut, plus HeldUnvalued, plus
+	// what is held, worth now (Bridge).
+	CostInSOL       float64 `json:"cost_in_sol"`
+	CostOutSOL      float64 `json:"cost_out_sol"`
+	HeldUnvaluedSOL float64 `json:"held_unvalued_sol"`
 	// Swapped and Unsplit count the period's trades with no SOL value.
 	Swapped int   `json:"swapped"`
 	Unsplit int   `json:"unsplit"`
@@ -315,6 +331,9 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 		var t *Token
 		if period {
 			t = tokenOf(e.Mint)
+			if !t.opened {
+				t.opened, t.CostIn = true, b.cost
+			}
 		}
 		switch e.Kind {
 		case "buy":
@@ -349,6 +368,9 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 			b.qty -= qb
 			b.cost -= costOut
 			if settle(b.qty, qb) {
+				if t != nil {
+					t.CostOut += b.cost // a rounding remainder leaves with the last units
+				}
 				b.qty, b.cost = 0, 0
 			}
 			qr := math.Min(e.Qty-qb, b.recv)
@@ -363,6 +385,7 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 			t.FeesSOL += e.Fees
 			if e.SOL == nil {
 				// traded for another token: its cost leaves with it, nothing is realised
+				t.CostOut += costOut
 				if e.Shared {
 					t.Unsplit++
 				} else {
@@ -386,12 +409,18 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 			b.recv += e.Qty
 		case "out":
 			qb := math.Min(e.Qty, b.qty)
+			cut := 0.0
 			if b.qty > eps {
-				b.cost -= b.cost * qb / b.qty
+				cut = b.cost * qb / b.qty
 			}
+			b.cost -= cut
 			b.qty -= qb
 			if settle(b.qty, qb) {
+				cut += b.cost
 				b.qty, b.cost = 0, 0
+			}
+			if t != nil {
+				t.CostOut += cut // sent away: its cost leaves, neither made nor lost
 			}
 			b.recv = math.Max(0, b.recv-(e.Qty-qb))
 			if settle(b.recv, e.Qty-qb) {
@@ -458,6 +487,12 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 		res.ReceivedSoldSOL += t.ReceivedSoldSOL
 		res.Swapped += t.Swapped
 		res.Unsplit += t.Unsplit
+		if t.HeldValue == nil && b.qty > eps {
+			t.HeldUnvalued = b.cost
+		}
+		res.CostInSOL += t.CostIn
+		res.CostOutSOL += t.CostOut
+		res.HeldUnvaluedSOL += t.HeldUnvalued
 		if t.NoPrice {
 			res.NoPrice++
 		}

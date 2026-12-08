@@ -4,11 +4,15 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"math/big"
 	"net/http"
+	"sort"
+	"sync"
 	"time"
 
 	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/pnl"
+	"github.com/mide-clp/tare/internal/solana/decode"
 	"github.com/mide-clp/tare/internal/swaps"
 )
 
@@ -34,13 +38,52 @@ type pnlToken struct {
 // cameFrom is where a token of unknown cost came from: transfers in (Sent of
 // them, from Senders addresses, the latest from Sender in short), trades for
 // another token (ForToken), or sales of more than Tare saw arrive (Before:
-// it came before the history Tare read).
+// it came before the history Tare read). Airdrop: its first transfer in
+// also gave it to 3 or more other wallets; First is when that was.
 type cameFrom struct {
-	Sent     int    `json:"sent"`
-	Senders  int    `json:"senders"`
-	Sender   string `json:"sender,omitempty"`
-	ForToken int    `json:"for_token"`
-	Before   bool   `json:"before"`
+	Sent     int        `json:"sent"`
+	Senders  int        `json:"senders"`
+	Sender   string     `json:"sender,omitempty"`
+	ForToken int        `json:"for_token"`
+	Before   bool       `json:"before"`
+	Airdrop  bool       `json:"airdrop"`
+	First    *time.Time `json:"first_at,omitempty"`
+}
+
+// airdropOthers: a transfer in that also gave the token to this many other
+// wallets is an airdrop.
+const airdropOthers = 3
+
+// othersCredited counts the other wallets whose balance of mint rose in the
+// stored transaction raw.
+func othersCredited(raw []byte, owner, mint string) int {
+	tx, err := decode.ParseNotification(raw)
+	if err != nil {
+		return 0
+	}
+	amt := func(bs []decode.TokenBalance) map[int]*big.Int {
+		m := map[int]*big.Int{}
+		for _, b := range bs {
+			if b.Mint == mint && b.Owner != owner {
+				if v, ok := new(big.Int).SetString(b.UITokenAmount.Amount, 10); ok {
+					m[b.AccountIndex] = v
+				}
+			}
+		}
+		return m
+	}
+	pre, post := amt(tx.Meta.PreTokenBalances), amt(tx.Meta.PostTokenBalances)
+	n := 0
+	for i, v := range post {
+		was := pre[i]
+		if was == nil {
+			was = new(big.Int)
+		}
+		if v.Cmp(was) > 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // cameFromOf reads where mint came from, for a token of unknown cost.
@@ -50,6 +93,16 @@ func (s *Server) cameFromOf(ctx context.Context, wl Wallet, t *pnl.Token, to tim
 	_ = s.DB.QueryRow(ctx, `select count(*)::int, count(distinct counterparty_hash)::int,
 			(select signature from ledger where wallet_id = $1 and mint = $2 and kind = 'transfer_in' and at <= $3 order by at desc limit 1)
 		from ledger where wallet_id = $1 and mint = $2 and kind = 'transfer_in' and at <= $3`, wl.ID, t.Mint, to).Scan(&c.Sent, &c.Senders, &sig)
+	if c.Sent > 0 {
+		// the first arrival: when, and whether it went to many wallets at once
+		var raw []byte
+		var at time.Time
+		if err := s.DB.QueryRow(ctx, `select l.at, t.raw from ledger l join txs t on t.wallet_id = l.wallet_id and t.signature = l.signature
+			where l.wallet_id = $1 and l.mint = $2 and l.kind = 'transfer_in' and l.at <= $3 order by l.at limit 1`, wl.ID, t.Mint, to).Scan(&at, &raw); err == nil {
+			c.First = &at
+			c.Airdrop = othersCredited(raw, wl.Address, t.Mint) >= airdropOthers
+		}
+	}
 	if sig != nil && s.Engine != nil {
 		// the sender is not stored: it is read again from the stored transaction
 		var raw []byte
@@ -158,6 +211,7 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 	// the first transaction in the history Tare read for this wallet
 	var historyFrom *time.Time
 	_ = s.DB.QueryRow(ctx, `select min(block_time) from txs where wallet_id = $1`, wl.ID).Scan(&historyFrom)
+	older := s.olderBuys(ctx, wl, res)
 	var winRate *float64
 	if n := res.Wins + res.Losses; n > 0 {
 		v := math.Round(float64(res.Wins)/float64(n)*1000) / 10
@@ -170,15 +224,56 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 			"fees_sol": res.FeesSOL, "bought_sol": res.BoughtSOL, "sold_sol": res.SoldSOL, "trades": res.Trades,
 			"tokens": len(res.Tokens), "wins": res.Wins, "losses": res.Losses, "win_rate_pct": winRate, "no_price": res.NoPrice,
 			"held_cost_sol": res.HeldCostSOL, "held_value_sol": res.HeldValueSOL, "fallback_n": res.FallbackN, "fallback_sol": res.FallbackSOL,
-			"received_sold_sol": res.ReceivedSoldSOL, "swapped": res.Swapped, "unsplit": res.Unsplit},
+			"received_sold_sol": res.ReceivedSoldSOL, "swapped": res.Swapped, "unsplit": res.Unsplit,
+			"cost_in_sol": res.CostInSOL, "cost_out_sol": res.CostOutSOL, "held_unvalued_sol": res.HeldUnvaluedSOL},
 		"counted": counted,
 		"figures": bk.figures(),
 		"tokens":  toks, "by_day": res.Days, "priced_at": markedAt, "sol_usd_now": solNow, "pricing_now": marking,
-		"history_from": historyFrom,
+		"history_from": historyFrom, "older_buys": older,
 		"words": "Average cost per token. On sales: what sells in the period got, less the average cost of the units sold and the fees and tips of the period's trades. " +
 			"On what is held: tokens bought and still held, at the price now, less their cost. A price now counts only from pools with real money in them; a token with no reliable price counts at a quote to sell it, else Jupiter's price or its last pool trade, never more than its pools could pay now. " +
 			"Tokens sent to the wallet are apart: what they sold for is not trading profit.",
 	})
+}
+
+// olderKick keeps one older-buys pass a wallet at a time.
+var olderKick sync.Map
+
+// olderBuys is the progress of reading older buys for the period's tokens
+// sold beyond what arrived (Tokens of them, Reading while any is still
+// being listed or read). A token not asked yet starts its read, in the
+// background.
+func (s *Server) olderBuys(ctx context.Context, wl Wallet, res pnl.Result) map[string]any {
+	var mints []string
+	for _, t := range res.Tokens {
+		if t.SoldUnseen {
+			mints = append(mints, t.Mint)
+		}
+	}
+	out := map[string]any{"tokens": len(mints), "reading": false}
+	if len(mints) == 0 {
+		return out
+	}
+	var asked, reading int
+	_ = s.DB.QueryRow(ctx, `select count(*)::int, count(*) filter (where h.listed_at is null or (h.queued > 0 and (w.status in ('queued', 'reading', 'pricing')
+			or exists (select 1 from token_sigs k join sig_queue q on q.wallet_id = k.wallet_id and q.signature = k.signature where k.wallet_id = h.wallet_id and k.mint = h.mint)))))::int
+		from token_history h join wallets w on w.id = h.wallet_id where h.wallet_id = $1 and h.mint = any($2)`, wl.ID, mints).Scan(&asked, &reading)
+	if asked < len(mints) && s.Engine != nil && (wl.Status == "ready" || wl.Status == "pricing") {
+		if _, busy := olderKick.LoadOrStore(wl.ID, true); !busy {
+			go func(id int64) {
+				defer olderKick.Delete(id)
+				bctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+				defer cancel()
+				if _, err := s.Engine.OlderBuys(bctx, id); err != nil {
+					s.logf("older buys for wallet %d: %v", id, err)
+				}
+			}(wl.ID)
+		}
+		reading += len(mints) - asked
+	}
+	out["reading"] = reading > 0
+	out["reading_n"] = reading
+	return out
 }
 
 // walletBook is the one reckoning of a report's trades over a period: every
@@ -211,7 +306,81 @@ type Figures struct {
 	HeldValueSOL float64 `json:"held_value_sol"`
 	FallbackN    int     `json:"fallback_n"`
 	FallbackSOL  float64 `json:"fallback_sol"`
-	Words        string  `json:"words"`
+	// CostInSOL: what tokens bought before the dates cost, for what was sold
+	// or held in them. CostOutSOL: cost that left with tokens sent away or
+	// traded for another token. HeldUnvaluedSOL: cost of what is held with
+	// no value at all. With them the Bridge adds up to Total.
+	CostInSOL       float64 `json:"cost_in_sol"`
+	CostOutSOL      float64 `json:"cost_out_sol"`
+	HeldUnvaluedSOL float64 `json:"held_unvalued_sol"`
+	Bridge          []Step  `json:"bridge"`
+	Words           string  `json:"words"`
+}
+
+// Step is one line of the bridge from what was sold to the result: Key,
+// the signed amount in SOL, and Cents, that amount in hundredths as printed,
+// so the printed lines add up to the printed result.
+type Step struct {
+	Key   string  `json:"key"`
+	SOL   float64 `json:"sol"`
+	Cents int64   `json:"cents"`
+}
+
+// bridge is the steps from sold to the result. The four main ones always
+// show; the others only when they are 0.005 SOL or more. Cents are rounded
+// so they sum to the rounded result, the largest remainders moving first.
+func (f Figures) bridge() []Step {
+	all := []Step{{Key: "sold", SOL: f.SoldSOL}, {Key: "unknown", SOL: -f.ReceivedSoldSOL}, {Key: "bought", SOL: -f.BoughtSOL},
+		{Key: "fees", SOL: -f.FeesSOL}, {Key: "earlier", SOL: -f.CostInSOL}, {Key: "away", SOL: f.CostOutSOL},
+		{Key: "unvalued", SOL: f.HeldUnvaluedSOL}, {Key: "held", SOL: f.HeldValueSOL}}
+	var out []Step
+	for _, s := range all {
+		if s.Key == "sold" || s.Key == "bought" || s.Key == "fees" || s.Key == "held" || math.Abs(s.SOL) >= 5e-3 {
+			out = append(out, s)
+		}
+	}
+	return fitCents(out, f.Total)
+}
+
+// fitCents rounds each step to hundredths so they sum to total rounded.
+func fitCents(steps []Step, total float64) []Step {
+	want := int64(math.Round(total * 100))
+	var sum int64
+	for i := range steps {
+		steps[i].Cents = int64(math.Round(steps[i].SOL * 100))
+		sum += steps[i].Cents
+	}
+	gap := want - sum
+	if gap == 0 || int(math.Abs(float64(gap))) > len(steps) {
+		return steps
+	}
+	idx := make([]int, len(steps))
+	for i := range idx {
+		idx[i] = i
+	}
+	// a step rounded against the gap moves first, the small lines before the
+	// ones printed elsewhere on the page, then the one rounded furthest
+	off := func(i int) float64 { return (steps[i].SOL*100 - float64(steps[i].Cents)) * float64(gap) }
+	rank := map[string]int{"away": 0, "unvalued": 1, "earlier": 2, "unknown": 3, "fees": 4, "held": 5, "sold": 6, "bought": 7}
+	sort.SliceStable(idx, func(a, b int) bool {
+		x, y := idx[a], idx[b]
+		if (off(x) > 0) != (off(y) > 0) {
+			return off(x) > 0
+		}
+		if rank[steps[x].Key] != rank[steps[y].Key] {
+			return rank[steps[x].Key] < rank[steps[y].Key]
+		}
+		return off(x) > off(y)
+	})
+	unit := int64(1)
+	if gap < 0 {
+		unit = -1
+	}
+	for k := 0; gap != 0; k++ {
+		steps[idx[k]].Cents += unit
+		gap -= unit
+	}
+	return steps
 }
 
 // FiguresWords says what the figures are, once, for every page.
@@ -223,7 +392,13 @@ func (b *walletBook) figures() Figures {
 	r := b.Res
 	return Figures{Trades: r.Trades, BoughtSOL: r.BoughtSOL, SoldSOL: r.SoldSOL, FeesSOL: r.FeesSOL, Realised: r.Realised, Unrealised: r.Unrealised,
 		Total: r.Total, TotalUSD: r.TotalUSD, ReceivedSoldSOL: r.ReceivedSoldSOL, NoPrice: r.NoPrice,
-		HeldCostSOL: r.HeldCostSOL, HeldValueSOL: r.HeldValueSOL, FallbackN: r.FallbackN, FallbackSOL: r.FallbackSOL, Words: FiguresWords}
+		HeldCostSOL: r.HeldCostSOL, HeldValueSOL: r.HeldValueSOL, FallbackN: r.FallbackN, FallbackSOL: r.FallbackSOL,
+		CostInSOL: r.CostInSOL, CostOutSOL: r.CostOutSOL, HeldUnvaluedSOL: r.HeldUnvaluedSOL, Words: FiguresWords}.withBridge()
+}
+
+func (f Figures) withBridge() Figures {
+	f.Bridge = f.bridge()
+	return f
 }
 
 // figuresOf is the report's figures for the period, nil when they cannot be read.
@@ -372,46 +547,101 @@ func (s *Server) tokenInfo(id int64) {
 	}()
 }
 
-// SumWords is the period's whole sum in one plain row, so anyone can check
-// the result: "Bought 863.90 SOL · Sold 972.45 SOL (+154.97 SOL whose cost
-// Tare does not know, kept apart) · Fees 7.03 SOL · Still held: cost 130.35
-// SOL, worth 74.75 SOL now".
-// SumLine is the sum row in short, for the one line under the share
-// card's figure, short enough for the square card: "Bought 863.90 · Sold
-// 972.45 · Fees 7.03 · Held 99.48 → now 16.88 = −34.87 SOL".
-func (f Figures) SumLine() string {
-	n := func(x float64) string { return numAt(math.Abs(x), 2) }
-	sign := ""
-	switch {
-	case f.Total <= -5e-3:
-		sign = "\u2212"
-	case f.Total >= 5e-3:
-		sign = "+"
+// cents prints hundredths as "863.90", without a sign.
+func cents(c int64) string {
+	if c < 0 {
+		c = -c
 	}
-	return "Bought " + n(f.BoughtSOL) + " \u00b7 Sold " + n(f.SoldSOL) + " \u00b7 Fees " + n(f.FeesSOL) +
-		" \u00b7 Held " + n(f.HeldCostSOL) + " \u2192 now " + n(f.HeldValueSOL) + " = " + sign + n(f.Total) + " SOL"
+	return fmt.Sprintf("%d.%02d", c/100, c%100)
 }
 
+// signedCents prints hundredths with a true minus below zero.
+func signedCents(c int64) string {
+	if c < 0 {
+		return "\u2212" + cents(c)
+	}
+	return cents(c)
+}
+
+// steps is the bridge, worked out when the figures came without it.
+func (f Figures) steps() map[string]int64 {
+	b := f.Bridge
+	if b == nil {
+		b = f.bridge()
+	}
+	m := map[string]int64{}
+	for _, s := range b {
+		m[s.Key] = s.Cents
+	}
+	return m
+}
+
+// SumLine is the bridge in short, result first, for the one line under the
+// share card's figure; a cut at its end loses only small parts:
+// "−34.74 SOL = sold 817.48 − paid 863.90 − fees 7.03 + held now 17.01 + 1.70 sent away".
+// Sold here is what tokens of known cost sold for.
+func (f Figures) SumLine() string {
+	m := f.steps()
+	tot := int64(math.Round(f.Total * 100))
+	out := signedCents(tot) + " SOL = sold " + cents(m["sold"]+m["unknown"]) + " \u2212 paid " + cents(m["bought"]) + " \u2212 fees " + cents(m["fees"])
+	if c, ok := m["earlier"]; ok {
+		out += " \u2212 earlier buys " + cents(c)
+	}
+	out += " + held now " + cents(m["held"])
+	if c, ok := m["away"]; ok {
+		out += " + " + cents(c) + " sent away"
+	}
+	if c, ok := m["unvalued"]; ok {
+		out += " + " + cents(c) + " held, no price"
+	}
+	return out
+}
+
+// SumWords is the bridge in plain sentences, for the card's description:
+// "Sold 972.45 SOL. Less 154.97 SOL of sales whose cost Tare does not know,
+// 863.90 SOL paid for buys and 7.03 SOL in fees and tips. Plus 17.01 SOL,
+// what is still held is worth now; it cost 99.48 SOL. Plus 1.70 SOL of cost
+// that left with tokens sent away. Result: −34.74 SOL".
 func (f Figures) SumWords() string {
-	n := func(x float64) string { return numAt(x, 2) + " SOL" }
-	d := func(x float64) string {
-		if x <= -5e-3 {
-			return "\u2212" + numAt(-x, 2)
-		}
-		return numAt(math.Abs(x), 2)
+	m := f.steps()
+	sol := func(c int64) string { return cents(c) + " SOL" }
+	less := []string{}
+	if c, ok := m["unknown"]; ok {
+		less = append(less, sol(c)+" of sales whose cost Tare does not know")
 	}
-	sold := "Sold " + n(f.SoldSOL)
-	if f.ReceivedSoldSOL > 5e-3 {
-		sold += " (+" + n(f.ReceivedSoldSOL) + " whose cost Tare does not know, kept apart)"
+	less = append(less, sol(m["bought"])+" paid for buys")
+	if c, ok := m["earlier"]; ok {
+		less = append(less, sol(c)+" that tokens bought before these dates cost")
 	}
-	held := "Still held: cost " + n(f.HeldCostSOL) + ", worth " + n(f.HeldValueSOL) + " now"
+	less = append(less, sol(m["fees"])+" in fees and tips")
+	out := "Sold " + sol(m["sold"]) + ". Less " + listWords(less) + ". Plus " + sol(m["held"]) + ", what is still held is worth now; it cost " + numAt(f.HeldCostSOL, 2) + " SOL."
 	if f.FallbackN > 0 {
 		they := "they"
 		if f.FallbackN == 1 {
 			they = "it"
 		}
-		held += fmt.Sprintf(" (%d of them valued at what %s could be sold for: %s)", f.FallbackN, they, n(f.FallbackSOL))
+		out += fmt.Sprintf(" %d of them %s valued at what %s could be sold for.", f.FallbackN, map[bool]string{true: "is", false: "are"}[f.FallbackN == 1], they)
 	}
-	return "Bought " + n(f.BoughtSOL) + " \u00b7 " + sold + " \u00b7 Fees " + n(f.FeesSOL) + " \u00b7 " + held +
-		". Total = " + d(f.Realised) + " + (" + d(f.HeldValueSOL) + " \u2212 " + d(f.HeldCostSOL) + ") = " + d(f.Total) + " SOL"
+	if c, ok := m["away"]; ok {
+		out += " Plus " + sol(c) + " of cost that left with tokens sent away."
+	}
+	if c, ok := m["unvalued"]; ok {
+		out += " Plus " + sol(c) + " that tokens held with no price cost, left out."
+	}
+	return out + " Result: " + signedCents(int64(math.Round(f.Total*100))) + " SOL"
+}
+
+// listWords joins "a", "b" and "c" as "a, b and c".
+func listWords(xs []string) string {
+	switch len(xs) {
+	case 0:
+		return ""
+	case 1:
+		return xs[0]
+	}
+	out := xs[0]
+	for _, x := range xs[1 : len(xs)-1] {
+		out += ", " + x
+	}
+	return out + " and " + xs[len(xs)-1]
 }

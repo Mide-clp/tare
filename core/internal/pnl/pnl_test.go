@@ -310,3 +310,32 @@ func TestSoldUnseenMarksWhatCameBeforeTheHistory(t *testing.T) {
 		t.Fatalf("sold unseen: %v, want A only", got)
 	}
 }
+
+// The bridge from what was sold to the result adds up exactly: sold, less
+// sales of unknown cost, less bought, less fees, less the cost brought in
+// from before the dates, plus cost that left with no sale for SOL, plus the
+// cost of what is held with no value, plus what is held, worth now.
+func TestBridgeAddsUpToTheResult(t *testing.T) {
+	ev := []Event{
+		{At: at(-5), Mint: "A", Kind: "buy", Qty: 100, SOL: f(1), Fees: 0.01}, // before: cost 1.01 comes in
+		{At: at(1), Mint: "A", Kind: "buy", Qty: 100, SOL: f(3), Fees: 0.02},
+		{At: at(2), Mint: "A", Kind: "sell", Qty: 50, SOL: f(2), Fees: 0.01},
+		{At: at(3), Mint: "A", Kind: "out", Qty: 30}, // sent away: its cost leaves
+		{At: at(3), Mint: "B", Kind: "in", Qty: 40},  // sent in: no cost
+		{At: at(4), Mint: "B", Kind: "buy", Qty: 10, SOL: f(1), Fees: 0.02},
+		{At: at(5), Mint: "B", Kind: "sell", Qty: 50, SOL: f(4), Fees: 0.01}, // 10 bought, 40 of unknown cost
+		{At: at(5), Mint: "C", Kind: "buy", Qty: 10, SOL: f(2), Fees: 0.01},
+		{At: at(6), Mint: "C", Kind: "sell", Qty: 4, Fees: 0.01},  // for another token: cost leaves
+		{At: at(6), Mint: "D", Kind: "buy", Qty: 10, SOL: f(0.5)}, // held, no price at all
+		{At: at(-3), Mint: "E", Kind: "buy", Qty: 10, SOL: f(1)},  // before, sold in full in the dates
+		{At: at(7), Mint: "E", Kind: "sell", Qty: 10, SOL: f(0.4)},
+	}
+	r := Compute(ev, d0, at(10), map[string]float64{"A": 0.03, "C": 0.5}, 100)
+	bridge := r.SoldSOL - r.ReceivedSoldSOL - r.BoughtSOL - r.FeesSOL - r.CostInSOL + r.CostOutSOL + r.HeldUnvaluedSOL + r.HeldValueSOL
+	if !near(bridge, r.Total) {
+		t.Fatalf("bridge %v, result %v (%+v)", bridge, r.Total, r)
+	}
+	if !near(r.CostInSOL, 2.01) || r.CostOutSOL <= 0 || !near(r.HeldUnvaluedSOL, 0.5) {
+		t.Fatalf("cost in %v, out %v, unvalued %v", r.CostInSOL, r.CostOutSOL, r.HeldUnvaluedSOL)
+	}
+}

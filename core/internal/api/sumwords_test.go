@@ -5,17 +5,25 @@ import (
 	"time"
 )
 
-// The sum row shows every part, and its total is the headline.
+// The bridge's printed lines add up to the printed result, and the card's
+// words say the same sum.
 func TestSumWordsAddUpToTheHeadline(t *testing.T) {
-	f := Figures{BoughtSOL: 863.9, SoldSOL: 972.45, ReceivedSoldSOL: 154.97, FeesSOL: 7.03, Realised: 47.73,
-		HeldCostSOL: 99.48, HeldValueSOL: 16.88, FallbackN: 10, FallbackSOL: 3.86, Total: -34.87}
-	want := "Bought 863.90 SOL · Sold 972.45 SOL (+154.97 SOL whose cost Tare does not know, kept apart) · Fees 7.03 SOL · " +
-		"Still held: cost 99.48 SOL, worth 16.88 SOL now (10 of them valued at what they could be sold for: 3.86 SOL). " +
-		"Total = 47.73 + (16.88 − 99.48) = −34.87 SOL"
+	f := Figures{BoughtSOL: 863.8995, SoldSOL: 972.4532, ReceivedSoldSOL: 154.9708, FeesSOL: 7.0272, Realised: 47.7328,
+		HeldCostSOL: 99.4838, HeldValueSOL: 17.0140, FallbackN: 10, FallbackSOL: 2.69, CostOutSOL: 1.6933, Total: -34.7370}
+	var sum int64
+	for _, s := range f.bridge() {
+		sum += s.Cents
+	}
+	if sum != -3474 {
+		t.Fatalf("bridge sums to %d cents, want -3474", sum)
+	}
+	want := "Sold 972.45 SOL. Less 154.97 SOL of sales whose cost Tare does not know, 863.90 SOL paid for buys and 7.03 SOL in fees and tips. " +
+		"Plus 17.01 SOL, what is still held is worth now; it cost 99.48 SOL. 10 of them are valued at what they could be sold for. " +
+		"Plus 1.70 SOL of cost that left with tokens sent away. Result: \u221234.74 SOL"
 	if got := f.SumWords(); got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
-	if got, want := f.SumLine(), "Bought 863.90 · Sold 972.45 · Fees 7.03 · Held 99.48 → now 16.88 = −34.87 SOL"; got != want {
+	if got, want := f.SumLine(), "\u221234.74 SOL = sold 817.48 \u2212 paid 863.90 \u2212 fees 7.03 + held now 17.01 + 1.70 sent away"; got != want {
 		t.Fatalf("card line: got %q, want %q", got, want)
 	}
 }

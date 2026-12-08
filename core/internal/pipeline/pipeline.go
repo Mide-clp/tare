@@ -230,6 +230,10 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 			}
 		}
 	}
+	// a token sold beyond what arrived was bought before the stored history: read its older buys
+	if _, err := e.OlderBuys(ctx, id); err != nil {
+		e.Logf("older buys: %v", err)
+	}
 }
 
 // capLeft is the calls left under a report's own call cap: 0 with no cap,
