@@ -81,8 +81,8 @@ type reply struct {
 // ErrNoRoute is Jupiter finding no route for the trade.
 var ErrNoRoute = errors.New("no route")
 
-func (c *Client) quote(ctx context.Context, in, out string, amount uint64) (reply, error) {
-	var r reply
+// turn waits for this client's next turn to call Jupiter.
+func (c *Client) turn(ctx context.Context) error {
 	c.mu.Lock()
 	wait := time.Until(c.last.Add(time.Second / 4))
 	c.last = time.Now().Add(max(wait, 0))
@@ -90,9 +90,17 @@ func (c *Client) quote(ctx context.Context, in, out string, amount uint64) (repl
 	if wait > 0 {
 		select {
 		case <-ctx.Done():
-			return r, ctx.Err()
+			return ctx.Err()
 		case <-time.After(wait):
 		}
+	}
+	return nil
+}
+
+func (c *Client) quote(ctx context.Context, in, out string, amount uint64) (reply, error) {
+	var r reply
+	if err := c.turn(ctx); err != nil {
+		return r, err
 	}
 	q := url.Values{"inputMint": {in}, "outputMint": {out}, "amount": {strconv.FormatUint(amount, 10)}, "slippageBps": {"50"}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Base+"?"+q.Encode(), nil)
@@ -415,6 +423,9 @@ func (c *Client) Price(ctx context.Context, mint string) (float64, error) {
 	base := c.PriceBase
 	if base == "" {
 		return 0, ErrNoRoute
+	}
+	if err := c.turn(ctx); err != nil {
+		return 0, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"?"+url.Values{"ids": {mint}}.Encode(), nil)
 	if err != nil {
