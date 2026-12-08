@@ -32,8 +32,6 @@ class Session {
   /** Tare waits for its keys, so only the setup page shows. */
   readonly setup = $derived(!!this.status?.setup);
   readonly signedIn = $derived(!!this.me?.signed_in);
-  /** Practice mode: Plan a trade never opens the wallet. On for a visitor and by default. */
-  readonly practice = $derived(this.me?.practice ?? this.status?.practice ?? true);
   /** The report that wallet pages show, after the list loads. */
   readonly wallet = $derived<Wallet | null>(this.pick());
 
@@ -105,7 +103,7 @@ class Session {
   }
 
   /** Writes a fresh /api/me from an API answer. verify, stop and resume all return it. */
-  setMe(me: Me) { this.me = me; if (this.status) this.status = { ...this.status, signed_in: me.signed_in, practice: me.practice }; }
+  setMe(me: Me) { this.me = me; if (this.status) this.status = { ...this.status, signed_in: me.signed_in }; }
 }
 
 export const session = new Session();

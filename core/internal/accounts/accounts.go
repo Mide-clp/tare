@@ -42,7 +42,6 @@ const (
 type Who struct {
 	UserID      int64  // 0 when not signed in
 	Address     string // the signed-in wallet
-	Practice    bool   // practice mode: Plan a trade never opens the wallet
 	VisitorHash string // the anonymous browser, "" when it sent no cookie yet
 	IPHash      string
 }
@@ -132,7 +131,7 @@ func (s *Service) Identify(w http.ResponseWriter, r *http.Request) Who {
 		ctx := r.Context()
 		err := s.DB.QueryRow(ctx, `update sessions s set last_used_at = now() from users u
 			where s.id_hash = $1 and s.expires_at > now() and u.id = s.user_id and not u.blocked
-			returning u.id, u.address, u.practice`, hashOf(c.Value)).Scan(&who.UserID, &who.Address, &who.Practice)
+			returning u.id, u.address`, hashOf(c.Value)).Scan(&who.UserID, &who.Address)
 		if err != nil {
 			who.UserID, who.Address = 0, ""
 		}

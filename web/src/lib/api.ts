@@ -110,8 +110,6 @@ export type Status = {
   /** Paused for all users by a service-wide switch. */
   stopped: boolean;
   signed_in: boolean;
-  /** Practice mode: Plan a trade builds and checks an order, but never opens the wallet. Always on for a visitor. */
-  practice: boolean;
   public_mode: boolean;
   can_add_wallet: boolean;
   last_read: string | null;
@@ -124,8 +122,6 @@ export type Me = {
   signed_in: boolean;
   address: string | null;
   addresses: string[];
-  /** Practice mode (see Status.practice). */
-  practice: boolean;
   /** The last period this person chose (7d, 1m, 3m, 6m, 1y). The account keeps it. */
   period?: string;
   reports: number;
@@ -208,9 +204,6 @@ export const signOut = () => api.del<{ signed_in: false }>('/api/auth');
 export const setMyPeriod = (period: string) => api.put<Me>('/api/me/period', { period });
 /** Asks for a report that covers a longer period. Tare reads only the missing older history. */
 export const reachWallet = (id: string, period: string) => api.post<{ asked: boolean }>(`/api/wallets/${seg(id)}/reach`, { period });
-
-/** Turns practice mode on or off. Off needs confirm: the person said yes in a dialog. */
-export const setPractice = (on: boolean, confirm = false) => api.put<Me>('/api/me/practice', { on, confirm });
 
 /** The kind of a Solana address: a token, a wallet, or '' when Tare cannot tell (GET /api/address/{address}/kind).
  *  It asks once for each address. */

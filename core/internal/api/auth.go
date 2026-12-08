@@ -98,7 +98,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) { s.meFor(w, r) }
 func (s *Server) meFor(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	who := whoOf(r)
-	out := map[string]any{"signed_in": who.SignedIn(), "address": nil, "addresses": []string{}, "practice": !who.SignedIn() || who.Practice}
+	out := map[string]any{"signed_in": who.SignedIn(), "address": nil, "addresses": []string{}}
 	var reports, callsToday int
 	_ = s.DB.QueryRow(ctx, `select count(*) from follows where (user_id = $1 and $1 <> 0) or (visitor_hash = $2 and $2 <> '')`,
 		who.UserID, who.VisitorHash).Scan(&reports)
@@ -172,36 +172,6 @@ func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ok(w, map[string]any{"deleted": true})
-}
-
-// userStop is the user's own stop: their planner never signs while it is
-// on. It does not touch anyone else.
-// practiceSet turns the user's practice mode on or off ({"on": bool}).
-// Turning it off needs {"confirm": true}: it lets Plan a trade open the wallet.
-func (s *Server) practiceSet(w http.ResponseWriter, r *http.Request) {
-	who := whoOf(r)
-	if !who.SignedIn() {
-		fail(w, http.StatusForbidden, "sign_in", "Sign in to change practice mode.")
-		return
-	}
-	var body struct {
-		On      *bool `json:"on"`
-		Confirm bool  `json:"confirm"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil || body.On == nil {
-		fail(w, http.StatusBadRequest, "bad_request", "Say whether practice mode is on or off.")
-		return
-	}
-	if !*body.On && !body.Confirm {
-		fail(w, http.StatusBadRequest, "confirm", "Turning practice mode off needs a confirmation.")
-		return
-	}
-	if _, err := s.DB.Exec(r.Context(), `update users set practice = $2 where id = $1`, who.UserID, *body.On); err != nil {
-		s.dbFail(w, err)
-		return
-	}
-	who.Practice = *body.On
-	s.meFor(w, r.WithContext(context.WithValue(r.Context(), whoKey{}, who)))
 }
 
 // periodSet keeps the signed-in person's chosen period with their account

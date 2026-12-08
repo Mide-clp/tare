@@ -115,7 +115,6 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("DELETE /api/me", s.deleteMe)
 	m.HandleFunc("GET /api/me/shares", s.myShares)
 	m.HandleFunc("DELETE /api/me/shares/{share_id}", s.turnOffShare)
-	m.HandleFunc("PUT /api/me/practice", s.practiceSet)
 	m.HandleFunc("PUT /api/me/period", s.periodSet)
 	m.HandleFunc("GET /api/admin/usage", s.admin(s.adminUsage))
 	m.HandleFunc("GET /api/admin/service", s.admin(s.adminService))
@@ -343,7 +342,7 @@ func (s *Server) statusObj(ctx context.Context, who accounts.Who) map[string]any
 	_ = s.DB.QueryRow(ctx, `select max(finished_at) from reader_runs where error is null`).Scan(&lastRead)
 	return map[string]any{
 		"keys": s.keys(), "stopped": controls.Killed(ctx, s.DB), "signed_in": who.SignedIn(),
-		"practice": !who.SignedIn() || who.Practice, "public_mode": s.Info.PublicMode,
+		"public_mode":    s.Info.PublicMode,
 		"can_add_wallet": !s.Info.PublicMode,
 		"last_read":      lastRead,
 	}
