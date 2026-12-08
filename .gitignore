@@ -4,6 +4,9 @@
 !/README.md
 !/LICENSE.md
 /fixtures/private/
+/requests/
+/prompts/
+.claude/
 
 # Secrets and keys
 .env
