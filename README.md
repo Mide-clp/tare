@@ -2,6 +2,47 @@
 
 Tare shows where your Solana trading makes and loses money, and what each trade really cost you.
 
+## Run it
+
+1. Copy the settings file:
+
+   ```sh
+   cp .env.example .env
+   ```
+
+2. Put your keys in `.env`, after each equals sign:
+
+   | Key | What it is | Where to get it | Needed? |
+   | --- | --- | --- | --- |
+   | `COINGECKO_API_KEY` | CoinGecko API key, Analyst plan or higher. | https://www.coingecko.com/en/api/pricing | Yes |
+   | `SOLANA_RPC_URL` | Solana mainnet RPC address. | Any Solana RPC provider. | Optional, but recommended. Without it Tare uses Solana's public node, which is slow. |
+   | `TARE_ADMIN_TOKEN` | Token for the operator controls. | Any long random string, for example from `openssl rand -hex 32`. | Optional |
+
+3. Start Tare:
+
+   ```sh
+   docker compose up -d
+   ```
+
+   Open http://127.0.0.1:8801.
+
+The first start builds the image, which takes a few minutes, and makes the database tables. Postgres runs in Docker beside Tare and keeps its data in `./data`. Without the CoinGecko key, Tare shows one setup page that names it. If you change a key in `.env` later, run `docker compose up -d` again.
+
+**Your own Postgres.** Uncomment these two lines in `.env`, fill in your database, and run `docker compose up -d`. No Postgres container starts. The database user must be able to create tables. A database on the same machine is reached as `host.docker.internal`.
+
+```sh
+COMPOSE_FILE=compose.yaml:compose.db-external.yaml
+DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/DBNAME?sslmode=require
+```
+
+**Keys as files.** You can leave a key empty in `.env` and put it in a one-line file in `./data/keys` instead: `coingecko_api_key`, `solana_rpc_url` or `tare_admin_token`. A value in `.env` wins over its file. Tare reads a file again before each use, so a file added while it runs is picked up within a few seconds.
+
+**After an update.** Run `docker compose up -d --build` to rebuild the image.
+
+**A second copy.** Set another `TARE_PORT` and `TARE_COMPOSE_PROJECT` in its `.env`.
+
+**Backups.** Everything Tare keeps is in `./data`: the database, the key files and the share pictures. Stop the stack and copy the folder. Or run `docker compose exec postgres pg_dump -U tare tare > tare.sql` while it runs.
+
 ## What it does
 
 - Paste a wallet address. Tare reads the wallet's trades from Solana and pairs each buy with its sale.
@@ -18,46 +59,7 @@ The wallet's address is blurred in this picture.
 ## What you need
 
 - Docker, and Docker Compose 2.24.4 or later. The compose files use `env_file` with `required` and `!override`, which need that version.
-- A CoinGecko API key with on-chain pool trade history (the Analyst plan or higher). Required. Get it at https://www.coingecko.com/en/api/pricing.
-- A Solana mainnet RPC address, from any RPC provider. Optional, but recommended. Without it Tare reads from Solana's public node, which is slow.
-- An admin token. Optional. It turns on the operator controls.
-
-Tare reads each key from a one-line file in the keys folder (`./data/keys` by default):
-
-| File | What goes in it |
-| --- | --- |
-| `coingecko_api_key` | Your CoinGecko API key. |
-| `solana_rpc_url` | Your Solana RPC address. |
-| `tare_admin_token` | A long random string of your choice. |
-
-Tare reads a file again before each use, so you can add or change a key while it runs. An empty file counts as missing. Until the CoinGecko key is there, Tare shows one setup page that names it. It checks every 5 seconds and starts by itself once the key arrives.
-
-## Run it
-
-With the bundled Postgres, which keeps its data in `./data`:
-
-```sh
-git clone <this repo> tare && cd tare
-cp .env.example .env                 # then set POSTGRES_PASSWORD in .env
-mkdir -p data/keys
-printf '%s' 'YOUR_COINGECKO_KEY' > data/keys/coingecko_api_key
-docker compose up --build -d
-```
-
-Open http://127.0.0.1:8801. On first start Tare makes its database tables itself. There is nothing to run by hand.
-
-With your own Postgres, uncomment these two lines in `.env` and fill in your database, then run the same `docker compose up --build -d`:
-
-```sh
-COMPOSE_FILE=compose.yaml:compose.db-external.yaml
-DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/DBNAME?sslmode=require
-```
-
-No Postgres container starts. The database user must be able to create tables. A database on the same machine is reached as `host.docker.internal`.
-
-To run a second copy beside the first, set another `TARE_PORT` and `TARE_COMPOSE_PROJECT` in its `.env`.
-
-Everything Tare keeps is in `./data`: the database, the keys and the share pictures. To back it up, stop the stack and copy the folder. Or run `docker compose exec postgres pg_dump -U tare tare > tare.sql` while it runs.
+- The keys listed in Run it.
 
 ## Settings
 
@@ -65,7 +67,10 @@ Put these in `.env`. Docker Compose reads the ones marked *compose*. The app rea
 
 | Variable | What it does | Default | Required |
 | --- | --- | --- | --- |
-| `POSTGRES_PASSWORD` | Password of the bundled Postgres. *compose* | none | Yes |
+| `COINGECKO_API_KEY` | CoinGecko API key. Empty: the file `coingecko_api_key` in the keys folder. | none | Yes |
+| `SOLANA_RPC_URL` | Solana mainnet RPC address. Empty: the file `solana_rpc_url`, else Solana's public node. | the public node | No |
+| `TARE_ADMIN_TOKEN` | Token for the operator controls. Empty: the file `tare_admin_token`, else the controls are off. | none | No |
+| `POSTGRES_PASSWORD` | Password of the bundled Postgres. `.env.example` sets one that works. *compose* | none | Yes |
 | `DATA_DIR` | Folder for the database and the files Tare writes. *compose* | `./data` | No |
 | `KEYS_DIR` | Folder of the key files. *compose* | `./data/keys` | No |
 | `TARE_PORT` | Port on 127.0.0.1 that Tare answers on. *compose* | `8801` | No |
@@ -74,9 +79,6 @@ Put these in `.env`. Docker Compose reads the ones marked *compose*. The app rea
 | `COMPOSE_FILE` | Set to `compose.yaml:compose.db-external.yaml` to use your own Postgres. *compose* | bundled Postgres | No |
 | `DATABASE_URL` | Your own Postgres. Used with the line above. With the bundled Postgres, compose sets it. | set by compose | With your own Postgres |
 | `DATABASE_WAIT` | How long Tare waits for the database at start. | `2m` | No |
-| `COINGECKO_API_KEY` | CoinGecko key, instead of the key file. | the key file | No |
-| `SOLANA_RPC_URL` | Solana RPC address, instead of the key file. | the public node | No |
-| `TARE_ADMIN_TOKEN` | Admin token, instead of the key file. | the key file | No |
 | `TARE_COINGECKO_DAILY` | CoinGecko calls a day across every visitor. `0` turns the ceiling off. | `4000` | No |
 | `TARE_COINGECKO_WALLET_DAILY` | CoinGecko calls one wallet's report may use a day. | `1000` | No |
 | `TARE_RPC_DAILY` | Solana node calls a day across every visitor. `0` turns the ceiling off. | `200000` | No |
@@ -96,10 +98,10 @@ Inside the container compose also sets `TARE_ADDR` (`:8801`), `TARE_DATA` (`/dat
 
 ## Operator controls
 
-Tare has no admin pages. The operator controls are API only. To turn them on, put a long random token in `data/keys/tare_admin_token` and send it as a bearer token. Without that file, or with another token, every control answers 404.
+Tare has no admin pages. The operator controls are API only. To turn them on, set `TARE_ADMIN_TOKEN` in `.env` (or the file `data/keys/tare_admin_token`) to a long random string, and send it as a bearer token. Without a token, or with another one, every control answers 404.
 
 ```sh
-T=$(cat data/keys/tare_admin_token)
+T=$(grep '^TARE_ADMIN_TOKEN=' .env | cut -d= -f2-)
 curl -H "Authorization: Bearer $T" http://127.0.0.1:8801/api/admin/usage            # who used Tare today
 curl -H "Authorization: Bearer $T" http://127.0.0.1:8801/api/admin/service          # calls, ceilings, the node and the database
 curl -X POST -H "Authorization: Bearer $T" http://127.0.0.1:8801/api/admin/stop     # pause reading and pricing for everyone
