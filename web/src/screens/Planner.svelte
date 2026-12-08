@@ -57,17 +57,17 @@
     api.get<{ pnl_by_token: PnlToken[] | null }>(`/api/wallets/${seg(id)}/summary`, { signal: ctl.signal })
       .then((s) => {
         // One per token the wallet traded, most traded first, by its symbol; a token with no symbol reads
-        // "unnamed token" with its short address in the tooltip. The summary's catch-all row (no mint) is not a token.
+        // "Unnamed token Gt9b…EeAp", the same name as on its own page. The summary's catch-all row (no mint) is not a token.
         tokens = (s.pnl_by_token ?? [])
           .filter((t) => !!t.mint)
-          .map((t) => { const sym = t.symbol ? unescape(t.symbol).replace(/[\sㅤᅟᅠ​]+/g, ' ').trim() : ''; return { mint: t.mint, label: sym || NONAME, mono: false, traded: (t.bought_sol ?? 0) + (t.sold_sol ?? 0) }; })
+          .map((t) => { const sym = t.symbol ? unescape(t.symbol).replace(/[\sㅤᅟᅠ​]+/g, ' ').trim() : ''; return { mint: t.mint, label: sym || `${NONAME} ${short(t.mint)}`, mono: false, traded: (t.bought_sol ?? 0) + (t.sold_sol ?? 0) }; })
           .sort((a, b) => b.traded - a.traded);
         tokensDone = true;
       })
       .catch((e) => { if ((e as Error).name !== 'AbortError') { tokens = []; tokensDone = true; } });
     return () => ctl.abort();
   });
-  const NONAME = 'unnamed token';
+  const NONAME = 'Unnamed token';
   /** With no wallet the page opens on JUP, a token with a deep pool. */
   const JUP = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN';
 
@@ -318,7 +318,7 @@
   const tabs = $derived.by(() => {
     const top = tokens.slice(0, 6);
     if (mint && !top.some((t) => t.mint === mint)) top.push({ mint, label: labelOf(mint), mono: monoOf(mint), traded: 0 });
-    return top.map((t) => ({ key: t.mint, label: t.label, title: t.label === NONAME ? short(t.mint) : undefined }));
+    return top.map((t) => ({ key: t.mint, label: t.label, title: t.label.startsWith(NONAME) ? t.mint : undefined }));
   });
 
   const tools = $derived<StageTool[]>([
@@ -375,7 +375,7 @@
   const fig = (v: number) => (v <= 0 ? '0' : v < 0.001 ? 'under 0.001' : num(v, solDec(v)));
   const solFig = (v: number) => `${fig(v)} SOL`;
   /** The likely range of a cost, never a negative one: "up to 1.5%" when the low end is at or below the market price. */
-  const range = (lo: number, hi: number) => (hi <= 0 ? 'at the market price or better' : lo <= 0 ? `up to ${pct(hi)}` : `${pct(lo)} to ${pct(hi)}`);
+  const range = (lo: number, hi: number) => (hi <= 0 ? 'at the market price or better' : pct(hi).startsWith('under') ? pct(hi) : lo <= 0 ? `up to ${pct(hi)}` : `${pct(lo)} to ${pct(hi)}`);
   const beyondLine = $derived(plan?.beyond_words ?? 'Bigger than any recent trade in this pool, so the real cost is likely higher than this.');
   const splitLine = 'Leave a few minutes between the trades so the price can recover.';
   const what = $derived(side === 'buy' ? `Buy ${sym || 'a token'} with ${sizeWords(shownSize)} SOL` : `Sell ${sizeWords(shownSize)} SOL of ${sym || 'a token'}`);
@@ -416,7 +416,7 @@
 <Page>
   {#snippet lede()}
     <PlanTabs here="plan" mint={mint} />
-    <Lede kicker={[mint ? `${verb} ${sym} with SOL` : 'Plan a trade', fromJup ? "From Jupiter's quote across all pools" : "Based on the largest pool's trades in the last 24 hours"]}
+    <Lede kicker={[mint ? `${verb} ${sym} ${side === 'buy' ? 'with' : 'for'} SOL` : 'Plan a trade', fromJup ? "From Jupiter's quote across all pools" : "Based on the largest pool's trades in the last 24 hours"]}
       meta={head ? 'An estimate only. Nothing is sent.' : undefined}>
       {#if gaveUp && !head}Tare could not estimate the first {plural(tried.size, 'token')} it tried. Pick another token above, or paste a token address.
       {:else if !mint && !inFlight}Pick a token to see what a trade of it would cost.

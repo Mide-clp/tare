@@ -33,7 +33,7 @@ export function partlyWords(w: W, you = false): string {
 export function countParts(w: W): string[] {
   const c = countsOf(w);
   const out = [c.checked < c.found ? `${num(c.checked)} of ${plural(c.found, 'trade')} checked` : `${plural(c.found, 'trade')} checked`];
-  if (c.waiting) out.push(paused(w) ? `${num(c.waiting)} follow ${restWhen(w)}` : `${num(c.waiting)} still being checked`);
+  if (c.waiting) out.push(paused(w) ? `${num(c.waiting)} ${c.waiting === 1 ? 'follows' : 'follow'} ${restWhen(w)}` : `${num(c.waiting)} still being checked`);
   if (c.tooSmall) out.push(`${num(c.tooSmall)} too small to check`);
   if (c.other) out.push(`${num(c.other)} could not be checked`);
   return out;

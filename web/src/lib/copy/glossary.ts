@@ -27,7 +27,7 @@ export const WORDS = {
   ],
   'Your record': [
     ['sold in full', 'A token you bought and have sold all of. Only these count in what you made or lost.'], ['profit and loss', 'What you made or lost, with slippage, fees and tips already taken off.'],
-    ['exit', 'A simple way to sell each buy: after a set time (15 minutes to 24 hours), or at a price rise or fall (+50%, -30%). Exits compares eight of them with how you really sold.'], ['exit plan', 'Your own list of steps for selling a token. Tare never acts on it.'],
+    ['exit', 'A simple way to sell each buy: after a set time (15 minutes to 24 hours), or at a price rise or fall (+50%, −30%). Exits compares eight of them with how you really sold.'], ['exit plan', 'Your own list of steps for selling a token. Tare never acts on it.'],
     ['limit', 'A number you set: largest size, share of a pool, daily loss or price impact limit.']
   ],
   'Your account': [

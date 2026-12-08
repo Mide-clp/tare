@@ -36,6 +36,8 @@
     : t && t.cost_sol > 0 && t.timing_sol / t.cost_sol > 0.5
       ? 'Most of it was delay. Trading at a quieter hour, or with a lower max slippage, would have cost less.' : null);
   const name = $derived(tok?.name && tok.name !== sym ? `${sym}, ${tok.name}` : sym);
+  // the buttons name a token by its symbol; an unnamed one is "this token", so they fit on one line
+  const btnSym = $derived(sym.startsWith('Unnamed token') ? '' : sym);
 </script>
 
 {#if view === 'empty'}
@@ -74,8 +76,8 @@
   <p class="note pick">Pick a trade: a dot or a row.</p>
   {#if tok}
     <div class="acts">
-      <Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(tok.mint)}">Plan the next {sym} trade</Button>
-      <Button variant="neutral" href="#/safety/{encodeURIComponent(tok.mint)}">Is {sym} safe to trade?</Button>
+      <Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(tok.mint)}">{btnSym ? `Plan the next ${btnSym} trade` : 'Plan a trade of this token'}</Button>
+      <Button variant="neutral" href="#/safety/{encodeURIComponent(tok.mint)}">Is {btnSym || 'this token'} safe to trade?</Button>
     </div>
   {/if}
   {#if tok}

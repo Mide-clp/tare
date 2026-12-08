@@ -187,7 +187,7 @@
       {:else if view === 'loading'}Checking {yours} record{#if size}{' '}for <Fig>{size} SOL</Fig> trades{/if}.
       {:else if view === 'error'}Tare could not check {yours} record just now.
       {:else if data?.ready}Ready for <Fig>{data.size_sol} SOL</Fig> trades: all <Fig>{data.total}</Fig> things are in place.
-      {:else if data}Not ready for <Fig>{data.size_sol} SOL</Fig> trades yet: <Fig>{data.met} of {data.total}</Fig> things are in place.
+      {:else if data}Not ready for <Fig>{data.size_sol} SOL</Fig> trades yet: <Fig>{data.met} of {data.total}</Fig> things {data.met === 1 ? 'is' : 'are'} in place.
       {/if}
     </Lede>
   {/snippet}

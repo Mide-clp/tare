@@ -92,7 +92,7 @@
     return inUsd ? `${sign}${usd(a)}` : a < 0.001 ? `${sign}under 0.001${THIN}SOL` : `${sign}${num(a, solD(a))}${THIN}SOL`;
   };
   const usdOf = (solV: number | null) => (solV == null || !data?.sol_usd_now ? null : solV * data.sol_usd_now);
-  const name = (x: Tok) => x.symbol || short(x.mint);
+  const name = (x: Tok) => x.symbol || `Unnamed token ${short(x.mint)}`;
   const made = (v: number) => (v < 0 ? 'lost' : 'made');
 
   const best = $derived(data?.tokens.length && data.tokens[0].total_sol >= 0.0005 ? data.tokens[0] : null);
@@ -127,12 +127,15 @@
 {/snippet}
 
 {#snippet tokLink(x: Tok)}
-  <a class="tl-a" href={hrefOf(x)}><TokenLogo src={x.image_url} sym={name(x)} size={22} /><b class:mono={!x.symbol}>{name(x)}</b></a>
+  <a class="tl-a" href={hrefOf(x)}><TokenLogo src={x.image_url} sym={name(x)} size={22} /><b>{@render tokName(x)}</b></a>
 {/snippet}
+
+<!-- one name for a token on every page: its symbol, else "Unnamed token Gt9b…EeAp" -->
+{#snippet tokName(x: Tok)}{#if x.symbol}{x.symbol}{:else}Unnamed token <span class="mono">{short(x.mint)}</span>{/if}{/snippet}
 
 {#snippet tile(k: string, x: Tok | null, none: string)}
   {#if x}
-    <a class="card card-pad tile is-link" href={hrefOf(x)}><p class="k">{k}</p><p class="fig big">{@render res(x.total_sol, x.total_usd)}</p><p class="note tile-tok"><TokenLogo src={x.image_url} sym={name(x)} size={20} /><span class:mono={!x.symbol}>{name(x)}</span><Icon name="chevron-right" size={14} /></p></a>
+    <a class="card card-pad tile is-link" href={hrefOf(x)}><p class="k">{k}</p><p class="fig big">{@render res(x.total_sol, x.total_usd)}</p><p class="note tile-tok"><TokenLogo src={x.image_url} sym={name(x)} size={20} /><span>{@render tokName(x)}</span><Icon name="chevron-right" size={14} /></p></a>
   {:else}
     <div class="card card-pad tile"><p class="k">{k}</p><p class="big none">None</p><p class="note">{none}</p></div>
   {/if}
@@ -183,7 +186,7 @@
         hideOnPhone={['bought', 'sold', 'held', 'ret', 'n']} solana="Trades from Solana" attribution
         onselect={(r, via) => { if (via === 'pointer') router.go(hrefOf(r)); }} onopen={(r) => router.go(hrefOf(r))}>
         {#snippet cell(c, r)}
-          {#if c.key === 'token'}<a class="tl-a" href={hrefOf(r)} tabindex="-1"><TokenLogo src={r.image_url} sym={name(r)} size={22} /><b class:mono={!r.symbol}>{name(r)}</b></a>
+          {#if c.key === 'token'}<a class="tl-a" href={hrefOf(r)} tabindex="-1"><TokenLogo src={r.image_url} sym={name(r)} size={22} /><b>{@render tokName(r)}</b></a>
           {:else if c.key === 'bought'}{money(r.bought_sol, usdOf(r.bought_sol))}
           {:else if c.key === 'sold'}{money(r.sold_sol, usdOf(r.sold_sol))}
           {:else if c.key === 'held'}{#if r.held_qty > 1e-12}{#if r.no_price}<StateChip tone="muted">{r.no_price_why === 'none' ? 'No price now' : 'No reliable price'}</StateChip>{:else}{money(r.held_value_sol, usdOf(r.held_value_sol))}{/if}<span class="sub">{num(r.held_qty, r.held_qty >= 100 ? 0 : 2)} tokens</span>{:else}<span class="muted">None</span>{/if}

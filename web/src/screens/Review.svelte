@@ -188,7 +188,7 @@
     const n = (k: string) => u[k] ?? 0;
     const were = (c: number) => (c === 1 ? 'was' : 'were');
     const parts = [
-      n('waiting') ? `${num(n('waiting'))} ${paused(wallet) ? `follow ${restWhen(wallet)}` : `${n('waiting') === 1 ? 'is' : 'are'} still being checked`}` : '',
+      n('waiting') ? `${num(n('waiting'))} ${paused(wallet) ? `${n('waiting') === 1 ? 'follows' : 'follow'} ${restWhen(wallet)}` : `${n('waiting') === 1 ? 'is' : 'are'} still being checked`}` : '',
       n('later') ? `${num(n('later'))} ${n('later') === 1 ? 'is' : 'are'} still to check` : '',
       n('early') ? `${num(n('early'))} ${were(n('early'))} bought ${wallet.window_from ? `before ${dayMonth(wallet.window_from)}` : 'early'}, too early to compare with other trades` : '',
       n('too_small') ? `${num(n('too_small'))} ${were(n('too_small'))} under 0.01 SOL, too small to check` : '',
@@ -196,7 +196,9 @@
     ].filter(Boolean);
     const all = Object.values(u).reduce((a, b) => a + b, 0);
     if (!parts.length) return '';
-    return `${all === 1 ? 'The other one' : `Of the other ${num(all)}`}: ${parts.join('; ')}.`;
+    // one left: "The other one follows tomorrow.", never "The other one: 1 follow tomorrow."
+    if (all === 1 && parts.length === 1) return `The other one ${parts[0].replace(/^1 /, '')}.`;
+    return `Of the other ${num(all)}: ${parts.join('; ')}.`;
   });
   const noBuy = $derived((trips?.unknown ?? []).filter((u) => u.reason === 'no_buy'));
   const held = $derived((trips?.open ?? []).map((o) => o.symbol || o.mint.slice(0, 4)));
@@ -266,7 +268,7 @@
           {:else}<p class="ans-s">{you ? 'You' : 'This wallet'} {tt.result_sol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(tt.result_sol), d)} SOL</Fig> on the {plural(tt.closed, 'buy')} {you ? 'you have' : 'it has'} since sold, {dates}.</p>{/if}
           <p class="ans-split">{#if rest === 0}{#if tt.result_sol >= 0 && before > 0}<Fig>{num(before, d)} SOL</Fig> because the tokens rose in price, less <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{:else if before > 0}The tokens rose <Fig>{num(before, d)} SOL</Fig> in price, but slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>.{:else}<Fig>{num(-before, d)} SOL</Fig> because the tokens fell in price, and <Fig>{num(tt.cost_sol, d)} SOL</Fig> on slippage, fees and tips.{/if}
             {:else if !tt.cost_known}Tare could not check the slippage on {rest === 1 ? 'this buy' : `these ${num(rest)} buys`}{#if earlyMost && wallet.window_from}: {rest === 1 ? 'it was' : 'most were'} before {dayMonth(wallet.window_from)}, too early to compare with other trades{:else}: no other trade in their pools was close enough in time to compare with{/if}, so the result is not split into price and costs.
-            {:else}On the {plural(tt.cost_known, 'buy')} Tare checked, the tokens {before > 0 ? 'rose' : 'fell'} <Fig>{num(Math.abs(before), d)} SOL</Fig> in price and slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>. The other {plural(rest, 'buy')} {restSol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(restSol), d)} SOL</Fig>, and Tare could not check their slippage{#if earlyMost && wallet.window_from}: most were before {dayMonth(wallet.window_from)}, too early to compare with other trades{/if}.{/if}</p>
+            {:else}On the {plural(tt.cost_known, 'buy')} Tare checked, the tokens {before > 0 ? 'rose' : 'fell'} <Fig>{num(Math.abs(before), d)} SOL</Fig> in price and slippage, fees and tips took <Fig>{num(tt.cost_sol, d)} SOL</Fig>. The other {rest === 1 ? 'buy' : plural(rest, 'buy')} {restSol < 0 ? 'lost' : 'made'} <Fig>{num(Math.abs(restSol), d)} SOL</Fig>, and Tare could not check {rest === 1 ? 'its' : 'their'} slippage{#if earlyMost && wallet.window_from}: {rest === 1 ? 'it was' : 'most were'} before {dayMonth(wallet.window_from)}, too early to compare with other trades{/if}.{/if}</p>
           <CostCard label="Made or lost on the buys since sold" value={figs && figs.trades ? tt.result_sol : Math.abs(tt.result_sol)} signed={!!figs?.trades} {d} {parts} subject={wallet.id} help="wallet:Made"
             sub={[...(figs && figs.trades ? [`The buys ${you ? 'you’ve' : 'it has'} since sold, a part of the result above.`] : []), tt.cost_known ? `Tare checked ${num(tt.cost_known)} of the ${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.` : `${plural(tt.closed, 'buy')} ${you ? 'you have' : 'this wallet has'} since sold.`, ...(restWhy ? [restWhy] : [])]}>
             {#snippet action()}<Button variant="primary" glyph="arrow-right" href="#/costs">{costButton}</Button>{/snippet}
