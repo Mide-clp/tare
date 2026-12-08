@@ -338,6 +338,18 @@ func (e *Engine) SOLUSDHour(ctx context.Context, t time.Time) (float64, error) {
 			return v, nil
 		}
 	}
+	// else a SOL price already stored near t: the minute prices, then
+	// CoinGecko's hourly SOL coin price (the ones RetrySOLPrice counts)
+	var v float64
+	if err := e.DB.QueryRow(ctx, `select price from (
+			(select price, abs(extract(epoch from minute - $1)) d from sol_usd
+				where minute between $1 - interval '30 minutes' and $1 + interval '30 minutes' and price > 0 order by d limit 1)
+			union all
+			(select close, 3600 + abs(extract(epoch from ts - $1)) from cg_candles where pool_address = $2 and timeframe = 'hour' and currency = 'usd'
+				and close > 0 and ts between $1 - interval '90 minutes' and $1 + interval '90 minutes' order by 2 limit 1)) x
+		order by d limit 1`, t.UTC(), SOLCoin).Scan(&v); err == nil && v > 0 {
+		return v, nil
+	}
 	return 0, fmt.Errorf("no SOL price near %s", t.Format(time.RFC3339))
 }
 
