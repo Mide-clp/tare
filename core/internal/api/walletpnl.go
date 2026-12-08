@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"net/http"
 	"time"
@@ -160,7 +161,7 @@ type Figures struct {
 	NoPrice         int     `json:"no_price"`
 	// HeldCostSOL and HeldValueSOL: what is still held, its cost and its
 	// value now; FallbackN held tokens with no reliable price are in it at
-	// FallbackSOL (Jupiter's quote, else their last pool trade, else zero).
+	// FallbackSOL (what they could be sold for: see heldFallbacks).
 	HeldCostSOL  float64 `json:"held_cost_sol"`
 	HeldValueSOL float64 `json:"held_value_sol"`
 	FallbackN    int     `json:"fallback_n"`
@@ -332,10 +333,24 @@ func (s *Server) tokenInfo(id int64) {
 // SOL, worth 74.75 SOL now".
 func (f Figures) SumWords() string {
 	n := func(x float64) string { return numAt(x, 2) + " SOL" }
+	d := func(x float64) string {
+		if x <= -5e-3 {
+			return "\u2212" + numAt(-x, 2)
+		}
+		return numAt(math.Abs(x), 2)
+	}
 	sold := "Sold " + n(f.SoldSOL)
 	if f.ReceivedSoldSOL > 5e-3 {
 		sold += " (+" + n(f.ReceivedSoldSOL) + " whose cost Tare does not know, kept apart)"
 	}
-	return "Bought " + n(f.BoughtSOL) + " \u00b7 " + sold + " \u00b7 Fees " + n(f.FeesSOL) +
-		" \u00b7 Still held: cost " + n(f.HeldCostSOL) + ", worth " + n(f.HeldValueSOL) + " now"
+	held := "Still held: cost " + n(f.HeldCostSOL) + ", worth " + n(f.HeldValueSOL) + " now"
+	if f.FallbackN > 0 {
+		they := "they"
+		if f.FallbackN == 1 {
+			they = "it"
+		}
+		held += fmt.Sprintf(" (%d of them valued at what %s could be sold for: %s)", f.FallbackN, they, n(f.FallbackSOL))
+	}
+	return "Bought " + n(f.BoughtSOL) + " \u00b7 " + sold + " \u00b7 Fees " + n(f.FeesSOL) + " \u00b7 " + held +
+		". Total = " + d(f.Realised) + " + (" + d(f.HeldValueSOL) + " \u2212 " + d(f.HeldCostSOL) + ") = " + d(f.Total) + " SOL"
 }
