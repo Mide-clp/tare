@@ -358,9 +358,8 @@ type otherPool struct {
 func (e *Engine) otherPools(ctx context.Context, p pendingSwap, refs []swaps.PoolRef, used string, res benchmark.Result, sw benchmark.Swap, read bool) []otherPool {
 	var out []otherPool
 	minute := p.At.Truncate(time.Minute)
-	// Up to 3 pools are listed; at most 2 are read (pools with no trade
-	// that minute used to be read one after another, a call each, on
-	// tokens with dozens of pools).
+	// The app lists up to 3 pools and reads at most 2.
+	// Some tokens have dozens of pools, and each read costs one call.
 	n, tried, maxTried := 0, 0, 2
 	for _, r := range refs {
 		if r.Address == used || n >= 3 || tried >= maxTried {

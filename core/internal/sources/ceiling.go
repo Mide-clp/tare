@@ -134,9 +134,9 @@ func (c *Ceiling) Reached() bool {
 	return c.n >= c.Daily
 }
 
-// sync starts a new day's count, and follows the database once a minute, so
-// an operator's reset (ResetToday, from another process) takes effect without
-// a restart. Call with mu held.
+// sync starts a new day's count. It reads the database once a minute.
+// Thus an admin reset (ResetToday, from another process) applies without a restart.
+// Call sync with mu held.
 func (c *Ceiling) sync(now time.Time) {
 	day := now.UTC().Format("2006-01-02")
 	if day != c.day || now.Sub(c.synced) > time.Minute {
@@ -169,8 +169,8 @@ func (c *Ceiling) stored(day string) int {
 	return n
 }
 
-// ResetToday starts today's count for each source again from zero (the calls
-// already made stay in source_calls). For an operator who needs room today.
+// ResetToday sets today's count for each source to zero.
+// The calls already made stay in source_calls. The admin uses it to get more calls today.
 func ResetToday(ctx context.Context, db *pgxpool.Pool, srcs ...string) error {
 	for _, src := range srcs {
 		if _, err := db.Exec(ctx, `insert into ceiling_resets (day, source, at_calls)

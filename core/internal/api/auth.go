@@ -230,9 +230,9 @@ func (s *Server) periodSet(w http.ResponseWriter, r *http.Request) {
 	s.meFor(w, r)
 }
 
-// --- operator controls: API only, for a caller with the token from the
-// keys folder (tare_admin_token); everyone else, and everyone when no token
-// is set, gets the not-found answer
+// --- Admin controls: API only.
+// Only a caller with the token from the keys folder (tare_admin_token) can use them.
+// All other callers get the not-found answer. With no token set, all callers get it.
 
 func (s *Server) admin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

@@ -106,7 +106,7 @@ func (w *World) cg(rw http.ResponseWriter, r *http.Request) {
 		from, _ := strconv.ParseInt(q.Get("from"), 10, 64)
 		to, _ := strconv.ParseInt(q.Get("to"), 10, 64)
 		if to > Now.Unix() || from > Now.Unix() {
-			// as CoinGecko answers (seen live on 3 Dec 2026)
+			// as CoinGecko answers
 			rw.WriteHeader(http.StatusBadRequest)
 			writeJSON(rw, map[string]any{"status": map[string]any{"error_code": 400, "error_message": "Invalid range: to/from cannot be in the future."}})
 			return

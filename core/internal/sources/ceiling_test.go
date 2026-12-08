@@ -54,7 +54,7 @@ func TestCeilingKeepsRoomForVisitorsAfterBackgroundWork(t *testing.T) {
 	}
 }
 
-// An operator's reset: today's calls stay recorded, and the ceiling counts again from zero.
+// An admin reset keeps today's calls recorded. The ceiling counts again from zero.
 func TestResetTodayStartsTheCountAgain(t *testing.T) {
 	db := testdb.Open(t)
 	ctx := context.Background()

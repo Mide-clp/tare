@@ -8,9 +8,9 @@ import (
 	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
-// The hour still running is read up to now, not to its end: CoinGecko
-// refuses a range that ends in the future, and one refusal used to stop a
-// whole wallet's pricing.
+// The app reads the current hour up to now, not to its end.
+// CoinGecko refuses a range that ends in the future.
+// One refusal must not stop the pricing of the whole wallet.
 func TestEnsureTradesStopsAtNow(t *testing.T) {
 	e, w := newSynthetic(t)
 	ctx := context.Background()

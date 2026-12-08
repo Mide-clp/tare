@@ -339,10 +339,10 @@ func WithPool(m Model, reserveSOL, upTo float64) Model {
 // MinPoolSize is the smallest size the line from the pool's size starts at.
 const MinPoolSize = 0.01
 
-// MinReserveSOL is the least money a pool must hold to be weighed at all. A
-// pool that was drained still has an entry with its size near 0 (MARIE's
-// only SOL pool held $0.0000014 on 7 Dec), and x times y constant on that
-// reads 100% price impact for any trade: an empty pool, not a price.
+// MinReserveSOL is the least money a pool must hold for the planner to use it.
+// A drained pool still has an entry, with a size near 0.
+// On such a pool, x times y constant gives 100% price impact for any trade.
+// That shows an empty pool, not a price.
 const MinReserveSOL = 1
 
 // Usable is true when a pool holds enough money to weigh a trade against.

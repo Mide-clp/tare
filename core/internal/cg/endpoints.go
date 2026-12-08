@@ -29,9 +29,8 @@ const (
 
 // Query parameter names of the trades/range call, as the platform's
 // OnchainPoolTradesRange (v0.2) sends them: from and to (UNIX seconds are
-// accepted, both inclusive), cursor, and per_page up to 300. Confirmed by
-// a live call on 3 Dec 2026: the reply is data + meta.next_cursor, newest
-// trade first.
+// accepted, both inclusive), cursor, and per_page up to 300.
+// The reply is data + meta.next_cursor, with the newest trade first.
 const (
 	qFrom    = "from"
 	qTo      = "to"
@@ -504,9 +503,9 @@ func (c *Client) KeyUsage(ctx context.Context) (Usage, error) {
 		Remaining: k.CurrentRemainingMonthlyCalls, RatePerMin: k.RateLimitRequestPerMinute}, nil
 }
 
-// WalletTrade is one row of CoinGecko's wallet trades. Confirmed on a
-// Solana trader wallet on 3 Dec 2026: same attributes as pool trades plus
-// pool_address; from/to bound the window; meta.next_cursor pages.
+// WalletTrade is one row of CoinGecko's wallet trades.
+// It has the attributes of pool trades, plus pool_address.
+// from and to set the window. meta.next_cursor gives the next page.
 type WalletTrade struct {
 	TxHash string
 	Kind   string // buy or sell, of the pool's base token
@@ -558,8 +557,8 @@ func (c *Client) WalletTrades(ctx context.Context, wallet string, from, to time.
 	return ts, nil
 }
 
-// PnLToken is one token of CoinGecko's wallet P&L. Confirmed on
-// Solana on 3 Dec 2026: GET /onchain/wallets/{address}/pnl?networks=solana
+// PnLToken is one token of CoinGecko's wallet P&L.
+// GET /onchain/wallets/{address}/pnl?networks=solana
 // covers the wallet's whole history (no period), 100 tokens a page (page=N),
 // largest realised P&L first.
 type PnLToken struct {

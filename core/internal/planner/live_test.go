@@ -12,7 +12,7 @@ import (
 
 // TestAgainstJupiterLive asks Jupiter for MARIE, JUP, Gt9b and a dead token
 // at 0.1 to 1,000 SOL and checks that the largest single pool's estimate
-// (pool sizes as stored on 7 Dec 2026) is close to Jupiter's or has a
+// (from stored pool sizes) is close to Jupiter's or has a
 // reason. It calls Jupiter, so it runs only with TARE_LIVE_JUPITER=1.
 func TestAgainstJupiterLive(t *testing.T) {
 	if os.Getenv("TARE_LIVE_JUPITER") == "" {

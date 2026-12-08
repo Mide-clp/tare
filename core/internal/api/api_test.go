@@ -236,7 +236,7 @@ func TestRoutesOnTheSyntheticWallet(t *testing.T) {
 			t.Errorf("a user's status shows %s", k)
 		}
 	}
-	// the operator sees the calls, per source and endpoint
+	// the admin sees the calls, per source and endpoint
 	req, _ := http.NewRequest("GET", e.srv.URL+"/api/admin/service", nil)
 	req.Header.Set("Authorization", "Bearer "+adminToken)
 	res, err := http.DefaultClient.Do(req)
@@ -389,7 +389,7 @@ func TestWritesAreGuardedAndAdminIsSeparate(t *testing.T) {
 	if res.StatusCode != 403 {
 		t.Fatalf("cross-site write: %d", res.StatusCode)
 	}
-	// every operator control answers 404 without the token, signed in or not,
+	// every admin control answers 404 without the token, signed in or not,
 	// and with a wrong one
 	for _, r := range [][2]string{{"GET", "/api/admin/usage"}, {"GET", "/api/admin/service"}, {"POST", "/api/admin/stop"},
 		{"POST", "/api/admin/resume"}, {"POST", "/api/admin/block"}} {

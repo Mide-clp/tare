@@ -197,7 +197,7 @@ func TestWithPool(t *testing.T) {
 	}
 }
 
-// Real pools as Tare stored them on 7 Dec 2026, with SOL at $61.30.
+// Real pools as Tare stored them, with SOL at $61.30.
 func TestPoolNumbersFromRealPools(t *testing.T) {
 	const sol = 61.29570618967133
 	marie := 1.38857680432842e-06 / sol // MARIE / SOL on Meteora DAMM v2, drained

@@ -362,7 +362,7 @@ func (s *Server) keys() map[string]bool {
 	return s.Info.Keys()
 }
 
-// adminService is the service's own figures, for the operator only:
+// adminService gives the service's own figures, for the admin only:
 // GET /api/admin/service.
 func (s *Server) adminService(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -468,7 +468,7 @@ type userSource struct {
 }
 
 // sources is GET /api/sources: where the data comes from, in a user's terms.
-// Call counts, credits, endpoints and hosts are the operator's (admin/service).
+// Call counts, credits, endpoints and hosts are for the admin only (admin/service).
 func (s *Server) sources(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	cgu, err := s.sourceUse(ctx, "coingecko")

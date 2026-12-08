@@ -372,11 +372,9 @@ func Price(sw Swap, trades []Trade, candle *Candle, p Params) Result {
 	//     2 MADs or half the size part, 1% always allowed): size explains
 	//     all of it, and the rest is delay in this trade's favour;
 	//   - else size is their median and waiting the rest.
-	//   - a route through more than one pool joins too: the trade moved the
-	//     price in each pool it crossed, and the trades in this one pool,
-	//     priced against this trade's arrival, cannot say how much of the
-	//     slippage that was (13 Nov, RWA: a sell 0 s after its arrival price
-	//     read as all delay because the pool's price rose in the minutes around it).
+	//   - a route through more than one pool also joins. The trade moved the
+	//     price in each pool it crossed. The trades in this one pool cannot
+	//     show how much of the slippage came from that.
 	switch {
 	case len(cb) < 2 || sw.MultiPool:
 		r.Joined = true

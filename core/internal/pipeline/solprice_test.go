@@ -9,10 +9,9 @@ import (
 	"github.com/mide-clp/tare/internal/testdb/synth"
 )
 
-// A trade older than the SOL/USDC pool's candles reach (about 180 days, seen
-// on 7 Dec 2026) still gets SOL's dollar price, from CoinGecko's SOL prices.
-// Before, 21 trades of a year-long report were stored as checked with zero
-// dollars, and the year's total left them out without a word.
+// The SOL/USDC pool's candles reach back about 180 days.
+// An older trade gets SOL's dollar price from CoinGecko's SOL prices.
+// Without it, the trade has zero dollars and the total silently leaves it out.
 func TestSOLPriceReachesPastThePoolCandles(t *testing.T) {
 	e, w := newSynthetic(t)
 	ctx := context.Background()
