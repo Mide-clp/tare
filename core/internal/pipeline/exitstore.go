@@ -151,11 +151,14 @@ func (e *Engine) storedHours(ctx context.Context, wallet int64, pool, mint strin
 	}
 	rows.Close()
 
-	// SOL's dollar price by hour: its minute prices, else its pool's hourly candles
+	// SOL's dollar price by hour: its minute prices, else its pool's hourly
+	// candles, else CoinGecko's hourly price of the coin (which reaches
+	// further back than the pool's candles)
 	rows, err = e.DB.Query(ctx, `select h, p from (select distinct on (date_trunc('hour', minute)) date_trunc('hour', minute) h, price p from sol_usd
 			where minute >= $1 and minute < $2 and price > 0 order by date_trunc('hour', minute), minute desc) m
-		union all select ts, close from cg_candles where pool_address = $3 and timeframe = 'hour' and currency = 'usd' and close > 0 and ts >= $1 and ts < $2`,
-		from.Add(-time.Hour), to, e.Cfg.SOLUSDPool)
+		union all select ts, close from cg_candles where pool_address = $3 and timeframe = 'hour' and currency = 'usd' and close > 0 and ts >= $1 and ts < $2
+		union all select date_trunc('hour', ts), close from cg_candles where pool_address = $4 and timeframe = 'hour' and currency = 'usd' and close > 0 and ts >= $1 and ts < $2`,
+		from.Add(-time.Hour), to, e.Cfg.SOLUSDPool, SOLCoin)
 	if err != nil {
 		return nil, err
 	}

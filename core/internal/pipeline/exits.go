@@ -82,6 +82,33 @@ type exitRun struct {
 	pools map[string]string
 }
 
+// solCoin reads SOL's hourly coin prices for the block ending at end, once:
+// one call covers 80 days. Once the limit is reached, or the round's calls
+// are spent, it reads nothing.
+func (r *exitRun) solCoin(ctx context.Context, end time.Time) error {
+	var n int
+	if err := r.e.DB.QueryRow(ctx, `select bars from candle_windows where pool_address = $1 and timeframe = 'hour' and currency = 'usd' and before_ts = $2`,
+		SOLCoin, end).Scan(&n); err == nil {
+		return nil
+	}
+	if r.stopped != nil || r.full() {
+		return nil // the buys wait for SOL's prices
+	}
+	r.calls++
+	_, err := r.e.coinSOL(ctx, end.Add(-time.Hour))
+	if err != nil && sources.Stopped(err) {
+		r.stopped = err
+		return nil
+	}
+	return err
+}
+
+// coinBlockEnd is the end of the block of SOL's coin prices holding t.
+func coinBlockEnd(t time.Time) time.Time {
+	b := int64(coinBlock / time.Second)
+	return time.Unix((t.Unix()/b+1)*b, 0).UTC()
+}
+
 // poolFor is the pool a buy with none of its own is compared in: the pool
 // of the wallet's nearest trade of the token with SOL, else the token's
 // first SOL pool (its pool list read when not stored, one call). "" when
@@ -306,13 +333,13 @@ func (r *exitRun) hourly(ctx context.Context, id int64) (int, error) {
 			// SOL's hourly candles only where no SOL price is stored
 			for h := s.Add(-time.Hour); h.Before(s.Add(exitHours * time.Hour)); h = h.Add(time.Hour) {
 				if ph0.solAt(h) == 0 {
-					sol[frameBlockEnd(h, "hour")] = true
+					sol[coinBlockEnd(h)] = true
 				}
 			}
 		}
 		var ferr error
 		for _, end := range sortedTimes(sol) {
-			if err := r.frame(ctx, e.Cfg.SOLUSDPool, "hour", "", end); err != nil && !errors.Is(err, errNotStored) {
+			if err := r.solCoin(ctx, end); err != nil {
 				ferr = err
 				break
 			}
