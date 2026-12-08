@@ -74,7 +74,6 @@ export const largestUnder = (reserve: number, pct: number) => (reserve > 0 && pc
 /** What the screen shows for one size: the API answer if it was for this size, else a read from its model. */
 export type Reading = { size: number; est: Est; cost_sol: number; split: Split; sizes: Est[]; curve: Est[]; fromApi: boolean };
 
-export const MIN_SIZE = 0.01;
 export const MAX_SIZE = 100000; // plan.go MaxPlanSOL
 
 /** `max` is the largest recent trade (Plan.max_sol). Without it, the size of the last band marks where the data ends. */

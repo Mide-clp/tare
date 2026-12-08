@@ -2,12 +2,11 @@
  * What it cost (#/costs): the API shapes that this screen reads, and the small helpers that its parts share.
  * Shapes follow core/internal/api/costs.go and detail.go. All figures on the screen come from these responses.
  */
-import { api, seg, withShare, type CostGroup, type CostTotals, type Costs, type Exact, type Grade, type Swap, type SwapDetail, type Wallet } from '../../lib/api';
+import { api, seg, withShare, type CostGroup, type Costs, type Exact, type Swap, type SwapDetail } from '../../lib/api';
 import { num, short } from '../../lib/format';
 import type { HelpKey } from '../../lib/copy/help';
 
 export type { Exact, Grade, SizeBand, Costs, Swap, SwapDetail, TradePoint } from '../../lib/api';
-export type Totals = CostTotals;
 export type Group = CostGroup;
 
 export type Tab = 'all' | 'token' | 'venue' | 'hour';
@@ -39,11 +38,6 @@ export const csvHref = (id: string, range: string) => withShare(`/api/wallets/${
 
 // ---- words -------------------------------------------------------------------------------------------------------
 
-export const SURE: Record<Grade, { word: string; tone: 'ok' | 'muted' | 'warning'; icon: 'check' | 'minus' | 'triangle-alert'; why: string }> = {
-  A: { word: 'Very sure', tone: 'ok', icon: 'check', why: 'A trade in the same pool seconds before yours, and trades of your size to compare' },
-  B: { word: 'Fairly sure', tone: 'muted', icon: 'minus', why: 'A trade in the same pool within a minute' },
-  C: { word: 'Rough', tone: 'warning', icon: 'triangle-alert', why: 'Few people traded then, so Tare used the average price for that minute' },
-};
 /** The time exactness of the market price of a trade. Hour and day prices make the slippage a guide, said as "about". */
 export const EXACT: Record<Exact, { word: string; tone: 'ok' | 'muted' | 'warning'; icon: 'check' | 'minus' | 'triangle-alert'; why: string }> = {
   second: { word: 'To the second', tone: 'ok', icon: 'check', why: 'Exact to the second: the market price is another trade in the same pool, seconds before yours.' },
@@ -61,7 +55,6 @@ export const isAbout = (x: { price_exact?: Exact | null }) => x.price_exact === 
 export function exactWords(e: Partial<Record<Exact, number>> | undefined): string {
   return EXACTS.filter((k) => (e?.[k] ?? 0) > 0).map((k) => `${(e![k] as number).toLocaleString('en-GB')} ${EXACT[k].word.toLowerCase()}`).join(', ');
 }
-export const isGrade = (g: unknown): g is Grade => g === 'A' || g === 'B' || g === 'C';
 
 /** The cost parts in the words of the term list, in the order they are listed and drawn. */
 export const PART_WORDS = {

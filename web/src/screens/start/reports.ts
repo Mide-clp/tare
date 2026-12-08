@@ -53,14 +53,6 @@ export function cappedBy(me: Me | null): Allowance | null {
   return a.find((x) => x.kind === 'report_day' && x.used >= x.limit) ?? a.find((x) => x.kind === 'report_hour' && x.used >= x.limit) ?? null;
 }
 
-/** "3 an hour and 10 a day" from the allowances. */
-export function allowanceWords(me: Me | null): string {
-  const a = me?.allowances ?? [];
-  const h = a.find((x) => x.kind === 'report_hour'), d = a.find((x) => x.kind === 'report_day');
-  const parts = [h ? `${h.limit} an hour` : '', d ? `${d.limit} a day` : ''].filter(Boolean);
-  return parts.join(' and ');
-}
-
 /** Wallets left in an allowance window. */
 export const left = (a: Allowance | undefined) => (a ? Math.max(0, a.limit - a.used) : null);
 
@@ -91,11 +83,4 @@ export function costsOf(w: Pick<Wallet, 'id' | 'status' | 'updated_at'>): Promis
     cache.set(key, p);
   }
   return p;
-}
-
-/** A size band in words, with no API dash: "0.5 to 2 SOL", "under 0.5 SOL", "20 SOL and over". */
-export function bandWords(b: Pick<SizeBand, 'lo' | 'hi'>): string {
-  if (b.hi == null) return `${b.lo} SOL and over`;
-  if (!b.lo) return `under ${b.hi} SOL`;
-  return `${b.lo} to ${b.hi} SOL`;
 }

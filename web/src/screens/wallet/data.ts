@@ -4,7 +4,7 @@
  * The shapes are shared (lib/types.ts, re-exported by lib/api.ts).
  */
 import { api, seg, type Range, type Summary, type Costs, type TokenView, type Swap, type SwapDetail, type TokenResult, type Wallet } from '../../lib/api';
-import { MINUS, THIN, dayMonth, spanDates, num, partWords, partsAt, short, sol, solD } from '../../lib/format';
+import { MINUS, THIN, spanDates, num, partWords, partsAt, short, sol, solD } from '../../lib/format';
 import type { CostPart } from '../../lib/components/CostCard.svelte';
 
 /** The network fees and tips together, at the decimals of the What it cost card for the same period.
@@ -84,11 +84,6 @@ export function symOf(t: { symbol?: string | null; mint?: string | null }): stri
   const s = (t.symbol ?? '').replace(/&(amp|lt|gt|quot|#39);/g, (m) => ENT[m]).replace(/[\s\u3164\u115F\u1160\u200B-\u200D\uFEFF]/g, '');
   return s || (t.mint ? short(t.mint) : 'Other');
 }
-/** True when the symbol shown is the short mint (render it in mono). */
-export const symIsMint = (t: { symbol?: string | null; mint?: string | null }) => !!t.mint && symOf(t) === short(t.mint);
-
-/** The name that costs.go gives a token group (symbol, else the short mint), so a group can match its token. */
-export const groupKey = (t: { symbol?: string | null; mint?: string | null }) => (t.symbol ? t.symbol : t.mint ? `${t.mint.slice(0, 4)}…${t.mint.slice(-4)}` : 'other');
 
 export const STATE_WORDS: Record<string, string> = {
   open: 'Still holding', closed: 'Sold all', inherited: 'Sent to you', complex: 'Could not follow', other: 'Other',

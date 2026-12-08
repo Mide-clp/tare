@@ -4,7 +4,7 @@
  * A page shows the dates covered. If the stored history starts after the period start, the dates start there.
  */
 import type { Wallet } from './api';
-import { dayMonth, spanDates } from './format';
+import { spanDates } from './format';
 
 export type Period = '7d' | '1m' | '3m' | '6m' | '1y';
 export const PERIODS: { id: Period; label: string; days: number; last: string }[] = [

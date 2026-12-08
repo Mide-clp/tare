@@ -122,7 +122,6 @@ export const walletName = (w: { label: string | null; address: string }) =>
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON = MONTHS.map((m) => m.slice(0, 3));
-export const monthName = (iso: string) => MONTHS[new Date(iso).getUTCMonth()];
 export const dayMonth = (iso: string) => { const d = new Date(iso); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
 /** "6 Nov to 6 Dec". A span across a new year shows the years: "6 Dec 2025 to 6 Dec 2026". One day shows once. */
 export function spanDates(from: string, to: string): string {
