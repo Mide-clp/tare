@@ -117,7 +117,10 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 	did := false
 	// A report that stopped at a day's limit continues at its resume time.
 	// Its count of price calls starts again. A long history can take several days.
-	if _, err := e.DB.Exec(ctx, `update wallets set status = 'pricing', resume_at = null, cg_calls_this_read = 0, updated_at = now()
+	// One that stopped while reading has transactions waiting, and reads them first.
+	if _, err := e.DB.Exec(ctx, `update wallets set status = case when list_before is not null
+			or exists (select 1 from sig_queue q where q.wallet_id = wallets.id) then 'reading' else 'pricing' end,
+			resume_at = null, cg_calls_this_read = 0, updated_at = now()
 		where resume_at <= $1 and status = 'ready'`, e.Cfg.Now()); err != nil {
 		return false, err
 	}
@@ -151,6 +154,25 @@ func (e *Engine) Step(ctx context.Context) (bool, error) {
 			switch x.status {
 			case "queued", "reading":
 				if err := e.Read(ctx, x.id); err != nil {
+					if ctx.Err() != nil {
+						// Tare is stopping: the read goes on from its queue at the next start
+						return
+					}
+					if sources.Stopped(err) {
+						e.pause(ctx, x.id, err)
+						did = true
+						return
+					}
+					if e.hasReport(ctx, x.id) {
+						// a report with trades checked is never a failure: it stays open and the read is tried again soon
+						e.Logf("wallet %d: reading: %v", x.id, err)
+						if _, err := e.DB.Exec(ctx, `update wallets set paused_why = 'retry', paused_calls = null where id = $1`, x.id); err != nil {
+							e.Logf("wallet %d: pause: %v", x.id, err)
+						}
+						e.pauseUntil(ctx, x.id, e.Cfg.Now().Add(RetryAfter))
+						did = true
+						return
+					}
 					words := "Tare could not finish reading this wallet. Try again later."
 					if e.giveBack(ctx, x.id) {
 						words += " Nothing was counted against your daily limit."
@@ -234,6 +256,15 @@ func (e *Engine) finish(ctx context.Context, id int64) {
 	if _, err := e.OlderBuys(ctx, id); err != nil {
 		e.Logf("older buys: %v", err)
 	}
+}
+
+// hasReport reports whether a wallet has a trade checked, so a page has a report to show.
+func (e *Engine) hasReport(ctx context.Context, id int64) bool {
+	var has bool
+	if err := e.DB.QueryRow(ctx, `select exists (select 1 from swaps where wallet_id = $1 and status = 'priced')`, id).Scan(&has); err != nil {
+		e.Logf("wallet %d: %v", id, err)
+	}
+	return has
 }
 
 // capLeft is the calls left under a report's own call cap: 0 with no cap,
