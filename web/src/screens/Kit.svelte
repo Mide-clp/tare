@@ -1,7 +1,7 @@
 <!--
-  Kit (#/kit, dev server only; never in the build): every shared component with example props, laid out as a page
-  so the shell and the parts can be checked side by side. The figures here are examples for building screens,
-  not data: real screens take every figure from the API.
+  Kit (#/kit, dev server only, never in the build): all shared components with example props, laid out as a page.
+  Use it to compare the shell and the parts side by side. The figures here are examples for building screens,
+  not data. Real screens take all figures from the API.
 -->
 <script lang="ts">
   import Credit from '../lib/components/Credit.svelte';

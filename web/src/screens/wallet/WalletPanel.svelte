@@ -1,7 +1,7 @@
 <!--
-  Your wallet's detail panel: what is picked on the stage or in the table, else what
-  the current view adds up to. Every figure comes from GET /api/wallets/{id}/summary (and the costs totals for the
-  tip). The panel's first line (the DetailPanel kind) is set by the screen.
+  The detail panel of the wallet: the item picked on the stage or in the table, else the totals of the current view.
+  All figures come from GET /api/wallets/{id}/summary, and the costs totals for the tip.
+  The screen sets the first line of the panel (the DetailPanel kind).
 -->
 <script lang="ts">
   import Credit from '../../lib/components/Credit.svelte';
@@ -149,7 +149,7 @@
   {:else if token}
     {@render tokenSlip(token)}
   {:else if closed && !closed.trades}
-    <!-- nothing was closed in the period: no 0.000 figures for what did not happen -->
+    <!-- nothing was closed in the period: do not show 0.000 figures for events that did not happen -->
     {@render title('Nothing sold in full yet', `No token was sold in full ${when}.`)}
     <p class="note pick">Pick a token to see how it did.</p>
     <div class="acts"><a class="lnk" href={exportHref} download>Download transactions</a></div>

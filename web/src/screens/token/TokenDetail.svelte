@@ -1,11 +1,15 @@
 <!--
-  One token (#/token/{symbol or mint}; swap=<signature>), top down: the breadcrumb "Trades › X" (a back link on the
-  phone); the header (logo, symbol, name, short mint with copy, CoinGecko and GeckoTerminal links, Back to all
-  tokens); the summary card, shown before any click (your trades, made or lost, trading cost: the same numbers as the
-  token's row on Profit and loss and the overview); the price over the period with the trades on it; every trade of
-  the token, newest first, each opening its panel. Backspace goes back to all tokens.
+  One token (#/token/{symbol or mint}; swap=<signature>), from the top down:
+  - the breadcrumb "Trades › X" (a back link on the phone)
+  - the header: logo, symbol, name, short mint with copy, CoinGecko and GeckoTerminal links, Back to all tokens
+  - the summary card, shown before any click: your trades, made or lost, trading cost.
+    These are the same numbers as the token row on Profit and loss.
+  - the price over the period, with the trades on it
+  - all trades of the token, newest first. Each opens its panel.
+  Backspace goes back to all tokens.
   Reads GET /api/wallets/{id}/summary (the symbol to mint), GET /api/wallets/{id}/pnl (the summary card),
-  GET /api/wallets/{id}/tokens/{mint}, GET /api/wallets/{id}/swaps?mint= and, for a picked trade, GET /api/wallets/{id}/swaps/{sig}.
+  GET /api/wallets/{id}/tokens/{mint}, and GET /api/wallets/{id}/swaps?mint=.
+  For a picked trade, reads GET /api/wallets/{id}/swaps/{sig}.
 -->
 <script lang="ts">
   import Credit from '../../lib/components/Credit.svelte';
@@ -36,12 +40,12 @@
     clock, getSummary, getSwapDetail, getSwaps, getToken, periodQuery, screenKey, symOf, whenWords, zoneName,
   } from '../wallet/data';
 
-  // ---- which token: the route's symbol or mint, resolved through the summary's tokens --------------------------
+  // ---- which token: the symbol or mint in the route, resolved through the summary tokens ------------------------
   let sum = $state<Summary | null>(null);
   let sumErr = $state<string | null>(null);
   const arg = $derived(router.route.params[0] ?? '');
-  // A token's page shows the wallet's whole history with it, whatever the period on the other pages (all=1: every
-  // stored trade, up to the report's last read; while the report is read, the counts too, so it asks again).
+  // The page of a token shows the full history of the wallet with it, for any period on the other pages.
+  // all=1 gives all stored trades, up to the last read of the report. During a read the counts change, so it asks again.
   function allQuery(w: typeof session.wallet): string {
     if (!w?.window_to) return '';
     const live = w.status !== 'ready' || w.extending;
@@ -55,20 +59,20 @@
       .catch((e) => { if ((e as Error).name !== 'AbortError') sumErr = e instanceof ApiError ? e.message : 'Tare did not answer. Try again.'; });
     return () => ac.abort();
   });
-  /** the wallet's tokens with trades in the period, the most traded first */
+  /** the wallet tokens with trades in the period, the most traded first */
   const traded = $derived((sum?.pnl_by_token ?? []).filter((t): t is TokenResult & { mint: string } => !!t.mint && (t.bought_sol > 0 || t.sold_sol > 0))
     .sort((a, b) => (b.bought_sol + b.sold_sol) - (a.bought_sol + a.sold_sol)));
   const looksLikeMint = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
   const mint = $derived.by(() => {
-    // with no token asked for: the most traded one that has a checked trade, so the page never opens on a wait
+    // with no token asked for: the most traded one with a checked trade, so the page never opens on a wait
     if (!arg) return sum ? ((traded.find((t) => (t.priced ?? 0) > 0) ?? traded[0])?.mint ?? '') : null;
     const bySym = (sum?.pnl_by_token ?? []).filter((t) => t.mint && (t.symbol === arg || symOf(t) === arg));
     if (bySym.length) return bySym[0].mint;
-    // a mint, or a symbol or name the summary does not hold: Tare finds it among the report's tokens
+    // a mint, or a symbol or name not in the summary: Tare finds it among the tokens of the report
     return arg;
   });
   const row = $derived((sum?.pnl_by_token ?? []).find((t) => t.mint === mint) ?? null);
-  // the summary card: the token's row of Profit and loss, the same numbers as there and on the overview
+  // the summary card: the token row of Profit and loss, with the same numbers
   let pnlRows = $state<Tok[] | null>(null);
   let solNow = $state(0);
   $effect(() => {
@@ -96,7 +100,7 @@
     busy = true; err = null; none = false;
     getToken(w.id, m, q, ac.signal)
       .then(async (t) => {
-        // the token as Tare found it (a symbol or name in the address names its mint)
+        // the token as Tare found it (a symbol or name in the address gives its mint)
         const s = t.trades > 0 ? await getSwaps(w.id, t.mint, q, ac.signal) : { rows: [] as Swap[] };
         tok = t; swaps = s.rows; busy = false; none = t.trades === 0;
       })
@@ -112,10 +116,10 @@
   const view = $derived<'ready' | 'loading' | 'empty' | 'error'>(
     err || (sumErr && !sum) ? 'error' : none ? 'empty' : busy || !tok ? 'loading' : 'ready');
   const named = $derived(!!tok || !!row || (!!arg && !looksLikeMint(arg)));
-  /** the token's name for people: its symbol, else its name, else "Unnamed token Gt9b…EeAp" (never empty) */
+  /** the readable name of the token: its symbol, else its name, else "Unnamed token Gt9b…EeAp" (never empty) */
   const sym = $derived(tok?.label || (row?.symbol ? symOf(row) : '') || (arg && !looksLikeMint(arg) ? arg : arg ? `Unnamed token ${short(arg)}` : 'this token'));
   const unnamed = $derived(!!tok && !tok.symbol && !tok.name);
-  /** every trade of it, whatever the period: shown when none is in the period */
+  /** all trades of the token, for any period. Shown when none is in the period. */
   const ever = $derived(tok?.ever ?? null);
   /** "JUP trades", or "trades of this token" before its name is known; "trades" when no token is asked for */
   const symTrades = $derived(named ? `${sym} trades` : arg ? 'trades of this token' : 'trades');
@@ -130,15 +134,15 @@
   const q0 = router.route.query;
   let picked = $state<string | null>(q0.get('swap'));
   let sheet = $state(false);
-  /** the chart's span in days: the shortest that holds every trade of the token, up to the whole period */
+  /** the chart span in days: the shortest span that holds all trades of the token, up to the full period */
   const range = 30;
-  // the chart covers the token's whole life in this wallet: from a day before its first trade to the last read
+  // the chart covers the full life of the token in this wallet: from a day before its first trade to the last read
   const chartFrom = $derived.by(() => {
     const first = swaps.length ? Math.min(...swaps.map((x) => +new Date(x.at))) : null;
     return first ? new Date(first - 864e5).toISOString() : (sum?.range.from ?? '');
   });
   const sel = $derived(swaps.find((s) => s.signature === picked) ?? null);
-  // A link to one trade (#/token/X?swap=…) opens its sheet on the phone once the trades are in.
+  // A link to one trade (#/token/X?swap=…) opens its sheet on the phone after the trades load.
   let linked = false;
   $effect(() => {
     if (linked || !sel) return;
@@ -163,14 +167,14 @@
 
   function pick(sig: string | null, via: 'pointer' | 'key' = 'pointer') { picked = sig; if (sig && via === 'pointer') sheet = true; }
   function moment() { if (sel && sel.status === 'priced') router.go(`#/costs?swap=${encodeURIComponent(sel.signature)}&close=1`); }
-  /** newest first, as the table lists them: step +1 goes to an older trade */
+  /** newest first, as in the table. Step +1 goes to an older trade. */
   function step(d: number) {
     if (!swaps.length) return;
     const i = sel ? swaps.indexOf(sel) : d > 0 ? -1 : swaps.length;
     pick(swaps[Math.max(0, Math.min(swaps.length - 1, i + d))].signature, 'key');
   }
 
-  // the moment of the picked trade, at the well's top right
+  // the moment of the picked trade, at the top right of the well
   const tools = $derived<StageTool[]>(view !== 'ready' || !sum ? [] : [
     { key: 'moment', icon: 'zoom-in', label: 'See the moment of this trade', keys: 'C', disabled: !sel || sel.status !== 'priced', onclick: moment },
   ]);
@@ -195,8 +199,8 @@
     { key: 'sure', label: 'How sure', width: '128px' },
     { key: 'after', label: '2 hours later', align: 'right' as const, figure: true, width: '104px' },
   ];
-  // how the market price moved in the 2 hours after a trade: from the trade's market price (its own when there is
-  // none) to the pool's close in the hour that ends nearest 2 hours later. null when that hour is not known yet.
+  // the market price move in the 2 hours after a trade. It goes from the market price of the trade (else its own price)
+  // to the pool close in the hour that ends nearest to 2 hours later. null when that hour is not known yet.
   const hourly = $derived(new Map((tok?.series ?? []).map((p) => [+new Date(p.at), p.price_sol])));
   const H = 3600e3;
   function after2h(r: Swap): number | null {
@@ -209,7 +213,7 @@
     const end = hourly.get(t - h >= H / 2 ? h : h - H);
     return end && end > 0 ? (end - base) / base : null;
   }
-  // a buy went its way when the price rose after it; a sell when it fell
+  // a buy went well when the price rose after it; a sell went well when the price fell
   const yourWay = (r: Swap, m: number) => (r.side === 'buy' ? m > 0 : m < 0);
 
   // ---- keys (in the tooltips, and in the keys sheet while this page is open) ----------------------------------
@@ -227,13 +231,13 @@
     else if (k === 'Backspace') { router.go('#/token'); e.preventDefault(); }
     else if (k === 'Escape') { picked = null; sheet = false; }
   }
-  /** The trades shown, counted by how exact their market price is. */
+  /** The trades shown, counted by the exactness of their market price. */
   const exactCount = $derived.by(() => {
     const n: Partial<Record<'second' | 'minute' | 'hour' | 'day', number>> = {};
     for (const r of swaps) { const e = exactOf(r); if (e) n[e] = (n[e] ?? 0) + 1; }
     return n;
   });
-  /** the move the chart shows: the price of the last trade against the first, in the unit most trades were priced in */
+  /** the move on the chart: the price of the last trade against the first, in the unit of most trades */
   const movePct = $derived.by(() => {
     const n = new Map<string, number>();
     for (const x of swaps) if (x.swap_price) n.set(x.price_unit, (n.get(x.price_unit) ?? 0) + 1);

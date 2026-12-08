@@ -1,8 +1,9 @@
 <!--
-  The groups (By token, By exchange, By time of day): one row per group, most costly first. The dot is the group's
-  typical trade (median cost, percent of the trade) against the dashed line of the wallet's typical trade; then the
-  trade count (desk only), the cost in SOL and the cost as a percent of what was traded in the group. A click, Enter or
-  Space picks a row (the card and the table follow it); a second pick clears it.
+  The groups (By token, By exchange, By time of day): one row for each group, most costly first.
+  The dot is the typical trade of the group (median cost, percent of the trade).
+  The dashed line is the typical trade of the wallet.
+  Then the trade count (desk only), the cost in SOL, and the cost as a percent of the amount traded in the group.
+  A click, Enter or Space picks a row, and the card and the table follow it. A second pick clears it.
 -->
 <script lang="ts">
   import { pct, solD } from '../../lib/format';

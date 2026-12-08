@@ -1,8 +1,9 @@
 <!--
-  The detail panel for one trade (?swap=): when and where, the trade and how sure, what the market price would have
-  given against what it gave, the cost split, See the moment and Plan this size, then disclosures for how sure, the
-  fees line by line, the same trade in other pools, and the proof (pool, trade and price record).
-  Reads GET /api/wallets/{id}/swaps/{sig}; until it answers, the row's own figures show with rings for the rest.
+  The detail panel for one trade (?swap=): when and where, the trade and its certainty.
+  Then the result at the market price against the actual result, the cost split, See the moment and Plan this size.
+  Then disclosures: certainty, the fees line by line, the same trade in other pools, and the proof
+  (pool, trade and price record).
+  Reads GET /api/wallets/{id}/swaps/{sig}. Until it answers, the figures of the row show, with rings for the rest.
 -->
 <script lang="ts">
   import Credit from '../../lib/components/Credit.svelte';
@@ -22,11 +23,11 @@
   const priced = $derived(x.status === 'priced' && x.cost_bps != null);
   const w = $derived(weigh(x));
   const ex = $derived(exactOf(x));
-  /** An hourly or daily market price makes the slippage a guide: it reads "about". */
+  /** An hourly or daily market price makes the slippage a guide, so it reads "about". */
   const about = $derived(isAbout(x));
   const unitOf = (u: string) => (u === 'USD' ? 'USD' : u);
-  // The split in the term list's order. A price move in the trade's favour is not a bare negative row: it is said in
-  // words under the rows (yourWay).
+  // The split in the order of the term list. A price move in favour of the trade is not a bare negative row.
+  // It is said in words under the rows (yourWay).
   const all = $derived.by(() => {
     const s = detail?.split;
     if (!s) return [];
@@ -36,20 +37,20 @@
   });
   const parts = $derived(all.filter(([k, v]) => !(k === 'timing' && v < 0)));
   const yourWay = $derived(-(all.find(([k, v]) => k === 'timing' && v < 0)?.[1] ?? 0));
-  // One rule for this trade's figures: the cost's decimals (3 under 1 SOL), its parts at the same decimals.
+  // One rule for the figures of this trade: the decimals of the cost (3 under 1 SOL), and the same for its parts.
   const d = $derived(solD(x.cost_sol));
-  /** Dollars per SOL at this trade, from its own cost in both units, for the fee lines' dollars. */
+  /** Dollars per SOL at this trade, from its cost in both units. The fee lines use it for dollars. */
   const solUsd = $derived(x.cost_sol && x.cost_usd ? x.cost_usd / x.cost_sol : null);
-  /** Parts at the total's decimals, rounded to add up to it as printed when they do; a trace reads "under 0.01". */
+  /** Parts at the decimals of the total, rounded to add up to it when possible. A trace reads "under 0.01". */
   const partsWords = (vs: number[], total: number, d: number) =>
     Math.abs(vs.reduce((a, v) => a + v, 0) - total) < 10 ** -d ? partsAt(vs, total, d).parts : vs.map((v) => partWords(v, d));
   const pw = $derived(partsWords(parts.map(([, v]) => v), x.cost_sol ?? 0, d));
-  /** The rows listed: a part that rounds to zero at the shown decimals is not listed (as on the cost card). */
+  /** The listed rows. A part that rounds to zero at the shown decimals is not listed, as on the cost card. */
   const rows = $derived(parts.map(([k, v], i) => ({ k, v, w: pw[i] })).filter((p) => Math.round(Math.abs(p.v) * 10 ** d) !== 0 && !/^[0.,]+$/.test(p.w)));
   const tokenParam = $derived(x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
   const planHref = $derived(`#/planner?token=${encodeURIComponent(tokenParam)}&size=${x.size_sol == null ? '' : +x.size_sol.toPrecision(3)}&side=${x.side}`);
   const feeSum = $derived((detail?.fees ?? []).reduce((a, f) => a + f.sol, 0));
-  // One reason per panel, the plainer one when the API has it.
+  // One reason for each panel. Use the plainer one when the API has it.
   const reasonWords = $derived(x.left_out_reason === 'call_budget' ? 'This trade is still to check. Sign in, or check this wallet again, and Tare checks it.'
     : x.left_out_reason === 'too_small' ? 'This trade is under 0.01 SOL, too small to compare prices fairly. Its fees and tips are still counted.'
     : detail?.grade_reason ? detail.grade_reason : `${(x.left_out_words ?? 'no market price to compare it with').replace(/^./, (c) => c.toUpperCase())}.`);

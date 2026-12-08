@@ -1,10 +1,12 @@
 <!--
-  Plan your next sells: the lower part of Exits, optional. The tokens the wallet still holds, and any token that has
-  a plan, one tab each. A token with no plan offers one, prefilled from the exit that suited the wallet best (prefill);
-  a token with a plan shows the plan against what was sold: the chart (targets as lines, sells as dots), how many
-  planned sales went to plan, the targets and the sales off the plan. A plan is up to 8 targets: a price as a multiple
-  of the average buy price, and how much to sell. Tare never sells. Every price is the wallet's own trades' price.
-  A wallet the reader did not add shows its plans without the edit button.
+  Plan your next sells: the optional lower part of Exits.
+  One tab for each token the wallet still holds, and for each token with a plan.
+  A token with no plan offers one, prefilled from the best exit for the wallet (prefill).
+  A token with a plan shows the plan against the sales: the chart (targets as lines, sells as dots),
+  the count of planned sales that went to plan, the targets, and the sales off the plan.
+  A plan is up to 8 targets: a price as a multiple of the average buy price, and how much to sell.
+  Tare never sells. Each price comes from the trades of the wallet.
+  A wallet the reader did not add shows its plans with no edit button.
   Reads GET /api/wallets/{id}/exits and .../exits/{mint}; writes PUT /api/wallets/{id}/exits/{mint}.
   Props: prefill (the steps a new plan starts from), prefillWords (why, in one sentence), you.
 -->
@@ -32,7 +34,7 @@
   let { prefill, prefillWords = '', startWords = '', you = true }: { prefill: Step[]; prefillWords?: string; startWords?: string; you?: boolean } = $props();
   const your = $derived(you ? 'your' : 'its');
 
-  // ---- the wallet's tokens and their plans -----------------------------------------------------------------------
+  // ---- the wallet tokens and their plans -------------------------------------------------------------------------
   let list = $state<ExitList | null>(null);
   let err = $state<string | null>(null);
   let reload = $state(0);
@@ -68,7 +70,7 @@
   });
   const history = $derived<Plan[]>(one?.history ?? []);
 
-  // ---- this token's targets ---------------------------------------------------------------------------------------
+  // ---- the targets of this token ----------------------------------------------------------------------------------
   const steps = $derived<StepResult[]>(token?.match.steps ?? []);
   const c = $derived(token?.match.count ?? { FILLED: 0, 'SOLD EARLY': 0, MISSED: 0, WAITING: 0 });
   const settled = $derived(c.FILLED + c['SOLD EARLY'] + c.MISSED);

@@ -1,6 +1,6 @@
 <!--
-  Trades (#/token): with no token in the address, every token traded (token/TokenList); with one
-  (#/token/{symbol or mint}), that token's page (token/TokenDetail). The two never look alike.
+  Trades (#/token): with no token in the address, all tokens traded (token/TokenList).
+  With a token (#/token/{symbol or mint}), the page of that token (token/TokenDetail). The two look different.
 -->
 <script lang="ts">
   import { router } from '../lib/router.svelte';

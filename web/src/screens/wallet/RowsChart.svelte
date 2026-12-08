@@ -1,8 +1,8 @@
 <!--
-  Rows on one scale (Your wallet: by token, fees and tips, who it traded with):
+  Rows on one scale (by token, fees and tips, who it traded with):
   a name at the left, a bar from zero with its value beside it, then two columns at the right.
-  Soft vertical gridlines with their labels on top, no axis box. A click or Enter on a row picks it; the picked row
-  sits on the cursor layer. Marks ink in once per session (opacity only under reduced motion).
+  Soft vertical gridlines with their labels on top, and no axis box. A click or Enter on a row picks it.
+  The picked row is on the cursor layer. Marks ink in once for each session (opacity only under reduced motion).
 -->
 <script lang="ts" module>
   export type ChartRow = {
@@ -98,7 +98,7 @@
         {/each}
       {/if}
     </svg>
-    <!-- the column titles sit over right-aligned figures, so their marks go before them -->
+    <!-- the column titles are over right-aligned figures, so their marks go before them -->
     <ChartMark label={head} x={12} y={m.t - 10} anchor="start" />
     {#if colA && !hand}<ChartMark label={colA} x={cA} y={m.t - 10} before />{/if}
     {#if colB}<ChartMark label={hand ? (colBShort ?? colB) : colB} x={cB} y={m.t - 10} before />{/if}

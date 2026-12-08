@@ -1,7 +1,7 @@
 <!--
-  The review's blocks: Where it went (three findings, or why there are none),
-  What exit would have suited you (the exit sentence, then two bars on one scale: what was done and the best exit), the
-  buys split five ways, and Buys since sold.
+  The blocks of the review: Where it went (three findings, or why there are none).
+  Then the exit block: the exit sentence, then two bars on one scale (what was done, and the best exit).
+  Then the buys split five ways, and Buys since sold.
   Props: trips (GET /api/wallets/{id}/trips), you (the "you" form), when (the period in words).
 -->
 <script lang="ts">
@@ -43,7 +43,7 @@
     const m = trips?.tz_min ?? 0, h = Math.floor(Math.abs(m) / 60), mm = Math.abs(m) % 60;
     return `Times are in your time zone (UTC${m === 0 ? '' : `${m < 0 ? '−' : '+'}${h}${mm ? `:${String(mm).padStart(2, '0')}` : ''}`}).`;
   });
-  /** What the list leaves out, said once under it (a count on the page). */
+  /** What the list leaves out, said once under it, with a count. */
   const tripFoot = $derived.by(() => {
     const tt = trips?.totals;
     if (!tt) return '';
@@ -58,7 +58,7 @@
 {#if trips}
   <section class="card where" id="where-it-went" aria-label="Where it went">
     <h2 class="where-t">Where it went<HelpMark label="Where it went" kind="figure" /></h2>
-    <!-- the review reaches back up to 180 days; it says the dates it covers -->
+    <!-- the review goes back up to 180 days, so it gives the dates it covers -->
     <p class="muted cover">Buys from {fromTo(trips.range.from, trips.range.to)}, with their sales.</p>
     {#if trips.where?.length}
       <ul class="where-l">{#each trips.where as f (f.cut + f.cell)}<li><b>{f.lead}</b>{f.sentence.slice(f.lead.length)} <span class="muted">{f.compare}</span></li>{/each}</ul>
@@ -94,9 +94,9 @@
       {/if}
     </section>
   {/if}
-  <!-- the trading apps' fees sit under the exits -->
+  <!-- the fees of the trading apps are under the exits -->
   {#if trips.apps && trips.totals.closed}<AppsBlock apps={trips.apps} {you} />{/if}
-  <!-- a cut table with every row too few to judge is not shown -->
+  <!-- do not show a cut table when all rows have too few trades to judge -->
   {#if trips.cuts.some((c) => c.cells.some((x) => !x.too_few))}<CutTable cuts={trips.cuts} min={trips.min_trades} tz={tzWords} total={trips.totals.closed} whose={you ? 'Your' : 'This wallet’s'} />{/if}
 {/if}
 {#if trips}
@@ -119,7 +119,7 @@
 <style>
   .where { padding: 20px 24px; margin-top: 16px; }
   .where-t { margin: 0 0 8px; font: 600 18px/1.3 var(--font-sans); }
-  /* the exit block's two bars, on one scale from zero */
+  /* the two bars of the exit block, on one scale from zero */
   .xb { display: grid; grid-template-columns: max-content 1fr max-content; align-items: center; gap: 8px 12px; margin: 12px 0 8px; max-width: 640px; font-size: var(--text-small); }
   .xb-l.is-done { font-weight: 600; }
   .xb-t { position: relative; height: 10px; }

@@ -1,15 +1,17 @@
 <!--
-  Exits (#/exits; #/rule opens it too; exit=an exit's key, token= and step= for the plan). Two parts on one page.
-  At the top, what exit would have suited you, worked out by itself: the wallet's sold buys in the period, replayed against
-  simple exits (sell after 15 minutes, 1, 2, 6 or 24 hours; +50%; −30%; +50% or −30%), with the same costs, from the
-  pool's prices over the 24 hours after each buy (GET /api/wallets/{id}/trips, exit_report; review.ExitsOf). Leads with
-  what the wallet did, then the best exit and its difference, and how sure in words; then the wallet's own habits; a
-  small chart of each exit against what was done; and the table of exits. A wallet with too few priced buys says so,
-  with the count. Buys are priced pool by pool and show as they come: a buy priced only to the hour counts for every
-  exit but the 15-minute and 1-hour ones, which are compared on the buys they could be priced on (the others as sold).
-  How far the pricing has come is the one status line above the page (lib/readstate).
-  Below, optional: Plan your next sells (exits/PlanSection) for the tokens still held, a new plan starting from the exit
-  that suited the wallet best (planFrom), and each plan against the sales once it exists.
+  Exits (#/exits; #/rule also opens it; exit=<exit key>, token= and step= for the plan). Two parts on one page.
+  At the top: the exit that would have suited you, worked out automatically.
+  The sold buys of the wallet in the period replay against simple exits, with the same costs:
+  sell after 15 minutes, 1, 2, 6 or 24 hours; +50%; −30%; +50% or −30%.
+  The prices come from the pool over the 24 hours after each buy (GET /api/wallets/{id}/trips, exit_report; review.ExitsOf).
+  It leads with what the wallet did, then the best exit and its difference, and the certainty in words.
+  Then the habits of the wallet, a small chart of each exit against what was done, and the table of exits.
+  A wallet with too few priced buys says so, with the count.
+  Buys are priced pool by pool and show as they come. A buy priced only to the hour counts for all exits except
+  the 15-minute and 1-hour ones. Those compare on the buys that have prices for them, and count the others as sold.
+  The pricing progress is the one status line above the page (lib/readstate).
+  Below, optional: Plan your next sells (exits/PlanSection) for the tokens still held.
+  A new plan starts from the best exit for the wallet (planFrom). Each plan shows against the sales after it exists.
 -->
 <script lang="ts">
   import { shell } from '../lib/shell/shell.svelte';
@@ -34,7 +36,7 @@
   import { bestOf, exitSentence, exitTotal, holdWords, MIN_EXIT_BUYS, partWords, planFrom, solWords, rangeWords, noPricesWords, soFarWords, toDayWords, toHourWords, tooFewWords } from './wallet/exitwords';
   import PlanSection from './exits/PlanSection.svelte';
 
-  // ---- data: the review's own source ----------------------------------------------------------------------------
+  // ---- data: the same source as the review -----------------------------------------------------------------------
   let live = $state<Wallet | null>(null);
   const wallet = $derived(live && live.id === session.wallet?.id ? live : session.wallet);
   $effect(() => {
@@ -63,8 +65,8 @@
     getTrips(id, qq, ac.signal).then((t) => (trips = t)).catch((e) => { if ((e as Error).name !== 'AbortError') failed = true; });
     return () => ac.abort();
   });
-  // buys still waiting are priced in the background, pool by pool: look again every few seconds while that runs,
-  // every minute otherwise, and not at all once the day's limit stopped it
+  // waiting buys are priced in the background, pool by pool. Ask again every few seconds while that runs,
+  // else every minute. Stop after the daily limit stops it.
   const pricing = $derived(!!session.wallet?.buy_prices?.running);
   $effect(() => {
     const r = trips?.exit_report;
@@ -74,11 +76,11 @@
   });
 
   const r = $derived(trips?.exit_report ?? null);
-  /** the period's one result (sold plus still held, today's prices), as on Review and Profit and loss: Exits' own
-   *  figure is only the sold buys it could price, and says so beside it */
+  /** the one result of the period (sold plus still held, current prices), as on Review and Profit and loss.
+   *  The figure of Exits covers only the sold buys it could price, and says so beside it. */
   const figs = $derived((trips as (Trips & { figures?: Figures | null }) | null)?.figures ?? null);
   const partly = $derived(wallet ? partRead(wallet, shell.period) : null);
-  // how far the buys' prices have come, and when the rest arrive: the pace seen on this page since it opened
+  // the pricing progress of the buys, and when the rest come, from the pace on this page since it opened
   let first = $state<{ t: number; n: number } | null>(null);
   $effect(() => {
     const n = r?.buys;
@@ -98,7 +100,7 @@
   const dates = $derived(trips ? `from ${fromTo(trips.range.from, trips.range.to)}` : '');
   const kicker = $derived([wallet ? walletName(wallet) : null, trips ? fromTo(trips.range.from, trips.range.to) : null]);
   const best = $derived(r ? bestOf(r) : null);
-  // a new plan for a held token starts from the exit that suited the wallet best
+  // a new plan for a held token starts from the best exit for the wallet
   const plan = $derived(planFrom(r, you));
   const sgn = (v: number) => `${v > 0 ? '+' : v < 0 ? MINUS : ''}${num(Math.abs(v), Math.abs(v) >= 10 ? 1 : 2)}`;
 
@@ -106,10 +108,10 @@
   type Bar = { key: string; label: string; sub: string; v: number; done?: boolean; none?: boolean };
   // "Sell at +50%, or after 24 hours": the name, then its condition in the quiet colour
   const split = (l: string) => { const i = l.indexOf(', '); return i < 0 ? [l, ''] : [l.slice(0, i), l.slice(i + 2)]; };
-  // an exit priced on fewer buys counts the rest as sold, so every bar is over the same buys
+  // an exit priced on fewer buys counts the rest as sold, so all bars cover the same buys
   const bars = $derived<Bar[]>(r ? [{ key: 'done', label: you ? 'What you did' : 'What it did', sub: '', v: r.actual_sol, done: true },
     ...r.exits.map((e) => { const [l, sub] = split(e.label); return { key: e.key, label: l, sub, v: exitTotal(r, e), none: !e.buys }; })] : []);
-  // bars grow from zero; with a loss among them zero moves right so both sides fit
+  // bars grow from zero. If there is a loss, zero moves right so both sides fit.
   const lo = $derived(Math.min(0, ...bars.filter((b) => !b.none).map((b) => b.v)));
   const hi = $derived(Math.max(1e-9, ...bars.filter((b) => !b.none).map((b) => b.v)));
   const at = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
@@ -120,7 +122,7 @@
   const picked = $derived<ExitResult | null>(r?.exits.find((e) => e.key === pick && e.buys > 0) ?? best);
   function choose(k: string) {
     pick = k;
-    // on a narrow screen the exit's panel sits under the bars: bring it into view
+    // on a narrow screen the exit panel is under the bars, so scroll it into view
     if (matchMedia('(width < 1100px)').matches) requestAnimationFrame(() => document.getElementById('one-exit')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   }
   const toPlan = () => document.getElementById('plan-h')?.scrollIntoView({ behavior: 'smooth' });
@@ -238,7 +240,7 @@
   .sec-h { margin: 0; display: flex; align-items: center; gap: 4px; font: 600 var(--text-body)/1.3 var(--font-sans); }
   .pad-p { margin: 0 0 12px; max-width: 60ch; }
   .sec-h2 { margin: 8px 0 0; display: flex; align-items: center; gap: 4px; font: 600 var(--text-body)/1.3 var(--font-sans); }
-  /* the bars and the one exit beside them, a hairline apart; under 1100 px the exit drops below */
+  /* the bars and the one exit beside them, a hairline apart. Under 1100 px the exit goes below. */
   .fit { display: grid; grid-template-columns: 1fr 300px; padding: 0; }
   .fit-bars { padding: 16px 20px; min-width: 0; }
   .one { padding: 16px 20px; border-left: 1px solid var(--border-subtle); }
@@ -263,7 +265,7 @@
   /* a loss: an outlined, hatched bar */
   .bb.neg { background: repeating-linear-gradient(135deg, var(--fg-muted) 0 1px, transparent 1px 5px); border: 1px solid var(--fg-muted); opacity: 1; }
   .is-done .bb, .is-best .bb { background: var(--fg); opacity: 1; }
-  /* the dashed ink line at what was done runs through every row */
+  /* the dashed ink line at what was done goes through all rows */
   .bd { position: absolute; top: -1px; bottom: -1px; left: var(--done); border-left: 2px dashed var(--fg); }
   .bv { display: flex; align-items: center; justify-content: flex-end; white-space: nowrap; padding-right: 8px !important; }
   .res { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
@@ -281,7 +283,7 @@
   .t-v { margin: 4px 0; font: 600 22px/1.2 var(--font-sans); font-variant-numeric: tabular-nums; }
   @media (width < 720px) {
     .hab { grid-template-columns: 1fr; }
-    /* on the phone each row is its label and value */
+    /* on the phone each row shows its label and value */
     .bars { grid-template-columns: 1fr max-content; }
     .bt { display: none; }
   }

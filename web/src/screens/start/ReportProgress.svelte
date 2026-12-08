@@ -1,5 +1,5 @@
 <!--
-  The report the user just asked for, while Tare makes it.
+  The report the user asked for, while Tare makes it.
   Polls GET /api/wallets/{id} every 2 s until it is ready or failed: status, queue_position, txs_read, txs_total,
   swaps_found, swaps_priced, max_txs, status_note. "Try again" on a failed read is POST /api/wallets/{id}/refresh.
   Ready: "Open the report" picks it for the wallet pages and goes to What it cost.

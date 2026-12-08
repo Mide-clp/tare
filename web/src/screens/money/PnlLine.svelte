@@ -1,9 +1,10 @@
 <!--
-  The running profit and loss over the period, by day: the result on sales each day (ink), ending on the headline
-  total, which adds what is held at the price now (a dot, joined by a dashed step on the last day, with a chip "Today
-  +14.44 SOL"). There is no price for each day of what is held, so the line never guesses one. Plain SVG, drawn at
-  the width it is given: 220 px tall on the desk, 180 on the phone. Four gridlines with signed labels, dates a week
-  apart (every other one on the phone), and a key under it.
+  The running profit and loss over the period, by day: the result on sales each day (ink).
+  It ends on the headline total, which adds held tokens at the current price.
+  That is a dot, joined by a dashed step on the last day, with a chip "Today +14.44 SOL".
+  There is no daily price for held tokens, so the line never guesses one.
+  Plain SVG, at the given width: 220 px tall on desk, 180 px on the phone.
+  Four gridlines with signed labels, dates a week apart (every second one on the phone), and a key under it.
   Props: days (day, realised, total), rate (a multiplier to dollars, or null for SOL), who ('you' or 'it', for the key).
 -->
 <script lang="ts">
@@ -18,7 +19,7 @@
   const L = $derived(hand ? 56 : 72), R = $derived(hand ? 12 : 20), T = 12, B = 28;
   const v = (x: number) => (rate ? x * rate : x);
   const ys = $derived(days.flatMap((d) => [v(d.realised_sol), v(d.total_sol)]).concat(0));
-  /** round steps that hold every value: four gridlines on the desk, three on the phone */
+  /** round steps that hold all values: four gridlines on desk, three on the phone */
   const scale = $derived.by(() => {
     const a = Math.min(...ys), b = Math.max(...ys), want = hand ? 2 : 3;
     const raw = (b - a || 1) / want, mag = 10 ** Math.floor(Math.log10(raw));
@@ -39,7 +40,7 @@
   const fmt = (n: number) => sign(n) + amt(n, Math.abs(n) >= 100 ? 0 : 2);
   const gl = (n: number) => (n === 0 ? '0' : sign(n) + amt(n, Number.isInteger(n) || Math.abs(n) >= 10 ? 0 : Math.abs(n) >= 1 ? 1 : 2));
   const label = (s: string) => { const d = new Date(s + 'T00:00:00Z'); return `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}`; };
-  // dates every week from the first day, and the last; every other one on the phone
+  // dates every week from the first day, and the last day. Every second one on the phone.
   const ticks = $derived.by(() => {
     const n = days.length, every = n <= 10 ? 2 : n <= 45 ? 7 : n <= 120 ? 21 : 60;
     let out: number[] = [];

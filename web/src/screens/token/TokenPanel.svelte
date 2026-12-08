@@ -1,6 +1,7 @@
 <!--
-  One token's detail panel: with no trade picked, what the token's trades cost and how; with a trade
-  picked, that trade (GET /api/wallets/{id}/swaps/{sig} adds its split in SOL, the pool, how sure and the proof).
+  The detail panel of one token. With no trade picked: the cost of the token trades, and its parts.
+  With a trade picked: that trade. GET /api/wallets/{id}/swaps/{sig} adds its split in SOL, the pool,
+  the certainty and the proof.
 -->
 <script lang="ts">
   import Credit from '../../lib/components/Credit.svelte';
@@ -24,7 +25,7 @@
 
   const t = $derived(tok?.totals);
   const joined = $derived((t?.impact_timing_joined_sol ?? 0) > 0);
-  /** Parts at the total's decimals, rounded to add up to it as printed when they do; a trace reads "under 0.01". */
+  /** Parts at the decimals of the total, rounded to add up to it when possible. A trace reads "under 0.01". */
   function pw(vs: number[], total: number): string[] {
     const d = solD(total);
     return Math.abs(vs.reduce((a, v) => a + v, 0) - total) < 10 ** -d ? partsAt(vs, total, d).parts : vs.map((v) => partWords(v, d));
@@ -36,7 +37,7 @@
     : t && t.cost_sol > 0 && t.timing_sol / t.cost_sol > 0.5
       ? 'Most of it was delay. Trading at a quieter hour, or with a lower max slippage, would have cost less.' : null);
   const name = $derived(tok?.name && tok.name !== sym ? `${sym}, ${tok.name}` : sym);
-  // the buttons name a token by its symbol; an unnamed one is "this token", so they fit on one line
+  // the buttons name a token by its symbol, or "this token" when it has none, so they fit on one line
   const btnSym = $derived(sym.startsWith('Unnamed token') ? '' : sym);
 </script>
 

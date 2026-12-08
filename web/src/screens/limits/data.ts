@@ -1,6 +1,6 @@
 /**
- * Your limits: the API shapes (core/internal/api/limits.go, core/internal/limits) and the words the page and Plan a
- * trade share. Everything the API sends is read from what Tare already stored; the page asks CoinGecko for nothing.
+ * Your limits: the API shapes (core/internal/api/limits.go, core/internal/limits) and the words that the page
+ * and Plan a trade share. The API sends only stored data. The page makes no CoinGecko call.
  */
 import { api, seg } from '../../lib/api';
 import { num, sol } from '../../lib/format';
@@ -18,17 +18,18 @@ export type Break = {
 };
 export type Limits = {
   range: { from: string; to: string };
-  /** The limits in force; version 0 (created_at null) when none were saved: the starting limits. */
+  /** The current limits. Version 0 (created_at null) means none were saved: the starting limits. */
   limits: LimitSet & { version: number; created_at: string | null };
   saved: boolean; can_edit: boolean; edit_words: string;
   history: Version[]; readings: Reading[]; breaks: Break[]; trades: number; sold_in_full: number;
-  /** the limits the readings and breaks were weighed against */
+  /** the limits used to check the readings and breaks */
   weighed: LimitSet;
   bounds: { max_sol: number; max_pct: number }; note: string;
 };
 
 const withQ = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
-/** The limits and the trades weighed against set (the limits on the page, saved or not); none: the saved or starting ones. */
+/** The limits, and the trades checked against set (the limits on the page, saved or not).
+ *  With no set, it uses the saved or starting limits. */
 export const getLimits = (id: string, q = '', signal?: AbortSignal, set?: LimitSet) =>
   api.get<Limits>(withQ(`/api/wallets/${seg(id)}/limits?tz=${-new Date().getTimezoneOffset()}${set ? `&max_trade_sol=${set.max_trade_sol}&max_pool_pct=${set.max_pool_pct}&daily_loss_sol=${set.daily_loss_sol}&max_impact_pct=${set.max_impact_pct}` : ''}`, q), { signal });
 export const putLimits = (id: string, set: LimitSet, q = '') => api.put<Limits>(withQ(`/api/wallets/${seg(id)}/limits?tz=${-new Date().getTimezoneOffset()}`, q), set);
@@ -45,7 +46,7 @@ export const SAYS: Record<Key, string> = {
   price_impact: 'The most price impact one trade may have.',
 };
 
-/** The sizes the minus and plus step through, per limit. */
+/** The sizes that minus and plus step through, for each limit. */
 const SOL_STEPS = [0.1, 0.25, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 500, 1000, 2500, 5000, 10000];
 const PCT_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 10, 12.5, 15, 20, 25, 30, 40, 50, 75, 100];
 export const stepsOf = (k: Key) => (UNIT[k] === 'SOL' ? SOL_STEPS : PCT_STEPS);
@@ -60,13 +61,13 @@ export function capWords(v: number, unit: 'SOL' | '%'): string {
   const d = Math.abs(v - Math.round(v)) < 1e-9 ? 0 : Math.abs(v * 10 - Math.round(v * 10)) < 1e-9 ? 1 : 2;
   return unit === '%' ? `${num(v, d)}%` : `${num(v, d)} SOL`;
 }
-/** A figure weighed against a limit: SOL at the size rule, a percent with one decimal. */
+/** A figure checked against a limit: SOL at the size rule, a percent with one decimal. */
 export function valWords(v: number | null, unit: 'SOL' | '%'): string {
   if (v == null) return 'not known';
   if (unit === '%') return v > 0 && v < 0.05 ? 'under 0.1%' : `${num(v, 1)}%`;
   return sol(v);
 }
-/** The limits lane's short words: "10 SOL max", "3% price impact", "2% of a pool". */
+/** The short words of the limits lane: "10 SOL max", "3% price impact", "2% of a pool". */
 export function laneWords(k: Key, cap: number): string {
   return k === 'largest_trade' ? `${capWords(cap, 'SOL')} max` : k === 'price_impact' ? `${capWords(cap, '%')} price impact` : `${capWords(cap, '%')} of a pool`;
 }

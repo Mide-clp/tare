@@ -1,8 +1,8 @@
 <!--
-  Day by day (Your wallet): SOL in above the zero line, SOL out below it, one pair of bars a day,
-  and the balance at the end of each day as a line on its own scale at the right. Days with no transaction keep the
-  last balance (nothing moved). A click, or Enter on a focused day, picks it. Bars ink in and the line traces once per
-  session; under reduced motion the bars fade in and the line is drawn.
+  Day by day: SOL in above the zero line, SOL out below it, one pair of bars for each day.
+  The balance at the end of each day is a line on its own scale at the right.
+  Days with no transaction keep the last balance. A click, or Enter on a focused day, picks it.
+  Bars ink in and the line traces once for each session. Under reduced motion the bars fade in and the line shows at once.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -23,7 +23,7 @@
   const box = $derived({ x: m.l, y: m.t, w: Math.max(40, w - m.l - m.r), h: Math.max(40, h - m.t - m.b) });
   const n = $derived(Math.max(1, days.length));
   const Y = $derived(tickOf(-Math.max(0, ...days.map((d) => d.sol_out)), Math.max(0, ...days.map((d) => d.sol_in)), 5));
-  /** the balance carried over days without a transaction, from the first day that has one */
+  /** the balance carried over days with no transaction, from the first day that has one */
   const bal = $derived.by(() => {
     const byDay = new Map(balance.map((b) => [b.day, b.sol]));
     let last: number | null = null;
@@ -36,7 +36,7 @@
   const px = (v: number) => Math.round(v) + 0.5;
   const bw = $derived(Math.max(3, Math.floor((box.w / n) * 0.5)));
   const every = $derived(hand ? 10 : 5);
-  /** day labels on the 1st and every 5th (10th on the phone), never closer than 44 px (28 on the phone) */
+  /** day labels on the 1st and every 5th (10th on the phone), never closer than 44 px (28 px on the phone) */
   const dayTicks = $derived.by(() => {
     const out: number[] = [];
     days.forEach((d, i) => {

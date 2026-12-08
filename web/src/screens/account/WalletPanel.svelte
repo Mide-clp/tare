@@ -1,8 +1,11 @@
 <!--
-  One saved wallet in Account's detail panel: who can see it, where its report is, what costs took; Open and Share by
-  link; under "Change it": Rename (PUT /api/wallets/{id}/label), Make private or public (PUT .../privacy, only for a
-  wallet the user signed in with), Check again (POST .../refresh), Remove (DELETE /api/wallets/{id}, confirmed).
-  A share link (POST .../share) is shown once, with Copy.
+  One saved wallet in the Account detail panel: who can see it, the state of its report, and its costs.
+  Then Open, and Share by link. Under "Change it":
+  - Rename (PUT /api/wallets/{id}/label)
+  - Make private or public (PUT .../privacy), only for a wallet the user signed in with
+  - Check again (POST .../refresh)
+  - Remove (DELETE /api/wallets/{id}), after a confirmation
+  A share link (POST .../share) shows once, with Copy.
 -->
 <script lang="ts">
   import Credit from '../../lib/components/Credit.svelte';
@@ -34,7 +37,7 @@
   let changeOpen = $state(false);
   let nameField = $state<HTMLInputElement | null>(null);
 
-  // A different wallet picked: forget this one's open edits and link.
+  // A different wallet is picked: forget the open edits and link of the previous one.
   let lastId = '';
   $effect(() => { if (w.id !== lastId) { lastId = w.id; renaming = false; link = null; copied = false; changeOpen = false; } });
 

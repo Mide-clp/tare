@@ -1,8 +1,9 @@
 <!--
-  NoTrades: the empty state of a wallet page (What it cost, Your wallet) when the wallet made no trades in the period.
-  The page's verdict says what did not happen ("No trades in
-  the last day."); this adds no zero figure and no chart: one card with one action (See the last month when a
-  shorter period is on, else Check another wallet when Tare can read new wallets). Props: dates.
+  NoTrades: the empty state of a wallet page when the wallet made no trades in the period.
+  The verdict of the page says what did not happen ("No trades in the last day.").
+  This adds no zero figure and no chart. It is one card with one action:
+  See the last month when a shorter period is on, else Check another wallet when Tare can read new wallets.
+  Props: dates.
 -->
 <script lang="ts">
   import { Button } from '@platform/ui/components';

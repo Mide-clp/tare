@@ -1,7 +1,8 @@
 <!--
-  Say: one of the Guide panel's sentences, with its known terms dotted (MARKED in model.ts). A click on a term opens
-  its meaning in place, under the sentence; a second click closes it. One meaning is open at a time across the panel:
-  the parent keeps the open key and binds it here. Terms are buttons, so Enter and Space work too.
+  Say: one sentence of the Guide panel, with its known terms dotted (MARKED in model.ts).
+  A click on a term opens its meaning in place, under the sentence. A second click closes it.
+  Only one meaning in the panel is open at a time. The parent keeps the open key and binds it here.
+  Terms are buttons, so Enter and Space also work.
   Props: text, id (unique in the panel), open (bindable: "<id>|<term>" or null), class.
 -->
 <script lang="ts">

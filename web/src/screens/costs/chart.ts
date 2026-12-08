@@ -30,7 +30,7 @@ export function bpsStep(span: number, max = 6): number {
 /** Pixel-snapped coordinate for a 1 px line. */
 export const px = (v: number) => Math.round(v) + 0.5;
 
-/** True the first time a motion runs in this browser session (and never under reduced motion for draw-ons). */
+/** True the first time a motion runs in this browser session. Never true under reduced motion for draw-ons. */
 export function firstView(key: string): boolean {
   try {
     const k = `tare.seen.${key}`;

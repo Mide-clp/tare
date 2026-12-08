@@ -1,8 +1,9 @@
 <!--
-  Exits, writing a plan (a new one may start from suggested steps, fresh): up to 8 targets, each a price as a multiple of the average buy price
-  and how much to sell there (a share of what was bought, or enough to take the stake back). The sum of the shares
-  is shown as it is typed; over 100% the save is refused here and by the server, with the sum. Saving makes a new
-  version; the one before is kept. Cancel, or Escape, leaves the plan as it was.
+  Exits, writing a plan. A new plan can start from suggested steps.
+  Up to 8 targets. Each is a price as a multiple of the average buy price, and how much to sell there
+  (a share of the amount bought, or enough to take the stake back).
+  The sum of the shares shows during typing. Over 100%, this page and the server refuse the save, with the sum.
+  A save makes a new version and keeps the previous one. Cancel or Escape leaves the plan as it was.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -18,7 +19,7 @@
   type Row = { at: string; sell: 'share' | 'stake'; pct: string };
   const id = $props.id();
   const toRow = (s: Step): Row => ({ at: String(s.at_multiple), sell: s.sell, pct: s.share_pct == null ? '' : String(s.share_pct) });
-  // the plan in force, or a first target to start from
+  // the current plan, or a first target to start from
   let rows = $state<Row[]>(untrack(() => (steps.length ? steps.map(toRow) : [{ at: '2', sell: 'share', pct: '50' }])));
   let busy = $state(false);
   let error = $state<string | null>(null);
@@ -46,7 +47,7 @@
   const drop = (i: number) => { rows = rows.filter((_, j) => j !== i); };
 
   async function save(clear = false) {
-    // over 100% the sum line already says so, in red
+    // over 100%, the sum line already says so, in red
     if (!clear && problem) { error = sum > 100 + 1e-9 && stakes <= 1 ? null : problem; return; }
     busy = true; error = null;
     try { onsaved(await putExit(walletId, mint, clear ? [] : parsed)); }

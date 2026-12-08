@@ -1,7 +1,8 @@
 <!--
-  The You places for someone not signed in, one state per place (section): what the place is, what this browser
-  holds now (GET /api/me, the wallets checked here), and Sign in. None is hidden and none is a dead end. Someone who
-  opened a share link sees that the report is read only. Signing in moves the reports this browser made into the account (the API does it).
+  The You places for a person not signed in, one state for each place (section).
+  Each shows what the place is, what this browser holds now (GET /api/me, the wallets checked here), and Sign in.
+  No place is hidden, and no place is a dead end. A person on a share link sees that the report is read only.
+  On sign-in, the API moves the reports of this browser into the account.
 -->
 <script lang="ts">
   import { Button } from '@platform/ui/components';
@@ -31,7 +32,7 @@
     : reports ? `You have checked ${plural(reports, 'wallet')} as a visitor. ${reports === 1 ? 'It is' : 'They are'} kept with this browser only.`
     : 'You are using Tare as a visitor. Nothing of yours is saved yet.');
   function open(id: string) { session.useWallet(id); router.go('#/review'); }
-  // Forget: this browser no longer lists the wallet (DELETE /api/wallets/{id}). No dialog: a paste brings it back.
+  // Forget: this browser stops listing the wallet (DELETE /api/wallets/{id}). No dialog, because a paste brings it back.
   let forgetting = $state<string | null>(null);
   async function forget(w: Wallet) {
     forgetting = w.id;

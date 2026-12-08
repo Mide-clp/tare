@@ -1,8 +1,9 @@
 <!--
-  Check a token, first visit: no token picked and none to offer. One field on the page (desk and phone the same), what
-  a token address looks like, and what Tare checks. No verdict, chart or table: there is nothing to show yet.
-  A wallet's address pasted here is said to be a wallet, with a link to check it as one.
-  Props: tokens (the wallet in view's tokens, when it has any: a short list to pick from), onpick(mint).
+  Check a token, first visit: no token picked, and none to offer.
+  One field on the page (the same on desk and phone), the format of a token address, and what Tare checks.
+  No verdict, chart or table, because there is nothing to show yet.
+  A wallet address pasted here shows as a wallet, with a link to check it as one.
+  Props: tokens (the tokens of the wallet in view, if any: a short list to pick from), onpick(mint).
 -->
 <script lang="ts">
   import { Button } from '@platform/ui/components';

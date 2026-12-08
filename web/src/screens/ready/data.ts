@@ -1,6 +1,6 @@
 /**
- * Ready for bigger trades?: the API shape (core/internal/api/ready.go) and the help each check opens. The server
- * works every check out from what Tare already stored and writes its words; the page asks CoinGecko for nothing.
+ * Ready for bigger trades?: the API shape (core/internal/api/ready.go) and the help of each check.
+ * The server works out each check from stored data and writes its words. The page makes no CoinGecko call.
  */
 import { api, seg } from '../../lib/api';
 import type { HelpKey } from '../../lib/copy/help';
@@ -8,7 +8,7 @@ import type { HelpKey } from '../../lib/copy/help';
 export type CheckKey = 'history' | 'checked' | 'usual' | 'size' | 'estimate' | 'limits' | 'exits' | 'moves';
 export type Check = {
   n: number; key: CheckKey;
-  /** the block's name, the start of `name` */
+  /** the block name, the start of `name` */
   short: string;
   /** what it takes, in full */
   name: string;
@@ -26,11 +26,11 @@ export type Ready = {
 };
 
 const withQ = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
-/** size null: the server asks about the step above the wallet's own largest trade. */
+/** size null: the server uses the step above the largest trade of the wallet. */
 export const getReady = (id: string, size: number | null, q = '', signal?: AbortSignal) =>
   api.get<Ready>(withQ(`/api/wallets/${seg(id)}/ready${size ? `?size=${size}` : ''}`, q), { signal });
 
-/** Each check's help, by key: one sentence for its full name. */
+/** The help of each check, by key: one sentence for its full name. */
 export const HELP_OF: Record<CheckKey, HelpKey> = {
   history: 'A month of trading history',
   checked: 'At least 100 trades with a market price',

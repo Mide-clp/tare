@@ -1,9 +1,11 @@
 <!--
-  Check a token (#/safety/{symbol or mint}; check=<id>, tab=bad): the verdict first (Avoid, Be careful, No problems found; never "safe"), the reasons in plain
-  words, then the checks as squares grouped by the question a person asks, the table of every check, and the detail
-  panel for the picked check (or the token, with the picker, when none is picked).
-  Reads GET /api/token-check/{mint} (core/internal/api/tokencheck.go) and, for the picker and to read a symbol in the
-  address, GET /api/wallets/{id}/summary (pnl_by_token) of the wallet in view. A pasted token address works too.
+  Check a token (#/safety/{symbol or mint}; check=<id>, tab=bad).
+  First the verdict (Avoid, Be careful, No problems found; never "safe") and the reasons in plain words.
+  Then the checks as squares, grouped by the question a person asks, and the table of all checks.
+  The detail panel shows the picked check, or the token with the picker when nothing is picked.
+  Reads GET /api/token-check/{mint} (core/internal/api/tokencheck.go).
+  For the picker, and to read a symbol in the address, reads GET /api/wallets/{id}/summary (pnl_by_token)
+  of the wallet in view. A pasted token address also works.
   States: checking, the answer, Tare could not check it (try again), a limit, and an address that is no token.
 -->
 <script lang="ts">
@@ -31,7 +33,7 @@
   import { screenKey, symOf } from './wallet/data';
   import { GLYPH, TONE, checkedWords, getCheck, looksLikeMint, troubleOf, type Check, type Reply, type Trouble } from './safety/model';
 
-  // ---- the wallet's tokens, for the picker and to read a symbol in the address ---------------------------------
+  // ---- the wallet tokens, for the picker and to read a symbol in the address -----------------------------------
   type PnlToken = { mint: string | null; symbol: string | null; bought_sol: number; sold_sol: number };
   let tokens = $state<{ mint: string; label: string }[]>([]);
   let tokensDone = $state(false);
@@ -50,11 +52,11 @@
     return () => ac.abort();
   });
 
-  // ---- which token: the address's symbol or mint; with none, the wallet's most traded token ----------------------
+  // ---- which token: the symbol or mint in the address; else the most traded token of the wallet -----------------
   const arg = $derived(decodeURIComponent(router.route.params[0] ?? '').trim());
   const mint = $derived.by<string | null | ''>(() => {
     if (arg && looksLikeMint(arg)) return arg;
-    if (!tokensDone) return null; // still reading the wallet's tokens
+    if (!tokensDone) return null; // the wallet tokens are still loading
     if (!arg) return tokens[0]?.mint ?? '';
     const bySym = tokens.filter((t) => t.label.toLowerCase() === arg.toLowerCase());
     return bySym[0]?.mint ?? '';
@@ -82,7 +84,7 @@
     rep && !busy ? 'ready' : busy || mint == null ? 'loading' : trouble ? 'trouble' : mint === '' && arg ? 'nosuch' : mint === '' ? 'pick' : 'loading');
   const sym = $derived(rep ? rep.symbol : tokens.find((t) => t.mint === mint)?.label ?? (arg && !looksLikeMint(arg) ? arg : mint ? short(mint) : 'this token'));
 
-  // a wallet's address where a token's should be: said, with a link, and nothing is checked
+  // a wallet address in place of a token address: say so, with a link, and check nothing
   let asWallet = $state<string | null>(null);
   $effect(() => {
     const a = arg;
@@ -153,7 +155,7 @@
 <svelte:window onkeydown={onkey} />
 
 {#if view === 'pick' || asWallet}
-<!-- first visit, or a wallet's address in the token's place: one field, and what Tare checks -->
+<!-- first visit, or a wallet address in place of a token: one field, and what Tare checks -->
 <Page>
   {#snippet lede()}
     <PlanTabs here="check" mint={null} />

@@ -1,12 +1,12 @@
 /**
- * The Guide's drawing engine. One 3D model of convex primitives
- * (model.ts) is posed by t, projected by a small camera, sorted by a painter's order and painted as plain SVG with
- * three tones per material from one light at the top left. No 3D library. The drawing sheet (front view, plan, a small
- * isometric, parts list, title block) is the same model drawn as an engineer would.
+ * The drawing engine of the Guide. One 3D model of convex primitives (model.ts) is posed by t,
+ * projected by a small camera, and sorted in painter's order.
+ * It is painted as plain SVG, with three tones for each material from one light at the top left. No 3D library.
+ * The drawing sheet (front view, plan, a small isometric, parts list, title block) is the same model, in engineering style.
  *
- * It writes SVG elements straight into the host svg: the picture is redrawn every frame while the journey plays,
- * which is cheaper outside Svelte's reactivity. render() returns the label anchors; placeLabels() sets them in HTML
- * over the drawing so they stay one size at any zoom.
+ * It writes SVG elements directly into the host svg. The picture is redrawn each frame while the journey plays,
+ * which is cheaper outside Svelte reactivity. render() returns the label anchors.
+ * placeLabels() sets them in HTML over the drawing, so they stay one size at any zoom.
  */
 import * as G from './model';
 import type { Pose, Prim, V3, V2, PartRef, Part } from './model';

@@ -1,8 +1,9 @@
 <!--
-  The close look (close=1): other people's trades in the same pool, five minutes either side of the picked trade, as
-  a stepped line in percent from the market price; the market price dashed; the price range in the trade's own block as a
-  soft band; the trade itself in berry with its cost drawn as the drop from the market price, in its parts.
-  Reads the swap detail: series, band, fair_price, swap_price, arrival, split. The line traces once per session.
+  The close look (close=1): the trades of other people in the same pool, five minutes each side of the picked trade.
+  They show as a stepped line, in percent from the market price. The market price is dashed.
+  The price range in the block of the trade is a soft band.
+  The trade is in berry, with its cost drawn as the drop from the market price, in its parts.
+  Reads the swap detail: series, band, fair_price, swap_price, arrival, split. The line traces once for each session.
 -->
 <script lang="ts">
   import { pct } from '../../lib/format';
@@ -41,8 +42,8 @@
     return d;
   });
 
-  // The drop from the market price to the trade, in its parts (only the parts that cost; a part in the trade's favour
-  // takes no length).
+  // The drop from the market price to the trade, in its parts. Only the parts that cost take length.
+  // A part in favour of the trade takes no length.
   const drop = $derived.by(() => {
     const sp = detail.split;
     if (!sp) return [];
@@ -53,8 +54,8 @@
     let at = fy;
     return pos.map(([k, v]) => { const hh = (len * v) / tot; const r = { k, y: dir > 0 ? at : at - hh, h: hh }; at += dir * hh; return r; }).filter((r) => r.h > 0.5);
   });
-  // The trade's label: to the right of the dot when it fits, else to the left, else under it; never cut at the edge.
-  // About 6.4 px a character at 12 px.
+  // The trade label: right of the dot when it fits, else left, else under it. Never cut it at the edge.
+  // About 6.4 px for each character at 12 px.
   const tw = (t: string) => t.length * 6.4;
   const mine = $derived(s.cost_bps != null ? `Your ${s.side}: ${pct(s.cost_bps)} worse, with fees` : '');
   const mineAt = $derived.by(() => {
@@ -64,7 +65,7 @@
     const l = Math.max(6, Math.min(w - 6 - tw(mine), cx - tw(mine) / 2));
     return { x: l, y: cy + (below ? 30 : -22), anchor: 'start' as const, l, r: l + tw(mine) };
   });
-  // "Market price" sits at the right end of its line, or the left end when the trade's label is in the way.
+  // "Market price" is at the right end of its line, or at the left end when the trade label is in the way.
   const fairAtLeft = $derived(!!mine && Math.abs(mineAt.y - (y(0) - 7)) < 16 && mineAt.r > box.x + box.w - 8 - tw('Market price') - 30);
   const trace = firstView('costs-close-trace') && !reduced();
 </script>

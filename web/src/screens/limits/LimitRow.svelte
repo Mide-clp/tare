@@ -1,8 +1,9 @@
 <!--
-  One row of Your limits (a meter and a stepper): the limit's name and what it guards; a track with
-  how far the wallet's own trades reached over the report's dates (the part past the limit in red), the limit as a
-  marker (the saved one stays as a faint mark while a change is not saved); the reading in words with its dates; and,
-  when the reader may change it, minus and plus. Drag along the track, or use the arrow keys on it, to move the limit.
+  One row of Your limits (a meter and a stepper): the name of the limit and what it guards.
+  A track shows how far the trades of the wallet went over the report dates. The part past the limit is red.
+  The limit is a marker. While a change is not saved, the saved limit stays as a faint mark.
+  Then the reading in words with its dates, and minus and plus when the reader can change it.
+  To move the limit, drag along the track, or use the arrow keys on it.
 -->
 <script lang="ts">
   import { Button } from '@platform/ui/components';
@@ -13,20 +14,20 @@
 
   let { k, reading, draft, saved, weighed = draft, editable, selected = false, dates, you, trades, onpick, onset }: {
     k: Key; reading: Reading | null; draft: number; saved: number; editable: boolean; selected?: boolean; dates: string; you: boolean;
-    /** the limit the trades were weighed against (the page's one answer), the draft until it is in */
+    /** the limit used for the check (the one answer of the page). It is the draft until the answer comes. */
     weighed?: number;
     /** the trades over the dates read, for "checked on 7 of 58 trades" */
     trades: number;
-    /** open: true for a click on the row itself (opens the sheet on a phone), false for the controls */
+    /** open: true for a click on the row (opens the sheet on a phone), false for the controls */
     onpick: (open: boolean) => void;
-    /** a new value; commit is true when the change is finished (let go, a key, a button) */
+    /** a new value. commit is true when the change is complete (release, a key, a button). */
     onset: (v: number, commit: boolean) => void;
   } = $props();
 
   const unit = $derived(UNIT[k]);
   const value = $derived(reading?.value ?? null);
   const over = $derived(value != null && value > weighed * (1 + 1e-9));
-  // the track's end: room for the limit and the reading, on a round step
+  // the end of the track: room for the limit and the reading, on a round step
   const scale = $derived.by(() => {
     const need = Math.max(saved * 2, draft * 1.15, (value ?? 0) * 1.1);
     return stepsOf(k).find((s) => s >= need) ?? need;

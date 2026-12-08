@@ -1,16 +1,18 @@
 /**
- * The Guide's model: Tare as a user meets it, and every word of the Guide:
- * the seven parts, their forms, the journey and the glossary. Every figure
- * the Guide prints comes in as Facts, read from the API by Guide.svelte; when a figure is not in yet, the words go
- * without it, never with a typed number.
+ * The model of the Guide: Tare as a user sees it, and all words of the Guide:
+ * the seven parts, their forms, the journey and the glossary.
+ * Each figure the Guide prints comes in as Facts, which Guide.svelte reads from the API.
+ * When a figure is not available yet, the words show without it, never with a typed number.
  *
- * The Guide in short: paste a wallet, Tare reads its trades from Solana, compares each with other trades in the same
- * pool from CoinGecko, splits the slippage, shows the review, and the next trade is signed in your own wallet.
- * Seven parts, named from the user's side: your wallet, Solana, market trades from GeckoTerminal, Tare comparing, your
- * review, your next-trade plan, and your signature. Each kind has one form, used every time: what you bring is a folded
- * wallet with your name tag; an outside source stands on its own dark plinth off the Tare plate, its emblem on its top
- * face; Tare working is an open machine whose gear turns; what you get is a sheet in a tray; what needs your approval
- * is a hand stamp that comes down on a seal.
+ * The Guide in short: paste a wallet. Tare reads its trades from Solana and compares each with other trades in the
+ * same pool from CoinGecko. It splits the slippage and shows the review. You sign the next trade in your own wallet.
+ * Seven parts, named from the side of the user: your wallet, Solana, market trades from GeckoTerminal, Tare comparing,
+ * your review, your next-trade plan, and your signature. Each kind always has the same form:
+ * - what you bring: a folded wallet with your name tag
+ * - an outside source: its own dark plinth off the Tare plate, with its emblem on its top face
+ * - Tare working: an open machine with a turning gear
+ * - what you get: a sheet in a tray
+ * - what needs your approval: a hand stamp that comes down on a seal
  * Paths carry the trade, with chevrons pointing the way it goes.
  * The journey is one number, t: first the build (the parts placed one at a time), then the life of one trade.
  * x runs with the trade (left to right), y is depth (0 at the front), z is up. Units are arbitrary.
@@ -210,8 +212,8 @@ export const ZONES: Zone[] = [
 ];
 export const FLOOR = { cx: -16, cy: 40, rx: 84, ry: 44, x0: -114, x1: 80 };
 export const DIMS: [number, number, string][] = [[-110, -82, 'You'], [-76, -48, 'Outside'], [-30, 74, 'Tare']];
-/* marks on the model where a promise applies: one or two words, no sentence. The Guide has none: the stamp says
-   where your key stays. */
+/* marks on the model where a promise applies: one or two words, no sentence.
+   The Guide has none, because the stamp shows where your key stays. */
 export const NOTES: { id: string; by: string; at: V3; dir: V2; text: string }[] = [];
 
 /* ---------- words for figures ---------- */
@@ -430,6 +432,6 @@ export const LAYERS: Layer[] = [
 export const NEVER = 'Tare only reads. Every trade is signed by you, in your own wallet.';
 /* the words that open in place when they show in the Guide's sentences */
 export const MARKED = ['market price', 'max slippage', 'slippage', 'price impact', 'delay', 'pool', 'fees and tips', 'could not be checked', 'how sure', 'priority fee', 'share link'];
-/* the glossary lives in lib/copy/glossary.ts (shared with every page's help marks); the Guide reads it as before */
+/* the glossary is in lib/copy/glossary.ts, shared with the help marks of all pages */
 export const WORDS: Record<string, [string, string][]> = Object.fromEntries(GROUPS.map((g) => [g, termsIn(g).map((t) => [t.word, t.meaning] as [string, string])]));
 export const DEF: Record<string, string> = Object.fromEntries(Object.values(WORDS).flat().map(([w, d]) => [w, d]));

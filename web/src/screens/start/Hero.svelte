@@ -1,9 +1,9 @@
 <!--
-  Hero: the brand, the promise line (36/44), the address field (48 px, r16) with its one
-  large primary button, and one line under it: the field's check as you type, the API's own words when it refused,
-  or a reassurance. When a new wallet cannot be checked (paused, or today's wallets used up) the field is off, the
-  line says why, and the button offers what can be done instead. While a wallet is being read (`reading`, its address) the
-  field shows that address, locked, and the line says so.
+  Hero: the brand, the promise line (36/44), and the address field (48 px, r16) with its one large primary button.
+  One line under it: the check as you type, the API message after a refusal, or a reassurance.
+  When a new wallet cannot be checked (paused, or the daily wallets used up), the field is off.
+  Then the line says why, and the button offers an alternative.
+  During a read (`reading`, its address), the field shows that address, locked, and the line says so.
 
   Props
     value (bindable)   the field
@@ -12,8 +12,8 @@
     words              the line for closed and capped
     reassure           the line while the field is empty
     error              the API's words after a refused POST /api/wallets
-    limit              the refusal is the day's limit, not a fault: amber with a clock, and the field stays as it is
-    busy               the POST is on its way
+    limit              the refusal is the daily limit, not a fault: amber with a clock, and the field does not change
+    busy               the POST is in progress
     action             { label, run } for closed and capped
     onsubmit(address)  Check this wallet, with a valid address
 -->
@@ -24,13 +24,13 @@
 
   let { value = $bindable(''), mode = 'open', reading = null, words = '', reassure = '', error = $bindable(null), errorLink = null, quiet = false, limit = false, busy = false, action, onsubmit, field = $bindable(null) }: {
     value?: string; mode?: 'open' | 'closed' | 'capped'; reading?: string | null; words?: string; reassure?: string; error?: string | null; errorLink?: { href: string; label: string } | null;
-    /** Another control on the page is the main one for now: the field's button is neutral */
+    /** Another control on the page is the main one now, so the field button is neutral */
     quiet?: boolean; limit?: boolean; busy?: boolean;
     action?: { label: string; run: () => void }; onsubmit: (address: string) => void; field?: HTMLInputElement | null;
   } = $props();
 
   const check = $derived(checkAddress(value));
-  /** The check message shows once the user has typed something; a bad paste shows at once. */
+  /** The check message shows after the user types something. A bad paste shows at once. */
   let shown = $state(false);
   const locked = $derived(!!reading && mode === 'open');
   const bad = $derived(mode === 'open' && !locked && ((shown && check.ok === false) || (!!error && !limit && !errorLink)));
@@ -75,7 +75,7 @@
     {/if}
   </form>
   <p class="field-msg" id="start-msg" role="status" class:is-danger={bad} class:is-limit={!bad && (limit || !!errorLink) && !!error && mode === 'open' && !locked} class:is-ok={mode === 'open' && !error && shown && check.ok === true}>
-    {#if locked}<!-- the card below says what is being read -->
+    {#if locked}<!-- the card below tells what is in the read -->
     {:else if mode !== 'open'}{words}
     {:else if error && limit && !(shown && check.ok === false)}<Icon name="clock" size={12} />{error}
     {:else if error && errorLink}<Icon name="info" size={12} />{error}{' '}<a class="lnk" href={errorLink.href}>{errorLink.label}</a>

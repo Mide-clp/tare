@@ -1,9 +1,10 @@
 <!--
-  Check a token's stage view: every check as a square, one row per
-  question a person asks (Can you sell it? Who holds it? How does it trade?). Green passed, amber is a warning, red
-  failed, a dashed square could not run; a ring is a check still waiting for its answer. On desk the question and its
-  count sit at the left; on the phone above the squares. A click picks a check; the picked one carries the ring that
-  breathes, and on desk its name and what it means are written under the strip.
+  The stage view of Check a token: each check is a square, with one row for each question a person asks
+  (Can you sell it? Who holds it? How does it trade?).
+  Green passed, amber is a warning, red failed, and a dashed square could not run.
+  A ring is a check that still waits for its answer.
+  The question and its count are at the left on desk, and above the squares on the phone.
+  A click picks a check. The picked one has the breathing ring. On desk, its name and meaning show under the strip.
   Props: groups, checks (null while loading: the squares wait), picked (a check id), only (ids shown at full
   strength; the others dim, for the Problems tab), onpick(id).
 -->
@@ -18,7 +19,7 @@
   let h = $state(0);
   const GL: Record<string, string> = { passed: 'M-5 0.5L-1.5 4L5 -3.5', warning: 'M0 -5V1.5M0 4.6V4.8', failed: 'M-4 -4L4 4M4 -4L-4 4' };
   const CLS: Record<string, string> = { passed: 'is-pass', warning: 'is-warn', failed: 'is-fail', not_known: 'is-nr' };
-  /** the shape of the checks while they load: four, two and six squares, as the API's groups hold them */
+  /** the shape of the checks while they load: four, two and six squares, as in the API groups */
   const WAIT: Record<string, number> = { sell: 4, holders: 2, market: 6 };
 
   const layout = $derived.by(() => {

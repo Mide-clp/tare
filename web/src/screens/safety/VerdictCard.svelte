@@ -1,9 +1,10 @@
 <!--
-  Check a token's top card: the verdict word with its glyph and colour (Avoid, Be
-  careful, No problems found, Not known; never "safe"), the counts it rests on, the one action, up to three reasons in
-  plain words (failed first), and one line under it: how many checks ran and how many are not available yet.
-  Props: rep (null while checking or when nothing could be checked), busy, hint (the foot's words when nothing came back),
-  action (snippet: the page's one button).
+  The top card of Check a token: the verdict word with its glyph and colour
+  (Avoid, Be careful, No problems found, Not known; never "safe").
+  Then the counts behind it, the one action, and up to three reasons in plain words (failed first).
+  One line under it gives the count of checks that ran, and of checks not available yet.
+  Props: rep (null while checking, or when nothing could be checked), busy, hint (the foot words when nothing came back),
+  action (snippet: the one button of the page).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';

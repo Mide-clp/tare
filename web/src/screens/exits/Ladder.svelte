@@ -1,8 +1,9 @@
 <!--
-  Exits, the plan's chart: one token's plan as lines at each target's price, and the wallet's
-  own sells as dots at the price each got, on a time axis from the buy. The price is a multiple of the average buy
-  price (1× is what was paid, a dashed line). A sell matched to a target is ink; one off the plan is a hollow ring.
-  The picked target is drawn thicker and its sell ringed. Click a target's line to pick it.
+  Exits, the plan chart: the plan of one token as lines at the price of each target.
+  The sells of the wallet are dots at their prices, on a time axis from the buy.
+  The price is a multiple of the average buy price. 1× is the buy price, as a dashed line.
+  A sell matched to a target is ink. A sell off the plan is a hollow ring.
+  The picked target is thicker, and its sell has a ring. Click the line of a target to pick it.
 -->
 <script lang="ts">
   import ChartMark from '../../lib/components/ChartMark.svelte';

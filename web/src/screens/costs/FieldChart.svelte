@@ -1,9 +1,10 @@
 <!--
-  The field (Every trade): one dot per priced trade, cost (percent of the trade) against size (SOL, log axis), the
-  stepped line of the typical cost in each size band (by_size medians), the picked trade in berry with its ring and
-  crosshair flags, and the ruler that reads the typical cost at a size (drag it, or [ and ] on the keyboard).
-  First view: the line traces in 400 ms and the dots ink in (120 ms each, staggered, 400 ms in all), once per session;
-  the dots fade only and the line is drawn under reduced motion.
+  The field (Every trade): one dot for each priced trade, cost (percent of the trade) against size (SOL, log axis).
+  A stepped line shows the typical cost in each size band (by_size medians).
+  The picked trade is in berry, with its ring and crosshair flags.
+  The ruler reads the typical cost at a size. Drag it, or use [ and ] on the keyboard.
+  First view, once for each session: the line traces in 400 ms, and the dots ink in (120 ms each, staggered, 400 ms total).
+  Under reduced motion, the dots only fade and the line shows at once.
 -->
 <script lang="ts">
   import { pct as pctFig } from '../../lib/format';
@@ -21,7 +22,7 @@
 
   let w = $state(0), h = $state(0);
   const narrow = $derived(w < 600);
-  // The top margin holds the hint ("Click a dot to see that trade") above the plot, clear of the ticks and the tools.
+  // The top margin holds the hint ("Click a dot to see that trade") above the plot, clear of the ticks and tools.
   const m = $derived(narrow ? { l: 44, r: 52, t: hint ? 52 : 24, b: 44 } : { l: 60, r: 64, t: hint ? 40 : 24, b: 46 });
   const box = $derived({ x: m.l, y: m.t, w: Math.max(10, w - m.l - m.r), h: Math.max(10, h - m.t - m.b) });
 
@@ -54,7 +55,7 @@
   const sel = $derived(points.find((p) => p.sig === selected) ?? null);
   const bandAt = (s: number) => bands.find((b) => s >= b.lo && s < (b.hi ?? Infinity) && b.n) ?? null;
 
-  // First view motions, once per session.
+  // First view motions, once for each session.
   const trace = firstView('costs-trace') && !reduced();
   const ink = firstView('costs-ink');
   const inkStep = $derived(Math.min(12, 280 / Math.max(1, points.length)));
@@ -74,8 +75,8 @@
     t.addEventListener('pointerup', up as EventListener);
   }
   const flagW = (s: string) => s.length * 6.6 + 14;
-  // The size axis steps by about twice each time; the title says so where it fits (about 6.2 px a character at 12 px,
-  // plus the mark's 24 px before it).
+  // Each step of the size axis is about double the last. The title says so where it fits.
+  // That is about 6.2 px for each character at 12 px, plus 24 px for the mark before it.
   const LONG = 'Trade size, SOL (each step is about twice the last)';
   const sizeTitle = $derived(box.w >= LONG.length * 6.2 + 32 ? LONG : 'Trade size, SOL');
 </script>

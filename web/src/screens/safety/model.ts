@@ -1,6 +1,6 @@
 /**
- * Check a token's data: GET /api/token-check/{mint} (core/internal/api/tokencheck.go, core/internal/tokencheck).
- * Every sentence comes from the API in the product's words; this file only names shapes, tones and glyphs.
+ * The data of Check a token: GET /api/token-check/{mint} (core/internal/api/tokencheck.go, core/internal/tokencheck).
+ * All sentences come from the API, in product words. This file only names shapes, tones and glyphs.
  */
 import { askAgain } from '../../lib/when';
 import { zoneName } from '../wallet/data';
@@ -22,7 +22,7 @@ export type Report = {
 };
 export type Reply = { report: Report; cached: boolean; data_source: string };
 
-/** What went wrong, for the page's states: the API's own words in message. */
+/** What went wrong, for the page states. message holds the API words. */
 export type Trouble = { kind: 'limit' | 'unknown' | 'bad' | 'error'; message: string };
 
 export const getCheck = (mint: string, signal?: AbortSignal) => api.get<Reply>(`/api/token-check/${seg(mint)}`, { signal });
@@ -46,10 +46,10 @@ export const VERDICT: Record<Report['verdict'] | 'pending', { tone: Tone; icon: 
   unknown: { tone: 'muted', icon: 'minus' },
   pending: { tone: 'muted', icon: 'ellipsis' },
 };
-/** The order of the result words, worst first (the panel's counts, the reasons). */
+/** The order of the result words, worst first (the panel counts, the reasons). */
 export const ORDER: Result[] = ['failed', 'warning', 'passed', 'not_known'];
 
-/** "3 Dec 2026, 10:13 UTC+1": in the reader's time zone, named */
+/** "3 Dec 2026, 10:13 UTC+1": in the local time zone, with its name */
 export function checkedWords(iso: string): string {
   const d = new Date(iso);
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

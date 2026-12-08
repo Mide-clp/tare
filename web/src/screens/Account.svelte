@@ -1,13 +1,13 @@
 <!--
   Account: the You places (you.ts), each with its own address: Account #/account, Your wallets #/account/wallets,
-  Shared links #/account/shares, Your data #/account/data (the old ?tab= still opens the same place).
+  Shared links #/account/shares, Your data #/account/data. The legacy ?tab= also opens the same place.
     visitor            not signed in: each place says what it is, what this browser holds now, and Sign in (account/Visitor)
     shared             not signed in and holding a share link (?share= in the address): the report is read only
     new                signed in with no saved wallet, on Your wallets: one example row and one field (account/FirstUse)
     signed in          four tabs in that order; a table and the detail panel
-  Keys: 1 2 3 4 the tabs, N add a wallet, J and K the rows (the table's), Enter opens a wallet, Escape clears the pick.
-  Reads GET /api/me, GET /api/wallets (session), GET /api/wallets/{id}/costs for each ready wallet; writes through
-  the panel (label, privacy, refresh, share, remove), POST /api/wallets and DELETE /api/me.
+  Keys: 1 2 3 4 the tabs, N add a wallet, J and K the table rows, Enter opens a wallet, Escape clears the pick.
+  Reads GET /api/me, GET /api/wallets (session), and GET /api/wallets/{id}/costs for each ready wallet.
+  Writes through the panel (label, privacy, refresh, share, remove), POST /api/wallets and DELETE /api/me.
 -->
 <script lang="ts">
   import { Button, ConfirmDialog } from '@platform/ui/components';
@@ -79,7 +79,7 @@
     router.go('#/costs');
   }
 
-  // Each ready wallet's cost (the list carries none yet).
+  // The cost of each ready wallet. The list does not include it.
   $effect(() => {
     let live = true;
     for (const w of mine) {
@@ -88,20 +88,20 @@
     }
     return () => { live = false; };
   });
-  // While a report is being made, ask again every 4 s.
+  // While a report is in progress, ask again every 4 s.
   $effect(() => {
     if (!session.signedIn || !mine.some(working)) return;
     const t = setInterval(() => void session.refresh(), 4000);
     return () => clearInterval(t);
   });
 
-  // ---- the lede, per tab -----------------------------------------------------------------------------------------
-  // kept: the wallets this account chose to save; the rest of the list were only checked
+  // ---- the lede, for each tab ------------------------------------------------------------------------------------
+  // kept: the wallets this account saved. The other wallets in the list were only checked.
   const keptW = $derived(mine.filter((w) => w.saved));
   const lookedN = $derived(mine.length - keptW.length);
   const privateN = $derived(keptW.filter((w) => w.private).length);
   const openLinks = $derived(shares.made.filter((l) => !l.off && !l.ended).length);
-  // every link this account made, wherever it was made; read again each time the tab opens
+  // all links this account made, on any device. Read them again each time the tab opens.
   $effect(() => { if (tab === 'shares' && session.signedIn) void shares.load().catch(() => undefined); });
   const sentence = $derived(tab === 'overview' ? `You are signed in as ${short(me?.address)}. Your account keeps your wallets, limits and plans for any browser you sign in on.`
     : tab === 'data' ? 'Your data is yours. Take a copy, or delete all of it, at any time.'

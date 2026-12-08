@@ -1,6 +1,5 @@
 <!--
-  Account for a new user: signed in, nothing saved yet. One field to save the first
-  wallet.
+  Account for a new user: signed in, nothing saved yet. One field to save the first wallet.
 -->
 <script lang="ts">
   import { Button } from '@platform/ui/components';

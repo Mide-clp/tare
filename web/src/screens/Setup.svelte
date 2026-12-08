@@ -1,8 +1,9 @@
 <!--
-  Setup: the one page a copy started without its CoinGecko key shows, on every address, with
-  no navigation. It lists the CoinGecko API key (needed) and the Solana RPC address (recommended), each with its file in
-  the keys folder and its .env name. Tare looks for the key every few seconds (GET /api/status) and the page moves on by
-  itself once the key is there. Never a key's value, a plan, a bill or a provider error.
+  Setup: the only page of a copy started with no CoinGecko key. It shows on every address, with no navigation.
+  It lists the CoinGecko API key (needed) and the Solana RPC address (recommended).
+  Each has its file in the keys folder and its .env name.
+  Tare looks for the key every few seconds (GET /api/status). The page moves on automatically when the key is there.
+  Never show the value of a key, a plan, a bill or a provider error.
 -->
 <script lang="ts">
   import Icon from '../lib/components/Icon.svelte';
@@ -11,10 +12,10 @@
   let { keys }: { keys: { coingecko: boolean; solana_rpc: boolean } } = $props();
   let cg = $derived(keys.coingecko), rpc = $derived(keys.solana_rpc);
 
-  // look again every few seconds; once the key is in, the app restarts and the page reloads into Tare
+  // look again every few seconds. When the key is set, the app restarts and the page reloads into Tare.
   $effect(() => {
     const t = setInterval(async () => {
-      try { const s = await getStatus(); if (!s.setup) location.reload(); } catch { /* starting: ask again */ }
+      try { const s = await getStatus(); if (!s.setup) location.reload(); } catch { /* the server is starting: ask again */ }
     }, 4000);
     return () => clearInterval(t);
   });

@@ -1,7 +1,7 @@
 <!--
-  Save a wallet to the account: one address field and "Save this wallet" (POST /api/wallets {address, label}). The
-  check as you type is Start's; a refusal shows the API's own words under the field. When Tare cannot add a
-  wallet (GET /api/status can_add_wallet false, or paused) the field is off and says why.
+  Save a wallet to the account: one address field and "Save this wallet" (POST /api/wallets {address, label}).
+  The check as you type is the same as on Review. A refusal shows the API message under the field.
+  When Tare cannot add a wallet (GET /api/status can_add_wallet false, or paused), the field is off and says why.
   Props: large (the first-use card), onsaved(wallet), field (bindable, to focus it from "Add a wallet").
 -->
 <script lang="ts">
@@ -36,7 +36,7 @@
       await session.refresh();
       onsaved?.(w);
     } catch (err) {
-      // one plain line; the field and button stay open for the next try
+      // one plain line. The field and button stay open for the next try.
       error = err instanceof ApiError && err.status === 429 ? newWalletRefused(err.why, err.retryAfter, true)
         : err instanceof ApiError ? err.message : 'Tare did not answer. Check your connection, then try again.';
     } finally { busy = false; }

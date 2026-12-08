@@ -1,12 +1,15 @@
 <!--
   Ready for bigger trades? (#/ready?size=10&check=<key>).
-  A plain verdict from the wallet's own record ("Not ready for 10 SOL trades yet: 4 of 8 things are in place."),
-  the card (the count, eight steps, what is still to do, Plan a cheaper size), the track of checks (two groups, In place
-  and Not yet, rows of four blocks, two on the phone; each block its short name, what the wallet has, and ✓ or ○), the
-  table of all eight, and the detail panel (every check, or the picked one with what it needs and the page that helps).
-  Minus and plus ask about a smaller or bigger size. It advises and blocks nothing: Tare cannot place trades, and every
-  trade is signed in the person's own wallet. The report's own dates, always: the checks are about the whole record.
-  Reads GET /api/wallets/{id}/ready?size=; the server works every check out from what Tare stored and writes its words.
+  - A plain verdict from the record of the wallet ("Not ready for 10 SOL trades yet: 4 of 8 things are in place.").
+  - The card: the count, eight steps, what is still to do, Plan a cheaper size.
+  - The track of checks: two groups, In place and Not yet, in rows of four blocks (two on the phone).
+    Each block has its short name, what the wallet has, and ✓ or ○.
+  - The table of all eight.
+  - The detail panel: all checks, or the picked one with what it needs and the page that helps.
+  Minus and plus ask about a smaller or bigger size. It advises and blocks nothing.
+  Tare cannot place trades, and the person signs each trade in their own wallet.
+  It always uses the dates of the report, because the checks are about the whole record.
+  Reads GET /api/wallets/{id}/ready?size=. The server works out each check from the stored data and writes its words.
 -->
 <script lang="ts">
   import { shell } from '../lib/shell/shell.svelte';
@@ -36,7 +39,7 @@
   // ---- data ------------------------------------------------------------------------------------------------------
   const SIZES = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
   const asked = Number(router.route.query.get('size'));
-  // none asked: the server starts one step above the wallet's own largest trade
+  // no size asked for: the server starts one step above the largest trade of the wallet
   let size = $state<number | null>(SIZES.includes(asked) ? asked : null);
   const wallet = $derived(session.wallet);
   let data = $state<Ready | null>(null);
@@ -52,7 +55,7 @@
       .catch((e) => { if ((e as Error).name !== 'AbortError') { data = null; err = 'Tare could not check the record just now.'; } });
     return () => ac.abort();
   });
-  // a new size keeps the last answer on show until the next one lands, so the blocks do not blink
+  // a new size keeps the last answer visible until the next one comes, so the blocks do not blink
   const view = $derived<'none' | 'loading' | 'error' | 'ready'>(session.loaded && !wallet ? 'none' : err ? 'error' : !data ? 'loading' : 'ready');
   // "you" on a wallet the reader added; "this wallet" on a share link
   const you = $derived(data ? data.you : !!wallet?.yours && !session.shared);
@@ -105,7 +108,7 @@
     ([['In place', checks.filter((c) => c.met)], ['Not yet', left]] as [string, Check[]][]).filter((g) => g[1].length),
   );
 
-  // the well grows to hold every block, so none hides behind a scroll (rows of four, two on the phone)
+  // the well grows to hold all blocks, so none hides behind a scroll (rows of four, two on the phone)
   const phoneQ = new MediaQuery('(width < 1024px)', false);
   const wellHeight = $derived.by(() => {
     if (!groups.length) return undefined;

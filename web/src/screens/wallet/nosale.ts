@@ -1,12 +1,12 @@
 /**
- * The words for a report with no buy matched to a sale: nothing was sold, or Tare could not follow the trades
- * (sold with no buy in the dates, or one token traded for another). Never "bought 0 times".
+ * The words for a report with no buy matched to a sale. Either nothing was sold, or Tare could not follow the trades
+ * (sold with no buy in the dates, or one token traded for another). Never write "bought 0 times".
  */
 import { num, plural } from '../../lib/format';
 
 type T = { open?: { buys: number }[] | null; totals: { unknown: number; unknown_trades: number } };
 
-/** waiting: trades whose prices Tare is still checking; with any, the body says so in place of "ready now". */
+/** waiting: trades with prices that Tare still checks. If there are any, the body says so in place of "ready now". */
 export function noSaleWords(trips: T | null | undefined, you: boolean, dates = '', waiting = 0): { head: string; body: string } {
   const nb = (trips?.open ?? []).reduce((a, o) => a + o.buys, 0);
   const when = dates ? `, ${dates}` : '';

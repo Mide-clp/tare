@@ -1,11 +1,13 @@
 <!--
-  Plan a trade's chart: what each size would cost, as a share of the trade, over a
-  size beam with a weight you slide. The line and its shaded band (how far it may be off) come from the API's model;
-  past the largest recent trade the line is dashed (the real cost is likely higher). The reading at the chosen size sits on
-  the line with its value at the axis; with `split` on, the size of each of the smaller trades sits on the same line.
-  Pointer: press and drag anywhere in the well, the weight follows and settles where you let go (520 ms spring; at
-  once under reduced motion). Keys: the weight is a slider (Left and Right, or [ and ], step through sizes; Home and
-  End go to the ends). The line traces once per session (400 ms), drawn at once under reduced motion.
+  The chart of Plan a trade: the cost of each size, as a share of the trade, over a size beam with a sliding weight.
+  The line and its shaded band (the possible error) come from the API model.
+  Past the largest recent trade the line is dashed, because the real cost is likely higher.
+  The reading at the chosen size is on the line, with its value at the axis.
+  With `split` on, the size of each smaller trade is on the same line.
+  Pointer: press and drag anywhere in the well. The weight follows and settles at release
+  (520 ms spring; at once under reduced motion).
+  Keys: the weight is a slider. Left and Right, or [ and ], step through sizes. Home and End go to the ends.
+  The line traces once for each session (400 ms). Under reduced motion it shows at once.
 -->
 <script lang="ts">
   import { pct } from '../../lib/format';
@@ -17,25 +19,25 @@
   import { reducedMotion } from '../../lib/theme.svelte';
 
   let { bands, max = 0, pastLabel = 'Bigger than any recent trade', size, split, showSplit = false, label, onsize, oncommit, hand = false, limits = [], lanePrefix = 'Your limits', laneOne = 'Your limit' }: {
-    /** Your limits on the size line (planner/limits.ts laneLimits); none: no lane. */
+    /** Your limits on the size line (planner/limits.ts laneLimits). With none, there is no lane. */
     limits?: LaneLimit[];
-    /** the lane's lead words for several limits and for one: "Your limits", "Example limits" */
+    /** the lead words of the lane, for several limits and for one: "Your limits", "Example limits" */
     lanePrefix?: string; laneOne?: string;
     bands: Band[];
-    /** The largest recent trade (Plan.max_sol): past it a size is bigger than any recent trade. */
+    /** The largest recent trade (Plan.max_sol). A size past it is bigger than any recent trade. */
     max?: number;
-    /** The words at the edge where the recent trades end: past it the line comes from the pool's size when known. */
+    /** The words at the edge where the recent trades end. Past it, the line comes from the pool size when known. */
     pastLabel?: string;
     size: number; split: Split | null; showSplit?: boolean; label: string;
-    /** The size while dragging (live) */
+    /** The live size during a drag */
     onsize: (v: number) => void;
-    /** The size where the pointer let go, or a key step */
+    /** The size at pointer release, or after a key step */
     oncommit: (v: number) => void;
     hand?: boolean;
   } = $props();
 
   let w = $state(0), h = $state(0);
-  // Where the weight is drawn; it springs to `size` when the size changes from outside a drag.
+  // Where the weight is drawn. It springs to `size` when the size changes from outside a drag.
   let shown = $state(untrack(() => size));
   let dragging = $state(false);
   let raf = 0;
@@ -55,19 +57,19 @@
     return () => cancelAnimationFrame(raf);
   });
 
-  // Where the pool's recent trades end: the largest of them, or the last band's size when it is not known.
+  // Where the recent trades of the pool end: the largest of them, or the size of the last band when that is unknown.
   const lastBand = $derived(max > 0 ? max : bands[bands.length - 1]?.size_sol ?? 1);
-  // The beam runs from a quarter of the smallest of (the first band, the size) to four times the largest.
+  // The beam goes from a quarter of the smaller of (the first band, the size) to four times the larger.
   const X0 = $derived(Math.max(0.001, Math.min(bands[0]?.size_sol ?? 0.1, size) / 2));
   const X1 = $derived(Math.max(Math.max(lastBand, size) * 4, bands[bands.length - 1]?.size_sol ?? 0));
   const mx = $derived({ l: hand ? 44 : 60, r: hand ? 16 : 24 });
   const lx0 = $derived(Math.log(X0)), lx1 = $derived(Math.log(X1));
-  // the size line's x, which the limits lane needs before the plot's top is known
+  // the x of the size line. The limits lane needs it before the plot top is known.
   const hx = (v: number) => mx.l + ((Math.log(v) - lx0) / (lx1 - lx0)) * Math.max(10, w - mx.l - mx.r);
 
-  // ---- the limits lane: each limit a quiet line down to the beam,
-  // its words in a pill in a lane over the plot, so nothing drawn in the plot runs into them. Limits whose lines stand
-  // close share one pill; a pill that would touch another drops to a second row.
+  // ---- the limits lane: each limit is a quiet line down to the beam.
+  // Its words are in a pill in a lane over the plot, so no plot mark runs into them.
+  // Limits with lines close together share one pill. A pill that would touch another goes to a second row.
   const lane = $derived.by(() => {
     const near = hand ? 90 : 120, right = w - mx.r;
     const groups: { ls: LaneLimit[]; lx: number[] }[] = [];
@@ -133,7 +135,7 @@
   const splitW = $derived(tw(splitText));
   const wx = $derived(Math.min(Math.max(pX - ww / 2, 4), w - ww - 4));
 
-  // The line traces once per session per token.
+  // The line traces once for each token in each session.
   let traced = $state(true);
   const traceKey = $derived(`tare.trace.planner.${bands.length}.${bands[0]?.size_sol}`);
   $effect(() => {
@@ -202,7 +204,7 @@
         </g>
       {/if}
       <circle class="cc-point" cx={pX} cy={pY} r="6.5" />
-      <!-- the beam: a rounded track, the weight hangs from where you are -->
+      <!-- the beam: a rounded track. The weight hangs at the current size. -->
       <rect class="cc-track" x={box.x} y={by - 3} width={box.w} height="6" rx="3" />
       <rect class="cc-fill" x={box.x} y={by - 3} width={Math.max(6, pX - box.x)} height="6" rx="3" />
       {#each xTicks as v (v)}

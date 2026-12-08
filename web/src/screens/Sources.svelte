@@ -1,11 +1,13 @@
 <!--
   Where the data comes from (#/sources?tab=checks&pick=).
-  Every price comes from CoinGecko, pools and other people's trades from GeckoTerminal, every trade of the wallet from its own record on Solana; the report in
-  view is checked against GeckoTerminal's trades and CoinGecko's profit. Users never see call counts, credits, hosts or versions here.
-  Reads GET /api/sources (sources[] name, kind, provides, last_read, ok; cross_check, pnl_check) and, for
-  the report in view, GET /api/wallets/{id}/cross-check and GET /api/wallets/{id}/pnl-check.
-  States: loading, ready, running late, a check not run (pending, unavailable), no
-  report in view, error. Keys: 1 and 2 the views, J and K the next or previous part, Esc clears the pick.
+  All prices come from CoinGecko. Pools and the trades of other people come from GeckoTerminal.
+  All trades of the wallet come from its own record on Solana.
+  Tare checks the report in view against GeckoTerminal trades and CoinGecko profit.
+  Users never see call counts, credits, hosts or versions here.
+  Reads GET /api/sources (sources[] name, kind, provides, last_read, ok; cross_check, pnl_check).
+  For the report in view, reads GET /api/wallets/{id}/cross-check and GET /api/wallets/{id}/pnl-check.
+  States: loading, ready, running late, a check not run (pending, unavailable), no report in view, error.
+  Keys: 1 and 2 the views, J and K the next or previous part, Esc clears the pick.
 -->
 <script lang="ts">
   import Credit from '../lib/components/Credit.svelte';
@@ -37,7 +39,7 @@
   let cross = $state<Cross | null>(null);
   let pnl = $state<PnlCheck | null>(null);
   let checksErr = $state<string | null>(null);
-  let n = $state(0); // bumps on Try again
+  let n = $state(0); // increments on Try again
 
   $effect(() => {
     void n;
@@ -79,7 +81,7 @@
     { key: 'check:trades', tab: 'checks' }, { key: 'check:profit', tab: 'checks' },
   ]);
   let tab = $state(router.route.query.get('tab') === 'checks' ? 'checks' : 'sources');
-  // The stepper names what it steps: the picked source or check and its place, or how many there are.
+  // The stepper names what it steps: the picked source or check and its place, or the count.
   const partName = (k: string) => (k === 'check:trades' ? 'Trades check' : k === 'check:profit' ? 'Profit check' : plainName(src?.sources.find((s) => `src:${s.kind}` === k)?.name ?? 'Source'));
   const stepLabel = $derived.by(() => {
     const i = pick ? parts.findIndex((p) => p.key === pick) : -1;

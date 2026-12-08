@@ -20,8 +20,8 @@
 .cp .rows { margin: 0 0 8px; }
 .cp .note { margin: 0 0 6px; }
 
-/* Panel swap: the first six lines rise 12 px over 320 ms (studio) and fade in over 200 ms,
-   45 ms apart; at once under reduced motion. */
+/* Panel swap: the first six lines rise 12 px over 320 ms (the studio ease) and fade in over 200 ms,
+   45 ms apart. Under reduced motion they show at once. */
 @media (prefers-reduced-motion: no-preference) {
   .cp .rise > * { animation: costs-rise-o 200ms linear both, costs-rise-y 320ms var(--ease-studio, cubic-bezier(.2, .8, .2, 1)) both; }
   .cp .rise > :nth-child(2) { animation-delay: 45ms; }

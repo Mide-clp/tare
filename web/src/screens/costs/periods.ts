@@ -1,20 +1,21 @@
 /**
- * What it cost (#/costs): the line under the headline that says how many of the period's trades the total has a
- * known cost for, and the line that says what changed when the reader switched to another period. Every trade is
- * in one of: a known cost, still being checked, too small to check, or could not be checked; none is left unsaid.
+ * What it cost (#/costs): the line under the headline with the count of trades with a known cost in the period.
+ * Also the line that tells what changed after a change to another period.
+ * Each trade has one state: a known cost, still in check, too small to check, or could not be checked.
+ * Each trade is counted in the words.
  */
 import { MINUS, num, plural, sol } from '../../lib/format';
 import { periodLabel, type Period } from '../../lib/period';
 import type { Costs } from './data';
 
-/** The counts behind a period's total, from the costs answer. */
+/** The counts behind the total of a period, from the costs answer. */
 export type Known = { trades: number; known: number; waiting: number; tooSmall: number; notChecked: number; hour: number; day: number; cost: number };
 
 export function knownOf(c: Costs): Known {
   const t = c.totals;
   const out = (r: string) => c.left_out_by_reason.find((x) => x.reason === r)?.count ?? 0;
   const tooSmall = out('too_small');
-  // trades left for a later check (a cap) wait as the ones still being checked do
+  // trades left for a later check (a cap) count as still in check
   const waiting = t.pending + out('call_budget');
   return {
     trades: t.swaps, known: t.priced, waiting, tooSmall,
@@ -33,8 +34,8 @@ function restParts(k: Pick<Known, 'waiting' | 'tooSmall' | 'notChecked'>, waitWo
 }
 
 /**
- * "477 trades, 324 with a known cost. 92 follow tomorrow, 39 could not be checked. The total has the fees of all
- * 477." waitWords is how the waiting ones are said ("follow tomorrow", "still being checked").
+ * "477 trades, 324 with a known cost. 92 follow tomorrow, 39 could not be checked. The total has the fees of all 477."
+ * waitWords gives the words for the waiting trades ("follow tomorrow", "still being checked").
  */
 export function knownLine(k: Known, waitWords: string): string {
   if (!k.trades) return '';
@@ -45,8 +46,9 @@ export function knownLine(k: Known, waitWords: string): string {
 }
 
 /**
- * What switching from one period to another changed: "Against 6 months: +115 older trades, +5.60 SOL. Of those 115,
- * 1 has a known cost, only to the hour; 92 follow tomorrow; 22 could not be checked." Null when nothing is to compare.
+ * What a change from one period to another changed. Null when there is nothing to compare.
+ * "Against 6 months: +115 older trades, +5.60 SOL. Of those 115, 1 has a known cost, only to the hour;
+ * 92 follow tomorrow; 22 could not be checked."
  */
 export function changeLine(from: { period: Period; k: Known }, to: { period: Period; k: Known }, waitWords: string): string | null {
   if (from.period === to.period) return null;
@@ -60,7 +62,7 @@ export function changeLine(from: { period: Period; k: Known }, to: { period: Per
   const dc = b.cost - a.cost;
   const sign = (v: number) => (v < 0 ? MINUS : '+');
   const head = `${against}: ${sign(d)}${plural(n, 'older trade')}, ${sign(dc)}${sol(Math.abs(dc), 2)}.`;
-  // what the older trades are: how many have a known cost (and how exact), and why the others have none
+  // the older trades: how many have a known cost (and its exactness), and why the others have none
   const known = big.known - small.known;
   const hour = big.hour - small.hour, day = big.day - small.day;
   const rest = restParts({ waiting: big.waiting - small.waiting, tooSmall: big.tooSmall - small.tooSmall, notChecked: big.notChecked - small.notChecked }, waitWords);

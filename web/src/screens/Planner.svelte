@@ -1,12 +1,12 @@
 <!--
   Plan a trade (#/planner?token=&size=&side=&split=1).
-  What a trade of a given size would cost before it is sent (nothing is ever sent).
-  Reads POST /api/plan/estimate (planner/model.ts) for the token, side and size, and GET /api/wallets/{id}/summary
-  (pnl_by_token: mint, symbol) for the tokens of the wallet in view; a pasted token address works too. `token` in the
-  address is a symbol of the wallet's tokens or a token address.
-  States: loading, ready (with the split, beyond the pool's recent trades, a busy pool read in part), too few trades,
-  no SOL pool (404), too many plans (429, with when to try again), the source not
-  answering, no token yet. Keys: [ and ] (or the slider's arrows) step the size, B buy or sell, X split, 1 to 7 tokens.
+  What a trade of a given size would cost, before it is sent. Nothing is ever sent.
+  Reads POST /api/plan/estimate (planner/model.ts) for the token, side and size.
+  Reads GET /api/wallets/{id}/summary (pnl_by_token: mint, symbol) for the tokens of the wallet in view.
+  A pasted token address also works. `token` in the address is a symbol of a wallet token, or a token address.
+  States: loading; ready (with the split, past the recent trades of the pool, a busy pool partly read); too few trades;
+  no SOL pool (404); too many plans (429, with when to try again); the source does not answer; no token yet.
+  Keys: [ and ] (or the slider arrows) step the size, B buy or sell, X split, 1 to 7 tokens.
 -->
 <script lang="ts">
   import Credit from '../lib/components/Credit.svelte';
@@ -45,7 +45,7 @@
 
   const phone = new MediaQuery('(width < 1024px)', false);
 
-  // ---- the wallet's tokens ------------------------------------------------------------------------------------------
+  // ---- the tokens of the wallet --------------------------------------------------------------------------------------
   type PnlToken = { mint: string; symbol: string | null; bought_sol: number; sold_sol: number };
   let tokens = $state<TokenOption[]>([]);
   let tokensDone = $state(false);
@@ -56,8 +56,9 @@
     const ctl = new AbortController();
     api.get<{ pnl_by_token: PnlToken[] | null }>(`/api/wallets/${seg(id)}/summary`, { signal: ctl.signal })
       .then((s) => {
-        // One per token the wallet traded, most traded first, by its symbol; a token with no symbol reads
-        // "Unnamed token Gt9b…EeAp", the same name as on its own page. The summary's catch-all row (no mint) is not a token.
+        // One for each token the wallet traded, most traded first, by its symbol.
+        // A token with no symbol reads "Unnamed token Gt9b…EeAp", the same name as on its own page.
+        // The catch-all row of the summary (no mint) is not a token.
         tokens = (s.pnl_by_token ?? [])
           .filter((t) => !!t.mint)
           .map((t) => { const sym = t.symbol ? unescape(t.symbol).replace(/[\sㅤᅟᅠ​]+/g, ' ').trim() : ''; return { mint: t.mint, label: sym || `${NONAME} ${short(t.mint)}`, mono: false, traded: (t.bought_sol ?? 0) + (t.sold_sol ?? 0) }; })
@@ -71,7 +72,7 @@
   /** With no wallet the page opens on JUP, a token with a deep pool. */
   const JUP = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN';
 
-  // Which of the wallet's tokens can be estimated, and its costliest trade that can (no plan is spent on this).
+  // Which tokens of the wallet can be estimated, and the costliest trade that can. This spends no plan.
   let picks = $state<PlanPick | null>(null);
   let picksDone = $state(false);
   $effect(() => {
@@ -83,8 +84,8 @@
       .catch((e) => { if ((e as Error).name !== 'AbortError') picksDone = true; });
     return () => ctl.abort();
   });
-  // Your limits: the wallet's saved limits. Starting limits nobody
-  // saved weigh nothing here. Reading them spends no plan and asks CoinGecko for nothing.
+  // Your limits: the saved limits of the wallet. Starting limits that nobody saved have no effect here.
+  // Reading them spends no plan and makes no CoinGecko call.
   let lim = $state<Limits | null>(null);
   $effect(() => {
     const id = session.wallet?.id;
@@ -97,14 +98,14 @@
   const limActive = $derived(!!lim && lim.saved);
   const mine = $derived(!!session.wallet?.yours && !session.shared);
 
-  /** A token the planner can estimate, other than the one in view: offered when the one in view cannot be. */
+  /** A token that the planner can estimate, other than the one in view. Offer it when the one in view cannot be. */
   const otherToken = $derived.by(() => {
     if (!picks) return null;
     const can = new Set(picks.tokens.filter((t) => t.can_plan).map((t) => t.mint));
     return tokens.find((t) => t.mint !== mint && can.has(t.mint)) ?? null;
   });
-  // A token is shown by its symbol: the wallet's own list, else the name Tare learned for it (a plan's answer, the
-  // wallet's costliest trade). Only a token with no known name shows as its short address, in mono.
+  // A token shows by its symbol from the list of the wallet. Else it shows the name Tare learned for it
+  // (from a plan answer, or the costliest trade of the wallet). Only a token with no known name shows its short address, in mono.
   let names = $state<Record<string, string>>({});
   const labelOf = (m: string | null) => (m ? tokens.find((t) => t.mint === m)?.label ?? names[m] ?? short(m) : '');
   const monoOf = (m: string | null) => !!m && !tokens.some((t) => t.mint === m) && !names[m];
@@ -124,9 +125,9 @@
   let loading = $state(false);
   let ctl: AbortController | null = null;
 
-  // Resolve ?token= (a symbol of the wallet's tokens, or an address) once the tokens are in. With no token asked for,
-  // the page opens with an answer: the wallet's most traded token that still has a live pool, at its usual buy
-  // (else 1 SOL); with no wallet, JUP at 1 SOL.
+  // Resolve ?token= (a symbol of a wallet token, or an address) after the tokens load.
+  // With no token asked for, the page opens with an answer: the most traded wallet token with a live pool,
+  // at its usual buy (else 1 SOL). With no wallet: JUP at 1 SOL.
   $effect(() => {
     if (!tokensDone || mint) return;
     const w = wanted.trim();
@@ -137,13 +138,13 @@
     if (!w && !router.route.query.get('size') && picks?.median_buy_sol) untrack(() => { size = Math.min(100000, Math.max(0.01, picks!.median_buy_sol)); });
     if (m) untrack(() => pick(m, !w));
   });
-  /** The wallet's tokens in the order the page tries them: those with a live pool first, then by how much was traded. */
+  /** The wallet tokens in the order the page tries them: tokens with a live pool first, then by amount traded. */
   function order(): string[] {
     const can = new Set((picks?.tokens ?? []).filter((t) => t.can_plan).map((t) => t.mint));
     return tokens.map((t) => t.mint).sort((a, b) => Number(can.has(b)) - Number(can.has(a)));
   }
 
-  // Another address for this page (the command bar, a link from another screen) starts over from it.
+  // A new address for this page (the command bar, a link from another screen) starts again from that address.
   let wrote = '';
   $effect(() => {
     const r = router.route;
@@ -186,7 +187,7 @@
     sync();
   }
 
-  /** Past the pool's recent trades the API words what the figure means; ask once for that size if they are missing. */
+  /** Past the recent trades of the pool, the API gives words for the figure. If they are missing, ask once for that size. */
   function afterSize() {
     const r = plan ? read(plan, size) : null;
     if (r && r.est.beyond_data && !plan!.beyond_words && mint) {
@@ -196,8 +197,8 @@
     }
   }
 
-  // Opened on a token Tare chose: when that token turns out to have no estimate, move on to the next chip (at most
-  // 3 tries), then say so plainly. A refusal for the day (rate_limited) stops at once: the next token would get the same.
+  // Opened on a token that Tare chose: if that token has no estimate, go to the next chip (3 tries at most).
+  // Then say so plainly. A refusal for the day (rate_limited) stops at once, because the next token gets the same.
   let auto = $state(false);
   let gaveUp = $state(false);
   const tried = new Set<string>();
@@ -233,18 +234,18 @@
   const sym = $derived(labelOf(mint));
   const verb = $derived(side === 'buy' ? 'Buying' : 'Selling');
   const beyondWords = $derived(reading?.est.beyond_data ? plan?.beyond_words ?? null : null);
-  /** Every size in the table is past the pool's largest recent trade: one sentence, no figure and no table. */
+  /** All sizes in the table are past the largest recent trade of the pool: one sentence, no figure and no table. */
   const allBeyond = $derived(!!reading && reading.sizes.length > 0 && reading.sizes.every((e) => e.beyond_data));
   const allBeyondLine = $derived(plan?.all_beyond_words ?? 'This pool had too few recent trades to estimate any size.');
   const window24 = $derived(plan?.window_to ? dayMonth(plan.window_to) : null);
-  /** A request is in flight: the wallet's tokens, its picks or a plan. Only then does anything spin. */
+  /** A request is in flight: the wallet tokens, its picks or a plan. Only then does a spinner show. */
   const inFlight = $derived(loading || (!!session.wallet?.id && (!tokensDone || !picksDone)) || (!session.loaded));
-  // The pool's own size answers for any size: the impact at the size on screen, and when it is over 5%, the
-  // largest sizes under 1% and 5% instead of no estimate.
+  // The pool size gives an answer for any size: the impact at the size on screen.
+  // When that is over 5%, it gives the largest sizes under 1% and 5%, not "no estimate".
   const reserve = $derived(plan && plan.mint === mint ? plan.pool_estimate?.reserve_sol ?? 0 : 0);
   const impact = $derived(poolImpact(reserve, shownSize));
-  // The chart: the line up to a little past what matters here (the size, the recent trades, the largest size under 5%),
-  // not out to the 100,000 SOL the pool's size answers for; the edge marks where the recent trades end.
+  // The chart line goes a little past the relevant sizes (the size, the recent trades, the largest size under 5%).
+  // It does not go out to 100,000 SOL. The edge marks where the recent trades end.
   const chart = $derived.by(() => {
     const bs = plan?.bands ?? [];
     const tradeEnd = plan?.pool_from_sol ? plan.pool_from_sol / 1.5 : plan?.pool_words ? 0 : plan?.max_sol ?? 0;
@@ -252,11 +253,11 @@
     const i = bs.findIndex((b) => b.size_sol >= cap);
     return { bands: i < 0 ? bs : bs.slice(0, i + 1), max: tradeEnd, past: plan?.pool_from_sol ? "From the pool's size" : 'Bigger than any recent trade' };
   });
-  /** Where the line comes from the pool's size at the size on screen: every size with too few trades, else past pool_from_sol. */
+  /** True when the line at the size on screen comes from the pool size: all sizes with too few trades, else past pool_from_sol. */
   const fromPool = (s: number) => !!plan?.pool_words && (plan.pool_from_sol == null || s > plan.pool_from_sol);
 
-  // Jupiter's route for the size on screen: the plan's own when it was asked at this size, else asked on its own
-  // (no plan spent) once the size settles.
+  // The Jupiter route for the size on screen. Use the route of the plan if the plan was for this size.
+  // Else ask for it alone after the size settles. This spends no plan.
   let jr = $state<(Route & { key: string }) | null>(null);
   const jkey = $derived(mint ? `${mint}|${side}|${size}` : '');
   $effect(() => {
@@ -273,9 +274,9 @@
   });
   const jup = $derived(jr && jr.key === jkey && live == null ? jr : null);
 
-  // ---- the headline: Jupiter's quote across all pools; the largest single pool alone only when Jupiter has none ----
+  // ---- the headline: the Jupiter quote across all pools; the largest single pool only when Jupiter has none ----
   type Head = { from: 'jupiter' | 'pool'; cost: number; bps: number; split: { trades: number; size_sol_each: number; cost_sol: number; bps: number; saves_sol: number } | null };
-  /** Jupiter could not quote this size (no way to make the trade, or no answer): the pool alone leads, labelled. */
+  /** Jupiter could not quote this size (no route, or no answer). The pool leads alone, with a label. */
   const jFail = $derived(!!jup && !jup.jupiter);
   const jNoWay = $derived(!!jup?.jupiter_words?.startsWith('Jupiter found no way'));
   const head = $derived.by<Head | null>(() => {
@@ -286,17 +287,17 @@
       split: { trades: reading.split.trades, size_sol_each: reading.split.size_sol_each, cost_sol: reading.split.cost_sol, bps: reading.split.cost_bps, saves_sol: reading.split.saves_sol } };
     return null;
   });
-  /** Waiting for Jupiter's quote of the size on screen (dragging, or asked and not answered yet). */
+  /** Waiting for the Jupiter quote of the size on screen (during a drag, or before the answer). */
   const jWait = $derived(!!mint && !!plan && plan.mint === mint && !err && !jup);
   const fromJup = $derived(head?.from === 'jupiter');
-  /** Splitting is worth offering only when it saves at least 1% of the cost (else: "Splitting would not make this cheaper."). */
+  /** Offer a split only when it saves at least 1% of the cost. Else say "Splitting would not make this cheaper." */
   const splitHelps = $derived(!!head?.split && head.split.trades > 1 && head.cost > 0 && head.split.saves_sol >= head.cost * 0.01);
   const useSplit = $derived(split && splitHelps);
   const largest = $derived(plan && plan.mint === mint && plan.side === side ? plan.jupiter_largest ?? null : null);
   const largestLine = $derived(largest
     ? `The largest trade under 1% price impact is ${largestWords(largest.under_1pct_sol, largest.below_1pct_sol, largest.more_1pct)}, under 5% ${largestWords(largest.under_5pct_sol, largest.below_5pct_sol, largest.more_5pct)}.`
     : null);
-  // Over 5%: Jupiter's sizes when it leads; the largest pool's own when it leads, labelled.
+  // Over 5%: the Jupiter sizes when Jupiter leads; the sizes of the largest pool, with a label, when it leads.
   const tooBig = $derived(head && head.bps > 500
     ? fromJup
       ? `Too big for one trade: about ${pct(head.bps)} price impact, even across all pools.${largestLine ? ` ${largestLine}` : ''}`
@@ -304,7 +305,7 @@
         ? `Too big for the largest single pool: about ${pct(impact * 100)} price impact. The largest trade under 1% is ${sizeWords(largestUnder(reserve, 1))} SOL, under 5% ${sizeWords(largestUnder(reserve, 5))} SOL.`
         : null
     : null);
-  /** The largest single pool alone, a second line under Jupiter's quote. */
+  /** The largest single pool alone, as a second line under the Jupiter quote. */
   const poolLine = $derived(fromJup
     ? reading && !allBeyond ? `In the largest single pool: ${pct(reading.est.cost_bps)}.` : plan?.pool_empty_words ? `In the largest single pool: nothing, it is nearly empty.` : null
     : null);
@@ -326,7 +327,7 @@
     { key: 'split', label: useSplit ? 'Back to one trade' : splitHelps ? 'Split the trade in 3' : 'Splitting would not make this cheaper', icon: 'list-ordered', keys: 'X', pressed: useSplit, disabled: !splitHelps, onclick: toggleSplit },
   ]);
 
-  // ---- the size against Your limits: each trade as it would be placed (one, or each of the smaller ones) --------
+  // ---- the size against Your limits: each trade as placed (one, or each of the smaller ones) ----------------------
   const checks = $derived(limActive && lim && reading && !allBeyond
     ? checkSize(lim.limits, useSplit ? reading.split.size_sol_each : shownSize, head ? (useSplit && head.split ? head.split.bps : head.bps) : useSplit ? reading.split.cost_bps : reading.est.cost_bps, plan?.pool_reserve_sol)
     : []);
@@ -361,7 +362,7 @@
     { label: 'Split the trade in 3, or back to one', keys: ['x'] },
     { label: 'A token above the chart, by its place, 1 to 7', keys: ['1'] },
   ]));
-  // addCommands reads the command list it changes, so it runs untracked (else the effect would run on its own write).
+  // addCommands reads the command list it changes. Run it untracked, or the effect runs again on its own write.
   $effect(() => {
     const items = tokens.map((t) => ({
       value: `plan:${t.mint}`, label: `Plan a trade of ${t.label}`, trail: ['Plan a trade', t.label], keywords: [t.label, t.mint],
@@ -370,17 +371,17 @@
     return untrack(() => addCommands('Plan a trade', items));
   });
 
-  /** A cost as a figure without its unit, at the size rule (3 decimals under 1 SOL); an estimate at or below the fair
-   *  price is no cost: 0, and the sentence says so. */
+  /** A cost as a figure with no unit, at the size rule (3 decimals under 1 SOL).
+   *  An estimate at or below the fair price is no cost: 0, and the sentence says so. */
   const fig = (v: number) => (v <= 0 ? '0' : v < 0.001 ? 'under 0.001' : num(v, solDec(v)));
   const solFig = (v: number) => `${fig(v)} SOL`;
-  /** The likely range of a cost, never a negative one: "up to 1.5%" when the low end is at or below the market price. */
+  /** The likely range of a cost, never negative: "up to 1.5%" when the low end is at or below the market price. */
   const range = (lo: number, hi: number) => (hi <= 0 ? 'at the market price or better' : pct(hi).startsWith('under') ? pct(hi) : lo <= 0 ? `up to ${pct(hi)}` : `${pct(lo)} to ${pct(hi)}`);
   const beyondLine = $derived(plan?.beyond_words ?? 'Bigger than any recent trade in this pool, so the real cost is likely higher than this.');
   const splitLine = 'Leave a few minutes between the trades so the price can recover.';
   const what = $derived(side === 'buy' ? `Buy ${sym || 'a token'} with ${sizeWords(shownSize)} SOL` : `Sell ${sizeWords(shownSize)} SOL of ${sym || 'a token'}`);
 
-  // After too many plans, Try again waits for the time the API gave.
+  // After too many plans, Try again waits for the time from the API.
   let waiting = $state(false);
   $effect(() => {
     const at = err?.retryAt;
@@ -499,8 +500,8 @@
     {/snippet}
   </Stage>
 
-  <!-- With no estimate (no pool, too few trades, every size past the pool's recent trades) the sentence above says
-       so once; no empty table. -->
+  <!-- With no estimate (no pool, too few trades, all sizes past the recent trades of the pool), the sentence above
+       says so once. There is no empty table. -->
   {#if !allBeyond && !tooFew && !err}
   <Table title="In the largest single pool, by size" meta={mint ? `${sym}, ${side}` : undefined} label="What each size would cost in the largest single pool"
     rows={rows} rowKey={(r) => r.id} selected={rows.find((r) => r.at)?.id ?? null} attribution hideOnPhone={['range', 'data']}
@@ -564,7 +565,7 @@
         <p class="note blk">{useSplit ? 'Each of the smaller trades is weighed. ' : ''}Over a limit never stops an estimate. <a class="lnk" href="#/limits">{mine ? 'See your limits' : 'See these limits'}</a></p>
       {/if}
       {#if mint && !err}
-        <!-- Nothing that cannot be done yet is shown: one plain line instead of the place block. -->
+        <!-- Do not show actions that are not available. Show one plain line, not the place block. -->
         <p class="note blk">Tare cannot place trades yet. To make this trade, use your own wallet or trading app with the size above.</p>
       {/if}
       <p class="note attr"><Credit /></p>

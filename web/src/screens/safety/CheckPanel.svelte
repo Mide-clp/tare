@@ -1,7 +1,9 @@
 <!--
-  Check a token's detail panel: with no check picked, the token itself (its verdict, the counts
-  by result, how the verdict is reached, its pools, the checks not available yet) and the picker; with a check picked,
-  that check: its result, what it means for you, and the evidence one click away (what was found, read from, when).
+  The detail panel of Check a token.
+  With no check picked: the token (its verdict, the counts by result, the verdict method, its pools,
+  the checks not available yet) and the picker.
+  With a check picked: its result, what it means for you, and the evidence one click away
+  (what was found, the source, and when).
 -->
 <script lang="ts">
   import Credit from '../../lib/components/Credit.svelte';

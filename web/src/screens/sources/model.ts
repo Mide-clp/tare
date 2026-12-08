@@ -1,7 +1,7 @@
 /**
- * Where the data comes from: the user's view of the sources (GET /api/sources, core/internal/api/server.go `sources`)
- * and the two checks of one report against CoinGecko (GET /api/wallets/{id}/cross-check, cross.go; GET
- * /api/wallets/{id}/pnl-check, pnl.go). Users never see call counts, credits, hosts or versions.
+ * Where the data comes from: the user view of the sources (GET /api/sources, core/internal/api/server.go `sources`).
+ * Also the two checks of one report against CoinGecko (GET /api/wallets/{id}/cross-check, cross.go;
+ * GET /api/wallets/{id}/pnl-check, pnl.go). Users never see call counts, credits, hosts or versions.
  */
 import { zoneName } from '../wallet/data';
 export type Source = { name: string; kind: 'coingecko' | 'rpc' | string; provides: string; last_read: string | null; ok: boolean };
@@ -15,8 +15,9 @@ export type CrossRow = { signature: string; at: string; token: string; detail: s
 export type Cross = {
   status: 'done' | 'pending' | 'unavailable' | string;
   checked_at: string | null; note: string; data_source: string; words?: string;
-  /** In trades, as every other page counts them: Tare's trades, those whose transaction CoinGecko lists, the ones only
-   *  CoinGecko lists, and CoinGecko's list in trades (both plus its own). `words` is the one headline with both sides. */
+  /** In trades, counted as on all other pages: the Tare trades, those with a transaction that CoinGecko lists,
+   *  those only CoinGecko lists, and the CoinGecko list in trades (both plus its own).
+   *  `words` is the one headline with both sides. */
   found_by_tare?: number; found_by_coingecko?: number; both?: number; agree_pct?: number; trades?: number; only_coingecko_count?: number;
   only_tare?: CrossRow[]; only_coingecko?: CrossRow[];
 };
@@ -33,18 +34,18 @@ export type PnlCheck = {
   tokens?: PnlToken[];
 };
 
-/** What each kind of source gives, in the user's words (the sentence under it is the API's). */
+/** What each kind of source gives, in user words. The sentence under it comes from the API. */
 export const KIND: Record<string, { what: string; icon: 'chart-line' | 'wallet' | 'database' }> = {
   coingecko: { what: 'Prices', icon: 'chart-line' },
   rpc: { what: 'Your trades', icon: 'wallet' },
 };
 export const kindOf = (k: string) => KIND[k] ?? { what: 'Data', icon: 'database' as const };
 
-/** A source's name in running text: "CoinGecko API" reads as "CoinGecko". */
+/** The name of a source in running text: "CoinGecko API" reads as "CoinGecko". */
 export const plainName = (n: string) => n.replace(/\s+API$/i, '');
 
-/** When something was last read, in the reader's time zone, named: "17:31 UTC+1" today, else
- *  "3 December 2026, 17:31 UTC+1". */
+/** The time of the last read, in the local time zone, with its name: "17:31 UTC+1" today,
+ *  else "3 December 2026, 17:31 UTC+1". */
 export function readAt(iso: string | null | undefined): string {
   if (!iso) return 'Not read yet';
   const d = new Date(iso), now = new Date();

@@ -1,11 +1,12 @@
 <!--
-  Plan a trade's top card: the one figure (what the trade would cost), its sub line (percent of the trade, the likely
-  range, in one trade or in 3), one primary action (Split into 3 trades / Back to one trade), then the two ways to do
-  it on one scale: one trade against the same size in 3 smaller ones, and what splitting saves. It keeps CostCard's
-  look (hero 44/52, unit 18 muted, 16 px bars on the sunk track, berry for cost). The API's estimate has no split
-  into size, waiting and fees, so the card compares the two ways instead of splitting one figure. When the subject
-  (token, side, size, one or split) changes the bars settle to their new widths (420 ms spring; at once under
-  reduced motion). A null value prints the "not settled" ring.
+  The top card of Plan a trade: the one figure (the cost of the trade).
+  Its sub line: percent of the trade, and the likely range, in one trade or in 3.
+  One primary action (Split into 3 trades / Back to one trade).
+  Then the two ways on one scale: one trade against the same size in 3 smaller ones, and the saving from the split.
+  It keeps the CostCard look (hero 44/52, unit 18 muted, 16 px bars on the sunk track, berry for cost).
+  The API estimate does not split into size, waiting and fees. Thus the card compares the two ways, not the parts.
+  When the subject (token, side, size, one or split) changes, the bars settle to their new widths
+  (420 ms spring; at once under reduced motion). A null value prints the "not settled" ring.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -20,7 +21,7 @@
     warn?: string | null; none?: string; d?: number; fmt?: (v: number) => string; sub?: string[]; ways?: Way[]; saves?: { label: string; value: number } | null;
     action?: Snippet; notes?: Snippet; subject?: string;
   } = $props();
-  /** A figure without its unit: the screen's precision rule when given, else d decimals. */
+  /** A figure with no unit: the precision rule of the screen when given, else d decimals. */
   const f = (v: number) => (fmt ? fmt(v) : num(v, d));
 
   const max = $derived(Math.max(...ways.map((w) => w.value ?? 0), 1e-12));

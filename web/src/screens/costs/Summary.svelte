@@ -1,6 +1,6 @@
 <!--
-  The detail panel when no trade is picked: where the period's cost went (the parts, the total, what was traded), one
-  tip from the largest part, how sure the numbers are (behind a disclosure), and Download and Share.
+  The detail panel when no trade is picked: where the cost of the period went (the parts, the total, the amount traded).
+  Then one tip from the largest part, the certainty of the numbers (in a disclosure), and Download and Share.
   Reads costs.totals, grades, left_out_by_reason and priced_back_to.
 -->
 <script lang="ts">
@@ -24,13 +24,13 @@
   let { costs, csv, range = '', onshare, you = true }: { costs: Costs; csv: string; range?: string; onshare?: () => void; you?: boolean } = $props();
   const W = (x: string) => (you ? x : whose(x));
   const t = $derived(costs.totals);
-  // The full cost: Fees and tips is everything that is not the price, failed transactions included.
+  // The full cost: Fees and tips is all cost that is not the price, with failed transactions.
   const vals = $derived({ impact: t.impact_sol, timing: t.timing_sol, joined: t.impact_timing_joined_sol, fees: Math.max(0, t.cost_sol - t.impact_sol - t.timing_sol - t.impact_timing_joined_sol) });
   const outOf = (reason: string) => costs.left_out_by_reason.find((r) => r.reason === reason)?.count ?? 0;
   const tooSmall = $derived(outOf('too_small'));
   const unchecked = $derived(outOf('call_budget'));
   const notPriced = $derived(Math.max(0, t.left_out - tooSmall - unchecked));
-  // The period's failed transactions, when there are any.
+  // The failed transactions of the period, if any.
   let failedRows = $state<FailedTx[] | null>(null);
   $effect(() => {
     const id = costs.wallet.id, n = t.failed_n ?? 0, q = range;
@@ -39,17 +39,17 @@
     api.get<{ rows: FailedTx[] }>(`/api/wallets/${seg(id)}/failed${q ? `?${q}` : ''}`, { signal: ac.signal }).then((r) => { failedRows = r.rows; }).catch(() => {});
     return () => ac.abort();
   });
-  // The term list's order; a price move in the trades' favour is said in words, not as a bare negative row.
+  // The order of the term list. A price move in favour of the trades is said in words, not as a bare negative row.
   const parts = $derived(PART_ORDER.map((k) => [k, vals[k]] as const).filter(([k, v]) => (k !== 'joined' || v !== 0) && !(k === 'timing' && v < 0)));
   const yourWay = $derived(t.timing_sol < 0 ? -t.timing_sol : 0);
-  // The card's rule: the total's decimals, the parts at the same (CostCard prints them the same way).
+  // The card rule: the parts use the decimals of the total. CostCard prints them the same way.
   const d = $derived(solD(t.cost_sol));
-  /** Parts at the total's decimals, rounded to add up to it as printed when they do; a trace reads "under 0.01". */
+  /** Parts at the decimals of the total, rounded to add up to it when possible. A trace reads "under 0.01". */
   const partsWords = (vs: number[], total: number, d: number) =>
     Math.abs(vs.reduce((a, v) => a + v, 0) - total) < 10 ** -d ? partsAt(vs, total, d).parts : vs.map((v) => partWords(v, d));
   const pw = $derived(partsWords(parts.map(([, v]) => v), t.cost_sol, d));
   const biggest = $derived([...parts].sort((a, b) => b[1] - a[1])[0]?.[0]);
-  // "Most of it" only when that part is over half the cost; otherwise it is the largest part.
+  // Say "Most of it" only when that part is over half the cost. Else say it is the largest part.
   const lead = $derived(t.cost_sol > 0 && (parts.find(([k]) => k === biggest)?.[1] ?? 0) / t.cost_sol > 0.5 ? 'Most of it' : 'The largest part');
   const tip = $derived(
     biggest === 'impact' ? `${lead} was price impact. Smaller trades, or bigger pools, would have cost less.`
@@ -57,7 +57,8 @@
     : biggest === 'fees' && (t.bot_sol ?? 0) >= vals.fees / 2 ? `${lead} was fees and tips, most of those to a trading app. A cheaper app, or none, would have cost less.`
     : biggest === 'fees' ? `${lead} was fees and tips. A lower priority fee or tip would have cost less.`
     : null);
-  /** Checked trades by how exact their market price is; a report stored before exactness was kept reads from how each was compared. */
+  /** Checked trades by the exactness of their market price.
+   *  An older report with no stored exactness uses the compare method of each trade. */
   const exact = $derived((costs.exact && Object.keys(costs.exact).length ? costs.exact : { second: costs.grades.A + costs.grades.B, minute: costs.grades.C }) as Partial<Record<(typeof EXACTS)[number], number>>);
 </script>
 

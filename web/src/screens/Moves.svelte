@@ -1,11 +1,12 @@
 <!--
-  Unexpected moves (#/moves; tab=known|all, move=<signature>, reach=review): things in the wallet that were not trades and may need a look (an approval, a send
-  to a new address, an unknown program, tokens nobody asked for). The verdict, the card with how many need you, the
-  dates as a strip with each move pinned to its day (tabs To look at, Known, All), the table and the detail panel.
-  Shown on this page only: Tare sends no message about a move anywhere.
-  Reads GET /api/wallets/{id}/moves (the report's dates; ?reach=review back to the first transaction read) and marks
-  with POST /api/wallets/{id}/moves/{sig}/known (the server says when the reader may not: a report
-  they do not follow).
+  Unexpected moves (#/moves; tab=known|all, move=<signature>, reach=review).
+  Events in the wallet that were not trades and can need a look: an approval, a send to a new address,
+  an unknown program, tokens nobody asked for.
+  The verdict, the card with the count that needs you, and the dates as a strip with each move on its day
+  (tabs To look at, Known, All). Then the table and the detail panel.
+  This page is the only place that shows them. Tare sends no message about a move.
+  Reads GET /api/wallets/{id}/moves (the report dates; ?reach=review goes back to the first transaction read).
+  Marks with POST /api/wallets/{id}/moves/{sig}/known. The server refuses this for a report the reader does not follow.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -73,7 +74,7 @@
   const kicker = $derived([wallet ? walletName(wallet) : null, data && !reach ? periodRange(shell.period, data.range.from, data.range.to) : dates || null, 'Unexpected moves']);
   const yourWallet = $derived(you ? 'your wallet' : 'this wallet');
 
-  // A link to one move (#/moves?move=…) opens its sheet on the phone once the moves are in.
+  // A link to one move (#/moves?move=…) opens its sheet on the phone after the moves load.
   let linked = false;
   $effect(() => {
     if (linked || !sel) return;
@@ -87,7 +88,7 @@
     if (m && !inTab(m, tab)) tab = 'all';
     if (sig && via === 'pointer') sheet = true;
   }
-  /** newest first, as the table lists them: step +1 goes to an older move */
+  /** newest first, as in the table. Step +1 goes to an older move. */
   function step(d: number) {
     if (!rows.length) return;
     const i = sel ? rows.indexOf(sel) : d > 0 ? -1 : rows.length;

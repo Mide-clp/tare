@@ -1,16 +1,16 @@
 <!--
-  Plan a trade's controls: which token (the tokens of the wallet in view, or a pasted token address), the size in SOL
-  and buy or sell. In the detail panel on desk; inline above the chart on the phone. Every change goes through the
-  callbacks; nothing is sent from here.
+  The controls of Plan a trade: the token (a token of the wallet in view, or a pasted token address),
+  the size in SOL, and buy or sell. They are in the detail panel on desk, and above the chart on the phone.
+  All changes go through the callbacks. Nothing is sent from here.
 -->
 <script lang="ts">
   import { looksLikeMint, sizeWords, MAX_SIZE, type Side, type TokenOption } from './model';
 
   let { tokens, mint, name = '', size, side, idp = 'pl', ontoken, onsize, onside, onbad }: {
-    /** name: the picked token's symbol when it is not one of the wallet's tokens */
+    /** name: the symbol of the picked token when it is not a token of the wallet */
     tokens: TokenOption[]; mint: string | null; name?: string; size: number; side: Side; idp?: string;
     ontoken: (mint: string) => void; onsize: (v: number) => void; onside: (s: Side) => void;
-    /** told while the size field holds no usable size, so the page can say so */
+    /** called while the size field has no usable size, so the page can say so */
     onbad?: (bad: boolean) => void;
   } = $props();
 
@@ -22,7 +22,7 @@
 
   const SIZE_HELP = 'Enter a size in SOL, such as 0.5.';
   const sizeOf = (t: string) => { const v = Number(t.replace(/,/g, '').trim()); return t.trim() && v > 0 && v <= MAX_SIZE ? v : null; };
-  /** While typing: say at once when the text is not a usable size, so the field and the plan never disagree in silence. */
+  /** While typing, say at once when the text is not a usable size. Thus the field and the plan never silently disagree. */
   function liveSize() { sizeMsg = sizeOf(sizeText) == null ? SIZE_HELP : null; onbad?.(sizeMsg != null); }
   function commitSize() {
     const v = sizeOf(sizeText);

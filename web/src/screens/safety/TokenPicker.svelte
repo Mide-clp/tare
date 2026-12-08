@@ -1,6 +1,6 @@
 <!--
-  Check a token's picker: the tokens of the wallet in view (most traded first), or a pasted token address. Nothing is
-  checked from here; onpick(mint) changes the page's address and the page checks it.
+  The picker of Check a token: the tokens of the wallet in view (most traded first), or a pasted token address.
+  It checks nothing. onpick(mint) changes the address of the page, and the page checks the token.
   Props: tokens ({ mint, label }), mint (the token in view), idp (ids), onpick.
 -->
 <script lang="ts">

@@ -1,13 +1,14 @@
 <!--
-  Review (#/review), the home: the promise line
-  and the paste box, then the answer for the wallet in view: the sentence "This wallet
-  made 9.76 SOL on the buys it has since sold, from 1 Nov to 30 Nov.", the split sentence whose two numbers make the
-  result, the bar, the count said once, What this counts, three actions; then Where it went, the exit block, the
-  splits and Buys since sold (ReviewBlocks). #/start (the old Check a wallet) opens this page.
-  #/start?report=<id> follows the report the user asked for (queued, reading,
-  checking prices, ready, or failed); while it is read the field shows its address, locked. The field is off, and says
-  why, when can_add_wallet is false or the service is paused; at a limit (GET /api/me allowances, or a 429 from
-  POST /api/wallets) it says one short neutral line and offers Sign in or Your wallets.
+  Review (#/review), the home page. First the promise line and the paste box. Then the answer for the wallet in view:
+  - the sentence "This wallet made 9.76 SOL on the buys it has since sold, from 1 Nov to 30 Nov."
+  - the split sentence, with the two numbers that make the result, and the bar
+  - the count, said once; What this counts; three actions
+  - Where it went, the exit block, the splits, and Buys since sold (ReviewBlocks)
+  #/start also opens this page. #/start?report=<id> follows the report the user asked for
+  (queued, reading, checking prices, ready, or failed). During the read, the field shows its address, locked.
+  The field is off, and tells why, when can_add_wallet is false or the service is paused.
+  At a limit (GET /api/me allowances, or a 429 from POST /api/wallets), it shows one short neutral line.
+  Then it offers Sign in or Your wallets.
   Reads: GET /api/status, GET /api/me, GET /api/wallets (session), POST /api/wallets, GET /api/wallets/{id}.
 -->
 <script lang="ts">
@@ -42,15 +43,15 @@
   import { fromTo, dayMonth, num, plural, short, sol, solD, walletName } from '../lib/format';
 
   const desk = new MediaQuery('(width >= 1024px)', true);
-  // #/review?paste=<address> (from Find a page): the address sits in the field, ready to check
+  // #/review?paste=<address> (from Find a page): the address is in the field, ready to check
   let value = $state(router.route.query.get('paste') ?? '');
   let error = $state<string | null>(null);
-  // a refused new wallet: the line under the field links to the wallets this browser or account already checked
+  // a refused new wallet: the line under the field links to the wallets that this browser or account checked
   let limited = $state(false);
   let errorLink = $state<{ href: string; label: string } | null>(null);
-  /** A new wallet was refused at the day's limit: the wallets already checked move up under the field. */
+  /** A new wallet was refused at the daily limit. The wallets already checked move up, under the field. */
   const refused = $derived(limited && !!error);
-  /** The second address a visitor pasted: a card asks them to sign in, and the address is checked once they are in. */
+  /** The second address a visitor pasted. A card asks them to sign in. Tare checks the address after sign-in. */
   let ask = $state<string | null>(null);
   const keptWallet = $derived(session.wallets.find((w) => w.yours) ?? null);
   $effect(() => { if (session.signedIn && ask) { const a = ask; ask = null; void check(a); } });
@@ -64,8 +65,8 @@
   const mine = $derived(session.wallets.filter((w) => w.yours && w.id !== reportId));
 
   const closed = $derived(!!status && (!status.can_add_wallet || status.stopped));
-  // A limit or a failed attempt never locks the field: the server answers each try, and a wallet already checked
-  // still opens. The refusal is the one line under the field.
+  // A limit or a failed try never locks the field. The server answers each try, and a checked wallet still opens.
+  // The refusal is the one line under the field.
   const mode = $derived<'open' | 'closed' | 'capped'>(closed ? 'closed' : 'open');
 
   const closedWords = $derived.by(() => {
@@ -73,7 +74,7 @@
     return 'Not reading new wallets right now. Every report already made stays open.';
   });
 
-  // The wallet being read: its address stays in the field, locked, until the report is ready.
+  // The wallet in a read: its address stays in the field, locked, until the report is ready.
   let current = $state<Wallet | null>(null);
   $effect(() => { void reportId; current = null; });
   const readingWallet = $derived.by(() => {
@@ -98,7 +99,7 @@
       const err = e instanceof ApiError ? e : null;
       if (err?.status === 429) { error = newWalletRefused(err.why, err.retryAfter, session.signedIn); limited = true; }
       else error = err ? err.message : 'That did not work. Try again.';
-      // not signed in, and this browser already has its one wallet: a card asks, the field keeps the address
+      // not signed in, and this browser already has its one wallet: a card asks to sign in, and the field keeps the address
       if (err?.code === 'sign_in_for_more') { ask = address.trim(); error = null; }
       if (err?.code === 'is_token') errorLink = { href: `#/safety/${encodeURIComponent(address.trim())}`, label: 'Check this token' };
     } finally { busy = false; }
@@ -111,14 +112,14 @@
   }
 
   // ---- the answer for the wallet in view -----------------------------------------------------------------------
-  // A report pasted here and now ready becomes the wallet in view, and the page shows its review.
+  // When a report pasted here is ready, it becomes the wallet in view, and the page shows its review.
   $effect(() => {
     if (reportId && current && current.id === reportId && !working(current) && current.status !== 'error') {
       session.useWallet(current.id, current);
       router.setQuery({ report: null });
     }
   });
-  // the wallet in view, with its progress while it is read (asked every 3 s; the review loads when it is done)
+  // the wallet in view, with its progress during the read (asked every 3 s). The review loads when the read is done.
   let live = $state<Wallet | null>(null);
   const wallet = $derived(live && live.id === session.wallet?.id ? live : session.wallet);
   $effect(() => {
@@ -136,7 +137,7 @@
   });
   let trips = $state<Trips | null>(null);
   let tripsErr = $state(false);
-  // the review shows as soon as a trade is found; while the rest is read its numbers fill in where they are
+  // the review shows when the first trade is found. While the rest is read, its numbers fill in.
   const blank = $derived(!!wallet && firstRead(wallet));
   const wid = $derived(wallet?.id ?? null);
   const q = $derived(periodQuery(wallet, shell.period));
@@ -154,35 +155,35 @@
   // "You" for a wallet the person pasted or saved; "this wallet" on a share link.
   const you = $derived(!!wallet?.yours && !session.shared);
   const tt = $derived(trips?.totals ?? null);
-  /** The headline: the period's one result, sold plus still held at today's prices, as on every page (figures). */
+  /** The headline: the one result of the period, sold plus still held at current prices, as on every page (figures). */
   const figs = $derived((trips as (Trips & { figures?: Figures | null }) | null)?.figures ?? null);
-  /** Older trades still being read for this period: the headline says "so far" and how much is read. */
+  /** Older trades are still in a read for this period. The headline says "so far" and how much is read. */
   const partly = $derived(wallet ? partRead(wallet, shell.period) : null);
   const dates = $derived(trips ? `from ${fromTo(trips.range.from, trips.range.to)}` : '');
-  // Read from its latest transactions only: the sentence and a line under the bar say so.
+  // Read from its latest transactions only. The sentence and a line under the bar say so.
   const readCapped = $derived(!!wallet && wallet.max_txs > 0 && wallet.txs_read >= wallet.max_txs);
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const longDay = (iso: string) => { const x = new Date(iso); return `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]}`; };
-  /** the split: the two numbers make the result */
-  // The split is worked on the checked buys alone: their own result before costs, and their costs. Buys Tare could not
-  // check (most of them bought before the report's window, too early to compare) are their own amount, never folded
-  // into "the tokens fell".
+  /** the split: the two numbers that make the result */
+  // The split uses only the checked buys: their result before costs, and their costs.
+  // Buys that Tare could not check are a separate amount. Most were bought before the report window, too early to compare.
+  // Never fold them into "the tokens fell".
   const d = $derived(tt ? Math.max(2, solD(tt.result_sol)) : 2);
   const split = $derived(tt ? resultSplit(tt, you, d) : { before: 0, rest: 0, restSol: 0, parts: [] as CostPart[] });
   const before = $derived(split.before), rest = $derived(split.rest), restSol = $derived(split.restSol), parts = $derived(split.parts);
-  // What it cost covers the report's window; the review can reach further back (180 days), so the button names its dates then
+  // What it cost covers the report window. The review can go further back (180 days), so then the button names its dates.
   const wider = $derived(!!trips && !!wallet?.window_from && new Date(trips.range.from).getTime() < new Date(wallet.window_from).getTime() - 864e5);
-  // What it cost follows the period too: the button counts the period's trades, as the headline does
+  // What it cost also follows the period. The button counts the trades of the period, as the headline does.
   const costButton = $derived(figs?.trades ? `See what ${figs.trades === 1 ? 'this trade' : `these ${num(figs.trades)} trades`} cost` : !wallet?.swaps_found ? 'See what it cost'
     : wider ? `See what the ${num(wallet.swaps_found)} trades since ${dayMonth(wallet.window_from!)} cost` : `See what all ${num(wallet.swaps_found)} trades cost`);
-  // the "too early" reason only when most of the unchecked buys really were bought before the cost window
+  // give the "too early" reason only when most unchecked buys were bought before the cost window
   const earlyMost = $derived.by(() => {
     const from = wallet?.window_from ? +new Date(wallet.window_from) : null;
     const un = (trips?.closed ?? []).filter((x) => x.cost_sol == null);
     return from != null && un.length > 0 && un.filter((x) => +new Date(x.opened_at) < from).length * 2 > un.length;
   });
-  /** Why the other buys since sold are not checked, said where their number is: "Of the other 226: 180 follow
-   *  tomorrow, 30 were bought before 6 Nov, too early to compare, 16 were under 0.01 SOL." */
+  /** Why the other buys since sold are not checked, said beside their number.
+   *  "Of the other 226: 180 follow tomorrow, 30 were bought before 6 Nov, too early to compare, 16 were under 0.01 SOL." */
   const restWhy = $derived.by(() => {
     const u = trips?.totals.unchecked;
     if (!u || !wallet) return '';
@@ -207,7 +208,7 @@
   const held = $derived((trips?.open ?? []).map((o) => o.symbol || o.mint.slice(0, 4)));
   const listWords = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   let shareOpen = $state(false);
-  // Keeping a wallet is a choice: a look only lists it under the wallets checked.
+  // Keeping a wallet is a choice. A check alone only lists it under the wallets checked.
   let saving = $state(false);
   async function saveIt() {
     if (!wallet) return;
@@ -218,13 +219,13 @@
   }
   let counts = $state(false);
 
-  // A signed-in user is not limited by the visitor's count: forget a visitor's refusal after sign-in.
+  // The visitor count does not limit a signed-in user. Forget a visitor refusal after sign-in.
   $effect(() => { void session.signedIn; error = null; limited = false; });
-  // The field takes the keys on a desk when there is something to type.
+  // On desk, the field takes the keys when there is something to type.
   $effect(() => { if (desk.current && mode === 'open' && !reportId && field) field.focus({ preventScroll: true }); });
-  // With a wallet's review in view, the start (the big heading and the paste box) steps aside: the review
-  // opens the page, and "Check another wallet" at its foot brings the paste box back. It stays while a check
-  // runs, asks to sign in, or failed, so nothing the person typed or was told goes out of sight.
+  // With the review of a wallet in view, the start (the big heading and the paste box) is hidden.
+  // The review opens the page. "Check another wallet" at its foot shows the paste box again.
+  // The start stays while a check runs, asks to sign in, or failed. Thus the person sees what they typed and each message.
   let startOpen = $state(false);
   const reviewing = $derived(!reportId && !!wallet && (blank || !!tt) && !ask && !error && !busy && !startOpen);
   $effect(() => { if (reportId) untrack(() => (startOpen = false)); });
@@ -317,7 +318,7 @@
     {:else if tripsErr}
       <section class="card ans"><p>Tare could not add up this wallet just now. Try again in a minute.</p></section>
     {:else if !wallet && session.loaded}
-      <!-- first visit: what Tare will show, with no figures, and when the first results come -->
+      <!-- first visit: what Tare shows, with no figures, and when the first results come -->
       <section class="card ans will" aria-label="What Tare shows you">
         <h2 class="will-h">What Tare shows you</h2>
         <ul>

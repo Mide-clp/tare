@@ -1,9 +1,10 @@
 <!--
-  Unexpected moves' chart: the dates as a strip, a grey bar per day for the transactions that
-  were not trades, and each flagged move pinned above its day on one of three lanes. A pin that needs a look is
-  amber, a probably harmless one grey, a known one hollow; the picked one is ringed (the ring breathes when idle).
-  Desk pins carry "Approval, 27 Nov"; phone pins carry the date, the picked one its name. With more
-  than eight pins only the picked one is labelled, so labels never pile up.
+  The chart of Unexpected moves: the dates as a strip, with a grey bar each day for the transactions that were not trades.
+  Each flagged move is a pin above its day, on one of three lanes.
+  A pin that needs a look is amber, a probably harmless one is grey, and a known one is hollow.
+  The picked pin has a ring, which breathes when idle.
+  Desk pins show "Approval, 27 Nov". Phone pins show the date; the picked one shows its name.
+  With more than eight pins, only the picked one has a label, so labels do not overlap.
 -->
 <script lang="ts">
   import { dayMonth } from '../../lib/format';
@@ -34,7 +35,7 @@
   const labelAll = $derived(list.length <= 8);
   const px = (v: number) => Math.round(v) + 0.5;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  /** day ticks: every 5 days over a month (10 on the phone), the 1st of each month over longer dates */
+  /** day ticks: every 5 days for a month (10 on the phone), the 1st of each month for longer spans */
   const ticks = $derived.by(() => {
     const out: { t: number; l: string }[] = [];
     for (let t = t0; t <= t1; t += DAY) {
@@ -44,7 +45,7 @@
     }
     const kept: { t: number; l: string }[] = [];
     for (const k of out.filter((k) => x(k.t) > box.x + 12 && x(k.t) < box.x + box.w - 12)) {
-      // a month's first day wins over a tick too close before it ("30" beside "1 Dec")
+      // the first day of a month replaces a tick too close before it ("30" beside "1 Dec")
       const prev = kept[kept.length - 1];
       if (prev && x(k.t) - x(prev.t) < 36) { if (k.l.includes(' ')) kept[kept.length - 1] = k; continue; }
       kept.push(k);

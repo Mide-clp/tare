@@ -1,12 +1,13 @@
 <!--
-  What it cost (#/costs), the app's main screen.
-  The verdict, the cost card (one figure, the split, one action), the stage (every trade against size, the close look
-  at one trade, or the cost by token, exchange or hour), Your trades, and the detail panel (where the cost went, or the
-  picked trade). Route params: swap=<signature>, close=1, tab=token|venue|hour, rider=<SOL>.
-  States: loading (the first answer, or a wallet still being read, with its progress), empty (no trades in the
-  period), error (the API did not answer: its words and Try again; or prices that did not arrive for some trades).
-  Reads GET /api/wallets/{id}/costs (?group=), /swaps, /swaps/{sig}, /costs.csv, and /api/wallets/{id} while a
-  wallet is being read. The wallet is session.wallet; the period is the top bar's switch (shell.period).
+  What it cost (#/costs), the main screen of the app.
+  - The verdict and the cost card (one figure, the split, one action).
+  - The stage: all trades against size, the close look at one trade, or the cost by token, exchange or hour.
+  - Your trades, and the detail panel (where the cost went, or the picked trade).
+  Route params: swap=<signature>, close=1, tab=token|venue|hour, rider=<SOL>.
+  States: loading (the first answer, or a wallet still in a read, with its progress); empty (no trades in the period);
+  error (the API did not answer: its words and Try again; or prices did not arrive for some trades).
+  Reads GET /api/wallets/{id}/costs (?group=), /swaps, /swaps/{sig}, /costs.csv, and /api/wallets/{id} during a read.
+  The wallet is session.wallet. The period is the switch in the top bar (shell.period).
   Keys: J K or the arrows step through trades (or groups), Enter or C the moment of the trade, Esc back then clear,
   R the ruler, [ ] move it, + - 0 zoom, 1 to 4 the views.
 -->
@@ -61,8 +62,8 @@
   let busy = $state(true);
   let nonce = $state(0);
   let progress = $state<Wallet | null>(null);
-  // The period the shown costs are for, and the last answer of another period for the same wallet: switching
-  // period says what changed.
+  // The period of the shown costs, and the last answer of another period for the same wallet.
+  // Thus a period change can tell what changed.
   let costsPeriod = $state<Period | null>(null);
   let seen: { id: string; period: Period; k: Known } | null = null;
   let changeFrom = $state<{ period: Period; k: Known } | null>(null);
@@ -115,7 +116,7 @@
       });
     return () => ac.abort();
   });
-  // A wallet still being read: ask for its progress every few seconds and refresh the figures with it.
+  // During a read, ask for the progress every few seconds and refresh the figures with it.
   $effect(() => {
     const id = wid;
     if (!id || !reading(progress ?? wallet)) return;
@@ -137,7 +138,7 @@
     const ac = new AbortController();
     getCosts(id, t, r, ac.signal)
       .then((c) => {
-        // Hours read in clock order, in the reader's own time zone; the other groups most costly first.
+        // Hours go in clock order, in the local time zone. The other groups go most costly first.
         const g = (c.groups ?? []).slice().sort(t === 'hour' ? (a, b) => localMin(a.key) - localMin(b.key) : (a, b) => b.cost_sol - a.cost_sol);
         groupData = { ...groupData, [`${t}|${r}`]: g }; groupErr = null;
       })
@@ -168,32 +169,32 @@
 
   // ---- derived states --------------------------------------------------------------------------------------------
   const t = $derived(costs?.totals ?? null);
-  const first = $derived(!costs && !loadErr);                              // nothing yet: the first answer is on its way
+  const first = $derived(!costs && !loadErr);                              // no data yet: the first answer is still to come
   const isReading = $derived(reading(live));
   const empty = $derived(!!t && t.swaps === 0 && !isReading);
-  // every trade under 0.01 SOL: the lede says so; no card or chart of nothing
+  // all trades under 0.01 SOL: the lede says so, and there is no empty card or chart
   const allSmall = $derived(!!t && !t.priced && t.left_out > 0 && (costs?.left_out_by_reason.find((r) => r.reason === 'too_small')?.count ?? 0) === t.left_out && !isReading);
-  // A fee line that is zero says it was looked for.
+  // A zero fee line shows that Tare looked for it.
   const NONE_WORDS: Record<string, string> = { bot: 'No trading app was paid on these trades.', failed: 'No transaction failed in these dates.', tips: 'No tips were paid.', network: 'No network fees were paid.' };
-  // The full cost's fee lines, in the term list's order, with where each was read.
+  // The fee lines of the full cost, in the order of the term list, each with its source.
   const feeLines = $derived<CostLineIn[]>((t?.lines ?? []).filter((l) => (FEE_LINES as readonly string[]).includes(l.key))
     .map((l): CostLineIn => (l.sol > 0 ? { key: l.key, label: LINE_WORDS[l.key], value: l.sol, source: l.source ? (you ? l.source.replace(/^A trading app/, 'Your trading app') : l.source) : undefined }
       : { key: l.key, label: LINE_WORDS[l.key], value: 0, none: true, source: NONE_WORDS[l.key] }))
-    // Trading app fees always shows, and Failed transactions for the whole wallet, so a reader knows they were counted.
+    // Trading app fees and Failed transactions (whole wallet) always show, so the reader knows Tare counted them.
     .concat(t?.lines && !t.lines.some((l) => l.key === 'bot') ? [{ key: 'bot', label: LINE_WORDS.bot, value: 0, none: true, source: NONE_WORDS.bot }] : [])
     .concat(t?.lines && !t.lines.some((l) => l.key === 'failed') ? [{ key: 'failed', label: LINE_WORDS.failed, value: 0, none: true, source: NONE_WORDS.failed }] : [])
     .sort((a, b) => FEE_LINES.indexOf(a.key as never) - FEE_LINES.indexOf(b.key as never)));
-  /** What the card adds under the number: the failed transactions (the trades' counts are under the headline). */
+  /** The line under the card number: the failed transactions. The trade counts are under the headline. */
   function countParts(x: NonNullable<typeof t>): string[] {
     return x.failed_n ? [plural(x.failed_n, 'failed transaction')] : [];
   }
   const feesAll = $derived(feeLines.reduce((a, l) => a + l.value, 0));
-  // Under the headline: how many trades the total has a known cost for, and what the last switch of period changed.
+  // Under the headline: the count of trades with a known cost, and what the last period change changed.
   const waitWords = $derived(paused(wallet) && wallet ? `follow ${restWhen(wallet)}` : 'still being checked');
   const known = $derived(costs ? knownOf(costs) : null);
   const knownWords = $derived(known ? knownLine(known, waitWords) : '');
   const changeWords = $derived(known && changeFrom && costsPeriod ? changeLine(changeFrom, { period: costsPeriod, k: known }, waitWords) : null);
-  const noPrices = $derived(!!t && !isReading && t.pending > 0);           // a ready wallet whose prices did not arrive
+  const noPrices = $derived(!!t && !isReading && t.pending > 0);           // a ready wallet with prices that did not arrive
   const failed = $derived(!!loadErr && !costs);
   const gone = $derived(loadStatus === 404 || loadStatus === 403);
   const pendingSet = $derived(isReading ? new Set(swaps.filter((x) => x.status === 'pending').map((x) => x.signature)) : null);
@@ -201,12 +202,12 @@
 
   const keyOf = (x: Swap) => (tab === 'token' ? (x.symbol || short(x.mint)) : tab === 'venue' ? venueOf(x) : hourOf(x));
   const rows = $derived(group && tab !== 'all' ? swaps.filter((x) => keyOf(x) === group) : swaps);
-  // The API groups hours in UTC ("14:00"); the reader sees them in their own time zone.
+  // The API groups hours in UTC ("14:00"). The reader sees them in the local time zone.
   const offMin = -new Date().getTimezoneOffset();
   const localMin = (k: string) => ((((Number(k.slice(0, 2)) || 0) * 60 + offMin) % 1440) + 1440) % 1440;
   const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const zoneWords = zoneName();
-  /** A group's name as shown: a token whose symbol is blank shows its short mint; an hour shows in local time. */
+  /** The shown name of a group. A token with a blank symbol shows its short mint. An hour shows in local time. */
   function groupLabel(k: string): string {
     if (tab === 'hour') return /^\d\d:00$/.test(k) ? hhmm(localMin(k)) : k;
     if (tab === 'venue' && k === 'Unknown venue') return 'Exchange not known';
@@ -222,21 +223,21 @@
   // ---- the table ---------------------------------------------------------------------------------------------------
   const TRADE_COLS: TableColumn<Swap>[] = [
     { key: 'when', label: 'When', width: '120px' },
-    // the trading app is the trade's second line at every width (the column crushed Trade beside the panel at 1280)
+    // the trading app is the second line of the trade at all widths, because a column is too narrow beside the panel at 1280
     { key: 'trade', label: 'Trade', width: 'auto', phoneWidth: 'auto' },
     { key: 'size', label: 'Size', align: 'right', figure: true, width: '80px' },
     { key: 'bar', label: 'What caused it', width: '88px' },
     { key: 'cost', label: 'Cost', align: 'right', figure: true, width: '92px', phoneWidth: '84px' },
     { key: 'pct', label: '% of trade', align: 'right', figure: true, width: '84px', phoneWidth: '80px' },
   ];
-  // The bars share one scale so they compare: the 95th percentile of costs, so one outlier does not flatten the rest.
+  // The bars share one scale, so they compare. It is the 95th percentile of costs, so one outlier does not flatten the rest.
   const maxBps = $derived.by(() => {
     const v = rows.map((r) => Math.max(0, r.impact_bps ?? 0) + Math.max(0, r.timing_bps ?? 0) + Math.max(0, r.fees_bps ?? 0)).filter((x) => x > 0).sort((a, b) => a - b);
     return v.length ? v[Math.min(v.length - 1, Math.floor(v.length * 0.95))] : 100;
   });
 
   // ---- the card ----------------------------------------------------------------------------------------------------
-  /** A set of swaps' cost in SOL per part: each swap's cost split by its parts' share (they add up to its cost). */
+  /** The cost in SOL of each part for a set of swaps. Each swap cost splits by the share of its parts, which add up to it. */
   function partsOfSwaps(list: Swap[]) {
     const s = { impact: 0, joined: 0, timing: 0, fees: 0 };
     for (const x of list) {
@@ -249,13 +250,13 @@
     return s;
   }
   /**
-   * The card's parts in the term list's order. A delay in the trade's favour stays in: the card takes it out of the
-   * legend and says it in words under the rows.
+   * The card parts in the order of the term list. Keep a delay in favour of the trade.
+   * The card takes it out of the legend and says it in words under the rows.
    */
   function splitParts(s: { impact: number; joined: number; timing: number; fees: number }, base: number): CostPart[] {
     return PART_ORDER.map((k) => [k, s[k]] as const)
       .filter(([k, v]) => k !== 'joined' || Math.abs(v) > 0)
-      .map(([k, v]) => ({ key: k, value: v })); // CostCard names them and prints them at the hero's decimals
+      .map(([k, v]) => ({ key: k, value: v })); // CostCard names them and prints them at the hero decimals
   }
   const card = $derived.by(() => {
     if (close && sel) {
@@ -275,8 +276,8 @@
       return { kind: 'group' as const, subject: `g:${groupRow.key}`, value: groupRow.cost_sol, d, sub: [groupLabel(groupRow.key), plural(groupRow.priced, 'trade'), ...(pctSane(groupRow.cost_bps) ? [`${pct(groupRow.cost_bps)} of the SOL ${you ? 'you' : 'it'} traded`] : [])], parts: splitParts(s, d) };
     }
     if (t) {
-      // The full cost: the price parts on the trades Tare could measure, every fee on every trade read, and
-      // failed transactions. The counts say what it rests on: trades, and failed transactions apart.
+      // The full cost: the price parts on the trades Tare measured, all fees on all trades read, and failed transactions.
+      // The counts tell what it uses: trades, and failed transactions separately.
       const d = solD(t.cost_sol);
       return { kind: 'all' as const, subject: 'all', value: t.cost_sol, d, sub: [usd(t.cost_usd), ...(t.priced && pctSane(t.cost_bps) ? [`${pct(t.cost_bps)} of the SOL ${you ? 'you' : 'this wallet'} traded`] : []), ...countParts(t)],
         parts: splitParts({ impact: t.impact_sol, joined: t.impact_timing_joined_sol, timing: t.timing_sol, fees: feeLines.length ? feesAll : t.fees_sol }, d),
@@ -286,7 +287,7 @@
   });
 
   // ---- words -------------------------------------------------------------------------------------------------------
-  /** The period in view: the month's window as words; a day or a week as its dates, so the kicker matches the switch. */
+  /** The period in view: a month as words, a day or a week as its dates. Thus the kicker matches the switch. */
   const rangeWords = (from: string | null, to: string | null) => {
     if (!from || !to) return windowWords(from, to);
     return spanDates(from, to);
@@ -295,19 +296,19 @@
   const ledeDates = (from: string, to: string) => { const s = spanDates(from, to); return s.includes(' to ') ? `from ${s}` : `on ${s}`; };
   const kicker = $derived([wallet ? walletName(wallet) : null, costs ? rangeWords(costs.range.from, costs.range.to) : wallet ? windowWords(wallet.window_from, wallet.window_to) : null]);
   const panelKind = $derived(sel ? `${when(sel.at)} ${zoneWords} · ${exchangeOf(sel)}` : costs && !empty && !isReading && t?.priced ? rangeWords(costs.range.from, costs.range.to) : 'Trade details');
-  /** What Plan a trade reads as the token: the symbol when it has one, else the token's address. */
+  /** The token value for Plan a trade: the symbol when it has one, else the token address. */
   const tokenParam = (x: Swap) => (x.symbol?.replace(/[\sㅤᅟᅠ​]/g, '') ? symbolOf(x) : x.mint);
-  // Trades not priced for a reason the user can act on or should know
+  // Trades not priced, for a reason the user can act on or must know
   const outOf = (reason: string) => costs?.left_out_by_reason.find((r) => r.reason === reason)?.count ?? 0;
   const unchecked = $derived(outOf('call_budget'));
   const tooSmall = $derived(outOf('too_small'));
   const signedIn = $derived(!!session.me?.signed_in);
-  // a cost over the whole trade cannot be read as a percent (A2)
+  // a cost larger than the whole trade cannot show as a percent
   const pctSane = (bps: number | null | undefined) => bps != null && Math.abs(bps) <= 10000;
-  /** The lede's sum, from the card's own rounding: "16.15 SOL: 15.18 SOL slippage plus 0.97 SOL fees and tips". */
+  /** The sum in the lede, from the card rounding: "16.15 SOL: 15.18 SOL slippage plus 0.97 SOL fees and tips". */
   const ledeSums = $derived(card?.kind === 'all' && t?.priced ? costSums(card.parts, card.lines, card.value, card.d) : null);
   const share = $derived(t && t.cost_bps ? (t.impact_bps ?? 0) / t.cost_bps : 0);
-  // The lede names the largest part: size alone, the wait, or fees and tips (and the bot's share of those).
+  // The lede names the largest part: size alone, the wait, or fees and tips (with the share that went to the bot).
   const leadWords = $derived.by(() => {
     if (!t || !t.cost_sol) return '';
     const fees = feeLines.length ? feesAll : t.fees_sol;
@@ -315,7 +316,7 @@
     const [top, v] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
     if (top === 'size') return `${shareWords(t.impact_sol / t.cost_sol)} of it was price impact.`;
     const lead = v / t.cost_sol > 0.5 ? 'Most of it' : 'The largest part';
-    // "not sure which" never leads the verdict: the share of what was traded does
+    // "not sure which" never leads the verdict. The share of the traded amount leads instead.
     if (top === 'joined') return '';
     if (top === 'fees') {
       const bot = t.bot_sol ?? 0;
@@ -333,7 +334,7 @@
     router.setQuery({ swap: x.signature, close: close && isPriced(x) ? 1 : null });
     if (via !== 'key' && !desk()) sheet = true;
   }
-  // A link to one trade (#/costs?swap=…) opens its sheet on the phone once the trades are in (once per visit).
+  // A link to one trade (#/costs?swap=…) opens its sheet on the phone after the trades load, once for each visit.
   let linked = false;
   $effect(() => {
     if (linked || !sel) return;
@@ -386,7 +387,7 @@
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k === 'g') { gAt = performance.now(); return; }
-    if (performance.now() - gAt < 1200) { gAt = 0; return; }       // the shell's G chord owns the next letter
+    if (performance.now() - gAt < 1200) { gAt = 0; return; }       // the G chord of the shell owns the next letter
     if (el?.closest('[role="tablist"], [role="toolbar"], .grow')) { if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Enter' || k === ' ') return; }
     const map: Record<string, () => void> = {
       j: () => step(1), k: () => step(-1), ArrowDown: () => arrow(1), ArrowUp: () => arrow(-1), ArrowRight: () => arrow(1), ArrowLeft: () => arrow(-1),
@@ -442,7 +443,7 @@
       { key: 'moment', icon: 'eye', label: 'See the moment of the picked trade', keys: 'C', disabled: !isPriced(sel), onclick: () => setClose(true) },
     ]);
   const bandAt = (s: number) => costs?.by_size.find((b) => s >= b.lo && s < (b.hi ?? Infinity) && b.n) ?? null;
-  // The stepper names what it steps: "Trade 3 of 56", "Token 2 of 8"; with nothing picked, how many there are.
+  // The stepper names what it steps: "Trade 3 of 56", "Token 2 of 8". With no pick, it gives the count.
   const NOUN = { token: ['Token', 'tokens'], venue: ['Exchange', 'exchanges'], hour: ['Hour', 'hours'] } as const;
   const stepLabel = $derived.by(() => {
     if (tab !== 'all') {
@@ -451,13 +452,13 @@
     }
     const i = sel ? rows.indexOf(sel) : -1;
     if (i >= 0) return `Trade ${num(i + 1)} of ${num(rows.length)}`;
-    // With nothing picked, how many of the trades are dots
+    // With no pick: the count of trades shown as dots
     return !close && points.length < rows.length ? `${num(points.length)} of ${plural(rows.length, 'trade')} shown` : plural(rows.length, 'trade');
   });
   const stageHeight = $derived(tab !== 'all' && groups ? `${Math.max(340, groups.length * 34 + 90)}px` : undefined);
   /**
-   * Plan a cheaper trade opens on the costliest trade Plan a trade can estimate (GET plan-pick), and is not shown when
-   * none can. The per-trade button shows only for a token that can be planned.
+   * Plan a cheaper trade opens on the costliest trade that Plan a trade can estimate (GET plan-pick).
+   * It does not show when no trade can be estimated. The button on each trade shows only for a token that can be planned.
    */
   let planPick = $state<PlanPick | null>(null);
   $effect(() => {
@@ -535,7 +536,7 @@
           {#if card.kind === 'swap' && sel}
             {#if canPlan(sel.mint)}<Button variant="primary" glyph="arrow-right" href="#/planner?token={encodeURIComponent(tokenParam(sel))}&size={sel.size_sol == null ? '' : +sel.size_sol.toPrecision(3)}&side={sel.side}">Plan a trade this size</Button>{/if}
           {:else}
-            <!-- A report opened through a share link: read-only, and the main action is the reader's own wallet. -->
+            <!-- A report from a share link is read-only. The main action points the reader to their own wallet. -->
             {#if session.shared}<Button variant="primary" glyph="arrow-right" href="#/review">Check your own wallet</Button>
             {:else if planHref}<Button variant="primary" glyph="arrow-right" href={planHref}>Plan a cheaper trade</Button>{/if}
             {#if card.kind === 'all' && !session.shared}<Button onclick={() => (shareOpen = true)}>Share</Button>{/if}
@@ -547,7 +548,7 @@
 
   {#if !empty && !allSmall}
   {#if costs}<ExactLine exact={costs.exact} />{/if}
-  <!-- The hint is drawn by the field chart above the plot, clear of the size ticks (Stage's pill sits on them). -->
+  <!-- The field chart draws the hint above the plot, clear of the size ticks. The Stage pill would cover them. -->
   <Stage label="Cost against size" tabs={TABS} bind:tab={() => tab, setTab} {tools} height={stageHeight}
     step={first || failed ? undefined : { label: stepLabel, prev: () => step(-1), next: () => step(1) }}>
     {#snippet children({ tab: view })}
@@ -651,7 +652,7 @@
 {#if wallet}<ShareDialog walletId={wallet.id} {range} bind:open={shareOpen} canShowAddress={!!wallet.yours} />{/if}
 
 <style>
-  /* the switch of period, said on its own line under the count */
+  /* the period change, on its own line under the count */
   .period-change { display: block; margin-top: 4px; color: var(--fg); }
   .fill { position: absolute; inset: 0; }
   .well-msg { position: absolute; inset: 0; padding: 24px 60px 0 44px; }
@@ -665,9 +666,9 @@
     .trades :global(th), .trades :global(td) { padding: 0 8px; }
     .trades :global(td:first-child) { font-size: var(--text-small); }
   }
-  /* On the phone the status word sits in the Cost cell; on desk it is in Where the cost went */
+  /* On the phone the status word is in the Cost cell. On desk it is in Where the cost went. */
   .trades :global(.ph) { display: none; }
-  /* On the phone the trading app is a small second line under the trade's name, which may wrap */
+  /* On the phone the trading app is a small second line under the trade name. It can wrap. */
   .trades :global(.app-ph) { display: block; font-size: var(--text-small); color: var(--fg-muted); white-space: normal; }
   @media (width < 1024px) { .trades :global(.ph) { display: inline; } }
   .unchecked { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 var(--space-gap, 16px); padding: 12px 16px; border-radius: 12px; background: var(--bg-sunk); }

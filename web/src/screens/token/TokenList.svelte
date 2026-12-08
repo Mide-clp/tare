@@ -1,7 +1,8 @@
 <!--
-  Trades (#/token, order=trades|result): every token the wallet traded in the period, as one table, each row a link to
-  that token's page. No chart, no logo header, no side panel and no summary card, so it is never taken for a token's
-  page. The numbers are Profit and loss's own rows (GET /api/wallets/{id}/pnl). Keys: J and K move, Enter opens.
+  Trades (#/token, order=trades|result): all tokens the wallet traded in the period, as one table.
+  Each row links to the page of that token.
+  It has no chart, logo header, side panel or summary card, so it never looks like the page of a token.
+  The numbers are the rows of Profit and loss (GET /api/wallets/{id}/pnl). Keys: J and K move, Enter opens.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';

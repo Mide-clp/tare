@@ -1,15 +1,17 @@
 <!--
   How it works (#/guide).
-  Tare as a user meets it: seven parts named from the user's side, placed one at a time on an empty sheet, then one
-  real trade from the report in view travels through them. The drawing is plain SVG (guide/render.ts) of the model in
-  guide/model.ts, posed by t, the place in the journey. Play, scrub, step and reduced motion all move t.
-  The trade ends signed in your own wallet, at the stamp beside it.
-  Under the drawing, one line: "Tare only reads. Every trade is signed by you, in your own wallet.", the CoinGecko and GeckoTerminal
-  attribution, and All terms (the glossary dialog).
-  Reads GET /api/guide/live?wallet= (swaps, swaps_priced, swaps_left_out, share_grade_a, txs_read, window, label),
-  GET /api/wallets/{id}/swaps?status=priced (the trade traced through), GET /api/wallets/{id}/costs (totals: cost_sol
-  and its four parts), GET /api/wallets/{id}/trips (totals.result_sol, what the buys since sold made, as on Review)
-  and, only once the next-trade plan shows, POST /api/plan/estimate for that trade in one piece and in three.
+  Tare as a user sees it: seven parts, named from the side of the user, placed one at a time on an empty sheet.
+  Then one real trade from the report in view goes through them.
+  The drawing is plain SVG (guide/render.ts) of the model in guide/model.ts, posed by t, the place in the journey.
+  Play, scrub, step and reduced motion all move t. The trade ends signed in your own wallet, at the stamp beside it.
+  Under the drawing: one line, "Tare only reads. Every trade is signed by you, in your own wallet.",
+  the CoinGecko and GeckoTerminal attribution, and All terms (the glossary dialog).
+  Reads:
+  - GET /api/guide/live?wallet= (swaps, swaps_priced, swaps_left_out, share_grade_a, txs_read, window, label)
+  - GET /api/wallets/{id}/swaps?status=priced (the trade traced through)
+  - GET /api/wallets/{id}/costs (totals: cost_sol and its four parts)
+  - GET /api/wallets/{id}/trips (totals.result_sol, the result of the buys since sold, as on Review)
+  - POST /api/plan/estimate for the next-trade plan, in one piece and in three, only after that plan shows
   Params: ?t=, ?part=<id or number>, ?explode=1, ?view=front|top|drawing, ?off=<layers>, ?motion=reduced.
   Keys: Space play; arrows step (Shift pans); Home, End; 1 2 3 views; D drawing; J K parts; E pull apart; L layers;
   + - 0 zoom and fit; Esc closes.
@@ -44,7 +46,7 @@
 
   const hand = new MediaQuery('(width < 1024px)', false);
   const q0 = router.route.query;
-  // #/guide?term=<glossary key> (a help tip's link opened in a new tab) opens All terms at that word.
+  // #/guide?term=<glossary key> (a help tip link opened in a new tab) opens All terms at that word.
   if (q0.has('term')) queueMicrotask(() => (shell.terms = q0.get('term') ?? ''));
   const reduced = q0.get('motion') === 'reduced' || (q0.get('motion') !== 'full' && reducedMotion());
 
@@ -63,11 +65,11 @@
   let costSol = $state<number | null>(null);
   let walletParts = $state<Four | null>(null);
   let reviewSol = $state<number | null>(null);
-  // the dates each figure covers: the review reaches further back than the cost (180 days against the report's 30)
+  // the dates of each figure: the review goes further back than the cost (180 days, against 30 for the report)
   let reviewDates = $state(''), costDates = $state('');
   let est = $state<{ one: number; three: number } | null>(null);
   let estTried = '';
-  let n = $state(0); // bumps on Try again
+  let n = $state(0); // increments on Try again
 
   const walletId = $derived(session.loaded ? (session.wallet?.id ?? null) : null);
   $effect(() => {
@@ -87,14 +89,14 @@
         const x = c.totals;
         costSol = x?.cost_sol ?? null;
         costDates = c.range ? `${fromTo(c.range.from, c.range.to)}` : '';
-        // fees and tips: the rest of the trading cost once the slippage parts are taken out, as What it cost counts them
+        // fees and tips: the trading cost minus the slippage parts, as What it cost counts them
         walletParts = x ? [x.impact_sol, x.timing_sol, x.impact_timing_joined_sol, Math.max(0, x.cost_sol - x.impact_sol - x.timing_sol - x.impact_timing_joined_sol)].map((v) => Math.max(0, v || 0)) as Four : null;
       }).catch(() => {});
     getTrips(id, '', ctl.signal)
       .then((r) => { reviewSol = r.totals.closed > 0 ? r.totals.result_sol : null; reviewDates = `${fromTo(r.range.from, r.range.to)}`; }).catch(() => {});
     return () => ctl.abort();
   });
-  /** The trade traced through: one whose three parts are all costs, very sure if any is, a sell if any is, the largest. */
+  /** The trade to trace: all three parts are costs. Prefer very sure, then a sell, then the largest. */
   function pickTrade(rows: SwapRow[]): Trade | null {
     const ok = rows.filter((r) => r.status === 'priced' && r.cost_bps > 0 && !r.impact_timing_joined);
     const clean = ok.filter((r) => r.impact_bps > 0 && r.timing_bps > 0 && r.fees_bps > 0);
@@ -109,8 +111,8 @@
     costSol, reviewSol, reviewDates, costDates, trade, one: est?.one ?? null, three: est?.three ?? null,
   });
   const split = $derived<[number, number, number]>(trade ? [Math.max(0, trade.impact_bps), Math.max(0, trade.timing_bps), Math.max(0, trade.fees_bps)] : [1, 1, 1]);
-  // the parts the model shows: the trade's own (no not-sure-which part: the trade traced through is one Tare could split)
-  // and the wallet's, for the review's face
+  // the parts the model shows: those of the trade, and those of the wallet for the review face.
+  // The trade has no not-sure-which part, because Tare could split the traced trade.
   const mix = $derived<{ trade: Four; wallet: Four }>({
     trade: trade ? [split[0], split[1], 0, split[2]] : G.FOUR_EVEN,
     wallet: walletParts && walletParts.some((v) => v > 0) ? walletParts : G.FOUR_EVEN,
@@ -139,10 +141,10 @@
   const picked = $derived(sel ? G.PARTS[sel - 1] : null);
   const date = (() => { const d = new Date(); return `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getFullYear()}`; })();
 
-  // a meaning left open closes when the panel shows something else
+  // an open meaning closes when the panel shows something else
   $effect(() => { void step; void sel; untrack(() => { termOpen = null; }); });
 
-  // the estimate for the next-trade plan, only once it shows; kept for this tab so the Guide asks once
+  // the estimate for the next-trade plan, only after it shows. This tab keeps it, so the Guide asks once.
   $effect(() => {
     const tr = trade, id = walletId;
     if (!tr || !id || !(step.id === 'next' || sel === G.PART_BY.plan.n)) return;
@@ -155,7 +157,7 @@
         if (!r.enough || r.cost_sol == null || !r.split) return;
         est = { one: r.cost_sol, three: r.split.cost_sol };
         try { sessionStorage.setItem(key, JSON.stringify(est)); } catch { /* no storage */ }
-      }).catch(() => { /* the words go without the figure */ });
+      }).catch(() => { /* show the words with no figure */ });
   });
 
   // ---- painting ------------------------------------------------------------------------------------------------------
@@ -189,7 +191,7 @@
     svgEl.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
     placeLabels(overEl, labels, vb, b, sel);
   }
-  // every change of the pose, the view or the layers redraws the model
+  // a change of the pose, the view or the layers redraws the model
   $effect(() => {
     const st = stNow();
     void hand.current;
@@ -200,7 +202,7 @@
       applyVB();
     });
   });
-  // a part's close look, redrawn when the part or the step changes
+  // the close look at a part, redrawn when the part or the step changes
   $effect(() => {
     const p = sel, s = step;
     void s; void mix;

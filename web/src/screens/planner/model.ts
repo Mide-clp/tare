@@ -1,11 +1,12 @@
 /**
- * Plan a trade's data: POST /api/plan/estimate (core/internal/api/plan.go) and the reading of its model.
+ * The data of Plan a trade: POST /api/plan/estimate (core/internal/api/plan.go) and the reading of its model.
  *
- * The API answers for one token, side and size, and returns the model it read the estimate from (`bands`: the cost
- * at the median size of each band of the pool's own trades). `at()` and `curve()` read that model the way the
- * server does (core/internal/planner/planner.go, Model.At and Model.Curve: log-size interpolation between bands,
- * flat beyond the last), so the weight can move and the figures follow while the pointer is down without spending a
- * plan from the user's hourly allowance. When the size settles, the screen asks the API again and shows its answer.
+ * The API answers for one token, side and size. It also returns the model of the estimate
+ * (`bands`: the cost at the median size of each band of the pool trades).
+ * `at()` and `curve()` read that model as the server does (core/internal/planner/planner.go, Model.At and Model.Curve):
+ * log-size interpolation between bands, flat after the last one.
+ * Thus the figures follow the weight during a drag, and no plan from the hourly allowance is spent.
+ * When the size settles, the screen asks the API again and shows its answer.
  */
 import { api, ApiError } from '../../lib/api';
 
@@ -22,43 +23,43 @@ export type Plan = {
   partial: boolean; partial_words?: string; note: string; data_source: string;
   enough: boolean; words?: string; trades: number;
   estimate?: Est; cost_sol?: number; split?: Split; sizes?: Est[]; curve?: Est[]; bands?: Band[]; beyond_words?: string;
-  /** The largest recent trade the fit used: a size above it is bigger than any recent trade. */
+  /** The largest recent trade in the fit. A size above it is bigger than any recent trade. */
   max_sol?: number;
-  /** The pool's money in SOL, from its size as CoinGecko last gave it: a size's share of the pool (Your limits). */
+  /** The pool money in SOL, from the last pool size from CoinGecko. Used for the pool share of a size (Your limits). */
   pool_reserve_sol?: number;
-  /** Every size the API was asked about is past the largest recent trade; the words say so instead of a table. */
+  /** All sizes asked about are past the largest recent trade. The words say so, in place of a table. */
   all_beyond?: boolean; all_beyond_words?: string;
-  /** The pool's own size answers where recent trades do not: the impact at this size and the largest sizes under 1% and 5%. */
+  /** The pool size answers where recent trades do not: the impact at this size, and the largest sizes under 1% and 5%. */
   pool_estimate?: { reserve_sol: number; impact_pct: number; under_1pct_sol: number; under_5pct_sol: number };
-  /** Where the line comes from the pool's size (from pool_from_sol up), in words. */
+  /** Where the line comes from the pool size (from pool_from_sol up), in words. */
   pool_words?: string; pool_from_sol?: number;
   /** Over 5% price impact: the size is too big for the pool, with the largest sizes that are not. */
   too_big_words?: string;
-  /** The largest pool paired with SOL is nearly empty: it is not weighed. */
+  /** The largest pool paired with SOL is almost empty, so it is not used. */
   pool_empty_words?: string;
   jupiter_largest?: JupLargest;
 } & Route;
 
 /** The same size in 3 smaller trades, quoted by Jupiter. */
 export type JupSplit = { trades: number; size_sol_each: number; impact_pct: number; cost_sol: number; saves_sol: number };
-/** Jupiter's quote for a trade across all pools (the headline), or why there is none (then the largest pool alone).
- *  gap_words: why Jupiter and the largest single pool differ, when they differ by much. */
+/** The Jupiter quote for a trade across all pools (the headline), or why there is none (then the largest pool alone).
+ *  gap_words: why Jupiter and the largest single pool differ, when the difference is large. */
 export type Route = {
   jupiter?: { impact_pct: number; cost_sol: number; venues: string[] | null; pools?: string[] | null; at: string; split?: JupSplit };
   jupiter_words?: string;
   gap_words?: string;
 };
-/** The largest sizes Jupiter quotes under 1% and 5% price impact; more_*: no size asked reached it, so it is more. */
+/** The largest sizes Jupiter quotes under 1% and 5% price impact. more_*: no size asked reached it, so it is more. */
 export type JupLargest = { under_1pct_sol: number; under_5pct_sol: number; below_1pct_sol?: number; below_5pct_sol?: number; more_1pct?: boolean; more_5pct?: boolean };
 
-/** Jupiter's quote alone for a size read off a plan already in hand (no plan spent). poolPct is the largest single
- *  pool's estimate for the size, so the answer can say why the two differ. */
+/** The Jupiter quote alone, for a size read from a plan already loaded (no plan spent).
+ *  poolPct is the estimate of the largest single pool for the size, so the answer can say why the two differ. */
 export async function route(mint: string, side: Side, size: number, poolPct: number | null, pool: string, signal?: AbortSignal): Promise<Route & { size_sol: number }> {
   const extra = poolPct != null && poolPct >= 0 ? `&pool_pct=${poolPct}&pool=${encodeURIComponent(pool)}` : '';
   return api.get(`/api/plan/jupiter?mint=${encodeURIComponent(mint)}&side=${side}&size_sol=${size}${extra}`, { signal });
 }
 
-/** A largest size under a price impact, as the page writes it (plan.go largestWords). */
+/** A largest size under a price impact, in the words of the page (plan.go largestWords). */
 export function largestWords(under: number, below: number | undefined, more: boolean | undefined): string {
   if (under > 0) return `${more ? 'more than' : 'about'} ${sizeWords(under)} SOL`;
   if (below) return `under ${sizeWords(below)} SOL`;
@@ -70,13 +71,13 @@ export const poolImpact = (reserve: number, size: number) => (reserve > 0 && siz
 /** The largest size whose pool impact stays under pct (planner.LargestUnder). */
 export const largestUnder = (reserve: number, pct: number) => (reserve > 0 && pct > 0 && pct < 100 ? ((reserve / 2) * pct) / (100 - pct) : 0);
 
-/** What the screen shows for one size: the API's answer when it was for this size, else read from its model. */
+/** What the screen shows for one size: the API answer if it was for this size, else a read from its model. */
 export type Reading = { size: number; est: Est; cost_sol: number; split: Split; sizes: Est[]; curve: Est[]; fromApi: boolean };
 
 export const MIN_SIZE = 0.01;
 export const MAX_SIZE = 100000; // plan.go MaxPlanSOL
 
-/** `max` is the largest recent trade (Plan.max_sol); without it, the last band's size marks where the data ends. */
+/** `max` is the largest recent trade (Plan.max_sol). Without it, the size of the last band marks where the data ends. */
 export function at(bands: Band[], size: number, max = 0): Est {
   const e: Est = { size_sol: size, cost_bps: 0, low_bps: 0, high_bps: 0, beyond_data: false };
   if (!bands.length || size <= 0) return e;
@@ -123,7 +124,7 @@ export function read(p: Plan, size: number): Reading | null {
   };
 }
 
-/** Answers kept for this tab, so going back to a size or token costs no plan. */
+/** Answers kept for this tab, so a return to a size or token costs no plan. */
 const kept = new Map<string, Plan>();
 const keyOf = (mint: string, side: Side, size: number) => `${mint}|${side}|${size}`;
 
@@ -136,20 +137,20 @@ export async function estimate(mint: string, side: Side, size: number, signal?: 
   return p;
 }
 
-/** A plan of the same token and side at any size: its model reads every other size. */
+/** A plan of the same token and side at any size. Its model reads all other sizes. */
 export function anyKept(mint: string, side: Side, beyond = false): Plan | null {
   for (const [k, p] of kept) if (k.startsWith(`${mint}|${side}|`) && (!beyond || p.beyond_words)) return p;
   return null;
 }
 
-/** why "busy": Tare as a whole has used the day's price lookups; else this person's own limit. */
+/** why: "busy" when Tare used all its daily price lookups; else the limit of this person. */
 export type PlanError = { words: string; code: string | null; status: number; retryAt: number | null; why?: string | null };
 export function planError(e: unknown): PlanError {
   if (e instanceof ApiError) return { words: e.message, code: e.code, status: e.status, retryAt: e.retryAfter ? Date.now() + e.retryAfter * 1000 : null, why: e.why };
   return { words: 'Tare did not answer. Check your connection, then try again.', code: null, status: 0, retryAt: null };
 }
 
-/** A token address as Solana writes them: base58, 32 to 44 characters. */
+/** A token address in the Solana format: base58, 32 to 44 characters. */
 export const looksLikeMint = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s.trim());
 
 /** Sizes the weight steps through with the keys, in SOL. */
@@ -164,7 +165,7 @@ export function sizeWords(v: number): string {
 /** Decimals for a SOL cost: enough to show two significant figures of a small cost. */
 export const solD = (v: number) => (Math.abs(v) >= 1 ? 2 : Math.abs(v) >= 0.1 ? 3 : Math.abs(v) >= 0.01 ? 3 : 4);
 
-/** The API sends some token symbols HTML-escaped ("A&amp;B"); show them as written. */
+/** The API sends some token symbols HTML-escaped ("A&amp;B"). Show them as written. */
 export function unescape(s: string | null | undefined): string {
   if (!s) return '';
   return s.replace(/&(amp|lt|gt|quot|#39);/g, (_, k: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[k] ?? _);

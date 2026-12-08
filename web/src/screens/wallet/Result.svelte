@@ -1,6 +1,6 @@
 <!--
-  A result (made or lost) is never coloured: a sign, a glyph and a word. null prints the word
-  given in `none` ("not counted", "not known") muted.
+  A result (made or lost) is never coloured. It is a sign, a glyph and a word.
+  null prints the word in `none` ("not counted", "not known"), muted.
 -->
 <script lang="ts">
   import Icon from '../../lib/components/Icon.svelte';

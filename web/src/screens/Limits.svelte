@@ -1,12 +1,13 @@
 <!--
-  Your limits (#/limits?limit=<key>). Four limits a person sets
-  for a wallet: Largest trade, Share of a pool, Daily loss and Price impact limit. The lede counts the trades over the
-  report's dates that went over them; the card has one row per limit (what it guards, how far the wallet's own trades
-  reached, with the dates, and minus and plus); changes wait for Save changes, Undo walks them back. The detail panel
-  shows every limit, or the picked one with its trades over it and its earlier versions; the table lists every trade
-  that went over a limit, with the limit, the trade's figure, the limit and the trading cost.
+  Your limits (#/limits?limit=<key>). Four limits a person sets for a wallet:
+  Largest trade, Share of a pool, Daily loss and Price impact limit.
+  The lede counts the trades in the report dates that went over them.
+  The card has one row for each limit: what it guards, how far the trades of the wallet went (with the dates),
+  and minus and plus. Changes wait for Save changes. Undo reverses them.
+  The detail panel shows all limits, or the picked one with its trades over it and its earlier versions.
+  The table lists each trade that went over a limit, with the limit, the trade figure, the limit and the trading cost.
   Plan a trade weighs each size against the same limits. Limits never stop anything.
-  A wallet the reader did not add shows its limits without the controls. The page asks CoinGecko for nothing.
+  A wallet the reader did not add shows its limits with no controls. The page makes no CoinGecko call.
   Reads GET /api/wallets/{id}/limits (from, to as the period switch); writes PUT /api/wallets/{id}/limits.
 -->
 <script lang="ts">
@@ -60,7 +61,7 @@
   const dates = $derived(data ? `from ${fromTo(data.range.from, data.range.to)}` : '');
   const canEdit = $derived(!!data?.can_edit);
 
-  // ---- the draft: changes wait for Save; Undo walks them back -------------------------------------------------------
+  // ---- the draft: changes wait for Save; Undo reverses them ---------------------------------------------------------
   const blank: LimitSet = { max_trade_sol: 0, max_pool_pct: 0, daily_loss_sol: 0, max_impact_pct: 0 };
   let saved = $state<LimitSet>({ ...blank });
   let draft = $state<LimitSet>({ ...blank });
@@ -71,8 +72,8 @@
     saved = { ...s }; draft = { ...s }; undo = [];
   }
   const changed = $derived(KEYS.some((k) => Math.abs(draft[FIELD[k]] - saved[FIELD[k]]) > 1e-9));
-  // A changed limit is weighed again by the server a moment after it stops moving: the bars, the panel and the table
-  // always read that one answer, so "Over" and "Trades over it" can never disagree.
+  // The server checks a changed limit again a moment after it stops moving. The bars, the panel and the table
+  // always read that one answer, so "Over" and "Trades over it" always agree.
   const draftKey = $derived(JSON.stringify(draft));
   $effect(() => {
     const w = session.wallet, qq = q, dk = draftKey;
@@ -119,10 +120,10 @@
 
   // ---- the readings against the draft ------------------------------------------------------------------------------
   const readingOf = (k: Key) => data?.readings.find((r) => r.key === k) ?? null;
-  /** the limits the trades were weighed against: the ones on the page, saved or not */
+  /** the limits used for the check: the ones on the page, saved or not */
   const weighed = $derived<LimitSet>(data?.weighed ?? draft);
   const overOf = (k: Key) => { const r = readingOf(k); return r?.value != null && r.value > weighed[FIELD[k]] * (1 + 1e-9); };
-  /** the trades over a limit, as the server weighed them */
+  /** the trades over a limit, from the server check */
   const breaks = $derived(data?.breaks ?? []);
   const overTrades = $derived(new Set(breaks.map((b) => b.signature)).size);
 
@@ -132,7 +133,7 @@
   $effect(() => { const qq = { limit: sel }; untrack(() => router.setQuery(qq)); });
   function pick(k: Key | null, via: 'pointer' | 'key' = 'pointer') { sel = k; shown = PAGE; if (k && via === 'pointer' && phone()) sheet = true; }
   const phone = () => typeof window !== 'undefined' && window.matchMedia('(width < 1024px)').matches;
-  /** On load with no limit asked for, the panel opens on the limit with the most trades over it (none over: none). */
+  /** On load with no limit asked for, the panel opens on the limit with the most trades over it, if any. */
   function openBusiest(x: Limits) {
     if (sel) return;
     let best: Key | null = null, most = 0;

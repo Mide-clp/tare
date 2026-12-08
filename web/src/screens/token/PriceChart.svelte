@@ -1,9 +1,9 @@
 <!--
-  One token's chart: your trades of the token on a time axis, each at the price it got, as a percent
-  from the first one in view. Buys are ink dots, sells hollow rings, trades left out of the costs dashed. The picked
-  trade is berry with a ring that breathes when idle, a dashed time line and its cost beside it (desk). The range
-  control (1 d, 7 d, 30 d; [ and ]) is the Stage's tools (Token.svelte). Dots ink in once per token and range per session.
-  The API has no hourly market price for a token yet (see the report), so no price line is drawn.
+  The chart of one token: your trades of the token on a time axis, each at its price, as a percent from the
+  first one in view. Buys are ink dots, sells are hollow rings, and trades left out of the costs are dashed.
+  The picked trade is berry, with a ring that breathes when idle, a dashed time line and its cost beside it (desk).
+  The range control (1 d, 7 d, 30 d; [ and ]) is in the Stage tools (Token.svelte).
+  Dots ink in once for each token and range in each session.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -14,7 +14,7 @@
 
   let { swaps, series = [], from, to, range, picked = null, onpick, sym, inkKey }: {
     swaps: Swap[]; from: string; to: string; range: number; picked?: string | null;
-    /** the market price hour by hour in SOL (TokenView.series), drawn as a line under the trades when they are priced in SOL */
+    /** the hourly market price in SOL (TokenView.series). It is a line under the trades when they are priced in SOL. */
     series?: { at: string; price_sol: number }[];
     onpick: (sig: string | null) => void; sym: string; inkKey: string;
   } = $props();
@@ -24,14 +24,14 @@
   const hand = $derived(w > 0 && w < 600);
   const m = $derived({ l: hand ? 48 : 60, r: hand ? 56 : 64, t: 44, b: 32 });
   const box = $derived({ x: m.l, y: m.t, w: Math.max(40, w - m.l - m.r), h: Math.max(40, h - m.t - m.b) });
-  /** the window: the report's whole span for 30 d, else the last day or week up to just after the last trade */
+  /** the window: the full span of the report for 30 d, else the last day or week up to just after the last trade */
   const t1 = $derived.by(() => {
     if (range >= 30) return +new Date(to);
     const last = Math.max(...swaps.map((x) => +new Date(x.at)));
     return Math.min(+new Date(to), last + range * 864e5 * 0.06);
   });
   const t0 = $derived(range >= 30 ? Math.min(+new Date(from), t1 - 30 * 864e5) : t1 - range * 864e5);
-  /** one price unit only (the one most trades were priced in), so the percents compare */
+  /** one price unit only (the unit of most trades), so the percents compare */
   const unit = $derived.by(() => {
     const n = new Map<string, number>();
     for (const x of swaps) if (x.swap_price) n.set(x.price_unit, (n.get(x.price_unit) ?? 0) + 1);
@@ -62,7 +62,7 @@
         if (range === 7 ? Math.round((t - s) / 864e5) % every === 0 : dd === 1 || dd % every === 0) out.push({ t, l: hand ? String(dd) : `${dd} ${MON[d.getMonth()]}` });
       }
     }
-    // a label too close to the one before it (30 Nov beside 1 Dec) is dropped
+    // remove a label that is too close to the previous one (30 Nov beside 1 Dec)
     const keep: { t: number; l: string }[] = [];
     for (const k of out.filter((k) => x(k.t) > box.x + 8 && x(k.t) < box.x + box.w - 8)) if (!keep.length || x(k.t) - x(keep[keep.length - 1].t) >= 44) keep.push(k);
     return keep;
@@ -80,11 +80,11 @@
         <line class={v === 0 ? 'zero' : 'grid-line'} x1={box.x} x2={box.x + box.w} y1={px(y(v))} y2={px(y(v))} />
         <text x={box.x - 10} y={y(v) + 4} text-anchor="end">{yl(v)}</text>
       {/each}
-      <!-- the dots are each trade's price against the first in view, so the title says so (copy's token:Price says SOL) -->
+      <!-- each dot is the trade price against the first in view, so the title says so (token:Price in the copy says SOL) -->
       <text class="ax-unit" x={12} y={box.y - 22} text-anchor="start">{AXIS}</text>
       {#each xticks.filter((k) => !(sel && selIn && Math.abs(x(k.t) - x(+new Date(sel.at))) < 60)) as k (k.t)}<text x={x(k.t)} y={box.y + box.h + 20} text-anchor="middle">{k.l}</text>{/each}
       {#if line.length > 1}
-        <!-- the price hour by hour; a gap of more than 3 hours with no candle breaks the line -->
+        <!-- the hourly price. A gap of more than 3 hours with no candle breaks the line. -->
         <path class="pc-line" d={line.map((p, i) => `${i && +new Date(p.at) - +new Date(line[i - 1].at) <= 3 * 36e5 ? 'L' : 'M'}${x(+new Date(p.at)).toFixed(1)},${y(rel(p.price_sol)).toFixed(1)}`).join('')} />
       {/if}
       {#if !shown.length}

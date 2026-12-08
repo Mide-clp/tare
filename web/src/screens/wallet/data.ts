@@ -1,14 +1,14 @@
 /**
- * Your wallet and One token: the API shapes these two screens read (core/internal/api/summary.go, token.go,
- * costs.go) and the small word helpers they share. Every figure comes from the API; nothing here is fixed data.
- * The shapes themselves are shared (lib/types.ts, re-exported by lib/api.ts).
+ * The wallet and token screens: the API shapes they read (core/internal/api/summary.go, token.go, costs.go),
+ * and the small word helpers they share. All figures come from the API. Nothing here is fixed data.
+ * The shapes are shared (lib/types.ts, re-exported by lib/api.ts).
  */
 import { api, seg, type Range, type Summary, type Costs, type TokenView, type Swap, type SwapDetail, type TokenResult, type Wallet } from '../../lib/api';
 import { MINUS, THIN, dayMonth, spanDates, num, partWords, partsAt, short, sol, solD } from '../../lib/format';
 import type { CostPart } from '../../lib/components/CostCard.svelte';
 
-/** The network fees and tips together, at the decimals of What it cost's card for the same period (its parts follow
- *  its total), so the same total reads the same on both pages: "under 0.01 SOL" beside a 16.18 SOL card. */
+/** The network fees and tips together, at the decimals of the What it cost card for the same period.
+ *  Its parts follow its total, so the same total reads the same on both pages: "under 0.01 SOL" beside a 16.18 SOL card. */
 export function feesTogether(sum: Summary | null, costs: Costs | null): string {
   const all = walletFees(sum, costs).reduce((a, f) => a + f.sol, 0), card = costs?.totals?.cost_sol;
   return all === 0 || !card ? sol(all) : `${partWords(all, solD(card))}${THIN}SOL`;
@@ -23,8 +23,9 @@ export const getCosts = (id: string, q: string, extra = '', signal?: AbortSignal
 /** GET /api/wallets/{id}/trips: each token bought from nothing and sold back to nothing is one trade. */
 export type Trip = { mint: string; symbol: string; opened_at: string; closed_at: string; hold_s: number; buys: number; sells: number;
   bought_sol: number; sold_sol: number; fees_sol: number; result_sol: number; cost_sol: number | null; rule_sol: number | null; token_age_s: number | null; signatures: string[] };
-/** The buys since sold in the order they were sold, added up (Profit and loss): the deepest fall runs from trade fall_from_n
- *  (after it, 1 is the first) to the low after it, fall_to_n; the typical buy and its likely range (95 in 100). */
+/** The buys since sold, added up in the order of sale (Profit and loss).
+ *  The deepest fall goes from trade fall_from_n (1 is the first) to the low after it, fall_to_n.
+ *  Also the typical buy and its likely range (95 in 100). */
 export type Money = { closed: number; wins: number; net_sol: number; typical_sol: number; typical_lo_sol: number; typical_hi_sol: number;
   fall_sol: number; fall_from_n: number; fall_to_n: number; fall_from_at: string | null; fall_to_at: string | null };
 export type OpenTrip = { mint: string; symbol: string; opened_at: string; buys: number; sells: number; bought_sol: number; sold_sol: number; fees_sol: number; tokens: number; value_sol: number | null };
@@ -32,10 +33,10 @@ export type CutCell = { key: string; label: string; trades: number; wins: number
 export type Cut = { key: string; label: string; cells: CutCell[] };
 export type Finding = { cut: string; cell: string; trades: number; wins: number; result_sol: number; others: number; others_wins: number; lead: string; sentence: string; compare: string };
 export type RuleCompare = { trades: number; left_out: number; actual_sol: number; rule_sol: number; diff_sol: number; lo_sol: number; hi_sol: number };
-/** What exit would have suited you (GET .../trips, exit_report; review.ExitsOf): the wallet's sold buys replayed against simple exits. */
-/** One exit: buys it could be priced on (the 15-minute and 1-hour exits need 5-minute prices) and what those made as sold. */
+/** The exit report (GET .../trips, exit_report; review.ExitsOf): the sold buys of the wallet, replayed against simple exits. */
+/** One exit: the buys with prices for it, and what those made as sold. The 15-minute and 1-hour exits need 5-minute prices. */
 export type ExitResult = { key: string; label: string; buys: number; actual_sol: number; result_sol: number; diff_sol: number; lo_sol: number; hi_sol: number; sure: 'likely' | 'cant_tell';
-  /** the wallet typically holds under an hour and most of these buys have prices only to the hour */
+  /** the wallet usually holds under an hour, and most of these buys have prices only to the hour */
   to_hour?: boolean };
 export type ExitReport = {
   buys: number; actual_sol: number; exits: ExitResult[]; best: string; waiting: number; to_hour: number; to_day?: number; no_prices?: number;
@@ -44,11 +45,11 @@ export type ExitReport = {
 export type Trips = { exit_report?: ExitReport; trades: number; range: Range; cuts: Cut[]; where: Finding[] | null; rule: RuleCompare; rule_hold_h: number; money: Money; apps?: AppCompare; min_trades: number; tz_min: number;
   totals: { closed: number; wins: number; result_sol: number; cost_known: number; cost_sol: number; result_known: number; before_costs_sol: number; open: number; unknown: number; unknown_trades: number; unchecked?: Record<string, number> };
   closed: Trip[]; open: OpenTrip[]; unknown: { mint: string; symbol: string; reason: string; trades: number }[] };
-/** Each trading app's fee on the review's trades, against Jupiter's published rates (GET .../trips, apps). */
+/** The fee of each trading app on the review trades, against the published Jupiter rates (GET .../trips, apps). */
 export type AppRate = { app: string; pct: number; source: string; read: string; assumed: boolean; note: string };
 export type AppUse = { app: string; trades: number; volume_sol: number; fee_sol: number; fee_pct: number | null; published: AppRate | null; route_sol: number; saved_sol: number; new_trades: number };
 export type AppCompare = { apps: AppUse[]; range: Range; unchecked: number; route: { name: string; pct: number; new_pct: number; new_hours: number; source: string; read: string; assumed: boolean; note: string }; note: string };
-/** The hour cut is in the reader's time zone (tz: minutes east of UTC). */
+/** The hour cut is in the local time zone (tz: minutes east of UTC). */
 export const getTrips = (id: string, q: string, signal?: AbortSignal) => api.get<Trips>(withQ(`/api/wallets/${seg(id)}/trips?tz=${-new Date().getTimezoneOffset()}`, q), { signal });
 
 /** How long a trade was held, in words: "under a minute", "12 minutes", "3 hours 5 minutes", "2 days 4 hours". */
@@ -61,7 +62,7 @@ export function heldWords(s: number): string {
   return h % 24 ? `${n(dd, 'day')} ${n(h % 24, 'hour')}` : n(dd, 'day');
 }
 
-/** A time in the reader's own time zone: "4 Nov 14:05". */
+/** A time in the local time zone: "4 Nov 14:05". */
 export function localClock(iso: string): string {
   const d = new Date(iso);
   return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -72,13 +73,13 @@ export const getSwaps = (id: string, mint: string, q: string, signal?: AbortSign
   api.get<{ rows: Swap[]; total: number }>(withQ(`/api/wallets/${seg(id)}/swaps?mint=${seg(mint)}&limit=500`, q), { signal });
 export const getSwapDetail = (id: string, sig: string, signal?: AbortSignal) => api.get<SwapDetail>(`/api/wallets/${seg(id)}/swaps/${seg(sig)}`, { signal });
 
-/** A report still being read or priced: the page shows how far it got. */
+/** A report still in a read or in pricing. The page shows the progress. */
 export const stillReading = (w: Wallet | null) => !!w && (w.status === 'queued' || w.status === 'reading' || w.status === 'pricing');
 
 // ---- words ------------------------------------------------------------------------------------------------------
 
 const ENT: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
-/** A token's symbol as a person reads it: entities decoded, invisible fillers dropped; the short mint when nothing is left. */
+/** The readable symbol of a token: entities decoded, invisible fillers removed. The short mint when nothing is left. */
 export function symOf(t: { symbol?: string | null; mint?: string | null }): string {
   const s = (t.symbol ?? '').replace(/&(amp|lt|gt|quot|#39);/g, (m) => ENT[m]).replace(/[\s\u3164\u115F\u1160\u200B-\u200D\uFEFF]/g, '');
   return s || (t.mint ? short(t.mint) : 'Other');
@@ -86,7 +87,7 @@ export function symOf(t: { symbol?: string | null; mint?: string | null }): stri
 /** True when the symbol shown is the short mint (render it in mono). */
 export const symIsMint = (t: { symbol?: string | null; mint?: string | null }) => !!t.mint && symOf(t) === short(t.mint);
 
-/** How costs.go names a token group (symbol, else the short mint), so a group can be matched to its token. */
+/** The name that costs.go gives a token group (symbol, else the short mint), so a group can match its token. */
 export const groupKey = (t: { symbol?: string | null; mint?: string | null }) => (t.symbol ? t.symbol : t.mint ? `${t.mint.slice(0, 4)}…${t.mint.slice(-4)}` : 'other');
 
 export const STATE_WORDS: Record<string, string> = {
@@ -103,8 +104,8 @@ export const FEE_WORDS: Record<string, { name: string; short: string; about: str
 const FEE_ORDER = ['bot', 'tips', 'network', 'failed'];
 const OLD_KIND: Record<string, string> = { front_end: 'bot', tip: 'tips', priority: 'network', network: 'network' };
 
-/** The fee lines Your wallet shows: the same four as What it cost, every one listed so a reader
- *  knows it was looked for. From the full cost's lines when the report has them, else from the summary's kinds. */
+/** The fee lines of the wallet view: the same four as What it cost. All are listed, so the reader knows Tare looked for them.
+ *  They come from the full cost lines when the report has them, else from the summary kinds. */
 export function walletFees(sum: Summary | null, costs: Costs | null): { kind: string; sol: number; count: number }[] {
   const lines = costs?.totals?.lines;
   const by: Record<string, { kind: string; sol: number; count: number }> = {};
@@ -128,10 +129,10 @@ export function whenWords(r: Range | null | undefined): string {
   return `from ${spanDates(r.from, r.to)}`;
 }
 
-/** "13 Nov 15:39" in the reader's own time zone (one clock, named once per page with zoneName). */
+/** "13 Nov 15:39" in the local time zone. One clock, named once on each page with zoneName. */
 export const clock = (iso: string): string => localClock(iso);
 
-/** The reader's time zone as an offset: "UTC", "UTC+1", "UTC+5:30". */
+/** The local time zone as an offset: "UTC", "UTC+1", "UTC+5:30". */
 export function zoneName(): string {
   const off = -new Date().getTimezoneOffset();
   if (off === 0) return 'UTC';
@@ -153,7 +154,7 @@ export function ticks(lo: number, hi: number, n = 5): { lo: number; hi: number; 
   return { lo: a, hi: b, step, list };
 }
 
-/** Marks that ink in once per screen per session. */
+/** Marks that ink in once for each screen in each session. */
 const seen = new Set<string>();
 export function firstView(key: string): boolean {
   if (seen.has(key)) return false;
@@ -161,7 +162,7 @@ export function firstView(key: string): boolean {
   return true;
 }
 
-/** Keys a screen answers: never while typing or when a dialog holds the keys. */
+/** Keys for a screen: not while typing, and not when a dialog holds the keys. */
 export function screenKey(e: KeyboardEvent, blocking: number): boolean {
   if (e.metaKey || e.ctrlKey || e.altKey || blocking > 0) return false;
   const t = e.target as HTMLElement | null;
@@ -170,10 +171,10 @@ export function screenKey(e: KeyboardEvent, blocking: number): boolean {
   return true;
 }
 
-/** One token as Your wallet lists it: the API's row plus its name for people, its trade count and its page. */
+/** One token in the wallet list: the API row, plus its readable name, its trade count and its page. */
 export type TokenRow = TokenResult & { key: string; label: string; mono: boolean; trades: number | null; href: string; counted: boolean; held: boolean };
 
-/** The One token route for a token: its symbol when that is plain and names one token, else its mint. */
+/** The route to the page of a token: its symbol when it is plain and names one token, else its mint. */
 export function tokenHref(t: { symbol?: string | null; mint?: string | null }, all: { symbol?: string | null }[]): string {
   const s = t.symbol ?? '';
   const plain = /^[A-Za-z0-9]{1,16}$/.test(s) && all.filter((x) => x.symbol === s).length === 1;
@@ -181,9 +182,9 @@ export function tokenHref(t: { symbol?: string | null; mint?: string | null }, a
 }
 
 /**
- * The closed trades' figures as printed, one rounding for the sentence, the card and the panel.
- * When the card's two parts add up to the result (lost before costs plus costs), they are rounded as one set so they
- * add up as printed; otherwise each prints at the result's decimals. Words are magnitudes; sign() gives the minus.
+ * The printed figures of the closed trades, with one rounding for the sentence, the card and the panel.
+ * When the two card parts add up to the result (lost before costs plus costs), they round as one set, so they add up.
+ * Else each prints at the decimals of the result. Words are magnitudes; sign() gives the minus.
  */
 export function closedWords(c: { net_sol: number; before_costs_sol: number; cost_sol: number }) {
   const d = solD(c.net_sol);
@@ -198,14 +199,15 @@ export function closedWords(c: { net_sol: number; before_costs_sol: number; cost
 }
 export const sign = (v: number, plus = true) => (v < 0 ? MINUS : plus ? '+' : '');
 
-/** Decimals that tell an axis's ticks apart: 0.5 → 1, 0.002 → 3 (no row of "0.0" labels). */
+/** Decimals that make the axis ticks different: 0.5 → 1, 0.002 → 3 (no row of "0.0" labels). */
 export const stepDec = (step: number) => Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9)));
 
 /**
- * The result of the buys since sold, split the way Review shows it (one source for Review and Profit and loss):
- * before is the checked buys' own result before costs; rest and restSol are the buys Tare could not check and
- * what they made or lost, never folded into the tokens rising or falling. parts feeds the cost card: three parts
- * only when all three point the same way as the result, so the bar adds up; else none and the sentences say it.
+ * The result of the buys since sold, split as Review shows it. It is one source for Review and Profit and loss.
+ * before: the result of the checked buys before costs.
+ * rest and restSol: the buys that Tare could not check, and their result. Never fold them into the token price move.
+ * parts goes to the cost card. It has three parts only when all three point the same way as the result,
+ * so the bar adds up. Else it has none, and the sentences give the split.
  */
 export function resultSplit(tt: Trips['totals'], you: boolean, d: number): { before: number; rest: number; restSol: number; parts: CostPart[] } {
   const before = tt.result_known + tt.cost_sol, rest = tt.closed - tt.cost_known, restSol = tt.result_sol - tt.result_known;

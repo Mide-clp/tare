@@ -1,7 +1,8 @@
 <!--
-  The wallets this person keeps (signed in) or checked from this browser (visitor), under the example on Start: each
-  with who can see it, its status or its cost as a percent of what it traded, and Open. Reads session.wallets
-  (GET /api/wallets, yours: true) and, for each ready one, GET /api/wallets/{id}/costs (totals.cost_bps).
+  The wallets this person keeps (signed in) or checked from this browser (visitor).
+  Each shows who can see it, its status or its cost as a percent of its traded amount, and Open.
+  Reads session.wallets (GET /api/wallets, yours: true).
+  For each ready wallet, reads GET /api/wallets/{id}/costs (totals.cost_bps).
 -->
 <script lang="ts">
   import Icon from '../../lib/components/Icon.svelte';
@@ -25,7 +26,7 @@
     return () => { live = false; };
   });
 
-  // A wallet being read changes by itself: ask again while one is, so the list never shows an old status.
+  // A wallet in a read changes by itself. Ask again during a read, so the list never shows an old status.
   $effect(() => {
     if (!wallets.some(working)) return;
     const t = setInterval(() => void session.refresh(), 5000);

@@ -1,9 +1,10 @@
 <!--
-  What the trading apps charged: one sentence for the app used most, then a table
-  with one row per named app (Trading app, Trades, Paid to it, Rate paid, Its own rate, At Jupiter, Less), largest
-  first; under 600 px each app is a card of labelled lines. The trades are What it cost's own (its dates, one per
-  transaction that paid the app), so the two pages give the same counts; a note gives the rest so they add up.
-  Every published rate names its page and the day read, with an Assumed tag where it is not plainly stated.
+  What the trading apps charged: one sentence for the app used most, then a table, largest first.
+  The table has one row for each named app (Trading app, Trades, Paid to it, Rate paid, Its own rate, At Jupiter, Less).
+  Under 600 px, each app is a card of labelled lines.
+  The trades are the same as in What it cost (its dates, one for each transaction that paid the app).
+  Thus the two pages give the same counts. A note gives the rest, so they add up.
+  Each published rate names its page and the day read. It has an Assumed tag when the source does not state it plainly.
   Props: apps (trips.apps), you (the "you" form).
 -->
 <script lang="ts">
@@ -18,7 +19,7 @@
   const other = $derived(apps.apps.find((a) => !a.app) ?? null);
   const top = $derived(named[0] ?? null);
   const r = $derived(apps.route);
-  /** the number rule: one place, two only under 0.1% */
+  /** the number rule: one decimal place, two only under 0.1% */
   const pct = (v: number) => `${num(v, v < 0.1 ? 2 : 1)}%`;
   const longDay = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   let w = $state(0);

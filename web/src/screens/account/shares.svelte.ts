@@ -1,23 +1,22 @@
 /**
- * The signed-in user's share links: GET /api/me/shares lists every one, wherever it was made (Account, a wallet's
- * panel, Share this result). POST /api/wallets/{id}/share answers {token, url, expires_at} once, so the address of a
- * link is known only for the ones made on this visit (kept in memory, never stored); the others still show, with how
- * often they were opened, and can be turned off with DELETE /api/me/shares/{id}.
+ * The share links of the signed-in user. GET /api/me/shares lists all of them, from any source
+ * (Account, a wallet panel, Share this result). POST /api/wallets/{id}/share answers {token, url, expires_at} once.
+ * Thus the address of a link is known only for links made on this visit. Memory keeps it; storage never does.
+ * The other links still show, with their open count. DELETE /api/me/shares/{id} turns one off.
  */
 import { api, seg, type Wallet } from '../../lib/api';
 import { short } from '../../lib/format';
 
-/** token is the link's id in the list (the start of its fingerprint, never the secret); url only when made here. */
+/** token is the link id in the list (the start of its fingerprint, never the secret). url is set only when made here. */
 export type ShareLink = { walletId: string; name: string; token: string; url: string | null; madeAt: string; off: boolean; ended: boolean; endsAt: string | null; opens: number };
 type Row = { id: string; report_id: string; address: string; label: string | null; made_at: string; opens: number; turned_off: boolean; ends_at: string | null; ended: boolean };
 
 class Shares {
   made = $state<ShareLink[]>([]);
   loaded = $state(false);
-  /** the addresses of links made on this visit, by the link's id */
+  /** the addresses of links made on this visit, by link id */
   #urls = new Map<string, string>();
 
-  /** Reads the list again. */
   async load(): Promise<void> {
     const r = await api.get<{ rows: Row[] }>('/api/me/shares');
     this.made = r.rows.map((x) => ({ walletId: x.report_id, name: x.label || short(x.address), token: x.id, url: this.#urls.get(x.id) ?? null,
@@ -30,7 +29,7 @@ class Shares {
     const r = await api.post<{ token: string; url: string; expires_at: string | null }>(`/api/wallets/${seg(w.id)}/share`);
     const url = new URL(r.url, location.origin).href;
     await this.load().catch(() => undefined);
-    // the new link is the one this wallet did not have a moment ago
+    // the new link is the one that this wallet did not have before
     const fresh = this.made.find((l) => l.walletId === w.id && !before.has(l.token));
     if (fresh) {
       this.#urls.set(fresh.token, url);
@@ -52,7 +51,7 @@ class Shares {
 
 export const shares = new Shares();
 
-/** Copies text; true when the browser allowed it. */
+/** Copies text. Returns true when the browser allowed it. */
 export async function copy(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }

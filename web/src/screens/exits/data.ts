@@ -1,6 +1,6 @@
 /**
- * Exits, Plan your next sells: the API shapes (core/internal/api/exits.go, core/internal/exits) and the words the page shares. Every
- * price is the wallet's own (each trade's SOL over its tokens); the page asks CoinGecko for nothing.
+ * Exits, Plan your next sells: the API shapes (core/internal/api/exits.go, core/internal/exits) and the shared words.
+ * Each price comes from the wallet (the SOL of each trade divided by its tokens). The page makes no CoinGecko call.
  */
 import { api, seg } from '../../lib/api';
 import { num } from '../../lib/format';
@@ -30,7 +30,7 @@ export const TONE: Record<Status, 'ok' | 'warning' | 'muted'> = { FILLED: 'ok', 
 export const ICON = { FILLED: 'check', 'SOLD EARLY': 'triangle-alert', MISSED: 'x', WAITING: 'ellipsis' } as const;
 
 /** A multiple: "1.5×", "3×", up to 2 decimals. */
-/** A multiple of the buy price: "2×", "0.5×"; one too small to print is "under 0.01×", never "0×". */
+/** A multiple of the buy price: "2×", "0.5×". A value too small to print is "under 0.01×", never "0×". */
 export const times = (v: number, d = 2) => (v > 0 && v < 0.5 / 10 ** d ? `under ${num(1 / 10 ** d, d)}×` : `${num(v, d).replace(/\.?0+$/, '')}×`);
 /** A share: "25%", "66.7%". */
 export const share = (v: number) => `${num(v, Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1)}%`;
@@ -51,5 +51,5 @@ export function lateWords(min: number | null): string {
   const h = min / 60;
   return h < 48 ? `${num(h, h < 10 ? 1 : 0)} hours late` : `${num(h / 24, 0)} days late`;
 }
-/** The plan's sum: a stake step counts 100 / its multiple (what taking the stake back sells at that price). */
+/** The sum of the plan. A stake step counts 100 / its multiple: the share sold to take the stake back at that price. */
 export const plannedPct = (s: Step) => (s.sell === 'stake' ? (s.at_multiple > 0 ? 100 / s.at_multiple : 100) : s.share_pct ?? 0);

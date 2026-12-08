@@ -1,8 +1,9 @@
 <!--
-  Profit and loss (#/money): the wallet's trading result for the period picked, at average cost per token. The
-  headline (on sales, on what is held, total, with fees and tips named), a strip of win rate and the biggest winner and
-  loser, the running result by day, and every token traded in the period. SOL or dollars. Tokens sent to the wallet
-  are apart. The buys-since-sold cuts are on Review, under Where it went.
+  Profit and loss (#/money): the trading result of the wallet for the picked period, at average cost for each token.
+  - The headline: on sales, on what is held, total, with fees and tips named.
+  - A strip with the win rate and the biggest winner and loser.
+  - The running result by day, and all tokens traded in the period.
+  SOL or dollars. Tokens sent to the wallet are separate. The buys-since-sold cuts are on Review, under Where it went.
   Reads GET /api/wallets/{id}/pnl.
 -->
 <script lang="ts">
@@ -48,7 +49,7 @@
   const q = $derived(periodQuery(wallet, shell.period));
   let shownFor = '', again = $state(0);
   $effect(() => {
-    // the numbers of the period picked; while the wallet is read they fill in where they are
+    // the numbers of the picked period. During a read, they fill in.
     const id = wid, qq = q, key = `${id}:${shell.period}`;
     void again;
     if (key !== shownFor) { data = null; shownFor = key; }
@@ -58,7 +59,7 @@
     let t: ReturnType<typeof setTimeout> | undefined;
     api.get<PnL>(`/api/wallets/${seg(id)}/pnl${qq ? `?${qq}` : ''}`, { signal: ac.signal }).then((x) => {
       data = x;
-      // the prices now of what is held are being refreshed: asked once more when they are in
+      // the current prices of held tokens are in a refresh. Ask once more when they are done.
       if (x.pricing_now) t = setTimeout(() => again++, 6000);
     }).catch((e) => { if ((e as Error).name !== 'AbortError') failed = true; });
     return () => { ac.abort(); clearTimeout(t); };
@@ -67,12 +68,12 @@
     session.loaded && !session.wallet ? 'none' : failed ? 'error' : !data ? 'loading' : !data.tokens.length ? 'empty' : 'ready');
   const you = $derived(!!wallet?.yours && !session.shared);
   const t = $derived(data?.totals ?? null);
-  /** older trades still being read for this period: the headline says "so far" */
+  /** older trades are still in a read for this period, so the headline says "so far" */
   const partly = $derived(wallet ? partRead(wallet, shell.period) : null);
   const dates = $derived(data ? fromTo(data.range.from, data.range.to) : '');
   const kicker = $derived([wallet ? walletName(wallet) : null, dates || null, 'Profit and loss']);
 
-  // SOL or dollars; dollars use SOL's price at each sale for sales and now for what is held
+  // SOL or dollars. Dollars use the SOL price at each sale for sales, and the current price for held tokens.
   let inUsd = $state(router.route.query.get('unit') === 'usd');
   $effect(() => { const u = inUsd; untrack(() => router.setQuery({ unit: u ? 'usd' : null })); });
   $effect(() => addKeys('Profit and loss', [{ label: 'SOL or dollars', keys: ['u'] }]));
@@ -110,7 +111,7 @@
     { key: 'n', label: 'Trades', align: 'right', figure: true, sortable: true, sortValue: (r) => r.trades },
     { key: 'go', label: '', width: '32px' },
   ];
-  /** the period's trades whose trading cost could not be checked, by reason: they still count in the result */
+  /** the trades of the period with a trading cost that could not be checked, by reason. They still count in the result. */
   const notChecked = $derived.by(() => {
     const xs = (data?.counted?.not_checked ?? []).filter((x) => x.count > 0);
     if (!xs.length) return '';
@@ -130,7 +131,7 @@
   <a class="tl-a" href={hrefOf(x)}><TokenLogo src={x.image_url} sym={name(x)} size={22} /><b>{@render tokName(x)}</b></a>
 {/snippet}
 
-<!-- one name for a token on every page: its symbol, else "Unnamed token Gt9b…EeAp" -->
+<!-- one name for a token on all pages: its symbol, else "Unnamed token Gt9b…EeAp" -->
 {#snippet tokName(x: Tok)}{#if x.symbol}{x.symbol}{:else}Unnamed token <span class="mono">{short(x.mint)}</span>{/if}{/snippet}
 
 {#snippet tile(k: string, x: Tok | null, none: string)}

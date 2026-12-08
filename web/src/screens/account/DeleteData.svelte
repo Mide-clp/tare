@@ -1,8 +1,9 @@
 <!--
-  Delete my data (a user can delete their data at any time): a dialog that says what goes, with the counts the
-  API knows (GET /api/me reports and addresses), asks the user to type "delete", keeps "Keep my data" focused, and
-  calls DELETE /api/me. The API deletes the user and every row they own, drops reports nobody else keeps, ends every
-  share link (they go with the user) and signs out. On the phone it is a bottom sheet.
+  Delete my data. A user can delete their data at any time.
+  The dialog tells what goes, with the counts from the API (GET /api/me reports and addresses).
+  It asks the user to type "delete", keeps "Keep my data" focused, and calls DELETE /api/me.
+  The API deletes the user and all rows they own, and removes reports that nobody else keeps.
+  It ends all their share links and signs out. On the phone it is a bottom sheet.
 -->
 <script lang="ts">
   import { Dialog } from 'bits-ui';

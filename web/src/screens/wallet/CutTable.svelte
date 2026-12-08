@@ -1,9 +1,9 @@
 <!--
-  The cut table: one component for every cut. A switch
-  picks the cut (How long it was held, Size, Time of day); each row is one bucket of the closed trades with its
-  count, result after costs (sign, glyph, SOL; never coloured), win rate, cost share and a small bar from zero.
-  A row under `min` trades prints its count and result and says "too few to judge" in place of the rates, so
-  nothing is read into it. Props: cuts (from GET /api/wallets/{id}/trips), min, who ("you" or "this wallet").
+  The cut table: one component for all cuts. A switch picks the cut (How long it was held, Size, Time of day).
+  Each row is one bucket of the closed trades: count, result after costs (sign, glyph, SOL; never coloured),
+  win rate, cost share and a small bar from zero.
+  A row under `min` trades prints its count and result, and says "too few to judge" in place of the rates.
+  Thus nobody reads too much into it. Props: cuts (from GET /api/wallets/{id}/trips), min, who ("you" or "this wallet").
 -->
 <script lang="ts">
   import { num, pct, plural } from '../../lib/format';
@@ -12,7 +12,7 @@
   import { zoneName, type Cut } from './data';
 
   let { cuts, min = 10, tz = '', total = 0, whose = 'This wallet’s' }: { cuts: Cut[]; min?: number; tz?: string; total?: number; whose?: string } = $props();
-  /** one line per split */
+  /** one line for each split */
   const ABOUT: Record<string, string> = { hold: 'From each buy to the sale of the last of it.', size: 'Four bands cut from this wallet’s own buys, so each holds about a quarter of them.', hour: `When each buy was made, in your time zone (${zoneName()}).`, age: 'How old the token was when it was bought, from its first pool Tare knows.', app: 'The trading app each buy paid a fee to. Direct or unknown: no fee to an app Tare knows.' };
 
   let key = $state('hold');
@@ -22,7 +22,7 @@
   const anyPos = $derived((cut?.cells ?? []).some((c) => c.result_sol > 0));
   const WAYS: Record<number, string> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five' };
   const NAMES: Record<string, string> = { hold: 'How long it was held', size: 'Size', hour: 'Time of day', age: 'Token age', app: 'Trading app' };
-  /** the bar from zero: left of the zero line for a loss, right for a gain, on one scale per cut */
+  /** the bar from zero: left of the zero line for a loss, right for a gain, on one scale for each cut */
   const bar = (v: number) => {
     const w = (Math.abs(v) / span) * (anyNeg && anyPos ? 50 : 100);
     const zero = anyNeg && anyPos ? 50 : anyNeg ? 100 : 0;
@@ -62,7 +62,7 @@
               <td class="r ph muted" colspan="2">{#if c.trades}Too few to judge · {num(c.trades)} of the {min} buys Tare needs{/if}</td>
             {:else}
               <td class="r ph fig">{num(c.wins)} of {num(c.trades)}</td>
-              <!-- the share is over the buys Tare checked; with a review that reaches past the cost report most are not -->
+              <!-- the share covers only the buys Tare checked. If the review goes past the cost report, most buys are not checked. -->
               <td class="r ph fig">{#if c.cost_share == null || !c.cost_known}<span class="muted">none checked</span>{:else if c.cost_known < min}<span class="muted">{num(c.cost_known)} checked, too few</span>{:else}{pct(c.cost_share * 10000)}{#if c.cost_known < c.trades}<span class="muted">, on {num(c.cost_known)} checked</span>{/if}{/if}</td>
             {/if}
           </tr>

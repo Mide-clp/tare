@@ -1,6 +1,7 @@
-/* The Guide (#/guide): a drawing workspace in Tare's light product style. White
-   cards on the page; the drawing is the largest card. The materials are three tones each, lit from the top left, mixed
-   only from the tokens. The drawing's SVG is written by render.ts, so these rules are global, every one under .gd. */
+/* The Guide (#/guide): a drawing workspace in the light product style of Tare.
+   White cards on the page. The drawing is the largest card.
+   Each material has three tones, lit from the top left, mixed only from the tokens.
+   render.ts writes the SVG of the drawing, so these rules are global, all under .gd. */
 
 /* ---------- materials ---------- */
 .gd {
@@ -32,7 +33,7 @@
   --m-berry3-2: var(--tare-3);
   --m-berry3-3: color-mix(in oklch, var(--tare-3) 60%, var(--tare-2));
   --m-berry3-e: color-mix(in oklch, var(--tare-2) 80%, var(--tare));
-  /* not sure which: the berry ramp greyed (--tare-4), so it reads as neither cause */
+  /* not sure which: the greyed berry ramp (--tare-4), so it reads as neither cause */
   --m-berry4-1: color-mix(in oklch, var(--tare-4) 50%, var(--bg-card));
   --m-berry4-2: var(--tare-4);
   --m-berry4-3: color-mix(in oklch, var(--tare-4) 75%, var(--fg));
@@ -161,7 +162,7 @@
 .gd-lab.is-readout { background: var(--tare-soft); color: var(--tare-ink); border-color: transparent; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gd-lab.is-zone { background: none; border: 0; box-shadow: none; padding: 0; font: 600 12px/16px var(--font-sans); color: var(--fg-muted); }
 .gd-lab.is-state { background: var(--primary); color: var(--on-primary); border-color: transparent; font-weight: 600; }
-/* the part the trade rests on: its own label is lit, in place of the trade's travelling note */
+/* the part where the trade rests: its label is lit, in place of the travelling note of the trade */
 .gd-lab.is-active { background: var(--primary); color: var(--on-primary); border-color: transparent; font-weight: 600; }
 /* a mark on the model where a promise applies */
 .gd-lab.is-note { background: var(--ok-soft); border-color: transparent; box-shadow: none; color: var(--fg); font-weight: 600; }
@@ -237,7 +238,7 @@
 .gd-time.is-off { opacity: .5; }
 .gd-scrim { display: none; }
 
-/* ---------- the drawing's lines: two line weights, the thin one half the wide one ---------- */
+/* ---------- the lines of the drawing: two line weights; the thin one is half the wide one ---------- */
 .gd-svg path, .gd-svg circle, .gd-svg line, .gd-dv-svg path, .gd-dv-svg circle { vector-effect: non-scaling-stroke; }
 .gd .g-paper { fill: var(--bg-card); stroke: none; }
 .gd .g-face { stroke: none; }
@@ -268,7 +269,7 @@
 .gd .g-dim { font: 400 3px var(--font-sans); font-variant-numeric: tabular-nums; }
 .gd .g-tb-l { font: 400 2.5px var(--font-sans); fill: var(--fg-muted); }
 .gd .g-tb-v { font: 500 3.6px var(--font-sans); } .gd .g-tb-title { font: 600 4.6px var(--font-sans); } .gd .g-tb-s { font: 400 3px var(--font-sans); }
-/* a part being placed: its guide lines draw on first, faint, then the finished part fills in over them */
+/* a part during placement: its faint guide lines draw first, then the finished part fills in over them */
 .gd .g-guide { fill: none; stroke: var(--border-strong); stroke-width: .6; stroke-dasharray: 2 1.4; stroke-linecap: round; }
 .gd [data-part] { cursor: pointer; }
 .gd .is-dim { opacity: .28; }
@@ -279,7 +280,7 @@
 .gd-foot .gd-sep { color: var(--fg-faint); }
 .gd-foot .gd-all { font: inherit; color: var(--fg); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-/* All terms: the shell's dialog (lib/shell/Terms.svelte) */
+/* All terms: the shell dialog (lib/shell/Terms.svelte) */
 
 /* ---------- desk sizes ---------- */
 @media (max-width: 1360px) {
