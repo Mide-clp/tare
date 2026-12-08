@@ -10,7 +10,9 @@ import (
 // unseenSQL lists the tokens the wallet sold beyond what arrived in its
 // stored history, with no older history asked for yet. A token's running
 // balance (buys and transfers in, less sales and transfers out) going below
-// zero means some of it came before that history.
+// zero means some of it came before that history, or reached its token
+// account in a transaction the wallet's own list lacks. A history listed
+// before TokenHistorySince is asked once more.
 const unseenSQL = `with ev as (
 	select mint, block_time as at, (case when side = 'buy' then 1 else -1 end) * token_raw::float8 / power(10, token_decimals) as q
 		from swaps where wallet_id = $1 and block_time is not null
@@ -21,14 +23,14 @@ const unseenSQL = `with ev as (
 	select mint, sum(q) over (partition by mint order by at rows unbounded preceding) as bal, max(abs(q)) over (partition by mint) as big from ev
 )
 select r.mint from run r
-where not exists (select 1 from token_history h where h.wallet_id = $1 and h.mint = r.mint)
+where not exists (select 1 from token_history h where h.wallet_id = $1 and h.mint = r.mint and (h.listed_at is null or h.listed_at >= $2))
 group by r.mint having min(r.bal) < -greatest(1e-9, max(r.big) * 1e-6)
 order by r.mint`
 
 // UnseenMints is the tokens OlderBuys would read: sold beyond what arrived
 // in the stored history, not read back yet.
 func (e *Engine) UnseenMints(ctx context.Context, id int64) ([]string, error) {
-	rows, err := e.DB.Query(ctx, unseenSQL, id)
+	rows, err := e.DB.Query(ctx, unseenSQL, id, TokenHistorySince)
 	if err != nil {
 		return nil, err
 	}

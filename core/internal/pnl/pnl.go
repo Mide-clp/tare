@@ -62,6 +62,7 @@ const (
 	FallbackJupiter   = "jupiter"    // Jupiter's quote for selling the holding, or its price capped by what its pool could pay
 	FallbackLastTrade = "last_trade" // the token's last trade in a pool, capped by what its pool could pay
 	FallbackNoPool    = "no_pool"    // no pool at all: it counts at zero
+	FallbackNone      = "none"       // no price yet from anywhere: it counts at zero until it has one
 )
 
 // A current price is reliable when the token's pools hold at least MinReserveUSD.
@@ -123,13 +124,11 @@ type Token struct {
 	// CostIn is the cost on the token's books when the period began: buys
 	// before the dates, for units sold or held in them. CostOut is cost that
 	// left in the period with no sale for SOL: tokens sent away, or traded
-	// for another token. HeldUnvalued is the cost of what is held with no
-	// value at all, left out of the result.
-	CostIn       float64 `json:"cost_in_sol"`
-	CostOut      float64 `json:"cost_out_sol"`
-	HeldUnvalued float64 `json:"held_unvalued_sol,omitempty"`
-	base         float64
-	opened       bool
+	// for another token.
+	CostIn  float64 `json:"cost_in_sol"`
+	CostOut float64 `json:"cost_out_sol"`
+	base    float64
+	opened  bool
 }
 
 // Day is the running result on sales at the end of one UTC day; the last
@@ -167,13 +166,12 @@ type Result struct {
 	// ReceivedSoldSOL is what tokens sent to the wallet sold for in the
 	// period, not counted as trading profit.
 	ReceivedSoldSOL float64 `json:"received_sold_sol"`
-	// CostInSOL, CostOutSOL and HeldUnvaluedSOL are the tokens' sums (see
-	// Token). With them the result is: sold, less sales of unknown cost, less
-	// bought, less fees, less CostIn, plus CostOut, plus HeldUnvalued, plus
-	// what is held, worth now (Bridge).
-	CostInSOL       float64 `json:"cost_in_sol"`
-	CostOutSOL      float64 `json:"cost_out_sol"`
-	HeldUnvaluedSOL float64 `json:"held_unvalued_sol"`
+	// CostInSOL and CostOutSOL are the tokens' sums (see Token). With them
+	// the result is: sold, less sales of unknown cost, less bought, less
+	// fees, less CostIn, plus CostOut, plus what is held, worth now (Bridge).
+	// A held token is never left out: with no price at all it is worth 0.
+	CostInSOL  float64 `json:"cost_in_sol"`
+	CostOutSOL float64 `json:"cost_out_sol"`
 	// Swapped and Unsplit count the period's trades with no SOL value.
 	Swapped int   `json:"swapped"`
 	Unsplit int   `json:"unsplit"`
@@ -440,8 +438,9 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 		p, why := reliable(mk, has, b.qty+b.recv, solUSDNow)
 		if p <= 0 && b.qty > eps {
 			t.NoPrice, t.NoPriceWhy = true, why
+			// it still counts, at the best price there is; with none yet, at zero
+			p, t.ValuedBy = 0, FallbackNone
 			if has && mk.FallbackBy != "" {
-				// it still counts, at the best price there is
 				p, t.ValuedBy = max(0, mk.FallbackSOL), mk.FallbackBy
 			}
 		}
@@ -487,12 +486,8 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 		res.ReceivedSoldSOL += t.ReceivedSoldSOL
 		res.Swapped += t.Swapped
 		res.Unsplit += t.Unsplit
-		if t.HeldValue == nil && b.qty > eps {
-			t.HeldUnvalued = b.cost
-		}
 		res.CostInSOL += t.CostIn
 		res.CostOutSOL += t.CostOut
-		res.HeldUnvaluedSOL += t.HeldUnvalued
 		if t.NoPrice {
 			res.NoPrice++
 		}

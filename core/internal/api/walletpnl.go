@@ -226,7 +226,7 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 			"tokens": len(res.Tokens), "wins": res.Wins, "losses": res.Losses, "win_rate_pct": winRate, "no_price": res.NoPrice,
 			"held_cost_sol": res.HeldCostSOL, "held_value_sol": res.HeldValueSOL, "fallback_n": res.FallbackN, "fallback_sol": res.FallbackSOL,
 			"received_sold_sol": res.ReceivedSoldSOL, "swapped": res.Swapped, "unsplit": res.Unsplit,
-			"cost_in_sol": res.CostInSOL, "cost_out_sol": res.CostOutSOL, "held_unvalued_sol": res.HeldUnvaluedSOL},
+			"cost_in_sol": res.CostInSOL, "cost_out_sol": res.CostOutSOL},
 		"counted": counted,
 		"figures": bk.figures(),
 		"tokens":  toks, "by_day": res.Days, "priced_at": markedAt, "sol_usd_now": solNow, "pricing_now": marking,
@@ -255,15 +255,15 @@ func (s *Server) olderBuys(ctx context.Context, wl Wallet, res pnl.Result) map[s
 	if len(mints) == 0 {
 		return out
 	}
-	// a report that stopped with an error reads nothing more: its queued
-	// older buys only count while it is reading or will take up again
-	var asked, reading int
-	if err := s.DB.QueryRow(ctx, `select count(*)::int, count(*) filter (where (w.status in ('queued', 'reading', 'pricing') or w.resume_at is not null) and (h.listed_at is null or (h.queued > 0 and (w.status in ('queued', 'reading', 'pricing')
-			or exists (select 1 from token_sigs k join sig_queue q on q.wallet_id = k.wallet_id and q.signature = k.signature where k.wallet_id = h.wallet_id and k.mint = h.mint)))))::int
-		from token_history h join wallets w on w.id = h.wallet_id where h.wallet_id = $1 and h.mint = any($2)`, wl.ID, mints).Scan(&asked, &reading); err != nil {
+	// asked: tokens listed under the current rule (or listing now); waiting:
+	// tokens whose older buys are not all read yet
+	var asked, waiting int
+	if err := s.DB.QueryRow(ctx, `select count(*) filter (where h.listed_at is null or h.listed_at >= $3)::int, count(*) filter (where h.listed_at is null or (h.queued > 0 and (w.status in ('queued', 'reading', 'pricing')
+			or exists (select 1 from token_sigs k join sig_queue q on q.wallet_id = k.wallet_id and q.signature = k.signature where k.wallet_id = h.wallet_id and k.mint = h.mint))))::int
+		from token_history h join wallets w on w.id = h.wallet_id where h.wallet_id = $1 and h.mint = any($2)`, wl.ID, mints, pipeline.TokenHistorySince).Scan(&asked, &waiting); err != nil {
 		s.logf("older buys for wallet %d: %v", wl.ID, err)
 	}
-	if asked < len(mints) && s.Engine != nil && (wl.Status == "ready" || wl.Status == "pricing") {
+	if asked < len(mints) && s.Engine != nil && (wl.Status == "ready" || wl.Status == "pricing") && wl.ResumeAt == nil {
 		if _, busy := olderKick.LoadOrStore(wl.ID, true); !busy {
 			go func(id int64) {
 				defer olderKick.Delete(id)
@@ -274,10 +274,20 @@ func (s *Server) olderBuys(ctx context.Context, wl Wallet, res pnl.Result) map[s
 				}
 			}(wl.ID)
 		}
-		reading += len(mints) - asked
+		waiting += len(mints) - asked
 	}
-	out["reading"] = reading > 0
-	out["reading_n"] = reading
+	// the page says which: reading now, stopped and taken up again at a time,
+	// or stopped with no time set (the report failed: it is asked for again)
+	out["reading_n"] = waiting
+	switch {
+	case waiting == 0:
+	case wl.Status == "error":
+		out["stopped"] = true
+	case wl.ResumeAt != nil:
+		out["stopped"], out["resume_at"] = true, wl.ResumeAt
+	default:
+		out["reading"] = true
+	}
 	return out
 }
 
@@ -313,13 +323,11 @@ type Figures struct {
 	FallbackSOL  float64 `json:"fallback_sol"`
 	// CostInSOL: what tokens bought before the dates cost, for what was sold
 	// or held in them. CostOutSOL: cost that left with tokens sent away or
-	// traded for another token. HeldUnvaluedSOL: cost of what is held with
-	// no value at all. With them the Bridge adds up to Total.
-	CostInSOL       float64 `json:"cost_in_sol"`
-	CostOutSOL      float64 `json:"cost_out_sol"`
-	HeldUnvaluedSOL float64 `json:"held_unvalued_sol"`
-	Bridge          []Step  `json:"bridge"`
-	Words           string  `json:"words"`
+	// traded for another token. With them the Bridge adds up to Total.
+	CostInSOL  float64 `json:"cost_in_sol"`
+	CostOutSOL float64 `json:"cost_out_sol"`
+	Bridge     []Step  `json:"bridge"`
+	Words      string  `json:"words"`
 }
 
 // Step is one line of the bridge from what was sold to the result: Key,
@@ -337,7 +345,7 @@ type Step struct {
 func (f Figures) bridge() []Step {
 	all := []Step{{Key: "sold", SOL: f.SoldSOL}, {Key: "unknown", SOL: -f.ReceivedSoldSOL}, {Key: "bought", SOL: -f.BoughtSOL},
 		{Key: "fees", SOL: -f.FeesSOL}, {Key: "earlier", SOL: -f.CostInSOL}, {Key: "away", SOL: f.CostOutSOL},
-		{Key: "unvalued", SOL: f.HeldUnvaluedSOL}, {Key: "held", SOL: f.HeldValueSOL}}
+		{Key: "held", SOL: f.HeldValueSOL}}
 	var out []Step
 	for _, s := range all {
 		if s.Key == "sold" || s.Key == "bought" || s.Key == "fees" || s.Key == "held" || math.Abs(s.SOL) >= 5e-3 {
@@ -366,7 +374,7 @@ func fitCents(steps []Step, total float64) []Step {
 	// a step rounded against the gap moves first, the small lines before the
 	// ones printed elsewhere on the page, then the one rounded furthest
 	off := func(i int) float64 { return (steps[i].SOL*100 - float64(steps[i].Cents)) * float64(gap) }
-	rank := map[string]int{"away": 0, "unvalued": 1, "earlier": 2, "unknown": 3, "fees": 4, "held": 5, "sold": 6, "bought": 7}
+	rank := map[string]int{"away": 0, "earlier": 1, "unknown": 2, "fees": 3, "held": 4, "sold": 5, "bought": 6}
 	sort.SliceStable(idx, func(a, b int) bool {
 		x, y := idx[a], idx[b]
 		if (off(x) > 0) != (off(y) > 0) {
@@ -398,7 +406,7 @@ func (b *walletBook) figures() Figures {
 	return Figures{Trades: r.Trades, BoughtSOL: r.BoughtSOL, SoldSOL: r.SoldSOL, FeesSOL: r.FeesSOL, Realised: r.Realised, Unrealised: r.Unrealised,
 		Total: r.Total, TotalUSD: r.TotalUSD, ReceivedSoldSOL: r.ReceivedSoldSOL, NoPrice: r.NoPrice,
 		HeldCostSOL: r.HeldCostSOL, HeldValueSOL: r.HeldValueSOL, FallbackN: r.FallbackN, FallbackSOL: r.FallbackSOL,
-		CostInSOL: r.CostInSOL, CostOutSOL: r.CostOutSOL, HeldUnvaluedSOL: r.HeldUnvaluedSOL, Words: FiguresWords}.withBridge()
+		CostInSOL: r.CostInSOL, CostOutSOL: r.CostOutSOL, Words: FiguresWords}.withBridge()
 }
 
 func (f Figures) withBridge() Figures {
@@ -596,9 +604,6 @@ func (f Figures) SumLine() string {
 	if c, ok := m["away"]; ok {
 		out += " + " + cents(c) + " sent away"
 	}
-	if c, ok := m["unvalued"]; ok {
-		out += " + " + cents(c) + " held, no price"
-	}
 	return out
 }
 
@@ -629,9 +634,6 @@ func (f Figures) SumWords() string {
 	}
 	if c, ok := m["away"]; ok {
 		out += " Plus " + sol(c) + " of cost that left with tokens sent away."
-	}
-	if c, ok := m["unvalued"]; ok {
-		out += " Plus " + sol(c) + " that tokens held with no price cost, left out."
 	}
 	return out + " Result: " + signedCents(int64(math.Round(f.Total*100))) + " SOL"
 }

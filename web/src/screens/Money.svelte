@@ -23,6 +23,7 @@
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { untrack } from 'svelte';
+  import { atWords } from '../lib/when';
   import { tokenHref } from './wallet/data';
   import { api, seg, getWallet, type Range, type Wallet } from '../lib/api';
   import { session } from '../lib/session.svelte';
@@ -122,7 +123,7 @@
     return `Of them, ${num(n)} could not have ${n === 1 ? 'its' : 'their'} trading cost checked, and ${n === 1 ? 'it still counts' : 'they still count'}. What it cost says why.`;
   });
   /** a held token with no reliable price now counts at the best price there is; the page says which */
-  const VALUED = { jupiter: 'Jupiter’s price, capped by its pool', last_trade: 'Its last trade, capped by its pool', no_pool: 'No pool with money: counted at 0' } as const;
+  const VALUED = { jupiter: 'Jupiter’s price, capped by its pool', last_trade: 'Its last trade, capped by its pool', no_pool: 'No pool with money: counted at 0', none: 'No price yet: counted at 0' } as const;
   const heldWords = $derived.by(() => {
     const xs = (data?.tokens ?? []).filter((x) => x.no_price && x.held_qty > 1e-12);
     if (!xs.length) return '';
@@ -131,10 +132,10 @@
       n('jupiter') ? `${num(n('jupiter'))} at Jupiter’s price` : '',
       n('last_trade') ? `${num(n('last_trade'))} at ${n('last_trade') === 1 ? 'its' : 'their'} last trade in a pool` : '',
       n('no_pool') ? `${num(n('no_pool'))} at zero, with no money left in ${n('no_pool') === 1 ? 'its pool' : 'their pools'}` : '',
+      n('none') ? `${num(n('none'))} at zero until Tare finds a price` : '',
     ].filter(Boolean);
-    const out = xs.length - n('jupiter') - n('last_trade') - n('no_pool');
     const head = `${plural(xs.length, 'token')} still held ${xs.length === 1 ? 'has' : 'have'} no reliable market price now.`;
-    return `${head}${parts.length ? ` They count in the total: ${parts.join(', ')}. None counts for more than ${xs.length === 1 ? 'its pool' : 'their pools'} could pay now.` : ''}${out ? ` ${num(out)} ${out === 1 ? 'is' : 'are'} still being valued and left out until then.` : ''}`;
+    return `${head}${parts.length ? ` They count in the total: ${parts.join(', ')}. None counts for more than ${xs.length === 1 ? 'its pool' : 'their pools'} could pay now.` : ''}`;
   });
   /** "kept apart below" moves to the list of tokens of unknown cost; the address keeps its page */
   const keptHref = '#/money';
@@ -155,7 +156,8 @@
     const s = parts.join('; ');
     return s[0].toUpperCase() + s.slice(1) + '.';
   }
-  const received = $derived((data?.tokens ?? []).filter((x) => x.received_sold_sol > 1e-9 || (x.received_value_sol ?? 0) > 1e-9));
+  // under 0.0005 SOL either way prints as 0.000: dust, not a row
+  const received = $derived((data?.tokens ?? []).filter((x) => x.received_sold_sol >= 5e-4 || (x.received_value_sol ?? 0) >= 5e-4));
 
   // the bridge from what was sold to the result (Option A): one line each, the bars running from the first to the last
   const f = $derived(data?.figures ?? null);
@@ -267,7 +269,8 @@
           <button type="button" aria-pressed={!inUsd} onclick={() => (inUsd = false)}>SOL</button>
           <button type="button" aria-pressed={inUsd} onclick={() => (inUsd = true)}>USD</button>
         </div>
-        {#if older?.reading}<p class="note reading" role="status">Reading older buys for {plural(older.tokens, 'token')}. Their sales get the cost of the real buy, and these numbers change as they come in.</p>{/if}
+        {#if older?.reading}<p class="note reading" role="status">Reading older buys for {plural(older.tokens, 'token')}. Their sales get the cost of the real buy, and these numbers change as they come in.</p>
+        {:else if older?.stopped}<p class="note reading" role="status">Reading older buys stopped with {plural(older.reading_n ?? 0, 'token')} left. {older.resume_at ? `Tare goes on ${atWords(new Date(older.resume_at))}.` : 'Tare goes on when the wallet is read again.'} Until then their sales are kept out of the result.</p>{/if}
         <!-- the bridge: from what was sold, line by line, to the result. The printed lines add up to the printed result -->
         {#if rows.length}
           <ol class="bridge" aria-label="From what {you ? 'you' : 'it'} sold to the result">

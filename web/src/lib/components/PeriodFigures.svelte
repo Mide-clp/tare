@@ -21,7 +21,7 @@
   const totalCents = $derived((f.bridge ?? []).reduce((a, s) => a + s.cents, 0));
   const WORDS: Record<BridgeKey, string> = {
     sold: 'sold', unknown: 'sales of unknown cost', bought: 'paid for buys', fees: 'fees and tips',
-    earlier: 'cost of earlier buys', away: 'cost of tokens sent away', unvalued: 'cost of held tokens with no price', held: 'still held, worth now',
+    earlier: 'cost of earlier buys', away: 'cost of tokens sent away', held: 'still held, worth now',
   };
 </script>
 

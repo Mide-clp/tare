@@ -17,7 +17,6 @@ export function lineWords(key: BridgeKey, f: Figures, you: boolean, from: string
     case 'fees': return { label: 'Less fees and tips', sub: '' };
     case 'earlier': return { label: `Less what tokens bought before ${from} cost`, sub: 'For what was sold or held in these dates' };
     case 'away': return { label: 'Plus the cost of tokens sent away', sub: 'Or traded for another token: neither made nor lost' };
-    case 'unvalued': return { label: 'Plus the cost of held tokens with no price', sub: 'Left out until they have one' };
     case 'held': return { label: `Plus what ${y} still ${you ? 'hold' : 'holds'}, worth now`, sub: '' };
   }
 }
@@ -34,7 +33,7 @@ function fit(xs: { key: BridgeKey; raw: number }[], total: number): { key: Bridg
   const out = xs.map((x) => ({ key: x.key, v: Math.round(x.raw), raw: x.raw }));
   let gap = Math.round(total) - out.reduce((a, x) => a + x.v, 0);
   if (!gap || Math.abs(gap) > out.length) return out;
-  const rank: BridgeKey[] = ['away', 'unvalued', 'earlier', 'unknown', 'fees', 'held', 'sold', 'bought'];
+  const rank: BridgeKey[] = ['away', 'earlier', 'unknown', 'fees', 'held', 'sold', 'bought'];
   const off = (x: (typeof out)[number]) => (x.raw - x.v) * Math.sign(gap);
   const order = [...out].sort((a, b) => (off(b) > 0 ? 1 : 0) - (off(a) > 0 ? 1 : 0) || rank.indexOf(a.key) - rank.indexOf(b.key) || off(b) - off(a));
   const unit = Math.sign(gap);

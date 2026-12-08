@@ -66,10 +66,11 @@ func TestTransfersInAreApart(t *testing.T) {
 	}
 }
 
-// A token still held with no price now says so, and counts nothing unrealised.
+// A token still held with no price from anywhere says so, and counts at zero:
+// it is never left out, so its cost is lost until it has a price.
 func TestHeldWithNoPrice(t *testing.T) {
 	r := Compute([]Event{{At: at(1), Mint: "A", Kind: "buy", Qty: 5, SOL: f(1)}}, d0, at(10), nil, 0)
-	if a := find(r, "A"); !a.NoPrice || a.Unrealised != nil || r.NoPrice != 1 || !near(r.Total, 0) {
+	if a := find(r, "A"); !a.NoPrice || a.ValuedBy != FallbackNone || a.HeldValue == nil || *a.HeldValue != 0 || r.NoPrice != 1 || !near(r.Total, -1) {
 		t.Fatalf("%+v", a)
 	}
 }
@@ -147,11 +148,11 @@ func TestHandWorkedWallet(t *testing.T) {
 		t.Fatalf("A amounts: %+v", a)
 	case !near(b.Realised, 1.5) || !near(b.ReceivedSoldSOL, 3.5) || !near(b.ReceivedQty, 30) || !near(b.HeldQty, 0):
 		t.Fatalf("B: %+v", b)
-	case !c.NoPrice || c.Unrealised != nil || !near(c.Total, 0) || !near(c.HeldCost, 1.01):
+	case !c.NoPrice || c.Unrealised == nil || !near(*c.Unrealised, -1.01) || !near(c.Total, -1.01) || !near(c.HeldCost, 1.01):
 		t.Fatalf("C: %+v", c)
-	case !near(m.Realised, 0.95) || !near(m.Unrealised, 0.49) || !near(m.Total, 1.44) || !near(m.ReceivedSoldSOL, 3.5):
+	case !near(m.Realised, 0.95) || !near(m.Unrealised, -0.52) || !near(m.Total, 0.43) || !near(m.ReceivedSoldSOL, 3.5):
 		t.Fatalf("month: sales %v held %v total %v", m.Realised, m.Unrealised, m.Total)
-	case m.Wins != 1 || m.Losses != 1 || m.NoPrice != 1 || !near(m.TotalUSD, 144):
+	case m.Wins != 1 || m.Losses != 2 || m.NoPrice != 1 || !near(m.TotalUSD, 43):
 		t.Fatalf("month: wins %d losses %d no price %d dollars %v", m.Wins, m.Losses, m.NoPrice, m.TotalUSD)
 	}
 	sum := 0.0
@@ -171,7 +172,7 @@ func TestHandWorkedWallet(t *testing.T) {
 			t.Fatalf("day %d: %+v, want %v", i, m.Days[i], v)
 		}
 	}
-	if last := m.Days[29]; !near(last.Total, 1.44) || !near(last.Realised, 0.95) {
+	if last := m.Days[29]; !near(last.Total, 0.43) || !near(last.Realised, 0.95) {
 		t.Fatalf("the line ends at %+v", last)
 	}
 
@@ -183,7 +184,7 @@ func TestHandWorkedWallet(t *testing.T) {
 	if !near(wa.Realised, -2.03) || !near(*wa.Unrealised, 0.49) || wa.Trades != 1 || !near(wa.BoughtSOL, 0) || !near(wa.SoldSOL, 1) {
 		t.Fatalf("week A: %+v", wa)
 	}
-	if !near(w.Total, -1.54) || len(w.Days) != 7 || !near(w.Days[6].Total, -1.54) || !near(w.Days[1].Realised, 0) || !near(w.Days[2].Realised, -2.03) {
+	if !near(w.Total, -2.55) || len(w.Days) != 7 || !near(w.Days[6].Total, -2.55) || !near(w.Days[1].Realised, 0) || !near(w.Days[2].Realised, -2.03) {
 		t.Fatalf("week: total %v, %d days, %+v", w.Total, len(w.Days), w.Days)
 	}
 }
@@ -242,7 +243,7 @@ func TestRoundingRemainderIsNotHeld(t *testing.T) {
 }
 
 // A price now from pools with little money in them, or one the holding would
-// swamp, is no reliable price: what is held is left out of the total.
+// swamp, is no reliable price: what is held counts at zero until it has one.
 func TestPriceNeedsMoneyInPools(t *testing.T) {
 	ev := []Event{
 		{At: at(1), Mint: "A", Kind: "buy", Qty: 100, SOL: f(1)},
@@ -259,13 +260,13 @@ func TestPriceNeedsMoneyInPools(t *testing.T) {
 	if a.Unrealised == nil || !near(*a.Unrealised, 1) || a.NoPrice {
 		t.Fatalf("A %+v", a)
 	}
-	if b.Unrealised != nil || !b.NoPrice || b.NoPriceWhy != NoPriceThin {
+	if b.Unrealised == nil || !near(*b.Unrealised, -1) || !b.NoPrice || b.NoPriceWhy != NoPriceThin {
 		t.Fatalf("B %+v", b)
 	}
-	if c.Unrealised != nil || !c.NoPrice || c.NoPriceWhy != NoPriceLarge {
+	if c.Unrealised == nil || !near(*c.Unrealised, -1) || !c.NoPrice || c.NoPriceWhy != NoPriceLarge {
 		t.Fatalf("C %+v", c)
 	}
-	if r.NoPrice != 2 || !near(r.Unrealised, 1) || !near(r.Total, 1) {
+	if r.NoPrice != 2 || !near(r.Unrealised, -1) || !near(r.Total, -1) {
 		t.Fatalf("no price %d unrealised %v total %v", r.NoPrice, r.Unrealised, r.Total)
 	}
 }
@@ -313,8 +314,9 @@ func TestSoldUnseenMarksWhatCameBeforeTheHistory(t *testing.T) {
 
 // The bridge from what was sold to the result adds up exactly: sold, less
 // sales of unknown cost, less bought, less fees, less the cost brought in
-// from before the dates, plus cost that left with no sale for SOL, plus the
-// cost of what is held with no value, plus what is held, worth now.
+// from before the dates, plus cost that left with no sale for SOL, plus what
+// is held, worth now. A held token with no price at all is in it at zero:
+// never left out.
 func TestBridgeAddsUpToTheResult(t *testing.T) {
 	ev := []Event{
 		{At: at(-5), Mint: "A", Kind: "buy", Qty: 100, SOL: f(1), Fees: 0.01}, // before: cost 1.01 comes in
@@ -331,11 +333,16 @@ func TestBridgeAddsUpToTheResult(t *testing.T) {
 		{At: at(7), Mint: "E", Kind: "sell", Qty: 10, SOL: f(0.4)},
 	}
 	r := Compute(ev, d0, at(10), map[string]float64{"A": 0.03, "C": 0.5}, 100)
-	bridge := r.SoldSOL - r.ReceivedSoldSOL - r.BoughtSOL - r.FeesSOL - r.CostInSOL + r.CostOutSOL + r.HeldUnvaluedSOL + r.HeldValueSOL
+	bridge := r.SoldSOL - r.ReceivedSoldSOL - r.BoughtSOL - r.FeesSOL - r.CostInSOL + r.CostOutSOL + r.HeldValueSOL
 	if !near(bridge, r.Total) {
 		t.Fatalf("bridge %v, result %v (%+v)", bridge, r.Total, r)
 	}
-	if !near(r.CostInSOL, 2.01) || r.CostOutSOL <= 0 || !near(r.HeldUnvaluedSOL, 0.5) {
-		t.Fatalf("cost in %v, out %v, unvalued %v", r.CostInSOL, r.CostOutSOL, r.HeldUnvaluedSOL)
+	if !near(r.CostInSOL, 2.01) || r.CostOutSOL <= 0 {
+		t.Fatalf("cost in %v, out %v", r.CostInSOL, r.CostOutSOL)
+	}
+	for _, x := range r.Tokens {
+		if x.Mint == "D" && (x.HeldValue == nil || *x.HeldValue != 0 || x.Unrealised == nil || !near(*x.Unrealised, -0.5) || x.ValuedBy != FallbackNone) {
+			t.Fatalf("D, held with no price, is left out: %+v", x)
+		}
 	}
 }
