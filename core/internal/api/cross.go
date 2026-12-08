@@ -16,7 +16,7 @@ type crossRow struct {
 
 // crossWords are the plain words for a cross-check that did not run.
 var crossWords = map[string]string{
-	"unavailable": "GeckoTerminal's list of the wallet's trades could not be read for this report.",
+	"unavailable": "GeckoTerminal did not send this wallet's trades for this report, so Tare could not compare them.",
 	"":            "Compared once the report is finished.",
 }
 

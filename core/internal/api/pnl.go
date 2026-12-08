@@ -103,7 +103,7 @@ func comparePnL(rows []pnlRow) ([]pnlRow, pnlTotals) {
 }
 
 var pnlWords = map[string]string{
-	"unavailable": "CoinGecko's P&L for this wallet could not be read for this report.",
+	"unavailable": "CoinGecko did not send its P&L for this wallet for this report, so Tare could not compare it.",
 	"":            "Compared once the report is finished.",
 }
 

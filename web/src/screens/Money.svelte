@@ -115,7 +115,7 @@
     const xs = (data?.counted?.not_checked ?? []).filter((x) => x.count > 0);
     if (!xs.length) return '';
     const n = xs.reduce((a, x) => a + x.count, 0);
-    return `Of them, ${num(n)} could not have ${n === 1 ? 'its' : 'their'} trading cost checked (${xs.map((x) => `${num(x.count)}: ${x.words}`).join('; ')}), and ${n === 1 ? 'it still counts' : 'they still count'}.`;
+    return `Of them, ${num(n)} could not have ${n === 1 ? 'its' : 'their'} trading cost checked, and ${n === 1 ? 'it still counts' : 'they still count'}. What it cost says why.`;
   });
   const received = $derived((data?.tokens ?? []).filter((x) => x.received_sold_sol > 1e-9 || (x.received_value_sol ?? 0) > 1e-9));
 </script>

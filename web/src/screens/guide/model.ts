@@ -222,7 +222,7 @@ const sideWord = (s: string) => (s === 'sell' ? 'sell' : 'buy');
 const tradeName = (t: Trade) => `${num(t.size_sol, t.size_sol < 10 ? 2 : 1)} SOL of ${t.symbol ?? 'a token'}`;
 
 /* ---------- the parts ---------- */
-export const KIND: Record<string, string> = { bring: 'What you bring', source: 'Outside source', working: 'Tare working', get: 'What you get', approve: 'Needs your approval' };
+export const KIND: Record<string, string> = { bring: 'What you bring', source: 'Outside source', working: 'What Tare does', get: 'What you get', approve: 'Needs your approval' };
 /** The four cost parts in the cost colours, in this order: price impact, delay, not sure which, fees and tips. */
 export type Four = [number, number, number, number];
 const FOUR_MATS = ['berry1', 'berry2', 'berry4', 'berry3'] as const;
@@ -293,7 +293,7 @@ export const PARTS: Part[] = [
     live: (f) => (f.shareA != null ? [['Trades checked against five or more trades nearby', `${num(f.shareA * 100)}%`]] : []),
     ex: [0, 6, 4], lab: [-7, 84, CGF.top], labDir: [-0.3, -1], rest: [-7, 84, CGF.top + 2.4],
     prims: CGF.prims },
-  { n: 4, id: 'compare', kind: 'working', name: 'Tare comparing', short: 'Tare comparing', at: 'Tare',
+  { n: 4, id: 'compare', kind: 'working', name: 'Tare compares your trades', short: 'Tare compares', at: 'Tare',
     does: 'Compares each trade with the market price. The gap is slippage.',
     words: 'Tare compares your price with the market price: what the token traded at in the same pool just before you. The gap is your slippage. Tare splits it into price impact (your trade’s own size moved the price) and delay (the price moved while your trade was waiting to land). When too few people traded then to split it, it says not sure which. Then it adds every fee: your trading app’s, the pool’s, Solana’s fees and tips, and the fees of transactions that did not go through.',
     use: { action: 'See how sure each cost is', href: '#/costs', where: 'What it cost' },
@@ -342,7 +342,7 @@ export type Step = {
 type StepIn = Omit<Step, 'phase' | 'i' | 'n' | 't0' | 't1' | 'len' | 'words' | 'parts'> & { len?: number; parts?: string[]; words: string | ((f: Facts) => string) };
 const BUILD_IN: StepIn[] = [
   { id: 'b-sources', part: 'wallet', parts: ['wallet', 'solana', 'coingecko'], short: 'Sources', name: 'Your wallet, Solana and GeckoTerminal', len: 1.8, words: 'You bring your wallet. Solana records every trade; GeckoTerminal shows what everyone else got.' },
-  { id: 'b-compare', part: 'compare', short: 'Tare', name: 'Tare comparing', len: 0.8, words: 'Tare, comparing. Everything on the plate is Tare.' },
+  { id: 'b-compare', part: 'compare', short: 'Tare', name: 'Tare compares your trades', len: 0.8, words: 'Tare compares your trades. Everything on the plate is Tare.' },
   { id: 'b-out', part: 'report', parts: ['report', 'plan'], short: 'You get', name: 'Your review and your next-trade plan', len: 1.3, words: 'Out come your review and the plan for your next trade.' },
   { id: 'b-sign', part: 'sign', short: 'Sign', name: 'Your signature, back with you', len: 1.0, words: 'The trade itself is yours to sign.' },
 ];
