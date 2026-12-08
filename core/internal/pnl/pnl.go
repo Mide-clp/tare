@@ -144,6 +144,14 @@ type Result struct {
 	Wins       int      `json:"wins"`
 	Losses     int      `json:"losses"`
 	NoPrice    int      `json:"no_price"`
+	// HeldCostSOL and HeldValueSOL are the cost and the value now of what is
+	// still held, every held token in (the ones with no reliable price at
+	// their fallback); FallbackN of them, worth FallbackSOL, have no reliable
+	// price.
+	HeldCostSOL  float64 `json:"held_cost_sol"`
+	HeldValueSOL float64 `json:"held_value_sol"`
+	FallbackN    int     `json:"fallback_n"`
+	FallbackSOL  float64 `json:"fallback_sol"`
 	// ReceivedSoldSOL is what tokens sent to the wallet sold for in the
 	// period, not counted as trading profit.
 	ReceivedSoldSOL float64 `json:"received_sold_sol"`
@@ -446,6 +454,14 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 		res.Unsplit += t.Unsplit
 		if t.NoPrice {
 			res.NoPrice++
+		}
+		if t.HeldValue != nil {
+			res.HeldCostSOL += t.HeldCost
+			res.HeldValueSOL += *t.HeldValue
+			if t.ValuedBy != "" {
+				res.FallbackN++
+				res.FallbackSOL += *t.HeldValue
+			}
 		}
 		switch {
 		case t.Total >= 5e-4: // under 0.0005 SOL either way is neither a win nor a loss

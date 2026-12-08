@@ -24,7 +24,8 @@ export type Tok = {
 export type PnL = {
   wallet: Wallet; range: Range;
   totals: { realised_sol: number; unrealised_sol: number; total_sol: number; realised_usd: number; unrealised_usd: number; total_usd: number;
-    fees_sol: number; bought_sol: number; sold_sol: number; trades: number; tokens: number; wins: number; losses: number; win_rate_pct: number | null;
+    fees_sol: number; bought_sol: number; sold_sol: number; trades: number;
+    held_cost_sol?: number; held_value_sol?: number; fallback_n?: number; fallback_sol?: number; tokens: number; wins: number; losses: number; win_rate_pct: number | null;
     no_price: number; received_sold_sol: number; swapped?: number; unsplit?: number };
   /** all trades of the period are in the result. These are the trades with a cost Tare could not check, by reason. */
   counted?: { trades: number; not_checked: { reason: string; count: number; words: string }[] };

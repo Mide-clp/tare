@@ -124,6 +124,7 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 			"realised_usd": res.RealUSD, "unrealised_usd": res.UnrealUSD, "total_usd": res.TotalUSD,
 			"fees_sol": res.FeesSOL, "bought_sol": res.BoughtSOL, "sold_sol": res.SoldSOL, "trades": res.Trades,
 			"tokens": len(res.Tokens), "wins": res.Wins, "losses": res.Losses, "win_rate_pct": winRate, "no_price": res.NoPrice,
+			"held_cost_sol": res.HeldCostSOL, "held_value_sol": res.HeldValueSOL, "fallback_n": res.FallbackN, "fallback_sol": res.FallbackSOL,
 			"received_sold_sol": res.ReceivedSoldSOL, "swapped": res.Swapped, "unsplit": res.Unsplit},
 		"counted": counted,
 		"figures": bk.figures(),
@@ -157,18 +158,26 @@ type Figures struct {
 	// never in the result.
 	ReceivedSoldSOL float64 `json:"received_sold_sol"`
 	NoPrice         int     `json:"no_price"`
-	Words           string  `json:"words"`
+	// HeldCostSOL and HeldValueSOL: what is still held, its cost and its
+	// value now; FallbackN held tokens with no reliable price are in it at
+	// FallbackSOL (Jupiter's quote, else their last pool trade, else zero).
+	HeldCostSOL  float64 `json:"held_cost_sol"`
+	HeldValueSOL float64 `json:"held_value_sol"`
+	FallbackN    int     `json:"fallback_n"`
+	FallbackSOL  float64 `json:"fallback_sol"`
+	Words        string  `json:"words"`
 }
 
 // FiguresWords says what the figures are, once, for every page.
 const FiguresWords = "Every trade of the period, at average cost per token. Bought and sold: the SOL paid and received (a trade in dollars at SOL's price then). " +
-	"The result: on sales, what they got less the average cost of what was sold and the fees; on what is still held, its value at a reliable price now less its cost. " +
+	"The result: on sales, what they got less the average cost of what was sold and the fees; on what is still held, its value now less its cost, at a reliable price, else Jupiter's quote to sell it, else its last pool trade, else zero. " +
 	"Tokens whose cost Tare does not know (sent to the wallet, or bought before the history read) are in sold, never in the result."
 
 func (b *walletBook) figures() Figures {
 	r := b.Res
 	return Figures{Trades: r.Trades, BoughtSOL: r.BoughtSOL, SoldSOL: r.SoldSOL, FeesSOL: r.FeesSOL, Realised: r.Realised, Unrealised: r.Unrealised,
-		Total: r.Total, TotalUSD: r.TotalUSD, ReceivedSoldSOL: r.ReceivedSoldSOL, NoPrice: r.NoPrice, Words: FiguresWords}
+		Total: r.Total, TotalUSD: r.TotalUSD, ReceivedSoldSOL: r.ReceivedSoldSOL, NoPrice: r.NoPrice,
+		HeldCostSOL: r.HeldCostSOL, HeldValueSOL: r.HeldValueSOL, FallbackN: r.FallbackN, FallbackSOL: r.FallbackSOL, Words: FiguresWords}
 }
 
 // figuresOf is the report's figures for the period, nil when they cannot be read.
@@ -315,4 +324,18 @@ func (s *Server) tokenInfo(id int64) {
 			s.logf("token logos for wallet %d: %v", id, err)
 		}
 	}()
+}
+
+// SumWords is the period's whole sum in one plain row, so anyone can check
+// the result: "Bought 863.90 SOL · Sold 972.45 SOL (+154.97 SOL whose cost
+// Tare does not know, kept apart) · Fees 7.03 SOL · Still held: cost 130.35
+// SOL, worth 74.75 SOL now".
+func (f Figures) SumWords() string {
+	n := func(x float64) string { return numAt(x, 2) + " SOL" }
+	sold := "Sold " + n(f.SoldSOL)
+	if f.ReceivedSoldSOL > 5e-3 {
+		sold += " (+" + n(f.ReceivedSoldSOL) + " whose cost Tare does not know, kept apart)"
+	}
+	return "Bought " + n(f.BoughtSOL) + " \u00b7 " + sold + " \u00b7 Fees " + n(f.FeesSOL) +
+		" \u00b7 Still held: cost " + n(f.HeldCostSOL) + ", worth " + n(f.HeldValueSOL) + " now"
 }

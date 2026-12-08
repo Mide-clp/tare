@@ -177,9 +177,10 @@
           <button type="button" aria-pressed={!inUsd} onclick={() => (inUsd = false)}>SOL</button>
           <button type="button" aria-pressed={inUsd} onclick={() => (inUsd = true)}>USD</button>
         </div>
+        <p class="note sumrow">Bought <span class="fig">{money(t.bought_sol, usdOf(t.bought_sol))}</span> · Sold <span class="fig">{money(t.sold_sol, usdOf(t.sold_sol))}</span>{#if t.received_sold_sol > 0.005}{' '}(+<span class="fig">{money(t.received_sold_sol, usdOf(t.received_sold_sol))}</span> whose cost Tare does not know, kept apart){/if} · Fees <span class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</span>{#if t.held_cost_sol != null} · Still held: cost <span class="fig">{money(t.held_cost_sol, usdOf(t.held_cost_sol))}</span>, worth <span class="fig">{money(t.held_value_sol ?? 0, usdOf(t.held_value_sol ?? 0))}</span> now{/if}</p>
         <dl class="three">
           <div><dt>On what {you ? 'you' : 'it'} sold<HelpMark label="On what {you ? 'you' : 'it'} sold" key="money:On sales" /></dt><dd class="fig">{@render res(t.realised_sol, t.realised_usd)}</dd><p class="note">Made or lost on sales</p></div>
-          <div><dt>On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}<HelpMark label="On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}" key="money:On what is held" /></dt><dd class="fig">{@render res(t.unrealised_sol, t.unrealised_usd)}</dd><p class="note">At the price now, against what it cost</p></div>
+          <div><dt>On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}<HelpMark label="On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}" key="money:On what is held" /></dt><dd class="fig">{@render res(t.unrealised_sol, t.unrealised_usd)}</dd><p class="note">At the price now, against what it cost{#if t.fallback_n}. {t.fallback_n} of them {t.fallback_n === 1 ? 'has' : 'have'} no reliable price; {t.fallback_n === 1 ? 'it is' : 'they are'} counted at <span class="fig">{money(t.fallback_sol ?? 0, usdOf(t.fallback_sol ?? 0))}</span>{/if}</p></div>
           <div class="tot"><dt>Total<HelpMark label="Total" /></dt><dd class="fig">{@render res(t.total_sol, t.total_usd)}</dd><p class="note">{plural(t.tokens, 'token')}, {plural(t.trades, 'trade')}</p></div>
         </dl>
         <p class="note fees">Fees and tips are included: <span class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</span> on these trades, in the cost of each buy and taken from each sale.
@@ -247,6 +248,7 @@
   .three .note { margin: 0; }
   .tot dt { color: var(--fg); font-weight: 600; }
   .tot dd { color: var(--fg); font-size: 30px; }
+  .sumrow { margin: 0 0 var(--s-3, 12px); }
   .fees { padding-top: 12px; border-top: 1px solid var(--border-subtle); }
   .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-gap, 16px); }
   .tile { display: block; color: inherit; text-decoration: none; }

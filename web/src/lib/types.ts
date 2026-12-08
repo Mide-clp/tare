@@ -37,6 +37,10 @@ export type TokenResult = {
 export type Figures = {
   trades: number; bought_sol: number; sold_sol: number; fees_sol: number;
   realised_sol: number; unrealised_sol: number; total_sol: number; total_usd: number; received_sold_sol: number; no_price: number; words: string;
+  /** what is still held: its cost, and its value now (tokens with no reliable price at Jupiter's quote, else their last pool trade, else 0) */
+  held_cost_sol?: number; held_value_sol?: number;
+  /** how many held tokens have no reliable price, and what they are counted at */
+  fallback_n?: number; fallback_sol?: number;
 };
 
 /** GET /api/wallets/{id}/summary */
