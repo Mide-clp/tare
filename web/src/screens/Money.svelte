@@ -84,6 +84,8 @@
   }
   const hrefOf = (x: Tok) => tokenHref(x, data?.tokens ?? []);
   const rate = $derived(inUsd && t && t.total_sol ? t.total_usd / t.total_sol : inUsd ? data?.sol_usd_now ?? null : null);
+  /** a figure of the sum without its unit, when the next one carries it ("99.48 → 18.12 SOL") */
+  const bare = (solV: number) => inUsd && rate ? usd(solV * rate) : num(solV, solD(solV));
   const money = (solV: number | null | undefined, usdV: number | null | undefined, signed = false) => {
     const v = inUsd ? usdV : solV;
     if (v == null) return '';
@@ -177,7 +179,13 @@
           <button type="button" aria-pressed={!inUsd} onclick={() => (inUsd = false)}>SOL</button>
           <button type="button" aria-pressed={inUsd} onclick={() => (inUsd = true)}>USD</button>
         </div>
-        <p class="note sumrow">Bought <span class="fig">{money(t.bought_sol, usdOf(t.bought_sol))}</span> · Sold <span class="fig">{money(t.sold_sol, usdOf(t.sold_sol))}</span>{#if t.received_sold_sol > 0.005}{' '}(+<span class="fig">{money(t.received_sold_sol, usdOf(t.received_sold_sol))}</span> whose cost Tare does not know, kept apart){/if} · Fees <span class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</span>{#if t.held_cost_sol != null}{' '}· Still held: cost <span class="fig">{money(t.held_cost_sol, usdOf(t.held_cost_sol))}</span>, worth <span class="fig">{money(t.held_value_sol ?? 0, usdOf(t.held_value_sol ?? 0))}</span> now{#if t.fallback_n}{' '}({t.fallback_n} of them valued at what {t.fallback_n === 1 ? 'it' : 'they'} could be sold for: <span class="fig">{money(t.fallback_sol ?? 0, usdOf(t.fallback_sol ?? 0))}</span>){/if}{/if}</p>
+        <!-- the whole sum, as figures anyone can check: bought, sold, fees, and what is still held -->
+        <dl class="three four" aria-label="The sum">
+          <div><dt>Bought</dt><dd class="fig">{money(t.bought_sol, usdOf(t.bought_sol))}</dd><p class="note">{plural(t.trades, 'trade')}</p></div>
+          <div><dt>Sold</dt><dd class="fig">{money(t.sold_sol, usdOf(t.sold_sol))}</dd>{#if t.received_sold_sol > 0.005}<p class="note">+<span class="fig">{money(t.received_sold_sol, usdOf(t.received_sold_sol))}</span> cost unknown, kept apart</p>{/if}</div>
+          <div><dt>Fees</dt><dd class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</dd><p class="note">With tips, in each trade</p></div>
+          {#if t.held_cost_sol != null}<div><dt>Still held: cost → worth</dt><dd class="fig">{bare(t.held_cost_sol)} → {money(t.held_value_sol ?? 0, usdOf(t.held_value_sol ?? 0))}</dd>{#if t.fallback_n}<p class="note">{t.fallback_n} of them at what {t.fallback_n === 1 ? 'it' : 'they'} could be sold for: <span class="fig">{money(t.fallback_sol ?? 0, usdOf(t.fallback_sol ?? 0))}</span></p>{/if}</div>{/if}
+        </dl>
         {#if t.held_cost_sol != null}<p class="note sumrow">Total = <span class="fig">{money(t.realised_sol, usdOf(t.realised_sol))}</span> + (<span class="fig">{money(t.held_value_sol ?? 0, usdOf(t.held_value_sol ?? 0))}</span> {MINUS} <span class="fig">{money(t.held_cost_sol, usdOf(t.held_cost_sol))}</span>) = <b class="fig">{money(t.total_sol, usdOf(t.total_sol))}</b>, the headline above.</p>{/if}
         <dl class="three">
           <div><dt>On what {you ? 'you' : 'it'} sold<HelpMark label="On what {you ? 'you' : 'it'} sold" key="money:On sales" /></dt><dd class="fig">{@render res(t.realised_sol, t.realised_usd)}</dd><p class="note">Made or lost on sales</p></div>
@@ -249,7 +257,8 @@
   .three .note { margin: 0; }
   .tot dt { color: var(--fg); font-weight: 600; }
   .tot dd { color: var(--fg); font-size: 30px; }
-  .sumrow { margin: 0 0 var(--s-3, 12px); }
+  .sumrow { margin: 8px 0 var(--s-3, 12px); }
+  .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fees { padding-top: 12px; border-top: 1px solid var(--border-subtle); }
   .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-gap, 16px); }
   .tile { display: block; color: inherit; text-decoration: none; }
@@ -281,6 +290,9 @@
   @media (max-width: 900px) {
     .three { grid-template-columns: 1fr; gap: 12px; }
     .three > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--border-subtle); padding-top: 12px; }
+    .four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+    .four > div, .four > div + div { padding: 0; border: 0; }
+    .four dd { white-space: normal; }
     .strip { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 720px) { .unit { position: static; align-self: flex-start; } }
