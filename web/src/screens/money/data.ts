@@ -3,6 +3,7 @@
  * It is the one source for Profit and loss, the Trades list and the token summary, so the three give the same numbers.
  */
 import { api, seg, type Range, type Wallet } from '../../lib/api';
+import type { Figures } from '../../lib/types';
 
 export type Tok = {
   mint: string; symbol: string | null; name: string | null; bought_sol: number; sold_sol: number; fees_sol: number; trades: number;
@@ -18,7 +19,7 @@ export type Tok = {
   received_sold_sol: number; received_qty: number; received_value_sol: number | null; swapped: number;
   /** where a token of unknown cost came from: transfers in (from how many addresses, the latest sender in short),
    *  trades for another token, or sales of more than Tare saw arrive (it came before the history Tare read) */
-  came_from?: { sent: number; senders: number; sender?: string; for_token: number; before: boolean };
+  came_from?: { sent: number; senders: number; sender?: string; for_token: number; before: boolean; airdrop?: boolean; first_at?: string | null };
   /** the GeckoTerminal logo for the token, or null. The CoinGecko coin id when CoinGecko lists it. */
   image_url?: string | null; coin_id?: string | null;
   /** the trading cost of its checked trades in the period, the checked count, and its first and last trade */
@@ -29,12 +30,17 @@ export type PnL = {
   totals: { realised_sol: number; unrealised_sol: number; total_sol: number; realised_usd: number; unrealised_usd: number; total_usd: number;
     fees_sol: number; bought_sol: number; sold_sol: number; trades: number;
     held_cost_sol?: number; held_value_sol?: number; fallback_n?: number; fallback_sol?: number; tokens: number; wins: number; losses: number; win_rate_pct: number | null;
-    no_price: number; received_sold_sol: number; swapped?: number; unsplit?: number };
+    no_price: number; received_sold_sol: number; swapped?: number; unsplit?: number;
+    cost_in_sol?: number; cost_out_sol?: number; held_unvalued_sol?: number };
   /** all trades of the period are in the result. These are the trades with a cost Tare could not check, by reason. */
   counted?: { trades: number; not_checked: { reason: string; count: number; words: string }[] };
   tokens: Tok[]; by_day: { day: string; realised_sol: number; total_sol: number }[]; priced_at: string | null; sol_usd_now: number; words: string; pricing_now?: boolean;
   /** the first transaction in the history Tare read for this wallet */
   history_from?: string | null;
+  /** the period's one set of numbers, with the bridge from what was sold to the result */
+  figures?: Figures;
+  /** tokens sold beyond what arrived, whose older buys Tare reads: how many, and whether any is still being read */
+  older_buys?: { tokens: number; reading: boolean; reading_n?: number };
 };
 
 export const getPnl = (id: string, q: string, signal?: AbortSignal) => api.get<PnL>(`/api/wallets/${seg(id)}/pnl${q ? `?${q}` : ''}`, { signal });

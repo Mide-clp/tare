@@ -31,6 +31,7 @@
   import { partRead, partWords } from '../lib/period';
 
   import { type PnL, type Tok } from './money/data';
+  import { lines, lineWords } from './money/bridge';
 
   let live = $state<Wallet | null>(null);
   const wallet = $derived(live && live.id === session.wallet?.id ? live : session.wallet);
@@ -146,6 +147,7 @@
   /** where a token of unknown cost came from, in words */
   function cameWords(c: NonNullable<Tok['came_from']>): string {
     const parts: string[] = [];
+    if (c.airdrop) parts.push('an airdrop, sent to many wallets at once');
     if (c.sent) parts.push(`Sent to ${you ? 'you' : 'it'} ${c.sent === 1 ? 'once' : `${num(c.sent)} times`}${c.sender ? ` by ${c.sender}${c.senders > 1 ? ` and ${plural(c.senders - 1, 'other address', 'other addresses')}` : ''}` : ''}`);
     if (c.for_token) parts.push(`got for another token in ${plural(c.for_token, 'trade')}`);
     if (c.before) parts.push(`some came before the history Tare read${data?.history_from ? `, which starts ${fromTo(data.history_from, data.history_from).split(' to ')[0]}` : ''}`);
@@ -154,6 +156,71 @@
     return s[0].toUpperCase() + s.slice(1) + '.';
   }
   const received = $derived((data?.tokens ?? []).filter((x) => x.received_sold_sol > 1e-9 || (x.received_value_sol ?? 0) > 1e-9));
+
+  // the bridge from what was sold to the result (Option A): one line each, the bars running from the first to the last
+  const f = $derived(data?.figures ?? null);
+  const older = $derived(data?.older_buys ?? null);
+  const fromDay = $derived(data?.range.from ? fromTo(data.range.from, data.range.from).split(' to ')[0] : 'these dates');
+  const rows = $derived.by(() => {
+    if (!f?.bridge?.length) return [];
+    let run = 0;
+    return lines(f, inUsd ? rate : null).map((l) => {
+      const a = l.key === 'sold' ? 0 : run;
+      run = l.key === 'sold' ? l.v : run + l.v;
+      return { ...l, ...lineWords(l.key, f, you, fromDay), a, b: run };
+    });
+  });
+  /** the result as the lines add it up: the headline, rounded as they are */
+  const sumV = $derived(rows.length ? Math.round(rows.reduce((x, r) => x + r.v, 0) * 100) / 100 : 0);
+  const span = $derived.by(() => {
+    const xs = rows.flatMap((r) => [r.a, r.b]).concat(0, sumV);
+    const lo = Math.min(...xs), hi = Math.max(...xs);
+    return { lo, w: hi - lo || 1 };
+  });
+  const pos = (v: number) => ((v - span.lo) / span.w) * 100;
+  const amt = (v: number) => (inUsd ? usd(Math.abs(v)) : num(Math.abs(v), 2));
+  /** why the result is what it is, in a few short sentences */
+  const why = $derived.by(() => {
+    if (!t) return '';
+    const Y = you ? 'You' : 'It', y = you ? 'you' : 'it';
+    const out: string[] = [];
+    const more = t.sold_sol > t.bought_sol + 0.005 && t.total_sol < 0;
+    if (more) out.push(`${Y} sold more than ${y} paid.`);
+    if (t.received_sold_sol >= 0.005) out.push(`${more ? 'But ' : ''}${money(t.received_sold_sol, usdOf(t.received_sold_sol))} of ${more ? 'those' : 'the'} sales were tokens whose cost Tare does not know.`);
+    if ((t.cost_in_sol ?? 0) >= 0.005) out.push(`Tokens bought before ${fromDay} cost ${money(t.cost_in_sol, usdOf(t.cost_in_sol ?? 0))}.`);
+    const H = t.held_cost_sol ?? 0, V = t.held_value_sol ?? 0;
+    if (Math.abs(H - V) >= 0.005) out.push(`What ${y} still ${you ? 'hold' : 'holds'} ${V < H ? 'fell' : 'rose'} from ${bare(H)} to ${money(V, usdOf(V))}.`);
+    return out.join(' ');
+  });
+  /** the held tokens that fell most, at most 3 */
+  const falls = $derived((data?.tokens ?? []).filter((x) => x.held_value_sol != null && x.held_cost_sol - (x.held_value_sol ?? 0) >= 0.005)
+    .sort((a, b) => (a.held_value_sol! - a.held_cost_sol) - (b.held_value_sol! - b.held_cost_sol)).slice(0, 3));
+  /** where the tokens of unknown cost came from, in groups */
+  type Kind = 'before' | 'airdrop' | 'sent' | 'swap' | 'other';
+  const kindOf = (x: Tok): Kind => {
+    const c = x.came_from;
+    return !c ? 'other' : c.airdrop ? 'airdrop' : c.sent ? 'sent' : c.for_token ? 'swap' : c.before ? 'before' : 'other';
+  };
+  const startDay = $derived(data?.history_from ? fromTo(data.history_from, data.history_from).split(' to ')[0] : '');
+  const groups = $derived.by(() => {
+    const words: Record<Kind, string> = {
+      before: `Bought before ${startDay || 'the history Tare read'}${startDay ? ', the start of the history Tare read' : ''}`,
+      airdrop: 'Airdrops: sent to many wallets at once',
+      sent: 'Sent from another wallet',
+      swap: 'Got for another token',
+      other: 'Where they came from is not known',
+    };
+    return (['before', 'airdrop', 'sent', 'swap', 'other'] as Kind[]).map((k) => {
+      const list = received.filter((x) => kindOf(x) === k);
+      return { kind: k, words: words[k], list, sold: list.reduce((a, x) => a + x.received_sold_sol, 0) };
+    }).filter((g) => g.list.length);
+  });
+  /** the airdrops, and what counting them as free would add: what they sold for and what is still held is worth */
+  const air = $derived.by(() => {
+    const list = received.filter((x) => kindOf(x) === 'airdrop');
+    return list.length ? { list, free: list.reduce((a, x) => a + x.received_sold_sol + (x.received_value_sol ?? 0), 0) } : null;
+  });
+  let freeAir = $state(false);
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -184,35 +251,40 @@
       {:else if view === 'error'}Tare could not work out this wallet's profit and loss. Try again in a moment.
       {:else if view === 'loading'}Working out {you ? 'your' : "this wallet's"} profit and loss.
       {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no trades of a token for SOL from {dates}.
-      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}{partly ? ' so far' : ''}.{#if partly}{' '}Older trades are still being read: {partWords(partly)}. These totals update here when they are in.{/if}{#if t.received_sold_sol >= 0.001}{' '}{you ? 'You' : 'It'} also sold <Fig>{money(t.received_sold_sol, usdOf(t.received_sold_sol))}</Fig> of tokens whose cost Tare does not know, <a class="lnk" href={keptHref} onclick={toKept}>kept apart below</a>.{/if}{/if}
+      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}{partly ? ' so far' : ''}.{#if why}{' '}{why}{/if}{#if t.received_sold_sol >= 0.001}{' '}<a class="lnk" href={keptHref} onclick={toKept}>Where those tokens came from</a>.{/if}{#if partly}{' '}Older trades are still being read: {partWords(partly)}. These totals update here when they are in.{/if}{/if}
     </Lede>
 
     {#if view === 'none' || view === 'empty'}
       <div class="card card-pad"><Button variant="primary" href="#/review">{view === 'none' ? 'Check a wallet' : 'See the review'}</Button></div>
     {:else if view === 'ready' && t && data}
       {#if wallet && stillReading(wallet)}<p class="note">Tare is still checking some of {you ? 'your' : 'its'} trades. These numbers grow as it does.</p>{/if}
-      <section class="card card-pad sum" aria-label="The result for the period">
-        <h2 class="card-t">The result for the period<HelpMark label="The result for the period" kind="heading" /></h2>
+      <section class="card card-pad sum" aria-label="How it adds up">
+        <h2 class="card-t">How it adds up</h2>
         <div class="seg unit" role="group" aria-label="Show in">
           <button type="button" aria-pressed={!inUsd} onclick={() => (inUsd = false)}>SOL</button>
           <button type="button" aria-pressed={inUsd} onclick={() => (inUsd = true)}>USD</button>
         </div>
-        <!-- the whole sum, as figures anyone can check: bought, sold, fees, and what is still held -->
-        <dl class="three four" aria-label="The sum">
-          <div><dt>Bought</dt><dd class="fig">{money(t.bought_sol, usdOf(t.bought_sol))}</dd><p class="note">{plural(t.trades, 'trade')}</p></div>
-          <div><dt>Sold</dt><dd class="fig">{money(t.sold_sol, usdOf(t.sold_sol))}</dd>{#if t.received_sold_sol > 0.005}<p class="note">+<span class="fig">{money(t.received_sold_sol, usdOf(t.received_sold_sol))}</span> cost unknown, kept apart</p>{/if}</div>
-          <div><dt>Fees</dt><dd class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</dd><p class="note">With tips, in each trade</p></div>
-          {#if t.held_cost_sol != null}<div><dt>Still held: cost → worth</dt><dd class="fig">{bare(t.held_cost_sol)} → {money(t.held_value_sol ?? 0, usdOf(t.held_value_sol ?? 0))}</dd>{#if t.fallback_n}<p class="note">{t.fallback_n} of them at what {t.fallback_n === 1 ? 'it' : 'they'} could be sold for: <span class="fig">{money(t.fallback_sol ?? 0, usdOf(t.fallback_sol ?? 0))}</span></p>{/if}</div>{/if}
-        </dl>
-        {#if t.held_cost_sol != null}<p class="note sumrow">Total = <span class="fig">{money(t.realised_sol, usdOf(t.realised_sol))}</span> + (<span class="fig">{money(t.held_value_sol ?? 0, usdOf(t.held_value_sol ?? 0))}</span> {MINUS} <span class="fig">{money(t.held_cost_sol, usdOf(t.held_cost_sol))}</span>) = <b class="fig">{money(t.total_sol, usdOf(t.total_sol))}</b>, the headline above.</p>{/if}
-        <dl class="three">
-          <div><dt>On what {you ? 'you' : 'it'} sold<HelpMark label="On what {you ? 'you' : 'it'} sold" key="money:On sales" /></dt><dd class="fig">{@render res(t.realised_sol, t.realised_usd)}</dd><p class="note">Made or lost on sales</p></div>
-          <div><dt>On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}<HelpMark label="On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}" key="money:On what is held" /></dt><dd class="fig">{@render res(t.unrealised_sol, t.unrealised_usd)}</dd><p class="note">At the price now, against what it cost{#if t.fallback_n}. {t.fallback_n} of them {t.fallback_n === 1 ? 'has' : 'have'} no reliable price; {t.fallback_n === 1 ? 'it is' : 'they are'} counted at <span class="fig">{money(t.fallback_sol ?? 0, usdOf(t.fallback_sol ?? 0))}</span>{/if}</p></div>
-          <div class="tot"><dt>Total<HelpMark label="Total" /></dt><dd class="fig">{@render res(t.total_sol, t.total_usd)}</dd><p class="note">{plural(t.tokens, 'token')}, {plural(t.trades, 'trade')}</p></div>
-        </dl>
-        <p class="note fees">Fees and tips are included: <span class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</span> on these trades, in the cost of each buy and taken from each sale.
-          {#if t.no_price}{' '}{heldWords}{/if}</p>
-        {#if data.counted}<p class="note">Every trade of the period counts here: {plural(data.counted.trades, 'trade')}.{#if notChecked}{' '}{notChecked}{/if}{#if (t.swapped ?? 0) + (t.unsplit ?? 0) > 0}{' '}{plural((t.swapped ?? 0) + (t.unsplit ?? 0), 'trade')} had no SOL value of {(t.swapped ?? 0) + (t.unsplit ?? 0) === 1 ? 'its' : 'their'} own: a token for a token, or one SOL amount for several tokens. Those tokens are kept apart below.{/if}</p>{/if}
+        {#if older?.reading}<p class="note reading" role="status">Reading older buys for {plural(older.tokens, 'token')}. Their sales get the cost of the real buy, and these numbers change as they come in.</p>{/if}
+        <!-- the bridge: from what was sold, line by line, to the result. The printed lines add up to the printed result -->
+        {#if rows.length}
+          <ol class="bridge" aria-label="From what {you ? 'you' : 'it'} sold to the result">
+            {#each rows as r (r.key)}
+              <li class="br" class:out={r.key === 'unknown'}>
+                <span class="br-l"><span>{r.label}</span>{#if r.key === 'unknown'}<span class="sub"><a class="lnk" href={keptHref} onclick={toKept}>{r.sub}: where they came from</a></span>{:else if r.sub}<span class="sub">{r.sub}</span>{/if}</span>
+                <span class="br-bar" aria-hidden="true"><i class:neg={r.v < 0} style="left: {pos(Math.min(r.a, r.b))}%; width: {Math.max(0.4, pos(Math.max(r.a, r.b)) - pos(Math.min(r.a, r.b)))}%"></i></span>
+                <span class="br-v fig">{r.key === 'sold' ? '' : r.v < 0 ? MINUS : '+'}{amt(r.v)}</span>
+              </li>
+            {/each}
+            <li class="br tot">
+              <span class="br-l"><span>{you ? 'You' : 'It'} {made(sumV)}</span></span>
+              <span class="br-bar" aria-hidden="true"><i class="res-bar" style="left: {pos(Math.min(0, sumV))}%; width: {Math.max(0.4, pos(Math.max(0, sumV)) - pos(Math.min(0, sumV)))}%"></i></span>
+              <span class="br-v fig">{sumV < 0 ? MINUS : sumV > 0 ? '+' : ''}{amt(sumV)}{inUsd ? '' : `${THIN}SOL`}</span>
+            </li>
+          </ol>
+        {/if}
+        {#if falls.length}<p class="note">Biggest falls in what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}: {#each falls as x, i (x.mint)}{i ? ', ' : ''}<a class="lnk" href={hrefOf(x)}>{name(x)}</a> <span class="fig">{bare(x.held_cost_sol)} → {money(x.held_value_sol ?? 0, usdOf(x.held_value_sol ?? 0))}</span>{/each}.</p>{/if}
+        {#if t.no_price}<p class="note">{heldWords}</p>{/if}
+        {#if data.counted}<p class="note">Every trade of the period counts here: {plural(data.counted.trades, 'trade')}.{#if notChecked}{' '}{notChecked}{/if}{#if (t.swapped ?? 0) + (t.unsplit ?? 0) > 0}{' '}{plural((t.swapped ?? 0) + (t.unsplit ?? 0), 'trade')} had no SOL value of {(t.swapped ?? 0) + (t.unsplit ?? 0) === 1 ? 'its' : 'their'} own: a token for a token, or one SOL amount for several tokens.{/if}</p>{/if}
       </section>
 
       <section class="strip" aria-label="Wins and losses">
@@ -245,9 +317,19 @@
       </Table>
 
       {#if received.length || t.received_sold_sol > 1e-9}
-        <section class="card card-pad" id="kept-apart" tabindex="-1" aria-label="Tokens sent to {you ? 'you' : 'it'}">
-          <div class="card-h"><h2 class="card-t">Tokens sent to {you ? 'you' : 'it'}</h2><span class="card-m">Not counted as trading profit</span></div>
-          <p class="note sent-w">Tare knows no cost in SOL for these tokens. Some arrived by transfer or airdrop, or in a trade for another token. Some were bought with dollars on a day with no SOL price. Some never arrived in the history Tare read: they were bought before it, or sent straight to the wallet's token account. What they sold for, and what is still held, is kept out of the numbers above.</p>
+        <section class="card card-pad" id="kept-apart" tabindex="-1" aria-label="Sold, cost not known">
+          <div class="card-h"><h2 class="card-t">Sold, cost not known</h2><span class="card-m">{money(t.received_sold_sol, usdOf(t.received_sold_sol))}, kept out of the result</span></div>
+          <p class="note sent-w">Tare knows no cost in SOL for these {plural(received.length, 'token')}, so what they sold for is not counted as made or lost. Here is where they came from.</p>
+          {#if older?.reading}<p class="note" role="status">Tare is reading the older buys of {plural(older.tokens, 'token')} now. Each leaves this list when its buy is found.</p>{/if}
+          <table class="groups">
+            <tbody>
+              {#each groups as g (g.kind)}<tr><td>{g.words}</td><td class="n">{plural(g.list.length, 'token')}</td><td class="n fig">{money(g.sold, usdOf(g.sold))}</td></tr>{/each}
+            </tbody>
+          </table>
+          {#if air}
+            <label class="free"><input type="checkbox" bind:checked={freeAir} /> Count the {plural(air.list.length, 'airdrop')} as free</label>
+            {#if freeAir}<p class="note" role="status">With {air.list.length === 1 ? 'it' : 'them'} at no cost, {you ? 'you' : 'it'} would have {made(t.total_sol + air.free)} <span class="fig">{money(Math.abs(t.total_sol + air.free), usdOf(Math.abs(t.total_sol + air.free)))}</span>. Only airdrops count as free here: the other tokens cost something.</p>{/if}
+          {/if}
           <ul class="recv">
             {#each received as r (r.mint)}<li>{@render tokLink(r)}<span class="fig">{#if r.received_sold_sol > 1e-9}Sold for {money(r.received_sold_sol, usdOf(r.received_sold_sol))}{/if}{#if r.received_sold_sol > 1e-9 && (r.received_value_sol ?? 0) > 1e-9}, {/if}{#if (r.received_value_sol ?? 0) > 1e-9}{num(r.received_qty, r.received_qty >= 100 ? 0 : 2)} still held, worth {money(r.received_value_sol, usdOf(r.received_value_sol))} now{/if}</span>{#if r.came_from}<span class="note came">{cameWords(r.came_from)}</span>{/if}</li>{/each}
           </ul>
@@ -267,19 +349,27 @@
   .money { display: flex; flex-direction: column; gap: var(--space-gap, 16px); }
   .sum { position: relative; display: flex; flex-direction: column; gap: 12px; }
   .unit { position: absolute; top: 12px; right: 12px; }
-  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 4px 0 0; }
-  .three > div { padding: 4px 20px 4px 0; min-width: 0; }
-  .three > div + div { padding-left: 20px; border-left: 1px solid var(--border-subtle); }
-  .three dt { font-size: var(--text-small); color: var(--fg-muted); }
-  .three dd { margin: 4px 0; font-size: 24px; font-weight: 600; white-space: nowrap; }
-  .three .note { margin: 0; }
-  .tot dt { color: var(--fg); font-weight: 600; }
-  .tot dd { color: var(--fg); font-size: 30px; }
-  .sumrow { margin: 8px 0 var(--s-3, 12px); }
   .came { display: block; flex-basis: 100%; }
+  .reading { padding: 8px 12px; border-radius: var(--radius-sm, 6px); background: var(--bg-subtle, var(--bg)); }
+  .bridge { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
+  .br { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border-subtle); }
+  .br:first-child { border-top: 0; }
+  .br-l { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-small); min-width: 0; }
+  .br-bar { position: relative; height: 14px; }
+  .br-bar i { position: absolute; top: 0; height: 100%; border-radius: 2px; background: var(--fg); }
+  .br-bar i.neg { background: var(--fg-muted); }
+  .br.out .br-bar i { background: repeating-linear-gradient(135deg, var(--fg-muted) 0 3px, transparent 3px 6px); border: 1px solid var(--fg-muted); }
+  .br.out .br-l > span:first-child { color: var(--fg-muted); }
+  .br-v { text-align: right; font-weight: 600; white-space: nowrap; min-width: 92px; }
+  .br.tot { border-top: 2px solid var(--fg); font-weight: 600; }
+  .br.tot .br-l { font-size: var(--text-body); }
+  .br.tot .br-v { font-size: 20px; }
+  .br-bar i.res-bar { background: var(--fg); }
+  .groups { width: 100%; border-collapse: collapse; margin: 8px 0 0; font-size: var(--text-small); }
+  .groups td { padding: 6px 0; border-bottom: 1px solid var(--border-subtle); }
+  .groups td.n { text-align: right; white-space: nowrap; padding-left: 16px; }
+  .free { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: var(--text-small); cursor: pointer; }
   #kept-apart:focus { outline: none; }
-  .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .fees { padding-top: 12px; border-top: 1px solid var(--border-subtle); }
   .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-gap, 16px); }
   .tile { display: block; color: inherit; text-decoration: none; }
   .tile.is-link:hover { border-color: var(--border); }
@@ -293,7 +383,6 @@
   .sub { display: block; font-size: var(--text-caption); color: var(--fg-muted); }
   .note { margin: 0; }
   .res { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .three .res, .tile .res { gap: 6px; }
   .res.up { color: var(--fg-ok, var(--fg)); }
   .res.down { color: var(--fg-danger, var(--fg)); }
   .res-w { font-size: var(--text-small); font-weight: 400; color: var(--fg-muted); }
@@ -308,13 +397,12 @@
   .recv li + li { border-top: 1px solid var(--border-subtle); }
   .recv .fig { font-weight: 600; text-align: right; }
   @media (max-width: 900px) {
-    .three { grid-template-columns: 1fr; gap: 12px; }
-    .three > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--border-subtle); padding-top: 12px; }
-    .four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
-    .four > div, .four > div + div { padding: 0; border: 0; }
-    .four dd { white-space: normal; }
     .strip { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 720px) { .unit { position: static; align-self: flex-start; } }
+  @media (max-width: 600px) {
+    .br { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+    .br-bar { grid-column: 1 / -1; grid-row: 2; height: 8px; }
+  }
   @media (max-width: 600px) { .strip { grid-template-columns: 1fr; gap: 10px; } }
 </style>
