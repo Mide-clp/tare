@@ -126,8 +126,11 @@ func (s *Server) cardFor(ctx context.Context, r *http.Request, wl Wallet, showAd
 	who := "This wallet"
 	when := windowWords(crg.From, crg.To)
 	dates := "from " + dayMonth(crg.From) + " to " + dayMonth(crg.To)
+	headDates := dates + ","
 	if crg.From.UTC().Year() != crg.To.UTC().Year() {
 		dates = "from " + crg.From.UTC().Format("2 Jan 2006") + " to " + crg.To.UTC().Format("2 Jan 2006")
+		// the kicker names both years; the headline stays short enough for the wide card
+		headDates = "in these dates,"
 	}
 	count := plural(figs.Trades, "trade")
 
@@ -154,7 +157,7 @@ func (s *Server) cardFor(ctx context.Context, r *http.Request, wl Wallet, showAd
 	}
 	c := sharecard.Card{Layout: sharecard.Result, Promise: cardPromise, Kicker: joinWords(" · ", who, when, count), Link: link, Source: cardSource,
 		Figure: strings.ToUpper(verb[:1]) + verb[1:] + " " + fig(total), Unit: "SOL", Trend: trend,
-		Headline: "This wallet " + verb + " " + fig(total) + " SOL " + dates + ", on what it sold and what it still holds at today's prices."}
+		Headline: "This wallet " + verb + " " + fig(total) + " SOL " + headDates + " on what it sold and what it still holds at today's prices."}
 	part := "Of which, buys it has since sold: " + signed(res) + " SOL. "
 	fees := sharecard.Part{Name: "Slippage, fees and tips", Value: fig(cost), Unit: "SOL", Weight: math.Max(cost, 1e-12), Tone: 1}
 	switch {
