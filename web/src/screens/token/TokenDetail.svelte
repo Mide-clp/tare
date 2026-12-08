@@ -307,7 +307,8 @@
           <h2 class="ts-h">Trading cost</h2>
           <p class="ts-big is-tare">{t ? `${num(t.cost_sol, solD(t.cost_sol))}${THIN}SOL` : ''}</p>
           <dl class="ts-rows">
-            <div><dt>Share of the SOL traded</dt><dd>{t?.cost_bps == null ? 'Not checked' : pct(t.cost_bps)}</dd></div>
+            <div><dt>All trades together, as a share of the SOL</dt><dd>{t?.cost_bps == null ? 'Not checked' : pct(t.cost_bps)}</dd></div>
+            {#if t && t.priced < t.swaps}<div><dt>Trades with a known cost</dt><dd>{num(t.priced)} of {num(t.swaps)}</dd></div>{/if}
             <div><dt>First trade</dt><dd>{tok ? clock(tok.first_at) : ''}</dd></div>
             <div><dt>Last trade</dt><dd>{tok ? clock(tok.last_at) : ''}</dd></div>
           </dl>
@@ -330,7 +331,7 @@
     {/snippet}
     {#snippet caption()}
       {#if view === 'loading'}{yw('Your trades show on the chart once they are checked.')}
-      {:else}<span class="lg"><i class="is-buy"></i>{you ? 'Your buys' : 'Its buys'}<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>{you ? 'Your sells' : 'Its sells'}<HelpMark label="Your sells" kind="legend" /></span>{#if tok?.price_move}<span class="no-hand">{sym}’s price {tok.price_move.pct >= 0 ? 'rose' : 'fell'} {num(Math.abs(tok.price_move.pct), Math.abs(tok.price_move.pct) < 10 ? 1 : 0)}% from {you ? 'your' : 'its'} first to last trade.</span>{/if}{' '}<Credit />{/if}
+      {:else}<span class="lg"><i class="is-buy"></i>{you ? 'Your buys' : 'Its buys'}<HelpMark label="Your buys" kind="legend" /></span><span class="lg"><i class="is-sell"></i>{you ? 'Your sells' : 'Its sells'}<HelpMark label="Your sells" kind="legend" /></span>{#if tok?.price_move}<span class="no-hand">{sym}’s price {tok.price_move.pct >= 0 ? 'rose' : 'fell'} {num(Math.abs(tok.price_move.pct), Math.abs(tok.price_move.pct) < 10 ? 1 : 0)}% in SOL from {you ? 'your' : 'its'} first to last trade.</span>{/if}{' '}<Credit />{/if}
     {/snippet}
   </Stage>
 

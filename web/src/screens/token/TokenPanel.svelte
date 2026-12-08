@@ -55,7 +55,7 @@
   <dl class="rows blk">
     <div class="rows-r"><dt>Traded<HelpMark label="Traded" kind="figure" /></dt><dd><Fig value={t?.volume_sol ?? null} d={solD(t?.volume_sol)} unit="SOL" /></dd></div>
     {#if view === 'ready' && t}
-      <div class="rows-r"><dt>{you ? 'Your typical trade cost' : 'This wallet’s typical trade cost'}<HelpMark label="Your typical trade cost" kind="figure" /></dt><dd><Fig>{t.median_bps == null ? '' : pct(t.median_bps)}</Fig></dd></div>
+      <div class="rows-r"><dt>{you ? 'Your typical trade, on its own' : 'Its typical trade, on its own'}<HelpMark label="Your typical trade cost" kind="figure" /></dt><dd><Fig>{t.median_bps == null ? '' : pct(t.median_bps)}</Fig></dd></div>
     {/if}
   </dl>
   {#if view === 'ready' && t}

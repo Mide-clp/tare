@@ -89,12 +89,22 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 	// one the user lived through, not the hours around it
 	// (the first and last priced ones: Tare fetched the pool's trades around those)
 	var first, last time.Time
+	// the first and last trade of it, priced or not: what the page shows
+	var firstAt, lastAt time.Time
 	for _, x := range rows {
+		if firstAt.IsZero() || x.At.Before(firstAt) {
+			firstAt = x.At
+		}
+		if x.At.After(lastAt) {
+			lastAt = x.At
+		}
 		if x.priced() {
-			if first.IsZero() {
+			if first.IsZero() || x.At.Before(first) {
 				first = x.At
 			}
-			last = x.At
+			if x.At.After(last) {
+				last = x.At
+			}
 		}
 	}
 	var move map[string]any
@@ -107,8 +117,12 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 	e0 := s.mkt(wl).QueryRow(ctx, price, ps, mint, first).Scan(&at0, &p0)
 	e1 := s.mkt(wl).QueryRow(ctx, price, ps, mint, last).Scan(&at1, &p1)
 	if e0 == nil && e1 == nil && p0 != nil && p1 != nil && *p0 > 0 && last.Sub(first) >= 5*time.Minute && at1.After(at0) {
-		move = map[string]any{"from": at0, "to": at1, "price_from_usd": *p0, "price_to_usd": *p1,
-			"pct": 100 * (*p1 - *p0) / *p0, "words": "The market price at your first and at your last trade of it."}
+		// in SOL, as the chart is: SOL's own dollar price moves too
+		if s0, s1 := s.solUSDAt(ctx, wl, at0), s.solUSDAt(ctx, wl, at1); s0 > 0 && s1 > 0 {
+			f, t := *p0/s0, *p1/s1
+			move = map[string]any{"from": at0, "to": at1, "price_from_usd": *p0, "price_to_usd": *p1, "price_from_sol": f, "price_to_sol": t,
+				"pct": 100 * (t - f) / f, "words": "The market price in SOL at your first and at your last trade of it."}
+		}
 	}
 	// the price over the period, hour by hour, in SOL: each hour's close from
 	// the pool most of these trades were in, from its minute candles where Tare
@@ -167,7 +181,7 @@ func (s *Server) tokenView(w http.ResponseWriter, r *http.Request) {
 		"reading_back": readingBack,
 		"series":       series,
 		"wallet":       wl, "range": rg, "mint": mint, "symbol": sym, "name": name, "label": label, "links": links, "ever": everOut,
-		"trades": len(rows), "buys": buys, "sells": sells, "first_at": first, "last_at": last,
+		"trades": len(rows), "buys": buys, "sells": sells, "first_at": firstAt, "last_at": lastAt,
 		"totals": totals(rows), "position": position, "price_move": move,
 		"data_source": dataCredit,
 	})
@@ -229,4 +243,25 @@ func mainPool(rows []SwapRow) string {
 		}
 	}
 	return best
+}
+
+// solUSDAt is SOL's dollar price nearest t: its minute price within 30
+// minutes, else the SOL/USDC pool's or CoinGecko's hourly price within 90.
+// 0 when none is stored.
+func (s *Server) solUSDAt(ctx context.Context, wl Wallet, t time.Time) float64 {
+	var v float64
+	if s.mkt(wl).QueryRow(ctx, `select price from sol_usd where minute between $1::timestamptz - interval '30 minutes' and $1::timestamptz + interval '30 minutes'
+		and price > 0 order by abs(extract(epoch from minute - $1::timestamptz)) limit 1`, t).Scan(&v) == nil && v > 0 {
+		return v
+	}
+	pools := []string{pipeline.SOLCoin}
+	if s.Engine != nil {
+		pools = append([]string{s.Engine.Cfg.SOLUSDPool}, pools...)
+	}
+	if s.mkt(wl).QueryRow(ctx, `select close from cg_candles where pool_address = any($2) and timeframe = 'hour' and currency = 'usd' and close > 0
+		and ts between $1::timestamptz - interval '90 minutes' and $1::timestamptz + interval '90 minutes'
+		order by abs(extract(epoch from ts - $1::timestamptz)) limit 1`, t, pools).Scan(&v) == nil && v > 0 {
+		return v
+	}
+	return 0
 }
