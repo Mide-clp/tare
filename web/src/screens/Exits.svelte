@@ -150,7 +150,7 @@
       {#if view === 'none'}No wallet is picked yet. Check a wallet on Review to see which exit would have suited it.
       {:else if view === 'loading'}Comparing the buys with simple exits.
       {:else if view === 'error'}Tare could not add up this wallet just now. Try again in a minute.
-      {:else if view === 'few' && r}{!trips?.totals.closed ? `Nothing sold yet, ${dates}. Each buy is compared once it is sold.` : tooFewWords(r, you)}
+      {:else if view === 'few' && r}{!trips?.totals.closed ? `Nothing sold yet, ${dates}. Each buy is compared once it is sold.` : r.waiting ? soFarWords(r, you, resume, eta) : tooFewWords(r, you)}
       {:else if r}{exitSentence(r, you)}{/if}
     </Lede>
   {/snippet}
@@ -158,9 +158,9 @@
   {#snippet top()}
     {#if r?.waiting && (view === 'ready' || view === 'few')}
       <section class="card sofar" aria-label="Prices so far" role="status" aria-live="polite">
-        <p class="sofar-h"><b>{soFarWords(r, you, resume, eta)}</b></p>
+        {#if view === 'ready'}<p class="sofar-h"><b>{soFarWords(r, you, resume, eta)}</b></p>{/if}
         <div class="sofar-m" role="progressbar" aria-label="Sold buys with prices" aria-valuemin={0} aria-valuemax={r.buys + r.waiting} aria-valuenow={r.buys}><span style:width="{Math.max(2, (r.buys / (r.buys + r.waiting)) * 100)}%"></span></div>
-        {#if r.buys < MIN_EXIT_BUYS}<p class="note sofar-p">The exits show once {MIN_EXIT_BUYS} have prices.</p>{/if}
+        {#if r.buys < MIN_EXIT_BUYS}<p class="note sofar-p">The exits show once {MIN_EXIT_BUYS} sold buys have prices for the 24 hours after them.</p>{/if}
       </section>
     {/if}
     {#if view === 'ready' || view === 'few'}<h2 class="sec-h">What exit would have suited {you ? 'you' : 'this wallet'}<HelpMark label="What exit would have suited {you ? 'you' : 'this wallet'}" kind="heading" /></h2>{/if}
@@ -230,7 +230,7 @@
 
 <style>
   .pad { padding: 20px 24px; }
-  .sofar { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .sofar { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
   .sofar-h { margin: 0; font-variant-numeric: tabular-nums; }
   .sofar-m { height: 6px; border-radius: 3px; overflow: hidden; background: var(--bg-sunk); }
   .sofar-m span { display: block; height: 100%; background: var(--fg); transition: width 400ms ease; }

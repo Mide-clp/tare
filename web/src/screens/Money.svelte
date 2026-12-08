@@ -18,6 +18,7 @@
   import PnlLine from './money/PnlLine.svelte';
   import TokenLogo from '../lib/components/TokenLogo.svelte';
   import Icon from '../lib/components/Icon.svelte';
+  import HelpMark from '../lib/components/HelpMark.svelte';
   import { router } from '../lib/router.svelte';
   import { addKeys } from '../lib/keys.svelte';
   import { untrack } from 'svelte';
@@ -152,15 +153,15 @@
     {:else if view === 'ready' && t && data}
       {#if wallet && stillReading(wallet)}<p class="note">Tare is still checking some of {you ? 'your' : 'its'} trades. These numbers grow as it does.</p>{/if}
       <section class="card card-pad sum" aria-label="The result for the period">
-        <h2 class="card-t">The result for the period</h2>
+        <h2 class="card-t">The result for the period<HelpMark label="The result for the period" kind="heading" /></h2>
         <div class="seg unit" role="group" aria-label="Show in">
           <button type="button" aria-pressed={!inUsd} onclick={() => (inUsd = false)}>SOL</button>
           <button type="button" aria-pressed={inUsd} onclick={() => (inUsd = true)}>USD</button>
         </div>
         <dl class="three">
-          <div><dt>On what {you ? 'you' : 'it'} sold</dt><dd class="fig">{@render res(t.realised_sol, t.realised_usd)}</dd><p class="note">Made or lost on sales</p></div>
-          <div><dt>On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}</dt><dd class="fig">{@render res(t.unrealised_sol, t.unrealised_usd)}</dd><p class="note">At the price now, against what it cost</p></div>
-          <div class="tot"><dt>Total</dt><dd class="fig">{@render res(t.total_sol, t.total_usd)}</dd><p class="note">{plural(t.tokens, 'token')}, {plural(t.trades, 'trade')}</p></div>
+          <div><dt>On what {you ? 'you' : 'it'} sold<HelpMark label="On what {you ? 'you' : 'it'} sold" key="money:On sales" /></dt><dd class="fig">{@render res(t.realised_sol, t.realised_usd)}</dd><p class="note">Made or lost on sales</p></div>
+          <div><dt>On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}<HelpMark label="On what {you ? 'you' : 'it'} still {you ? 'hold' : 'holds'}" key="money:On what is held" /></dt><dd class="fig">{@render res(t.unrealised_sol, t.unrealised_usd)}</dd><p class="note">At the price now, against what it cost</p></div>
+          <div class="tot"><dt>Total<HelpMark label="Total" /></dt><dd class="fig">{@render res(t.total_sol, t.total_usd)}</dd><p class="note">{plural(t.tokens, 'token')}, {plural(t.trades, 'trade')}</p></div>
         </dl>
         <p class="note fees">Fees and tips are included: <span class="fig">{money(t.fees_sol, usdOf(t.fees_sol))}</span> on these trades, in the cost of each buy and taken from each sale.
           {#if t.no_price}{' '}{plural(t.no_price, 'token')} still held {t.no_price === 1 ? 'has' : 'have'} no reliable price now: no price, or one from pools with too little money in them. What {t.no_price === 1 ? 'it is' : 'they are'} worth is left out of the total.{/if}</p>
@@ -168,13 +169,13 @@
       </section>
 
       <section class="strip" aria-label="Wins and losses">
-        <div class="card card-pad tile"><p class="k">Win rate</p><p class="fig big">{t.win_rate_pct == null ? 'None yet' : `${num(t.win_rate_pct, 0)}%`}</p><p class="note">{num(t.wins)} of {plural(t.wins + t.losses, 'token')} ahead</p></div>
+        <div class="card card-pad tile"><p class="k">Win rate<HelpMark label="Win rate" /></p><p class="fig big">{t.win_rate_pct == null ? 'None yet' : `${num(t.win_rate_pct, 0)}%`}</p><p class="note">{num(t.wins)} of {plural(t.wins + t.losses, 'token')} ahead</p></div>
         {@render tile('Biggest winner', best, `No token ${you ? 'you' : 'it'} traded is ahead`)}
         {@render tile('Biggest loser', worst, `Every token ${you ? 'you' : 'it'} traded is ahead`)}
       </section>
 
       <section class="card card-pad" aria-label="Running profit and loss">
-        <div class="card-h"><h2 class="card-t">Day by day</h2><span class="card-m">Running total</span></div>
+        <div class="card-h"><h2 class="card-t">Day by day<HelpMark label="Day by day" kind="heading" /></h2><span class="card-m">Running total</span></div>
         <PnlLine days={data.by_day} {rate} who={you ? 'you' : 'it'} />
       </section>
 
