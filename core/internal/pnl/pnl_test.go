@@ -350,3 +350,53 @@ func TestBridgeAddsUpToTheResult(t *testing.T) {
 		}
 	}
 }
+
+// A token held when the period began carries in its value then, not what it
+// first cost: the result is only what was made or lost in the period. The
+// difference from the first-cost result is the first cost less the value at
+// the start, of the units sold or still held (units sent away leave at cost,
+// neither made nor lost). Later buys mix in at average cost; a token with
+// no value at the start yet carries in what it first cost.
+func TestValueAtTheStart(t *testing.T) {
+	ev := []Event{
+		{At: at(-30), Mint: "A", Kind: "buy", Qty: 100, SOL: f(10)}, // first cost 0.1 a unit
+		{At: at(-20), Mint: "A", Kind: "sell", Qty: 20, SOL: f(1)},  // sold before: 80 held at 8.0
+		{At: at(1), Mint: "A", Kind: "buy", Qty: 80, SOL: f(2)},     // worth 0.02 at the start: 160 at 3.6
+		{At: at(2), Mint: "A", Kind: "sell", Qty: 80, SOL: f(2.4)},  // takes 1.8: +0.6
+		{At: at(3), Mint: "A", Kind: "out", Qty: 40},                // 0.9 leaves, neither made nor lost
+		{At: at(-10), Mint: "B", Kind: "buy", Qty: 10, SOL: f(1)},   // no value at the start yet
+		{At: at(2), Mint: "B", Kind: "sell", Qty: 10, SOL: f(0.5)},  // -0.5 at first cost
+		{At: at(-10), Mint: "C", Kind: "buy", Qty: 10, SOL: f(1)},   // no market at the start: 0
+		{At: at(2), Mint: "C", Kind: "sell", Qty: 10, SOL: f(0.2)},  // +0.2
+		{At: at(-10), Mint: "D", Kind: "buy", Qty: 10, SOL: f(1)},   // never traded in the period: not in it
+	}
+	open := map[string]float64{"A": 0.02, "C": 0, "D": 0.5}
+	marks := map[string]Mark{"A": {SOL: 0.03, ReserveUSD: math.Inf(1)}}
+	n := ComputeOpen(append([]Event(nil), ev...), d0, at(10), marks, open, 0)
+	o := ComputeMarks(append([]Event(nil), ev...), d0, at(10), marks, 0)
+	a := find(n, "A")
+	if !a.Opened || !near(a.OpenQty, 80) || !near(a.FirstCost, 8) || !near(a.CostIn, 1.6) || !near(a.Realised, 0.6) || !near(a.CostOut, 0.9) {
+		t.Fatalf("A: %+v", a)
+	}
+	if !near(*a.HeldValue, 40*0.03) || !near(*a.Unrealised, 1.2-0.9) {
+		t.Fatalf("A held: %v %v", *a.HeldValue, *a.Unrealised)
+	}
+	if b := find(n, "B"); b.Opened || !near(b.CostIn, 1) || !near(b.Realised, -0.5) {
+		t.Fatalf("B: %+v", b)
+	}
+	if c := find(n, "C"); !c.Opened || !near(c.CostIn, 0) || !near(c.Realised, 0.2) {
+		t.Fatalf("C: %+v", c)
+	}
+	if find(n, "D") != nil || n.OpenN != 2 || n.OpenWaiting != 1 || n.EarlierN != 3 || !near(n.FirstCostSOL, 10) || !near(n.CostInSOL, 2.6) {
+		t.Fatalf("open %d waiting %d earlier %d first %v in %v", n.OpenN, n.OpenWaiting, n.EarlierN, n.FirstCostSOL, n.CostInSOL)
+	}
+	// first cost less value at the start, of the units sold or held (A: 120 of
+	// 160 units, at 8 and 1.6 of the 80 held then; C: 1 and 0)
+	want := (8-1.6)*0.75 + (1 - 0)
+	if !near(n.Total-o.Total, want) {
+		t.Fatalf("new %v old %v: difference %v, want %v", n.Total, o.Total, n.Total-o.Total, want)
+	}
+	if !near(n.Total, n.SoldSOL-n.ReceivedSoldSOL-n.BoughtSOL-n.FeesSOL-n.CostInSOL+n.CostOutSOL+n.HeldValueSOL) {
+		t.Fatal("the bridge does not make the total")
+	}
+}

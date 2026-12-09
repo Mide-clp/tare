@@ -2,7 +2,8 @@
 // SOL, at average cost per token.
 //
 // The package replays each trade and token transfer of the wallet in time order.
-// Thus a token bought before the period brings its cost into the period.
+// Thus a token bought before the period brings its cost into the period:
+// what it first cost, or (ComputeOpen) its value when the period began.
 // A buy adds its tokens and its SOL, with fees and tips, to the token's cost.
 // A sell removes the average cost of the units it sold. The difference is realised.
 // Tokens from a transfer, or from a trade for another token, have no known cost.
@@ -127,8 +128,14 @@ type Token struct {
 	// for another token.
 	CostIn  float64 `json:"cost_in_sol"`
 	CostOut float64 `json:"cost_out_sol"`
-	base    float64
-	opened  bool
+	// OpenQty is what the token's books held (of known cost) when the period
+	// began; FirstCost what those units first cost. With a value at the start
+	// (ComputeOpen), CostIn is that value instead, and Opened is true.
+	OpenQty   float64 `json:"open_qty"`
+	FirstCost float64 `json:"first_cost_sol"`
+	Opened    bool    `json:"opened"`
+	base      float64
+	opened    bool
 }
 
 // Day is the running result on sales at the end of one UTC day; the last
@@ -172,8 +179,14 @@ type Result struct {
 	// A held token is never left out: with no price at all it is worth 0.
 	CostInSOL  float64 `json:"cost_in_sol"`
 	CostOutSOL float64 `json:"cost_out_sol"`
-	// EarlierSOL is the result on the EarlierN tokens bought before the
-	// dates (CostIn above zero): sold in them or still held. It is part of Total.
+	// FirstCostSOL is what the units held at the start first cost; OpenN of
+	// the tokens held then count at their value at the start, OpenWaiting
+	// have none yet and count at what they first cost.
+	FirstCostSOL float64 `json:"first_cost_sol"`
+	OpenN        int     `json:"open_n"`
+	OpenWaiting  int     `json:"open_waiting"`
+	// EarlierSOL is the result on the EarlierN tokens held when the dates
+	// began (OpenQty above zero): sold in them or still held. It is part of Total.
 	EarlierSOL float64 `json:"earlier_sol"`
 	EarlierN   int     `json:"earlier_n"`
 	// Swapped and Unsplit count the period's trades with no SOL value.
@@ -280,8 +293,18 @@ func settle(left, moved float64) bool { return left <= eps || left < moved*1e-9 
 
 // ComputeMarks replays events (any order; they are sorted) and reports the
 // period from..to. marks are the tokens' prices now (missing: no price);
-// solUSDNow is SOL's dollar price now (0: unknown).
+// solUSDNow is SOL's dollar price now (0: unknown). A token held when the
+// period began carries in what it first cost.
 func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, solUSDNow float64) Result {
+	return ComputeOpen(events, from, to, marks, nil, solUSDNow)
+}
+
+// ComputeOpen is ComputeMarks with open, each token's value per token in SOL
+// when the period began: a token held then carries in that value instead of
+// what it first cost, so the result is only what was made or lost in the
+// period. A token held then that is missing from open carries in what it
+// first cost. Average cost goes on from there.
+func ComputeOpen(events []Event, from, to time.Time, marks map[string]Mark, open map[string]float64, solUSDNow float64) Result {
 	sort.SliceStable(events, func(i, j int) bool { return events[i].At.Before(events[j].At) })
 	splitShared(events, marks)
 	books := map[string]*book{}
@@ -334,7 +357,11 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 		if period {
 			t = tokenOf(e.Mint)
 			if !t.opened {
-				t.opened, t.CostIn = true, b.cost
+				t.opened, t.OpenQty, t.FirstCost = true, b.qty, b.cost
+				if p, ok := open[e.Mint]; ok && b.qty > eps {
+					b.cost, t.Opened = b.qty*max(0, p), true
+				}
+				t.CostIn = b.cost
 			}
 		}
 		switch e.Kind {
@@ -491,9 +518,15 @@ func ComputeMarks(events []Event, from, to time.Time, marks map[string]Mark, sol
 		res.Swapped += t.Swapped
 		res.Unsplit += t.Unsplit
 		res.CostInSOL += t.CostIn
-		if t.CostIn > eps {
+		if t.OpenQty > eps {
+			res.FirstCostSOL += t.FirstCost
 			res.EarlierSOL += t.Total
 			res.EarlierN++
+			if t.Opened {
+				res.OpenN++
+			} else {
+				res.OpenWaiting++
+			}
 		}
 		res.CostOutSOL += t.CostOut
 		if t.NoPrice {

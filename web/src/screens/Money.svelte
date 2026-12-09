@@ -191,20 +191,18 @@
     const more = t.sold_sol > t.bought_sol + 0.005 && t.total_sol < 0;
     if (more) out.push(`${Y} sold more than ${y} paid.`);
     if (t.received_sold_sol >= 0.005) out.push(`${more ? 'But ' : ''}${money(t.received_sold_sol, usdOf(t.received_sold_sol))} of ${more ? 'those' : 'the'} sales were tokens whose cost Tare does not know.`);
-    if ((t.cost_in_sol ?? 0) >= 0.005) out.push(`Tokens bought before ${fromDay} cost ${money(t.cost_in_sol, usdOf(t.cost_in_sol ?? 0))}.`);
+    if ((t.cost_in_sol ?? 0) >= 0.005) out.push(`Tokens held on ${fromDay} were worth ${money(t.cost_in_sol, usdOf(t.cost_in_sol ?? 0))} then.`);
     const H = t.held_cost_sol ?? 0, V = t.held_value_sol ?? 0;
     if (Math.abs(H - V) >= 0.005) out.push(`What ${y} still ${you ? 'hold' : 'holds'} ${V < H ? 'fell' : 'rose'} from ${bare(H)} to ${money(V, usdOf(V))}.`);
     return out.join(' ');
   });
-  /** the part of the result on tokens bought before the dates, said with the headline */
-  const earlierWords = $derived.by(() => {
-    const e = t?.earlier_sol ?? 0;
-    if (!t || !t.earlier_n || Math.abs(e) < 0.005) return '';
-    const v = money(Math.abs(e), usdOf(Math.abs(e)));
-    if (Math.sign(e) === Math.sign(t.total_sol)) return `Of that, ${v} was ${e < 0 ? 'lost' : 'made'} on tokens bought before ${fromDay}.`;
-    const r = t.total_sol - e;
-    return `Tokens bought before ${fromDay} ${e < 0 ? 'lost' : 'made'} ${v}; the rest ${r < 0 ? 'lost' : 'made'} ${money(Math.abs(r), usdOf(Math.abs(r)))}.`;
+  /** under the headline: the result with the tokens held at the start counted at what they first cost, when that differs by 0.01 SOL or more */
+  const firstWords = $derived.by(() => {
+    const o = t?.first_total_sol;
+    if (!t || o == null || Math.abs(o - t.total_sol) < 0.01) return '';
+    return `Counted at what they first cost, the result is ${money(o, t.first_total_usd ?? usdOf(o), true)}, because tokens bought before these dates had already ${o < t.total_sol ? 'fallen' : 'risen'}.`;
   });
+  const opening = $derived(data?.opening ?? null);
   /** the held tokens that fell most, at most 3 */
   const falls = $derived((data?.tokens ?? []).filter((x) => x.held_value_sol != null && x.held_cost_sol - (x.held_value_sol ?? 0) >= 0.005)
     .sort((a, b) => (a.held_value_sol! - a.held_cost_sol) - (b.held_value_sol! - b.held_cost_sol)).slice(0, 3));
@@ -264,8 +262,9 @@
       {:else if view === 'error'}Tare could not work out this wallet's profit and loss. Try again in a moment.
       {:else if view === 'loading'}Working out {you ? 'your' : "this wallet's"} profit and loss.
       {:else if view === 'empty'}{you ? 'You' : 'This wallet'} made no trades of a token for SOL from {dates}.
-      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}{partly ? ' so far' : ''}.{#if earlierWords}{' '}{earlierWords}{/if}{#if partly}{' '}Older trades are still being read: {partWords(partly)}. These totals update here when they are in.{/if}{/if}
+      {:else if t}{you ? 'You' : 'This wallet'} {made(t.total_sol)} <Fig>{money(Math.abs(t.total_sol), Math.abs(t.total_usd))}</Fig>{#if !inUsd && t.total_usd}{' '}({usd(Math.abs(t.total_usd))}){/if} trading from {dates}{partly ? ' so far' : ''}.{#if partly}{' '}Older trades are still being read: {partWords(partly)}. These totals update here when they are in.{/if}{/if}
     </Lede>
+    {#if view === 'ready' && firstWords}<p class="why first">{firstWords}</p>{/if}
 
     {#if view === 'none' || view === 'empty'}
       <div class="card card-pad"><Button variant="primary" href="#/review">{view === 'none' ? 'Check a wallet' : 'See the review'}</Button></div>
@@ -278,6 +277,7 @@
           <button type="button" aria-pressed={!inUsd} onclick={() => (inUsd = false)}>SOL</button>
           <button type="button" aria-pressed={inUsd} onclick={() => (inUsd = true)}>USD</button>
         </div>
+        {#if opening?.waiting}<p class="note reading" role="status">{opening.reading ? 'Finding' : 'Tare will find'} what {plural(opening.waiting, 'token')} held on {fromDay} {opening.waiting === 1 ? 'was' : 'were'} worth then.{opening.resume_at ? ` It goes on ${atWords(new Date(opening.resume_at))}.` : ''} Until then {opening.waiting === 1 ? 'it counts' : 'they count'} at what {opening.waiting === 1 ? 'it' : 'they'} first cost, and these numbers change.</p>{/if}
         {#if older?.reading}<p class="note reading" role="status">Reading older buys for {plural(older.tokens, 'token')}. Their sales get the cost of the real buy, and these numbers change as they come in.</p>
         {:else if older?.stopped}<p class="note reading" role="status">Reading older buys stopped with {plural(older.reading_n ?? 0, 'token')} left. {older.resume_at ? `Tare goes on ${atWords(new Date(older.resume_at))}.` : 'Tare goes on when the wallet is read again.'} Until then their sales are kept out of the result.</p>{/if}
         <!-- the bridge: from what was sold, line by line, to the result. The printed lines add up to the printed result -->

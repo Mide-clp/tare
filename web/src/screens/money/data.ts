@@ -31,7 +31,8 @@ export type PnL = {
     fees_sol: number; bought_sol: number; sold_sol: number; trades: number;
     held_cost_sol?: number; held_value_sol?: number; fallback_n?: number; fallback_sol?: number; tokens: number; wins: number; losses: number; win_rate_pct: number | null;
     no_price: number; received_sold_sol: number; swapped?: number; unsplit?: number;
-    cost_in_sol?: number; cost_out_sol?: number; earlier_sol?: number; earlier_n?: number };
+    cost_in_sol?: number; cost_out_sol?: number; earlier_sol?: number; earlier_n?: number;
+    first_cost_sol?: number; first_total_sol?: number | null; first_total_usd?: number | null };
   /** all trades of the period are in the result. These are the trades with a cost Tare could not check, by reason. */
   counted?: { trades: number; not_checked: { reason: string; count: number; words: string }[] };
   tokens: Tok[]; by_day: { day: string; realised_sol: number; total_sol: number }[]; priced_at: string | null; sol_usd_now: number; words: string; pricing_now?: boolean;
@@ -42,6 +43,9 @@ export type PnL = {
   /** tokens sold beyond what arrived, whose older buys Tare reads: how many, and whether any is still being read */
   /** older buys of tokens sold beyond what arrived: being read, or stopped (with the time Tare tries again, when it has one) */
   older_buys?: { tokens: number; reading: boolean; reading_n?: number; stopped?: boolean; resume_at?: string };
+  /** tokens held when the dates began, valued at the close of that day: how many, how many have no value then yet (they count at what they first cost),
+   * and whether Tare is finding it now or goes on at resume_at */
+  opening?: { tokens: number; waiting: number; day?: string; reading?: boolean; resume_at?: string };
 };
 
 export const getPnl = (id: string, q: string, signal?: AbortSignal) => api.get<PnL>(`/api/wallets/${seg(id)}/pnl${q ? `?${q}` : ''}`, { signal });

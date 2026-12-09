@@ -41,8 +41,11 @@ export type Figures = {
   held_cost_sol?: number; held_value_sol?: number;
   /** how many held tokens have no reliable price, and what they are counted at */
   fallback_n?: number; fallback_sol?: number;
-  /** cost brought in by buys before the dates, cost that left with tokens sent away or traded for another token, cost of held tokens with no value */
+  /** what tokens held when the dates began were worth then (or first cost, until Tare has that), cost that left with tokens sent away or traded for another token,
+   * and the result on the tokens held at the start */
   cost_in_sol?: number; cost_out_sol?: number; earlier_sol?: number; earlier_n?: number;
+  /** what the tokens held at the start first cost; how many have no value then yet; the result counted at what they first cost (null when none has a value then) */
+  first_cost_sol?: number; open_waiting?: number; first_total_sol?: number | null; first_total_usd?: number | null;
   /** the steps from what was sold to the result, in order; cents as printed, so they add up to the result */
   bridge?: { key: BridgeKey; sol: number; cents: number }[];
 };

@@ -13,6 +13,7 @@ import (
 	"github.com/mide-clp/tare/internal/pipeline"
 	"github.com/mide-clp/tare/internal/pnl"
 	"github.com/mide-clp/tare/internal/solana/decode"
+	"github.com/mide-clp/tare/internal/sources"
 	"github.com/mide-clp/tare/internal/swaps"
 )
 
@@ -227,13 +228,15 @@ func (s *Server) walletPnL(w http.ResponseWriter, r *http.Request) {
 			"held_cost_sol": res.HeldCostSOL, "held_value_sol": res.HeldValueSOL, "fallback_n": res.FallbackN, "fallback_sol": res.FallbackSOL,
 			"received_sold_sol": res.ReceivedSoldSOL, "swapped": res.Swapped, "unsplit": res.Unsplit,
 			"cost_in_sol": res.CostInSOL, "cost_out_sol": res.CostOutSOL,
-			"earlier_sol": res.EarlierSOL, "earlier_n": res.EarlierN},
+			"earlier_sol": res.EarlierSOL, "earlier_n": res.EarlierN, "first_cost_sol": res.FirstCostSOL,
+			"first_total_sol": bk.FirstTotal, "first_total_usd": bk.FirstTotalUSD},
 		"counted": counted,
 		"figures": bk.figures(),
 		"tokens":  toks, "by_day": res.Days, "priced_at": markedAt, "sol_usd_now": solNow, "pricing_now": marking,
-		"history_from": historyFrom, "older_buys": older,
+		"history_from": historyFrom, "older_buys": older, "opening": s.openings(wl, bk),
 		"words": "Average cost per token. On sales: what sells in the period got, less the average cost of the units sold and the fees and tips of the period's trades. " +
 			"On what is held: tokens bought and still held, at the price now, less their cost. A price now counts only from pools with real money in them; a token with no reliable price counts at a quote to sell it, else Jupiter's price or its last pool trade, never more than its pools could pay now. " +
+			"A token held when the dates began counts at its value at the close of their first day. That is its top pool's close, else its last close before it, if the pool traded again later, else zero. " +
 			"Tokens sent to the wallet are apart: what they sold for is not trading profit.",
 	})
 }
@@ -298,6 +301,12 @@ type walletBook struct {
 	Res      pnl.Result
 	SOLNow   float64
 	MarkedAt *time.Time
+	// OpenDay is the day whose close values what is held at the start (nil
+	// for the whole history); FirstTotal the result with those tokens at what
+	// they first cost instead, when any has a value then.
+	OpenDay       *time.Time
+	FirstTotal    *float64
+	FirstTotalUSD *float64
 }
 
 // Figures are the period's one set of numbers: what every page shows as
@@ -327,11 +336,19 @@ type Figures struct {
 	// traded for another token. With them the Bridge adds up to Total.
 	CostInSOL  float64 `json:"cost_in_sol"`
 	CostOutSOL float64 `json:"cost_out_sol"`
-	// EarlierSOL is the part of Total on the EarlierN tokens bought before the dates.
+	// EarlierSOL is the part of Total on the EarlierN tokens held when the dates began.
 	EarlierSOL float64 `json:"earlier_sol"`
 	EarlierN   int     `json:"earlier_n"`
-	Bridge     []Step  `json:"bridge"`
-	Words      string  `json:"words"`
+	// Those tokens count at their value when the dates began (CostInSOL);
+	// OpenWaiting of them have none yet and count at what they first cost.
+	// FirstCostSOL is what they first cost, and FirstTotal the result counted
+	// that way (nil when no token has a value at the start).
+	FirstCostSOL  float64  `json:"first_cost_sol"`
+	OpenWaiting   int      `json:"open_waiting"`
+	FirstTotal    *float64 `json:"first_total_sol"`
+	FirstTotalUSD *float64 `json:"first_total_usd"`
+	Bridge        []Step   `json:"bridge"`
+	Words         string   `json:"words"`
 }
 
 // Step is one line of the bridge from what was sold to the result: Key,
@@ -403,6 +420,7 @@ func fitCents(steps []Step, total float64) []Step {
 // FiguresWords says what the figures are, once, for every page.
 const FiguresWords = "Every trade of the period, at average cost per token. Bought and sold: the SOL paid and received (a trade in dollars at SOL's price then). " +
 	"The result: on sales, what they got less the average cost of what was sold and the fees; on what is still held, its value now less its cost, at a reliable price, else Jupiter's quote to sell it, else its last pool trade, else zero. " +
+	"A token held when the dates began counts at its value at the close of their first day, not at what it first cost. So the result is only what was made or lost in the dates. " +
 	"Tokens whose cost Tare does not know (sent to the wallet, or bought before the history read) are in sold, never in the result."
 
 func (b *walletBook) figures() Figures {
@@ -410,7 +428,8 @@ func (b *walletBook) figures() Figures {
 	return Figures{Trades: r.Trades, BoughtSOL: r.BoughtSOL, SoldSOL: r.SoldSOL, FeesSOL: r.FeesSOL, Realised: r.Realised, Unrealised: r.Unrealised,
 		Total: r.Total, TotalUSD: r.TotalUSD, ReceivedSoldSOL: r.ReceivedSoldSOL, NoPrice: r.NoPrice,
 		HeldCostSOL: r.HeldCostSOL, HeldValueSOL: r.HeldValueSOL, FallbackN: r.FallbackN, FallbackSOL: r.FallbackSOL,
-		CostInSOL: r.CostInSOL, CostOutSOL: r.CostOutSOL, EarlierSOL: r.EarlierSOL, EarlierN: r.EarlierN, Words: FiguresWords}.withBridge()
+		CostInSOL: r.CostInSOL, CostOutSOL: r.CostOutSOL, EarlierSOL: r.EarlierSOL, EarlierN: r.EarlierN,
+		FirstCostSOL: r.FirstCostSOL, OpenWaiting: r.OpenWaiting, FirstTotal: b.FirstTotal, FirstTotalUSD: b.FirstTotalUSD, Words: FiguresWords}.withBridge()
 }
 
 func (f Figures) withBridge() Figures {
@@ -506,8 +525,98 @@ func (s *Server) book(ctx context.Context, wl Wallet, rg Range) (*walletBook, er
 		}
 	}
 
-	res := pnl.ComputeMarks(events, rg.From, rg.To, marks, solNow)
-	return &walletBook{Res: res, SOLNow: solNow, MarkedAt: markedAt}, nil
+	// a token held when the period began counts at its value then (kept per
+	// token and day: see Engine.Opening); one not valued yet, at what it first cost
+	bk := &walletBook{SOLNow: solNow, MarkedAt: markedAt}
+	var open map[string]float64
+	if day, ok := openDay(rg); ok {
+		bk.OpenDay = &day
+		open = map[string]float64{}
+		if rows, err := s.DB.Query(ctx, `select mint, price_sol from opening_prices where day = $1`, day); err == nil {
+			for rows.Next() {
+				var m string
+				var p float64
+				if rows.Scan(&m, &p) == nil {
+					open[m] = p
+				}
+			}
+			rows.Close()
+		}
+	}
+	bk.Res = pnl.ComputeOpen(append([]pnl.Event(nil), events...), rg.From, rg.To, marks, open, solNow)
+	if bk.Res.OpenN > 0 {
+		first := pnl.ComputeMarks(events, rg.From, rg.To, marks, solNow)
+		bk.FirstTotal, bk.FirstTotalUSD = &first.Total, &first.TotalUSD
+	}
+	return bk, nil
+}
+
+// openDay is the day whose close values what is held when the period
+// begins; none for the whole history (nothing is held before it).
+func openDay(rg Range) (time.Time, bool) {
+	if rg.From.Before(time.Date(2009, 1, 1, 0, 0, 0, 0, time.UTC)) {
+		return time.Time{}, false
+	}
+	return rg.From.UTC().Truncate(24 * time.Hour), true
+}
+
+// openKick keeps one pass reading values at the start a wallet at a time;
+// openStop holds, per wallet, when a pass that met the day's call limit goes on.
+var openKick, openStop sync.Map
+
+// openings is the progress of valuing the tokens held when the period
+// began: Waiting of them have no value then yet and count at what they
+// first cost. A pass reads them in the background; one stopped by the
+// day's call limit goes on at the next day, and the page says when.
+func (s *Server) openings(wl Wallet, bk *walletBook) map[string]any {
+	res := bk.Res
+	out := map[string]any{"tokens": res.OpenN + res.OpenWaiting, "waiting": res.OpenWaiting}
+	if bk.OpenDay != nil {
+		out["day"] = bk.OpenDay.Format("2006-01-02")
+	}
+	if res.OpenWaiting == 0 || bk.OpenDay == nil {
+		return out
+	}
+	day := *bk.OpenDay
+	now := time.Now().UTC()
+	tomorrow := now.Truncate(24 * time.Hour).Add(24 * time.Hour)
+	if !day.Before(now.Truncate(24 * time.Hour)) {
+		// the day has not closed yet
+		out["resume_at"] = tomorrow
+		return out
+	}
+	if v, ok := openStop.Load(wl.ID); ok && now.Before(v.(time.Time)) {
+		out["resume_at"] = v.(time.Time)
+		return out
+	}
+	out["reading"] = true
+	if s.Engine == nil {
+		return out
+	}
+	var mints []string
+	for _, t := range res.Tokens {
+		if t.OpenQty > 1e-12 && !t.Opened {
+			mints = append(mints, t.Mint)
+		}
+	}
+	if _, busy := openKick.LoadOrStore(wl.ID, true); busy {
+		return out
+	}
+	go func(id int64) {
+		defer openKick.Delete(id)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		for _, m := range mints {
+			if err := s.Engine.Opening(ctx, m, day); err != nil {
+				s.logf("value at the start of %s for wallet %d: %v", pipeline.Short(m), id, err)
+				if sources.Stopped(err) {
+					openStop.Store(id, tomorrow)
+				}
+				return
+			}
+		}
+	}(wl.ID)
+	return out
 }
 
 // markHeld refreshes the prices now of a wallet's held tokens in the
@@ -602,7 +711,7 @@ func (f Figures) SumLine() string {
 	tot := int64(math.Round(f.Total * 100))
 	out := signedCents(tot) + " SOL = sold " + cents(m["sold"]+m["unknown"]) + " \u2212 paid " + cents(m["bought"]) + " \u2212 fees " + cents(m["fees"])
 	if c, ok := m["earlier"]; ok {
-		out += " \u2212 earlier buys " + cents(c)
+		out += " \u2212 held at the start " + cents(c)
 	}
 	out += " + held now " + cents(m["held"])
 	if c, ok := m["away"]; ok {
@@ -625,7 +734,7 @@ func (f Figures) SumWords() string {
 	}
 	less = append(less, sol(m["bought"])+" paid for buys")
 	if c, ok := m["earlier"]; ok {
-		less = append(less, sol(c)+" that tokens bought before these dates cost")
+		less = append(less, sol(c)+" that tokens held at the start were worth then")
 	}
 	less = append(less, sol(m["fees"])+" in fees and tips")
 	out := "Sold " + sol(m["sold"]) + ". Less " + listWords(less) + ". Plus " + sol(m["held"]) + ", what is still held is worth now; it cost " + numAt(f.HeldCostSOL, 2) + " SOL."

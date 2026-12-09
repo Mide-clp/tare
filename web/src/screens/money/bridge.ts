@@ -15,7 +15,7 @@ export function lineWords(key: BridgeKey, f: Figures, you: boolean, from: string
     case 'unknown': return { label: 'Less sales of tokens whose cost Tare does not know', sub: 'Kept out of the result' };
     case 'bought': return { label: `Less what ${y} paid for buys`, sub: '' };
     case 'fees': return { label: 'Less fees and tips', sub: '' };
-    case 'earlier': return { label: `Less what tokens bought before ${from} cost`, sub: 'For what was sold or held in these dates' };
+    case 'earlier': return { label: 'Less tokens held at the start, at their value then', sub: f.open_waiting ? `What they were worth on ${from}; ${f.open_waiting === 1 ? '1 counts' : `${f.open_waiting} count`} at what ${f.open_waiting === 1 ? 'it' : 'they'} first cost until Tare has that` : `What they were worth on ${from}` };
     case 'away': return { label: 'Plus the cost of tokens sent away', sub: 'Or traded for another token: neither made nor lost' };
     case 'held': return { label: `Plus what ${y} still ${you ? 'hold' : 'holds'}, worth now`, sub: '' };
   }
