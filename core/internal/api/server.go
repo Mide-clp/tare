@@ -286,6 +286,12 @@ func rangeOf(r *http.Request, w Wallet) Range {
 	if q.Get("all") == "1" {
 		rg.From = time.Unix(0, 0).UTC()
 	}
+	// period=7d|1m|3m|6m|1y: the page's period (web/src/lib/period.ts),
+	// its days back from the report's last read, from the report's start
+	// when that is later; so the API and the page give one figure
+	if from, ok := periodFrom(q.Get("period"), rg.To); ok && from.After(rg.From) {
+		rg.From = from
+	}
 	if d, ok := parseTime(q.Get("day"), false); ok {
 		return Range{From: d, To: d.Add(24*time.Hour - time.Nanosecond)}
 	}
@@ -298,13 +304,22 @@ func rangeOf(r *http.Request, w Wallet) Range {
 	return rg
 }
 
+// periodFrom is the start of a period of the page that ends at to.
+func periodFrom(p string, to time.Time) (time.Time, bool) {
+	days, ok := PeriodDays[p]
+	if !ok {
+		return time.Time{}, false
+	}
+	return to.Add(-time.Duration(days) * 24 * time.Hour), true
+}
+
 // shownRange is the range that a page prints.
 // It starts at the wallet's first trade in the range, if that is later than the range's start.
 // Thus all pages show the same first day.
 // A range from the request (from, day) prints as requested.
 func (s *Server) shownRange(ctx context.Context, r *http.Request, wl Wallet, rg Range) Range {
 	q := r.URL.Query()
-	if q.Get("from") != "" || q.Get("day") != "" {
+	if _, isPeriod := PeriodDays[q.Get("period")]; isPeriod || q.Get("from") != "" || q.Get("day") != "" {
 		return rg
 	}
 	var first *time.Time
