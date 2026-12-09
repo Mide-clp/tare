@@ -77,3 +77,16 @@ func TestOpeningValue(t *testing.T) {
 		t.Fatalf("C: %+v", c)
 	}
 }
+
+// The candles asked for a start day reach past it by 90 days, never past
+// today: the source answers about 183 days a call, so a call ending today
+// would miss a start a year back.
+func TestOpenWindow(t *testing.T) {
+	now := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	if w := openWindow(time.Date(2025, 12, 8, 18, 14, 0, 0, time.UTC), now); !w.Equal(time.Date(2026, 3, 8, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("a year back: %v", w)
+	}
+	if w := openWindow(time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), now); !w.Equal(time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("last week: %v", w)
+	}
+}

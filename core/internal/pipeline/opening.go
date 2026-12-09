@@ -15,7 +15,8 @@ const (
 	OpenNone   = "none"   // no market then: it counts at zero
 )
 
-// openPools is how many of a token's pools are asked for its value at a start.
+// openPools is how many of a token's top pools, and of the pools it was
+// traded in, are asked for its value at a start.
 const openPools = 3
 
 type openClose struct {
@@ -27,7 +28,7 @@ type openClose struct {
 // Opening reads and keeps mint's value per token in SOL at the close of day
 // (a UTC day before today): its top pool's daily close that day, at SOL's
 // close; with no trade that day, the last close before it, if the pool traded
-// again later; else zero. One call per pool covers 1000 days.
+// again later; else zero. One call per pool (see openWindow).
 func (e *Engine) Opening(ctx context.Context, mint string, day time.Time) error {
 	day = day.UTC().Truncate(24 * time.Hour)
 	pools, err := e.openingPools(ctx, mint)
@@ -87,14 +88,15 @@ func (e *Engine) keepOpening(ctx context.Context, mint string, day time.Time, so
 	return err
 }
 
-// openingPools is mint's best pools: its CoinGecko pools by rank (read when
-// none are kept), else the pools wallets traded it in, most trades first.
+// openingPools is mint's best pools: its top CoinGecko pools by rank (read
+// when none are kept), then the pools wallets traded it in, most trades
+// first (a token's top pool now may be newer than the start).
 func (e *Engine) openingPools(ctx context.Context, mint string) ([]string, error) {
 	q := func() ([]string, error) {
 		rows, err := e.DB.Query(ctx, `select pool_address from (
-				select pool_address, 0 k, rank r from token_pools where mint = $1
-				union all select pool_address, 1, -count(*) from swaps where mint = $1 and pool_address is not null group by pool_address) x
-			group by pool_address order by min(k), min(r) limit $2`, mint, openPools)
+				(select pool_address, 0 k, rank r from token_pools where mint = $1 order by rank limit $2)
+				union all (select pool_address, 1, -count(*) from swaps where mint = $1 and pool_address is not null group by pool_address order by 3 limit $2)) x
+			group by pool_address order by min(k), min(r)`, mint, openPools)
 		if err != nil {
 			return nil, err
 		}
@@ -121,15 +123,18 @@ func (e *Engine) openingPools(ctx context.Context, mint string) ([]string, error
 	return q()
 }
 
-// openWindow is the block of day candles asked for a start day: the
-// 1000-day block it falls in, or, when that block reaches past today, the
-// 1000 days up to today (the block the last-trade price reads too), so no
-// day after the call is missing from what is kept.
+// openWindow is where the day candles asked for a start day end: 90 days
+// after it, or today when that is sooner. The source answers at most about
+// 183 days a call, so this reaches about three months either side of the
+// day: its close, the last close before it, and whether the pool traded
+// again later.
 func openWindow(day, now time.Time) time.Time {
-	end := frameBlockEnd(day, "day")
-	today := now.UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
-	if end.After(today) && day.After(today.Add(-999*24*time.Hour)) {
+	end := day.UTC().Truncate(24 * time.Hour).Add(openAfter)
+	if today := now.UTC().Truncate(24 * time.Hour).Add(24 * time.Hour); end.After(today) {
 		return today
 	}
 	return end
 }
+
+// openAfter is how far past the start day the candles asked for reach.
+const openAfter = 90 * 24 * time.Hour
