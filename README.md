@@ -52,9 +52,43 @@ DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/DBNAME?sslmode=require
 - Plan a trade shows what a trade of a given size would cost now, and whether splitting it would cost less.
 - Tare never holds your key and never sends anything to Solana.
 
-![Review: what the buys since sold made or lost, and how much of it was slippage, fees and tips](screenshots/review.png)
+## What it looks like
 
-The wallet's address is blurred in this picture.
+The live app on 9 December 2026, with one wallet's last year. The wallet's address is blurred.
+
+![Profit and loss: what the wallet made in the dates, and how it adds up](screenshots/money.png)
+
+![What it cost: slippage, fees and tips, each part with its share](screenshots/costs.png)
+
+![Review: what the buys it has since sold made or lost, and where](screenshots/review.png)
+
+## How CoinGecko API is used
+
+Every price Tare shows comes from the CoinGecko API (`pro-api.coingecko.com/api/v3`), with the user's own key. The `/onchain` calls are GeckoTerminal's on-chain data. Tare's main figure, what each trade really cost, is the price you got against other people's trades in the same pool at the same moment. Only GeckoTerminal's pool trades give that.
+
+| Endpoint | What Tare uses it for |
+| --- | --- |
+| `/onchain/networks/solana/pools/{pool}/trades/range` | Other people's trades in your pool when you traded. This gives the market price, and so your slippage. |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` | A pool's price candles: older trades, the price path after each buy (Exits) and tokens' value on the first day of the dates. |
+| `/onchain/networks/solana/tokens/{token}/pools` | A token's pools, for pricing, Plan a trade and Check a token. |
+| `/onchain/networks/solana/pools/multi/{pools}` | How much the pools of tokens you still hold could pay, so a dead pool does not overvalue them. |
+| `/onchain/simple/networks/solana/token_price/{tokens}` | Today's price of tokens you still hold. |
+| `/onchain/networks/solana/tokens/multi/{tokens}` | Names, symbols and logos of the tokens you traded. |
+| `/onchain/networks/solana/wallets/{wallet}/trades` | A second list of the wallet's trades, to cross-check what Tare read from Solana. |
+| `/onchain/wallets/{wallet}/pnl` | A second profit and loss per token, to cross-check Tare's own. |
+| `/coins/{id}/market_chart/range` | SOL's price over time, to show every cost in dollars too. |
+| `/key` | How many calls the key has left this month. |
+
+Where this data shows, the page says "On-chain data provided by GeckoTerminal" or "Price data by CoinGecko", linked.
+
+## How Solana is used
+
+- Tare reads a wallet's history straight from a Solana node: `getSignaturesForAddress` lists its transactions and `getTransaction` reads each one. From each, it reads what was swapped, on which exchange, and every fee, tip and failed transaction.
+- Check a token reads the token on Solana: `getMultipleAccounts` for who can mint or freeze it, and `getTokenLargestAccounts` for its largest holders.
+- You can sign in with a Solana wallet by signing a short message. No transaction is sent.
+- Tare never holds your key and never sends anything to Solana.
+
+Plan a trade also asks Jupiter's free quote API (`lite-api.jup.ag`, no key) for the same trade, as a second source. It is a quote only.
 
 ## What you need
 
@@ -122,12 +156,6 @@ curl -X POST -H "Authorization: Bearer $T" -d '{"address":"<wallet>","blocked":t
 - Daily limits reset at 00:00 UTC. The hourly limit resets at the start of each hour.
 
 The numbers above are the defaults. Settings lists the variables that change them.
-
-## Data sources
-
-- **CoinGecko and GeckoTerminal.** Every price comes from CoinGecko's on-chain API: other people's trades in the same pool, the pool's minute and hour candles, pool details, a token's pools, today's token prices, and CoinGecko's own list of the wallet's trades to check Tare's reading against. Where this data shows, the page says "On-chain data provided by GeckoTerminal", linked to GeckoTerminal. Prices and coins say "Price data by CoinGecko".
-- **Solana.** Tare reads the wallet's trades, fees and tips, and a token's records from a Solana mainnet node. The pages credit what it read there to Solana. Signing in is a signed message, never a transaction.
-- **Jupiter.** Plan a trade asks Jupiter's free quote API (`lite-api.jup.ag`, no key) for the same trade, as a second source. It is a quote only. Nothing is signed or sent.
 
 ## Development
 
