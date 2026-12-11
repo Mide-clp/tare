@@ -2,6 +2,8 @@
 
 Tare shows where your Solana trading makes and loses money, and what each trade really cost you.
 
+**Live:** https://tare.35.238.233.75.sslip.io
+
 ## Run it
 
 1. Copy the settings file:
